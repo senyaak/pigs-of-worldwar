@@ -23,7 +23,7 @@ import type { AirDrops } from './airDrop'
 import type { WokenCrates } from './wokenCrates'
 import type { PickupDamage } from './pickupDamage'
 import type { Anim } from './anim'
-import { aftermathBeat, payScriptStep } from './battle/aftermathBeat'
+import { aftermathBeat } from './battle/aftermathBeat'
 import { ambientGate } from './battle/ambientGate'
 import { animalGate } from './battle/animalGate'
 import { tickBeat } from './battle/clockTick'
@@ -37,39 +37,34 @@ import { dressActing, dressBystanders, startingBeat } from './battle/dress'
 import { drivePig } from './battle/driving'
 import { menuBeat, tellMenu } from './battle/menuGate'
 import { endingBeat } from './battle/ending'
-import { tireEveryone } from './battle/exertion'
 import { fireButton, refuseCharge } from './battle/firing'
 import { menuFire } from './battle/menuFire'
 import type { PressCut } from './pressCamera'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
-import { inTheDoor } from './battle/doorClip'
 import { climbingIn } from './battle/bodies'
 import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
+import { pregameBeat, takePregamePass } from './battle/pregame'
+import { worldBeat } from './battle/worldBeat'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
-import { runIntoPigs, stepIntoWalkers } from './battle/homeThrow'
 import { pigMetByLob } from './battle/lobbedPig'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
 import { meetPigs } from './battle/pigMeeting'
-import { runIntoPieces } from './battle/pieceBump'
 import { awakeCount } from './battle/awake'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
-import { watchObjectives } from './battle/objectives'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
 import { steerCanopy, steerMissile } from './battle/steer'
 import { aimHoming } from './battle/target'
-import { leanHulls } from './battle/lean'
-import { flyHulls, runIntoHull } from './battle/toss'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
-import { wadeBeat, walkingAway } from './battle/wade'
+import { wadeBeat } from './battle/wade'
 import { settleBeat } from './battle/settleBeat'
 import { departSide, handleLeavers } from './battle/departure'
 import { situationOf, viewOf } from './battle/view'
@@ -114,6 +109,7 @@ import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import type { Mines } from './mines'
 import type { Point } from './pose'
+import type { PregameInput, PregameItem } from './pregameCard'
 import type { Visited } from './passCamera'
 import type { Pockets } from './pickpocket'
 import type { Poison } from './poison'
@@ -258,6 +254,8 @@ export interface BattleParts {
   /** Whether this is the TRAINING ground, whose mission ends on its own
    * condition rather than on the squads (lib/game/endOfGame.ts). */
   training: boolean
+  /** Whether the battle opens on the PREGAME CARD (lib/game/pregameCard.ts). */
+  pregame: boolean
   /** Whether this is the PROVING ground, whose rules are its own (lib/game/provingGround.ts). */
   proving: boolean
   /** …and that condition: how many of the map's mission targets are still
@@ -377,6 +375,9 @@ export interface BattleView {
   /** A side is MISSING its turn — the card ">S MISSES A TURN!" is up, the
    * exe's mode 3 (lib/game/battle/missedTurn.ts). */
   missing: boolean
+  /** The PREGAME CARD's lit item while it stands, or null
+   * (lib/game/pregameCard.ts). */
+  pregame: PregameItem | null
   /** The pig the turn's end watches, dying or left under twenty points — the
    * exe's mode 15 or 16 (lib/game/battle/hurtWatch.ts). Null when there is
    * none. */
@@ -509,6 +510,8 @@ export interface Battle {
    * (lib/game/controls.ts). */
   situation(): {
     ending: boolean
+    /** The PREGAME CARD stands, and takes the keys (lib/game/pregameCard.ts). */
+    pregame: boolean
     /** The opening drop, or a pig from off the field, is still in the air,
      * and answers only the chute cut (mode 1's arm and mode 4's with
      * `[game+0x535]` up, `parachute/notes.md`). */
@@ -540,6 +543,11 @@ export interface Battle {
     /** The machine is playing this turn: input must drive nothing
      * (lib/game/ai.ts). */
     computerTurn: boolean
+    /** A player at this machine waits while the side up is another's: the pass
+     * reads their word beside the acting one's (lib/game/waitingWord.ts). Asked
+     * under the pregame card alone, which no network battle has: every side but
+     * the computer's is taken for one played here. */
+    othersWait: boolean
   }
   /**
    * End the beat at the top of a turn: any input does — and it only OFFERS the
@@ -548,6 +556,9 @@ export interface Battle {
    * on screen long enough to read.
    */
   beginTurn(): void
+  /** The players' words this pass while the PREGAME CARD stands
+   * (lib/game/pregameCard.ts, `pregamePass`). */
+  pregamePass(input: PregameInput): void
   /** The side's input this pass while PIG SELECTION stands, as mode 5's input
    * reads it (lib/game/selectPig.ts, `selectionPass`). */
   selectPass(input: SelectionInput): void
@@ -675,80 +686,14 @@ export function createBattle(parts: BattleParts): Battle {
     // The battle clock runs, hundredths (`[0x520878]`), the opening drop and the end
     // of the game included: what times the contacts of two pigs is read in both.
     state.clock += delta * 100
+    // The pregame card over it all: no turn, no clock, no canopy cut (mode 0).
+    if (pregameBeat(core, delta)) return
     // The level's opening drop, and the first turn's card the frame it lands.
     if (openingDrop(core, delta)) return
     // The mission over: the tour of the survivors (mode 2).
     if (endingBeat(core, delta)) return
-    // WATER, before any of the branches below: it is the tail of the exe's own
-    // per-pig ground update and that runs in every mode, so a pig goes on
-    // drowning through the beat at the top of a turn and through the beat after
-    // a blow alike (lib/game/drowning.ts). Every pig on the map, not just the
-    // one being driven — and the one being driven pays twice, except in the
-    // beat at the end of a turn, which is the exe's own exemption.
-    drowning.update(delta, {
-      acting: game.currentPig,
-      walkAway: walkingAway(state),
-      aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig))
-    })
-    // …and past the line, the same: on every frame of every pig, in every mode
-    // (lib/game/walkHome.ts).
-    parts.walkHome.update(delta, {
-      acting: game.currentPig,
-      walkAway: walkingAway(state),
-      loco: state.loco,
-      fall: (loco) => {
-        state.loco = loco
-      },
-      stepsTo: (pig, at) => {
-        runIntoHull(core, pig, at)
-        runIntoPigs(core, pig, at)
-        runIntoPieces(core, pig, at)
-      }
-    })
-    // …and every MAD pig twitches or runs, the same way (lib/game/madRun.ts).
-    parts.madRun.update(delta, {
-      acting: game.currentPig,
-      loco: state.loco,
-      stepped: (pig, at) => stepIntoWalkers(core, pig, at)
-    })
-    // …and every pig's wedge count, the one nothing else steps included
-    // (lib/game/standingWedge.ts).
-    core.standingWedge.update(delta, { acting: game.currentPig, loco: state.loco })
-    // …and every pig's legs on its exertion counter, the same way
-    // (lib/game/battle/exertion.ts).
-    tireEveryone(core, delta)
-    // …and every pig's door scan, which its own update runs (lib/game/indoors.ts).
-    for (const pig of core.everyone()) {
-      if (inTheDoor(state, pig)) parts.indoors.carried(pig)
-      else parts.indoors.doorScan(pig)
-    }
-    // …and a passenger a carrier's EJECT put out glides off its side in every
-    // mode, the turn's end included (lib/game/ejectPig.ts).
-    // …and one it set down on dry ground raises the settle beat as the driver
-    // getting out does: the toggle is whichever pig's it runs on (0x47CAA0).
-    if (core.ejects.update(delta)) state.settleOwed = true
-    // …and every hull a pig walking home has tossed flies on, in every mode: the
-    // world step moves it, whoever's turn it is (lib/game/battle/toss.ts).
-    flyHulls(core, delta)
-    // …and every hull settles onto the ground it stopped on (lib/game/hullLean.ts).
-    leanHulls(core, delta)
-
-    // **THE SCRIPT STEP IS OWED BY THE BATTLE, not by the beat that happened to
-    // be running.** It used to be paid inside the `aftermath` branch alone, and
-    // that is where the training ground stopped dead: TNT's fuse outlasts the
-    // four seconds planting hands back, so the DOOR breaks inside the beat at the
-    // END of the turn — which returns three branches above this one and never
-    // reaches it — and then `focus` cleared the debt on the handover. Play:
-    // "когда взрываю дверь — должна базука падать - щас нет." The crate the whole
-    // rest of the tutorial waits on was being dropped on the floor.
-    //
-    // The exe owes no wait at all — `Object::RunScript` is the last thing the
-    // break handler does (0x48d972). The wait is the remake's own pacing, so it
-    // stays; what it must not do is depend on which mode the game is in.
-    payScriptStep(core)
-    // …and every pig that has entered another tile is asked about its drop
-    // point, in every mode as the exe's world step asks (lib/game/battle/objectives.ts).
-    watchObjectives(core)
+    // What every pig and hull does in every mode (lib/game/battle/worldBeat.ts).
+    worldBeat(core, delta)
 
     // The press view's hold runs too: the beats below return early, and a
     // MEDIC's or a HIDE's view is held through the end-of-turn one.
@@ -868,7 +813,7 @@ export function createBattle(parts: BattleParts): Battle {
       state.jumpRequested = true
     },
     cutCanopies() {
-      if (core.dropIn.running()) state.cutRequested = true
+      if (state.pregame === null && core.dropIn.running()) state.cutRequested = true
     },
     action(press) {
       state.actionRequested = press
@@ -901,6 +846,7 @@ export function createBattle(parts: BattleParts): Battle {
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),
     situation: () => situationOf(core),
     beginTurn: () => game.beginTurn(),
+    pregamePass: (input) => takePregamePass(core, input),
     selectPass: (input) => offerSelection(core, input),
     cutMissedTurn: () => offerMissedTurnKey(core),
     cutHurtWatch: () => offerHurtWatchKey(core),

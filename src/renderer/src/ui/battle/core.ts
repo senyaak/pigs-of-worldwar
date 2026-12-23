@@ -30,6 +30,9 @@ export interface UiCore {
     rotations: VoiceRotations[],
     results: BattleResults | null
   ) => void
+  /** GENERATE ANOTHER on the pregame card: the battle is put away, and a new
+   * level is wanted in its place (lib/game/pregameCard.ts). */
+  onAnother: () => void
   /** The size a battle is drawn at: the launcher's Display Mode. */
   mode: DisplayMode
   /** The launcher's Detail Level, which the map's trees follow… */

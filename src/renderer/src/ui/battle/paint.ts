@@ -2,6 +2,7 @@
 // game's changes refresh.
 
 import { dialPlace } from '../../../../lib/game/aimDial'
+import { codeShown } from '../../../../lib/game/pregameCard'
 import { SKILL } from '../../../../lib/game/skills'
 import type { UiCore } from './core'
 import { overlayFor } from '../hud/sights'
@@ -56,8 +57,11 @@ export const paint = (core: UiCore, now: number): void => {
   /** The mission being over, which is a card of its own (lib/game/endOfGame.ts). */
   const ended = state.scene.battle.view().ending
   const { inside, aimAngle, clockShown } = state.scene.battle.view()
+  const { pregame } = state.scene.battle.view()
+  const card = pregame === null || state.generated === null ? null : { lit: pregame, code: codeShown(state.generated) }
   hud.draw({
     delta,
+    pregame: card,
     chatLine: state.link === null ? null : state.link.chatShown(),
     paused: state.paused,
     pause: state.pause,
@@ -107,7 +111,10 @@ export const paint = (core: UiCore, now: number): void => {
     // from off the field comes down in mode 4, START OF TURN, so GET READY
     // stays up over it (`frontend/centred-cards.md`, 0x45BDBD); the opening
     // is the one drop with no handover before it.
-    title: state.scene.dropping() && state.game.handovers === 0
+    // …and none under the pregame card, whose mode has no centred card.
+    title: card !== null
+      ? null
+      : state.scene.dropping() && state.game.handovers === 0
       ? state.title
       : ended
         ? (state.battleText[ended.won ? MISSION_ACCOMPLISHED : MISSION_FAILED] ?? '')

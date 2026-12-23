@@ -68,6 +68,10 @@ and `e2e/001/controls.spec.ts` for a key rebound.
 - `[exe]` **FIRE selects in the skill menu and cuts the canopies** —
   in START OF GAME and START OF TURN only, on the pigs and never on a crate's
   (0x490BEC, 0x49112C; [turns.md](turns.md)).
+- `[exe]` **On a generated level's card LEFT and RIGHT light an item and FIRE
+  takes it**, whoever's turn is to come, and nothing else but PAUSE is read
+  (0x490976..0x490B71; [generated-level.md](generated-level.md) § The pregame
+  card).
 - `[exe]` **A wait on any key ends on any key at all**: the latch
   `[0x520840]` is raised by every key the window hears (0x47EBAD..0x47ED8B,
   0x480870). The pig map's phases, the loading pig, the briefing and the
@@ -189,7 +193,7 @@ the stick letting go never lets go of a key.
   `[game+0x444]` one pass late (0x45D9F0..0x45DA02; § The answer in one
   table). Twist, throttle, a second stick and the hats are read and never
   used.
-- `[exe]` **In the drop, the pause, the beat at the top of a turn, the end of
+- `[exe]` **On a generated level's card, in the drop, the pause, the beat at the top of a turn, the end of
   the battle and the skill menu the stick is also the d-pad**: a push holds
   the walk key on its side, fresh when it was not held last pass. In play it
   sets no key (0x45DA0B..0x45DA43, the flag 0x490498..0x490547).

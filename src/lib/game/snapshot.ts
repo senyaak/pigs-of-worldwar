@@ -24,6 +24,7 @@
 
 import type { Firing } from './shot'
 import type { HandRow } from './handRow'
+import type { PregameItem } from './pregameCard'
 import type { TargetPose } from './homingAim'
 import type { Aftermath } from './aftermath'
 import type { ClockTickView } from './battle/clockTick'
@@ -292,6 +293,9 @@ export interface BattleSnapshot {
   /** …and which of mode 4's two rows it is ridden from: the one the turn
    * last left in force (lib/game/handRow.ts). */
   handRow: HandRow
+  /** The PREGAME CARD's lit item while it stands, or null: the camera flies
+   * under it (lib/game/pregameCard.ts). */
+  pregame: PregameItem | null
   /** 34 HOMING MISSILE in the air, or null — the camera rides it in mode
    * 0x0A (lib/game/homing.ts). */
   homing: HomingShot | null

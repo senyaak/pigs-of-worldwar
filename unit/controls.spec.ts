@@ -25,6 +25,7 @@ const driving = (over: Partial<Held> = {}): Held => ({ ...still, walk: 1, turn: 
 
 const at = (over: Partial<Situation> = {}): Situation => ({
   ending: false,
+  pregame: false,
   dropping: false,
   missing: false,
   watching: false,

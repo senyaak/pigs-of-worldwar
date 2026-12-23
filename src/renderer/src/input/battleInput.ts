@@ -31,6 +31,9 @@ import { controller } from './controller'
 import { readPadWord } from './padWord'
 import { BattlePad, endsWait, holdsWaits } from '../../../lib/game/battlePad'
 import type { InputWord } from '../../../lib/game/controlBindings'
+import { EMPTY_WORD } from '../../../lib/game/pregameCard'
+import type { PregameWord } from '../../../lib/game/pregameCard'
+import { WaitingWord } from '../../../lib/game/waitingWord'
 import { cursorSteps, machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
 import { ActionPress } from '../../../lib/game/battle/actionKey'
@@ -100,6 +103,10 @@ const PAUSED_KEYS: readonly [Action, PauseVerb][] = [
 const actionsIn = (word: InputWord): ReadonlySet<Action> =>
   new Set(WORD_ACTIONS.filter((_, bit) => (word & (1 << bit)) !== 0))
 
+/** The bits whose action is one of these. */
+const wordOf = (actions: ReadonlySet<Action>): InputWord =>
+  WORD_ACTIONS.reduce((word, action, bit) => (actions.has(action) ? word | (1 << bit) : word), 0)
+
 /** The bits the KEYS hold, off the controller. */
 const keyWord = (): InputWord =>
   WORD_ACTIONS.reduce((word, action, bit) => (controller.isDown(action) ? word | (1 << bit) : word), 0)
@@ -165,9 +172,14 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * there the controls are the hands' (lib/game/actuator.ts).
    */
   let stilledFor: Battle | null = null
+  /** The battle whose PREGAME CARD has had a pass. */
+  let cardOf: Battle | null = null
+  /** What the players who wait at this machine hold while it stands. */
+  const waitingWord = new WaitingWord()
 
   const blank = {
     ending: false,
+    pregame: false,
     dropping: false,
     missing: false,
     watching: false,
@@ -278,10 +290,12 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
        * squad was in the air belongs to the drop and not to the turn.
        */
       //
+      // …and so does the pregame card, which drives nothing either.
+      //
       // …and leaving PIG SELECTION keeps them too: a walk key held is what can
       // take the pig, and the pass after it is NORMAL's, where the same key
       // walks it (0x492741, 0x4927B8).
-      const keepsHeld = carries || wasMode === 'dropping' || wasMode === 'selecting'
+      const keepsHeld = carries || wasMode === 'dropping' || wasMode === 'selecting' || wasMode === 'pregame'
       wasMode = mode
       // The LATCH goes with the keys, or a key that went down on this very
       // frame would drive the set it was not pressed in.
@@ -434,6 +448,52 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     return true
   }
 
+  /** What the players who wait hold on this pass of the card's, paused or not
+   * (lib/game/waitingWord.ts). */
+  const passWaiting = (battle: Battle, struck: ReadonlySet<Action>): PregameWord => {
+    const { computerTurn, othersWait } = battle.situation()
+    const pass = waitingWord.pass(padWord | keyWord() | wordOf(struck), {
+      battle,
+      computer: computerTurn,
+      othersWait,
+      paused: host.paused()
+    })
+    const held = actionsIn(pass.held)
+    const fresh = actionsIn(pass.fresh)
+    return {
+      left: held.has('turnLeft'),
+      right: held.has('turnRight'),
+      freshLeft: fresh.has('turnLeft'),
+      freshRight: fresh.has('turnRight'),
+      freshFire: fresh.has('fire')
+    }
+  }
+
+  /**
+   * One pass of the PREGAME CARD, which any player at this machine works
+   * whichever side acts, the computer's included (0x490976..0x490B71).
+   *
+   * The two words open apart. The acting side's opens with every bit of last
+   * pass's up (0x48F19C): what is held off the page before is no press in it.
+   * The waiting players' opens empty (0x48F1A8), and is empty again after a pause
+   * a player's own side opened (0x490470..0x490477): there it is a press.
+   */
+  const cardPass = (battle: Battle): void => {
+    const waiting = passWaiting(battle, pressed)
+    if (cardOf !== battle) pressed = new Set()
+    cardOf = battle
+    const acting: PregameWord = computerActs(battle)
+      ? EMPTY_WORD
+      : {
+          left: down('turnLeft'),
+          right: down('turnRight'),
+          freshLeft: pressed.has('turnLeft'),
+          freshRight: pressed.has('turnRight'),
+          freshFire: pressed.has('fire')
+        }
+    battle.pregamePass({ acting, waiting })
+  }
+
   /** Whether the computer acts. */
   const computerActs = (battle: Battle): boolean => battle.situation().computerTurn === true
 
@@ -514,6 +574,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       // key sets, so holding FORWARD walks the cursor one row and no more.
       const held = pending.splice(0, pending.length)
       const struck = new Set<Action>([...keyPresses(under), ...padPressed])
+      if (battle.situation().pregame) passWaiting(battle, struck)
       for (const action of held) {
         if (action === 'pause') host.pauseVerb('back')
       }
@@ -534,6 +595,14 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
       host.togglePause()
       // …and the pause is spent alone. Anything queued alongside it belongs to
       // the frame the player has just stopped.
+      return
+    }
+
+    // THE PREGAME CARD has the word to itself: FIRE there takes its item, and
+    // neither cuts a canopy nor reaches the turn after it.
+    if (battle.situation().pregame) {
+      wasMode = 'pregame'
+      cardPass(battle)
       return
     }
 

@@ -39,6 +39,7 @@ test('#728 R5: a map\'s first two FISH records are fish, and up to 32 are leap p
   // the 3rd to the 32nd handed to 0x4398A0 as points, the rest dropped;
   // each fish's constructor adds its own point (0x43882D..0x438854).
   const flock = createAnimalFlock(world({ fish: fishRecords(34), networkGame: true }), () => undefined)
+  flock.start()
   expect(flock.all().map((one) => one.species)).toEqual([Species.Fish, Species.Fish])
   expect(flock.points()).toHaveLength(32)
   expect(flock.points()[31]).toEqual({ x: 3100, z: 1550, busy: false })
@@ -49,6 +50,7 @@ test('#728 R5: a map\'s first two FISH records are fish, and up to 32 are leap p
 test('#728 R1, R3: the battle\'s start adds ten birds, bees and butterflies after the map\'s fish', { tag: '@nodata' }, () => {
   // exe: turns/pregame-card.md § PLAY THIS LEVEL, 0x496A19..0x496BAF.
   const flock = createAnimalFlock(world({ fish: fishRecords(13) }), () => undefined)
+  flock.start()
   const kinds = flock.all().map((one) => one.species)
   expect(kinds.slice(0, 2)).toEqual([Species.Fish, Species.Fish])
   expect(kinds.slice(2, 5)).toEqual([Species.Bird, Species.Bee, Species.Butterfly])
@@ -61,6 +63,7 @@ test('#728 R1, R3: the battle\'s start adds ten birds, bees and butterflies afte
 
 test('#728 R1: they move a whole exe frame at a time', { tag: '@nodata' }, () => {
   const flock = createAnimalFlock(world(), () => undefined)
+  flock.start()
   const before = flock.all().map((one) => ({ x: one.x, z: one.z }))
   // time/frame-rate: FRAME_SECONDS is the exe's 40 ms step (scale/frame-rate.md).
   flock.update(FRAME_SECONDS * 0.9)
@@ -72,6 +75,7 @@ test('#728 R1: they move a whole exe frame at a time', { tag: '@nodata' }, () =>
 test('#728 R5: a fish leaps only on a step the battle let it, and lands with FT_WATER\'s event', { tag: '@nodata' }, () => {
   const events: BattleEvent[] = []
   const flock = createAnimalFlock(world({ fish: fishRecords(13), networkGame: true }), (event) => events.push(event))
+  flock.start()
   for (let i = 0; i < 2000; i++) flock.update(FRAME_SECONDS)
   // exe: 0x438CA3..0x438CD9 — out of the fish's modes it never leaps.
   expect(flock.all().some((one) => one.aloft)).toBe(false)
@@ -96,6 +100,7 @@ test('#728 R4: a thing gone from the world list takes its follower\'s hold with 
     { key: 'object:5', kind: ThingKind.Bog, x: 0, y: -100, z: 0, out: false, health: 0, computerInCampaign: false, acting: false }
   ]
   const flock = createAnimalFlock(world({ things: () => things }), () => undefined)
+  flock.start()
   // Long enough for some bee or butterfly to have chosen the outhouse.
   let follower = -1
   for (let i = 0; i < 20000 && follower < 0; i++) {

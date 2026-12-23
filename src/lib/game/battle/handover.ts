@@ -462,9 +462,10 @@ export const focus = (core: BattleCore, pig: Pig): void => {
 
 /** One frame of whatever is coming down; whether the drop still holds. The ONE
  * thing it answers is FIRE, which cuts the canopies away (0x490BEC, 0x49112C;
- * `parachute/cut-inputs.md`) — so `cutRequested` is spent here rather than
+ * `parachute/cut-inputs.md`), but under the pregame card, where no cut is asked
+ * (lib/game/battle/pregame.ts) — so `cutRequested` is spent here rather than
  * saved up for the first frame of the turn. */
-const descend = (core: BattleCore, delta: number): boolean => {
+export const descend = (core: BattleCore, delta: number): boolean => {
   const { dropIn, attack, state } = core
   const cut = state.cutRequested
   state.cutRequested = false
