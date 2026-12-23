@@ -1,5 +1,5 @@
-// PHASE 001 (menus) — A PROMOTION BOUGHT: what the squad screen shows of the
-// points it cost (#885).
+// PHASE 001 (menus) — THE SQUAD'S COINS: what the screen shows of the points a
+// promotion cost (#885), and of an award to a NAUGHTY PIGS team (#892).
 //
 // The real squad screen (ui/playerScreen.ts) with no window: made-up art, a
 // canvas that writes down every letter and coin it is handed, and the frames
@@ -14,6 +14,7 @@ import { promotionsFrom } from '../src/lib/game/ranks'
 import { newSquad } from '../src/lib/game/roster'
 import { newGame } from '../src/lib/game/save'
 import type { SaveGame } from '../src/lib/game/save'
+import { enterSquad, SquadEntry } from '../src/lib/game/squadEntry'
 import type { PlayerScreen } from '../src/renderer/src/ui/playerScreen'
 import { tellingBank } from './listening'
 import type { Told } from './listening'
@@ -164,6 +165,7 @@ const SAPPER = 5
  * the tokens its next step costs. */
 async function squadWith(rank: number): Promise<{
   screen: PlayerScreen
+  save: SaveGame
   press(action: 'menuDown' | 'menuSelect'): void
   tick(): Shown
   until(what: string, reached: () => boolean): void
@@ -225,7 +227,7 @@ async function squadWith(rank: number): Promise<{
     }
   }
   until('the squad stands', () => !screen.flipping())
-  return { screen, press: (action) => controller.tap(action), tick, until, told }
+  return { screen, save, press: (action) => controller.tap(action), tick, until, told }
 }
 
 /** The y a coin starts from (exe: 0x4196E0's type 1, 0x41972B). */
@@ -295,3 +297,30 @@ for (const { door, rank, career, cost } of DOORS) {
     screen.leave()
   })
 }
+
+test("NAUGHTY PIGS after a win: the award's coins bring the board to 99, not past it", { tag: '@nodata' }, async () => {
+  const { screen, save, tick } = await squadWith(SAPPER)
+  const award = 3
+  // exe: 0x484EFF, 0x484F12 — the debrief adds the award to the points and keeps
+  // its count; 0x426FDE → 0x42B24D — the squad's entry then writes 99 over the
+  // sum, the award in it.
+  const paid: SaveGame = { ...save, name: 'NAUGHTY PIGS', tokens: 99 + award }
+  const words = { naughty: 'NAUGHTY PIGS', mardy: 'MARDY', prying: 'PRYING', team: 'LARD', nameOf: () => 'IZZY' }
+  const entered = enterSquad(paid, false, SquadEntry.AfterBattle, words, Math.random, '2000-01-01').save
+  screen.show(entered.squad, entered.name, entered.tokens)
+  screen.award(award)
+  const board: string[] = []
+  // Four seconds: the last coin long landed.
+  for (let ticks = 0; ticks < 100; ticks++) {
+    tick()
+    const [points] = screen.board()
+    if (points !== board.at(-1)) board.push(points)
+  }
+  // exe: 0x419751..0x419762 — the first coin takes the whole count off; 0x4197E2
+  // — each that lands gives one back.
+  expect(board).toEqual(['96', '97', '98', '99'])
+  expect(screen.coins()).toBe(0)
+  // The save has all 99 from the entry on.
+  expect(entered.tokens).toBe(99)
+  screen.leave()
+})
