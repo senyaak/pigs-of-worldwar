@@ -179,7 +179,8 @@ side dropped (`fielding.ts`).
   GENERATE ANOTHER): senyaak/pigs-of-worldwar#890. The battle opens directly.
 - `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
   mission records (`frontend/custom-generated-level.md` § The launch); here a
-  generated map takes the default mood, 6, whatever its SKY:
+  generated map takes the default mood, 6, whatever its SKY, and with it that
+  mood's colours ([mission-colours.md](mission-colours.md)):
   senyaak/pigs-of-worldwar#1414.
 - `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
   row): the boxes' copies and the mines' second field are not built; a code

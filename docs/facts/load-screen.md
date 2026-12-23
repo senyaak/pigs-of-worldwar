@@ -67,8 +67,9 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
   (`frontend/display-overlay.md` § A clip change).
 - `[exe]` Its alpha is every part's vertex alpha: the whole pig fades
   together.
-- `[CHECK — remake]` **Its colours are the textures as they are**, unlit:
-  what the library does with the overlay's light `+0x358` = 0 (dll
+- `[exe]` Its textures are in TRENCH's colours, and straight after a battle in
+  that battle's ([mission-colours.md](mission-colours.md)).
+- `[CHECK — remake]` **It is drawn unlit**, in those colours as they are: what the library does with the overlay's light `+0x358` = 0 (dll
   0x1000DAC4) is not read (senyaak/pigs-disasm#886).
 - `[gap]` The face (`eyes001`, `gobs001`, `pigmap/load-screen.md` § The
   overlay call) is not drawn:

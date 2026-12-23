@@ -57,7 +57,8 @@
   the original modulates the tile texture by, Gouraud across the triangle; it
   fits a light straight overhead with almost no ambient (ARCHI R² 0.81) and
   neighbouring blocks agree on shared vertices. `three/terrain.ts` draws it
-  unlit, texture × shade. `[measured]`
+  unlit, texture × shade. `[measured]` The texture is the file's in the
+  mission's colours ([mission-colours.md](mission-colours.md)). `[exe]`
 - **The ground's art is sampled bilinearly, both ways, with no mip levels.**
   The library sets one filter state for everything it draws, the ground
   included: MAGFILTER and MINFILTER once each, both LINEAR, at start-up only,
@@ -77,7 +78,8 @@
   and when the turn passes. `scanner/visibility.md`, 0x4768C0, 0x4A6E30, 0x4A55BF;
   `lib/game/mines.ts` `revealed`, `three/mineGround.ts`. `[exe]` Play: "видят
   жёлто-чёрные текстуры там где есть мины". `[play]` The art is 32×32, opaque, a
-  4×4 checkerboard of near-black and yellow. `[measured]`
+  4×4 checkerboard of near-black and yellow. `[measured]` It takes the map's
+  colours with the ground ([mission-colours.md](mission-colours.md)). `[exe]`
 - **A trodden mine's tile stays lit until its ground is put back.** The tread
   clears the tile's bit and leaves the stamp, so a mine the side on turn had lit
   goes on showing yellow-and-black after it has gone off. It goes plain when a
