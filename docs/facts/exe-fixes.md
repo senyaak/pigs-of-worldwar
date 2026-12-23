@@ -900,6 +900,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   LECPROD and BHILL, lit. Source: `frontend/skirmish-level-select.md`; #701.
   Built as the exe has it: the level list opened for two in
   `renderer/src/main.ts` (`NET_SIDES`). No patch is written.
+- **At night a hoof throws a puff in water alone.** Init's hoof arm fills a cloud on
+  a map of moods 2, 3 and 4 only for id 0x27, the water's; ids 0x28..0x2B get their
+  records and skip the fill (0x48936C..0x489396), so a night step on grass, sand,
+  snow or ice shows nothing, or whatever the memory held. Source:
+  `effects/hoof-puff.md` § At night; #763. Built as the exe has it for a slot never
+  used, which shows nothing: `throwHoofPuff` in `lib/game/hoofPuff.ts`, pinned by
+  `unit/hoofPuff.spec.ts` ([effects.md](effects.md)); the leftovers are #763's. A
+  patch would fill the night's as the day's. No patch is written.
 - **A hoofprint outlives its turn.** A mark on the ground keeps the battle
   clock of its birth (0x44B2F2) and its life left is birth + life − clock
   (0x44B440), while `Game::NextTurn` puts that clock back to 0 (0x48F4E5): a

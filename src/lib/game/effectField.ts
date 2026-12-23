@@ -43,6 +43,7 @@ import {
   beginEffect,
   hitEffectOf,
   hoofEffect,
+  puffEffect,
   streamerEffect,
   waitedOn
 } from './effects'
@@ -52,6 +53,8 @@ import type { Random } from './random'
 import { GasCloud } from './gasCloud'
 import { throwHoofPuff } from './hoofPuff'
 import type { HoofSurface } from './hoofPuff'
+import { beginHurtPuff } from './hurtPuff'
+import type { PuffId } from './hurtPuff'
 import { throwStreamer, throwStreamers } from './streamers'
 
 export interface EffectField {
@@ -125,6 +128,10 @@ export interface EffectField {
    * whatever is left of the older ones' frame, and no wait counts it.
    */
   hoof(surface: HoofSurface, at: Point): void
+  /** …and a pig let one of its five-particle PUFFS go here, every particle setting off
+   * with `drift` a frame: its smoke, its breath, a mad one's steam (lib/game/hurtPuff.ts).
+   * Stepped and waited on as a hoof's is. */
+  puff(id: PuffId, at: Point, drift: Point): void
   /** Step them; call once a frame. */
   update(delta: number): void
   /** Every entry, in the order they were made: the parents, which draw nothing of
@@ -219,6 +226,7 @@ export function createEffectField(random: Random = Math.random, night = false): 
     },
     streamer: (at) => void live.push(streamerEffect(throwStreamer(at, random), at)),
     hoof: (surface, at) => void live.push(hoofEffect(throwHoofPuff(surface, at, night, random), at)),
+    puff: (id, at, drift) => void live.push(puffEffect(beginHurtPuff(id, at, drift), at)),
     update: (delta) => advanceEffects(live, delta, random),
     all: () => live,
     rings: () => live.reduce((n, effect) => n + effect.rings.length, 0),

@@ -3,14 +3,12 @@
 import { HEAL_EFFECT_ID } from '../../../../lib/game/blast'
 import { handling } from '../../../../lib/game/events'
 import { DecoyGoes } from '../../../../lib/game/hide'
-import { NO_DRIFT } from '../../../../lib/game/hurtPuff'
 import type { BattleBus } from '../../../../lib/game/events'
 import type { Collected } from '../../../../lib/game/scenery'
 import type { AirDropArt } from '../airDrop'
 import type { Chase } from '../chase'
 import type { DropInArt } from '../dropIn'
 import type { Faces } from '../faces'
-import type { HurtSmokeArt } from '../hurtSmokeArt'
 import type { JetpackArt } from '../jetpackArt'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
@@ -27,9 +25,7 @@ export interface SceneListeners {
   chase: Chase
   airDropArt: AirDropArt
   onCollected: (collected: Collected) => void
-  /** The puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
-  hurtSmokeArt: HurtSmokeArt
-  /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
+  /** The marker a placed target leaves (three/targetMarkerArt.ts). */
   targetMarkerArt: TargetMarkerArt
   /** Every pig's face, which a blow sets (three/faces.ts). */
   faces: Faces
@@ -58,7 +54,6 @@ export const listen = (scene: SceneListeners): void => {
     chase,
     airDropArt,
     onCollected,
-    hurtSmokeArt,
     targetMarkerArt,
     faces,
     remainsArt,
@@ -112,15 +107,6 @@ export const listen = (scene: SceneListeners): void => {
       blasted: ({ at, effect }) => {
         if (effect !== HEAL_EFFECT_ID) chase.shake(at)
       },
-      // A HURT PIG SMOKES: effect 0x26 where the engine rolled it
-      // (lib/game/hurtSmoke.ts, lib/game/hurtPuff.ts).
-      smoked: ({ at }) => hurtSmokeArt.puff(at, NO_DRIFT),
-      // …and a heaving pig's breath on a cold map, effect 0x10: the same grey
-      // puff, drifting off the snout (lib/game/snoutBreath.ts).
-      breathed: ({ at, drift }) => hurtSmokeArt.puff(at, drift),
-      // …and a clip's dust at a hand, effect 0x26, the same grey puff off the
-      // emitter (lib/game/clipNoises.ts).
-      dusted: ({ at, drift }) => hurtSmokeArt.puff(at, drift),
       // A BLOW LANDED: the pig's face is set on the spot (lib/game/face/hit.ts).
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),

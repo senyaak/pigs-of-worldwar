@@ -36,7 +36,6 @@ import type { WreckCrates } from './wreckCrates'
 import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
-import { createColouredPuffs } from './colouredPuffs'
 import { createGroundMarks } from './groundMarks'
 import { hoofprintOf } from './hoofprint'
 import { createDoorRows } from './doorRows'
@@ -122,6 +121,7 @@ import type { BlastWorld } from './blast'
 import { createFlightSweeps } from './flightSweeps'
 import { sightWorld } from './blastSight'
 import { createEffectField } from './effectField'
+import { NO_DRIFT, PuffId } from './hurtPuff'
 import { createHurtSmoke } from './hurtSmoke'
 import type { HurtSmoke } from './hurtSmoke'
 import type { EffectField } from './effectField'
@@ -476,9 +476,6 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
-  /** …and the coloured puffs a mad pig steams and any pig farts, their particles
-   * jittering off it too (lib/game/colouredPuffs.ts). */
-  const puffs = createColouredPuffs(random)
   /** …and what lies on the ground, the prints the hooves leave
    * (lib/game/groundMarks.ts, lib/game/hoofprint.ts). */
   const groundMarks = createGroundMarks()
@@ -598,8 +595,15 @@ export function createEngine(parts: EngineParts): Engine {
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
       gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),
-      // A mad pig's steam and snort, and any fart (lib/game/colouredPuffs.ts).
-      puffed: ({ puff, at, drift }) => puffs.lay(puff, at, drift),
+      // What a pig lets go, five particles each (lib/game/hurtPuff.ts): a hurt one's
+      // smoke, which goes nowhere…
+      smoked: ({ at }) => effects.puff(PuffId.Hurt, at, NO_DRIFT),
+      // …a clip's dust at a hand, the same effect off the emitter…
+      dusted: ({ at, drift }) => effects.puff(PuffId.Hurt, at, drift),
+      // …the breath at a snout on a cold map…
+      breathed: ({ at, drift }) => effects.puff(PuffId.Breath, at, drift),
+      // …a mad pig's steam and snort, and any fart.
+      puffed: ({ puff, at, drift }) => effects.puff(puff, at, drift),
       // Every hoof set down throws the ground's puff (lib/game/hoofPuff.ts), and on
       // land leaves its print (lib/game/hoofprint.ts)…
       stepped: ({ pig, foot, at, surface }) => {
@@ -1676,6 +1680,10 @@ export function createEngine(parts: EngineParts): Engine {
    * everything running burns down by the same amount. */
   const step = (): void => {
     groundMarks.advance(STEP_SECONDS)
+    // Every pig's smoke first of all: its block stands in the pig's update ahead of
+    // the madness (0x46CC0C, 0x46D1FA) and of the clip's events (after 0x46DCE4), so
+    // its rolls and its puff come before theirs (lib/game/hurtSmoke.ts).
+    hurtSmoke.update(STEP_SECONDS)
     battle.update(STEP_SECONDS)
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
     flinch.settle()
@@ -1690,8 +1698,6 @@ export function createEngine(parts: EngineParts): Engine {
     weaponDraw.update()
     numbers.update(STEP_SECONDS)
     effects.update(STEP_SECONDS)
-    // …and the puffs, after the runs and the clips that let them go.
-    puffs.update(STEP_SECONDS)
     shots.update(STEP_SECONDS)
     grenades.update(STEP_SECONDS)
     // …and the jetpack's pack and pilot, which the battle reads back next
@@ -1744,9 +1750,6 @@ export function createEngine(parts: EngineParts): Engine {
     // The deaths playing out — after the tumbles, so a thrown corpse lands
     // before it goes off (lib/game/corpses.ts).
     corpses.update(STEP_SECONDS)
-    // …and every pig's smoke, which a removal this step has already zeroed
-    // (lib/game/hurtSmoke.ts).
-    hurtSmoke.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
     // …and every crate or medal an arrival made counts its fifty frames, its
     // own update's, in every mode: one that reaches 0 is switched on and starts
@@ -1962,7 +1965,6 @@ export function createEngine(parts: EngineParts): Engine {
         turning: turning.drawn(),
         loose: woken.drawn(),
         effects: [...effects.all()],
-        puffs: [...puffs.all()],
         groundMarks: groundMarks.all(),
         numbers: [...numbers.all()],
         marks: projectileMarks(grenades.all(), mines.laid(), mines.at())

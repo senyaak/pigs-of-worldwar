@@ -270,9 +270,13 @@ test('R2 the turn\'s change restarts the clock a print lives by', { tag: '@nodat
   const steps = hooves(heard, walker)
   expect(steps.length).toBeGreaterThan(0)
   const { at } = steps[steps.length - 1]
-  const lies = (): boolean =>
-    engine.snapshot().groundMarks.some(({ laid }) => laid.x === Math.trunc(at.x) && laid.z === Math.trunc(at.z))
-  expect(lies()).toBe(true)
+  const print = engine
+    .snapshot()
+    .groundMarks.find(({ laid }) => laid.x === Math.trunc(at.x) && laid.z === Math.trunc(at.z))
+  if (print === undefined) throw new Error('the last step left no print')
+  // That one print and not the spot: an idle the walker rolls as it stands there sets
+  // a hoof down on it again.
+  const lies = (): boolean => engine.snapshot().groundMarks.some(({ id }) => id === print.id)
   // The turn runs out at once, some 21 s of battle clock after it began.
   while (game.timeLeft > STEP_SECONDS) game.tick(STEP_SECONDS)
   const turned = (): boolean => heard.some((one) => one.kind === 'nextTurn')

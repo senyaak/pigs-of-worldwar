@@ -762,7 +762,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * (lib/game/gasPuffs.ts). */
       gasPuffs: () => parts.gasPuffs(),
       /** A mad pig's red steam and snort and the green of a fart
-       * (lib/game/colouredPuffs.ts). */
+       * (lib/game/hurtPuff.ts). */
       paintColouredPuffs: (live) => parts.paintColouredPuffs(live),
       colouredPuffs: () => parts.colouredPuffs(),
       /** The puffs the hooves throw: twenty sprites a step on grass, sand,

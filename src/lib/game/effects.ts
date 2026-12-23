@@ -21,6 +21,8 @@ import { GAS_PUFFS, advanceGasPuffs, beginGasPuffs, gasPuffsSpent } from './gasP
 import type { GasPuffs } from './gasPuffs'
 import { HOOF_PUFF_LIFE } from './hoofPuff'
 import type { HoofPuff } from './hoofPuff'
+import { advanceHurtPuff, hurtPuffSpent } from './hurtPuff'
+import type { HurtPuff } from './hurtPuff'
 import { MOTE_DEAD, MOTE_FLOOR, particleJitter } from './motes'
 import type { MoteKind } from './motes'
 import { STREAMERS_ID, TRAIL_UNTIL, advanceStreamer, streamerMotes, streamerSpent } from './streamers'
@@ -832,6 +834,9 @@ export interface Effect {
   gas: GasPuffs | null
   /** A hoof's puff (lib/game/hoofPuff.ts); null on every other effect. */
   hoof: HoofPuff | null
+  /** A puff of five particles a pig let go: its smoke, its breath, a mad one's steam
+   * (lib/game/hurtPuff.ts); null on every other effect. */
+  puff: HurtPuff | null
   /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
 }
@@ -854,6 +859,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   streamers: [],
   gas: null,
   hoof: null,
+  puff: null,
   at: { ...at },
   ...carried
 })
@@ -887,6 +893,10 @@ export const streamerEffect = (one: Streamer, at: Effect['at']): Effect => entry
 export const hoofEffect = (hoof: HoofPuff, at: Effect['at']): Effect =>
   entry(at, { life: HOOF_PUFF_LIFE, fresh: true, hoof })
 
+/** Any other PUFF a pig lets go, ids 0x10, 0x11, 0x12, 0x24 and 0x26, which ends with
+ * its last particle. */
+export const puffEffect = (puff: HurtPuff, at: Effect['at']): Effect => entry(at, { fresh: true, puff })
+
 /** Whether nothing it carries is left. */
 const empty = (effect: Effect): boolean =>
   effect.rings.length === 0 &&
@@ -894,7 +904,8 @@ const empty = (effect: Effect): boolean =>
   effect.clouds.length === 0 &&
   effect.jets.length === 0 &&
   effect.streamers.length === 0 &&
-  (effect.gas === null || gasPuffsSpent(effect.gas))
+  (effect.gas === null || gasPuffsSpent(effect.gas)) &&
+  (effect.puff === null || hurtPuffSpent(effect.puff))
 
 /** Whether its last update has ended it. */
 const ended = (effect: Effect): boolean => (effect.life === null ? empty(effect) : effect.frame >= effect.life)
@@ -912,10 +923,12 @@ const ending = (effect: Effect): boolean =>
 /**
  * Whether the battle's waits count it: stages still to go off, and what is on screen.
  * Not the parent that only stands in the list, and not the last frame of a cloud, a
- * burst or a jet that was first stepped a frame late. The remake's own: what the exe
- * waits on instead is #1189.
+ * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
+ * smoking one does for seconds. The remake's own: what the exe waits on instead is
+ * #1189.
  */
 export function waitedOn(effect: Effect): boolean {
+  if (effect.hoof !== null || effect.puff !== null) return false
   if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
   return (
     effect.pending.length > 0 || effect.waiting.length > 0 || effect.brewing.length > 0 || effect.fanning.length > 0
@@ -1045,6 +1058,7 @@ export function advanceEffect(effect: Effect, random: Random): Effect[] {
   effect.streamers = effect.streamers.filter((one) => !streamerSpent(one))
   if (effect.gas !== null) advanceGasPuffs(effect.gas, effect.frame, effect.at, random)
   if (effect.hoof !== null && effect.hoof.cloud !== null) advanceCloud(effect.hoof.cloud)
+  if (effect.puff !== null) advanceHurtPuff(effect.puff, effect.frame, effect.at, random)
   return born
 }
 
