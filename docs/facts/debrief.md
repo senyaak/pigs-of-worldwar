@@ -96,6 +96,40 @@
   engine's scoreboard (`lib/game/scoreboard.ts`, `killsBySlot` in
   `lib/game/roster.ts`); `unit/kills.spec.ts`, R1 and R2.
 
+## The lettering
+
+One rule for all three pages, the campaign's and the two BATTLE RESULTS below;
+`ui/debriefLetters.ts`, `unit/debriefLetters.spec.ts`,
+`e2e/001/debrief-lettering.spec.ts`.
+
+- `[exe]` **A page's heading is in the battle's BIG letters, 45 px tall,
+  centred at (320, 5)**: the team's name on the campaign's page (0x484978),
+  BATTLE RESULTS on the other two (0x484049, 0x4850A2). It is the one thing BIG
+  prints (`debrief/fonts.md` § Which text each font prints).
+- `[exe]` **Every other word and number is in the battle's SMALL letters, 24 px
+  tall, white with a black edge**, MISSION RESULTS and MISSION FAILED! among
+  them. The debrief builds the pair itself (0x480D10); the library draws a glyph
+  its own width across and twice the art's height down, 45 at most
+  (`_d3d.dll` 0x1000DFE4..0x1000E005).
+- `[exe]` **Nothing between two letters, a space 8 px, each text centred on its
+  spot**, half its width cut toward nought (0x431A0D, 0x481C46..0x481C66), in
+  the art's own colours (0x481CE2). The spots are the page's own numbers, `LAYOUT`
+  in `ui/debrief.ts` and `ui/battleResults.ts`.
+- `[exe]` **The letters are cut from `language\tims\fonttims.mad`**, SMALL from
+  entry 0 and BIG from entry 1 (0x481CC1..0x481CDA), by the glyph boxes of
+  `FEText/SMALL.tab` and `BIG.tab`. `[measured]` SMALL's picture there is
+  not the loose one beside its table: 785 of its 12288 pixels differ from
+  `SMALL.tim`'s, along the letters' edging. BIG's is the same
+  (`debrief/fonts.py`).
+- `[gap]` **The library leaves out a letter's first row of art; the remake
+  draws it.** It stretches the other 11 of SMALL's 12 rows, or 31 of BIG's 32,
+  over the same 24 or 45 px (`text/notes.md` § Battle glyph geometry, § The rest
+  a faithful renderer needs; 0x430DCC, `_d3d.dll` 0x1000DFCC..0x1000E0C7), where
+  the remake stretches them all. So a letter's rows sit up to about 2 px off:
+  the solid body of a SMALL letter covers rows 4..18 of its 24 in the exe and
+  5..18 here, BIG's rows 7..37 of 45 against 8..36. Owned by
+  senyaak/pigs-of-worldwar#119.
+
 ## After a battle that is not the campaign
 
 - `[exe]` **A survival skirmish ends on the SKIRMISH TABLE, BATTLE RESULTS**
