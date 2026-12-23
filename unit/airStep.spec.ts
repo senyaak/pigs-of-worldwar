@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test'
 
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
-import { copyLocomotion, createLocomotion, redirect, updateLocomotion } from '../src/lib/game/locomotion'
+import { copyLocomotion, createLocomotion, redirect, TURN_SPEED, updateLocomotion } from '../src/lib/game/locomotion'
 import type { Airborne, LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
@@ -220,6 +220,78 @@ for (const [name, walk, launch, flown] of [
     expect(-pig.y).toBeCloseTo(exe.at.y, 6)
   })
 }
+
+/** A jump asked for under `walk` by a pig facing `heading`, flown until it is off the
+ * ground: the crouch waited out with `held` down. */
+const launched = (heading: number, walk: number, held = STILL, turn = 0): LocomotionState => {
+  const pig = createLocomotion(FLAT, 0, 0, heading)
+  updateLocomotion(pig, FLAT, { walk, turn, jump: true }, STEP_SECONDS)
+  for (let i = 0; pig.airborne === null && i < 120; i++) updateLocomotion(pig, FLAT, held, STEP_SECONDS)
+  expect(pig.airborne, 'it is off the ground').not.toBeNull()
+  expect(Math.hypot(pig.x, pig.z), 'where it stood').toBe(0)
+  return pig
+}
+
+/** How far on it is, and which way (0 along +z, a quarter turn along +x), when it is down. */
+const landed = (pig: LocomotionState): { carry: number; bearing: number } => {
+  for (let i = 0; pig.airborne !== null && i < 240; i++) step(pig)
+  expect(pig.airborne, 'it comes down').toBeNull()
+  return { carry: Math.hypot(pig.x, pig.z), bearing: Math.atan2(pig.x, pig.z) }
+}
+
+test('R1 #1716: a jump while backing away is pushed backwards', { tag: '@nodata' }, () => {
+  // exe: 0x46C20C..0x46C21A, 0x46E94B — a step below 0 keeps the facing turned by half a
+  // circle, and the push of 48 goes along it. Backing is 26 a frame, so 48 and half of
+  // it, 61 up (0x46C1E7..0x46C1F8); it crouches (0x46C220), so the count is a standing
+  // jump's: three frames flown, and the push moves it in the fourth.
+  const pig = launched(0, -1)
+  let exe: Flight = { at: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 61, z: 0 } }
+  for (let frame = 1; frame <= 10; frame++) {
+    exe = exeFrame(exe)
+    if (frame === 3) exe.v.z -= 48
+    if (frame % 5 !== 0) continue
+    for (let i = 0; i < STEPS_IN_FIVE; i++) step(pig)
+    expect(pig.z, `frame ${frame}`).toBeCloseTo(exe.at.z, 6)
+    expect(pig.x, `frame ${frame}`).toBeCloseTo(0, 6)
+    expect(-pig.y, `frame ${frame}`).toBeCloseTo(exe.at.y, 6)
+  }
+  // Down where the frame it goes under in ends (0x4167E8, 0x416896).
+  while (exe.at.y > 0) exe = exeFrame(exe)
+  expect(Math.abs(exe.at.z + 401)).toBeLessThan(0.5)
+  expect(landed(pig).carry).toBeCloseTo(-exe.at.z, 6)
+})
+
+test('R1 #1716: what decides is the step the jump is asked on, not what is held after', { tag: '@nodata' }, () => {
+  // exe: 0x46C1F6..0x46C21A — the step's sign, asked once, as the crouch begins; a pig in
+  // the crouch is in state 5 (0x46C243), where `Pig::Walk` asks nothing (0x46AA32).
+  const back = { walk: -1, turn: 0, jump: false }
+  expect(landed(launched(0, -1, { ...back, walk: 1 })).bearing).toBeCloseTo(Math.PI, 6)
+  // A step of 0 is not below it: a stand goes forwards (0x46C200).
+  expect(landed(launched(0, 0, back)).bearing).toBeCloseTo(0, 6)
+})
+
+for (const [name, walk, way] of [
+  ['running', 1, 0],
+  ['standing', 0, 0],
+  ['backing', -1, Math.PI]
+] as const) {
+  test(`R2 #1716: the push of a ${name} jump goes along the heading of the launch, whatever the pig turned to since`, { tag: '@nodata' }, () => {
+    // exe: 0x46C204, 0x46C21A, 0x46E94B — the heading is kept at the launch and read back
+    // for the push; the facing is not asked again.
+    const pig = launched(0.7 - way, walk)
+    pig.heading = 2.5
+    expect(landed(pig).bearing).toBeCloseTo(0.7, 6)
+  })
+}
+
+test('R2 #1716: a turn made with the jump is in the heading kept', { tag: '@nodata' }, () => {
+  // exe: `Pig::Turn` writes the facing at once (0x46AF9F..0x46AFB4), before the launch
+  // reads it (0x46C1D5); in state 5 it writes nothing (0x46AF41).
+  const pig = launched(0.7, 0, { walk: 0, turn: 1, jump: false }, 1)
+  const facing = pig.heading
+  expect(facing).toBeCloseTo(0.7 + TURN_SPEED * STEP_SECONDS, 6)
+  expect(landed(pig).bearing).toBeCloseTo(facing, 6)
+})
 
 test('R3 #1701: under a canopy, and once it is cut, a pig sinks by the same step', { tag: '@nodata' }, () => {
   // exe: movement/physics.md § The forces — the parachute draws to 50 over 51 frames
