@@ -222,6 +222,9 @@ export interface DebugHooks {
   /** Let a fire-rain droplet go a little over the ground at this point, from no
    * hand (lib/game/lobs.ts, `Lobs.drop`): its id, or null with no row. */
   sowDroplet(x: number, z: number): number | null
+  /** Let the lob of this skill fall from no hand from `up` over the ground at
+   * this point (lib/game/lobs.ts, `Lobs.drop`): its id, or null with no row. */
+  letFall(skill: number, x: number, z: number, up: number): number | null
   /** What the map script is still holding back, and what is in the air. */
   script(): { absent: number[]; falling: number }
   /** How many bullets are in flight (three/shots.ts). */

@@ -286,6 +286,11 @@ export interface DebugParts {
    * nothing a player holds sows one yet (docs/facts/weapons/fire-rain-droplet.md).
    * Its id, or null when the row is missing. */
   sowDroplet: (x: number, z: number) => number | null
+  /** Let the lob of this skill fall from no hand, with no speed, from `up` over
+   * the ground at this point: a MINE SHELL's mine or a grenade coming down in
+   * water after a flight of a known length (e2e/002/doused-mark.spec.ts). Its id,
+   * or null when the row is missing. */
+  letFall: (skill: number, x: number, z: number, up: number) => number | null
   /** What the map SCRIPT is still holding back, and what is in the air. */
   script: () => { absent: number[]; falling: number }
   /** How many bullets are in flight. */
@@ -827,6 +832,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintTrails: (live) => parts.paintTrails(live),
       trails: () => parts.trails(),
       sowDroplet: (x, z) => parts.sowDroplet(x, z),
+      letFall: (skill, x, z, up) => parts.letFall(skill, x, z, up),
       /** The records still off the map, and how many crates are coming down
        * under a canopy right now (lib/game/script.ts). */
       script: () => parts.script(),

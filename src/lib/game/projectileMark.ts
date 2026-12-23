@@ -81,8 +81,13 @@ export function countdownFigure(seconds: number): number {
  *
  * A kind in state 1 prints its countdown once its arming count is over — state
  * 0 prints nothing (0x45E290 sends every other state past the text) — and a
- * contact round or a rocket never prints. A DOUSED one has stopped: its fuse no
- * longer burns in this engine (lib/game/lobs.ts), so it prints nothing either.
+ * contact round or a rocket never prints.
+ *
+ * A DOUSED one prints on as it sinks: the text asks for the state alone, and
+ * the sink leaves the state and the timer as they stood (0x435F8E..0x435FEA;
+ * `LobSink`). So a figure stands still, a "!" stays a "!", and one doused in
+ * state 0 has nothing; until the count is out, the 25th step, which makes it
+ * state 6 (0x435FF0).
  */
 export function lobMark(shot: Lobbed): string | null {
   const row = lobOf(shot.skill)
@@ -90,7 +95,8 @@ export function lobMark(shot: Lobbed): string | null {
     console.warn(`projectileMark: a lob of skill ${shot.skill} has no row`)
     return null
   }
-  if (shot.doused) return null
+  if (shot.sink !== null && shot.sink.frames === 0) return null
+  const { age, fuse } = shot.sink === null ? shot : shot.sink.stood
   // …and a projectile nothing draws prints nothing: the text is the
   // projectile's own draw's, 0x45E110, behind the gate `[obj+0x30]` that a
   // fire-rain droplet's constructor arm clears (0x4324F2;
@@ -98,11 +104,19 @@ export function lobMark(shot: Lobbed): string | null {
   if (drawsNothing(row.kind)) return null
   // A MINE-LAYER in the air — the MINE SHELL's — is in state 3 once its
   // arming is up, and prints the "!" a laid one does.
-  if (row.lays === true) return shot.age < fromExeFrames(row.arming) ? null : PARKED_MARK
+  // …and one the plant pass has refused as it falls is in state 1 (0x43759D):
+  // its countdown (lib/game/fallingMine.ts).
+  if (shot.refused !== undefined) return burningFigure(shot.refused.left)
+  if (row.lays === true) return age < fromExeFrames(row.arming) ? null : PARKED_MARK
   if (!FUSED_KINDS.has(row.kind)) return null
-  if (shot.age < fromExeFrames(row.arming)) return null
-  return String(countdownFigure(shot.fuse))
+  if (age < fromExeFrames(row.arming)) return null
+  return String(countdownFigure(fuse))
 }
+
+/** The figure of a mine going off with this many of the exe's frames left, or
+ * null once they are out: state 6 prints nothing. */
+const burningFigure = (left: Tripped['left']): string | null =>
+  left >= 0 ? String(countdownFigure(fromExeFrames(left))) : null
 
 /**
  * What a laid mine prints. It is the one projectile here in state 3: kinds 38
@@ -127,8 +141,8 @@ export const laidMark = (mine: Laid): string | null => (mine.arming > 0 ? null :
  * asks for the state alone (0x45E290).
  */
 export function trippedMark(mine: Tripped): string | null {
-  const burning = mine.left >= 0 && (mine.sink === null || mine.sink.frames > 0)
-  return burning ? String(countdownFigure(fromExeFrames(mine.left))) : null
+  if (mine.sink !== null && mine.sink.frames === 0) return null
+  return burningFigure(mine.left)
 }
 
 /** One mark the battle shows, over the projectile kept at (x, y, z): its place,

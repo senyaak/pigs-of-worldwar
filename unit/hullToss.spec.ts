@@ -406,6 +406,9 @@ test.describe('R3 in the air', () => {
       hullWater: { holding: () => false },
       buildings: { holding: () => false },
       walkHome: { waiting: () => 0 },
+      madRun: { holding: () => false },
+      corpses: { playing: () => 0 },
+      wokenCrates: { awake: () => 0, sinking: () => false },
       pickupDamage: { counting: () => false },
       woken: { awake: () => 0, counting: () => false }
     } as unknown as BattleCore

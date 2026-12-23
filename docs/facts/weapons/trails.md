@@ -151,8 +151,9 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
 - `[exe]` **What ends one.** Its projectile gone, it lays nothing more and fades
   (0x48A607). Water takes it at once, puffs and all, off any projectile it
   douses (0x437E0B..0x437E29) but a pack let go, whose exhaust stands first and is
-  taken for it ([jetpack.md](jetpack.md)); and so does the landing of a mine
-  shell's child (kinds 38..41, 0x437F82..0x437FA0).
+  taken for it ([jetpack.md](jetpack.md)); and so does the first touch of a mine
+  shell's child (kinds 38..41), of the ground (0x437F82..0x437FA0) or of a body
+  (0x43850A..0x438530). `unit/projectileEffectsBattle.spec.ts`.
 
 ## The missiles' 0x14, 200 behind
 

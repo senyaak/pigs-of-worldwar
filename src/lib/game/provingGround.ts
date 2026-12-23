@@ -89,9 +89,9 @@ export const DUMMIES_AT: readonly { x: number; z: number }[] = [1024, 2560, 4608
 /**
  * The crate row: across the strip, one stride in front of the pig, with a gap
  * where the strip runs so nothing stands in the line of fire. A crate's box is
- * 192×256 and a pig reaches 80 past its own centre (lib/game/pickups.ts,
- * `reached`), so 480 between crates is more than any one standing point can
- * span — walking the row takes them one at a time.
+ * 192×256, its 256 along the row (they are stored at yaw 0), and a pig reaches 80
+ * past its own centre (lib/game/pickups.ts, `reached`), so 480 between crates is
+ * more than any one standing point can span — walking the row takes them one at a time.
  *
  * The signposts stand at the same pitch, and two limits set it. At `SIGN_YAW` a
  * sign's box lies 256 along the row (lib/game/obstacles.ts, `boxOf`), which

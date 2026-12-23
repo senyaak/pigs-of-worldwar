@@ -8,12 +8,11 @@
 // roof or hull the thing stands on (`library/shadow.md` § What the player sees).
 
 import type { GroundAt } from '../../../../lib/game/groundSquare'
+import { PICKUP_MODELS, pickupModelOf } from '../../../../lib/game/pickupModel'
 import {
-  PICKUP_MODELS,
   PIG_SHADOW_SIZE,
   TRODDEN_MINE_KIND,
   lobCentreOver,
-  pickupModelOf,
   pickupShadowSize,
   pigCastsShadow,
   projectileKindOf,

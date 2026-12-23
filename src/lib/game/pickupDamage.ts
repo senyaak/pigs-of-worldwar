@@ -51,7 +51,7 @@ import type { Oriented } from './orientedBox'
 import { DAMAGE_UNIT } from './projectile'
 import type { Point } from './pose'
 import type { Rand } from './random'
-import { PickupModel } from './shadow'
+import { PickupModel } from './pickupModel'
 import type { HurtfulBlast } from './sweptPickups'
 import { ANGLE_UNITS } from './targeting'
 

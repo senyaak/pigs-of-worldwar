@@ -102,7 +102,7 @@ const ROWS: Record<MineKind, { fuse: number; damage: number; force: number; shel
 
 /** The kind a laid mine's projectile is: 38 for the MINE, 39 for the
  * ANTI-PERSONNEL (`weapons/laid-mine-draw.md`, 0x431F8A). */
-const laidKind = (skill: number): MineKind => (skill === 36 ? MineKind.LaidAntiPersonnel : MineKind.Laid)
+export const laidKind = (skill: number): MineKind => (skill === 36 ? MineKind.LaidAntiPersonnel : MineKind.Laid)
 
 /** The damage of the mine this skill lays, off its own row. */
 export const laidDamage = (skill: number): number => ROWS[laidKind(skill)].damage
@@ -141,7 +141,7 @@ export interface MineBlastWorld extends BlastWorld {
 
 /** The constructor's roll on top of the row's fuse, which it makes for every
  * mine, one a round sets off included (0x432072..0x432095). */
-const fuseOf = (kind: MineKind, random: Random): number =>
+export const fuseOf = (kind: MineKind, random: Random): number =>
   ROWS[kind].fuse + Math.floor(random() * (FUSE_JITTER + 1))
 
 /**
@@ -167,7 +167,7 @@ export function trippedMine(at: Point, antiPersonnel: boolean, by: TrippedBy, ra
 }
 
 /** A laid mine as the projectile it always was: where it lies. */
-export const laidBody = (mine: Laid): MineBody => ({
+export const laidBody = (mine: Omit<Laid, 'id' | 'arming'>): MineBody => ({
   x: mine.x,
   y: mine.y,
   z: mine.z,
@@ -175,12 +175,17 @@ export const laidBody = (mine: Laid): MineBody => ({
   heading: mine.heading
 })
 
-/** A laid mine the plant pass turned down: put in state 1 where it lies, its
- * counter at nought (0x43759D, 0x4375A7). */
-export const refusedMine = (mine: Laid, random: Random): Tripped => {
-  const body = laidBody(mine)
-  return { ...body, left: fuseOf(body.kind, random), lands: null, sink: null, carry: 0 }
-}
+/** A mine lying where it is with its fuse running, `left` of the exe's frames
+ * of it, and `carry` seconds not yet counted off them: one the plant pass
+ * turned down, put in state 1 with its counter at nought (0x43759D,
+ * 0x4375A7) where it lies, or come down since (lib/game/fallingMine.ts). */
+export const lyingMine = (body: MineBody, left: Tripped['left'], carry: Tripped['carry']): Tripped => ({
+  ...body,
+  left,
+  lands: null,
+  sink: null,
+  carry
+})
 
 /** How a step left a mine that is going off. */
 export enum MineStep {

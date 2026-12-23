@@ -21,12 +21,13 @@ import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { MapObject } from '../src/lib/formats/pog'
 import { acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
+import { unturnedYaw } from './unturnedYaw'
 
 const STILL = { walk: 0, turn: 0, jump: false }
 const FLAT = terrain(() => 0)
 
 /** A .POG record standing on the ground of height 0 unless `lift` raises it, with
- * only the fields collision reads. A yaw of −π/2 is no turn (lib/game/recordTurn.ts). */
+ * only the fields collision reads, turned by `turn` alone. */
 const record = (
   name: string,
   { id = 1, x = 0, z = 0, size = [512, 512, 512], lift = 0, turn = 0 }: { id?: number; x?: number; z?: number; size?: [number, number, number]; lift?: number; turn?: number } = {}
@@ -37,7 +38,7 @@ const record = (
   x,
   y: size[1] / 2 + lift,
   z,
-  yaw: -Math.PI / 2 + turn,
+  yaw: unturnedYaw(name) + turn,
   pitch: 0,
   roll: 0,
   shape: 0,

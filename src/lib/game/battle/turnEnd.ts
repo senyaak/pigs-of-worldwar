@@ -16,6 +16,7 @@ import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
 import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
 import { stowsAloud } from './mayAct'
+import { plantFalling } from './plantPass'
 import { beginStillness } from './stillness'
 import { dryInside, swims } from './swimmer'
 import { committed, pressHoldsTurn, settling } from './waits'
@@ -144,9 +145,22 @@ export const clockRunsOn = (core: BattleCore, delta: number): void => {
  * an AP MINE an explosion threw in this very wait — is planted or refused like
  * the rest once nothing is in the air: the plant pass is run from the wait
  * itself (0x4952B7 → 0x436E40), and what it refuses the wait then waits for.
+ * With the oldest of them down it does not wait for the others
+ * (lib/game/battle/plantPass.ts).
  */
-const bedLateMines = ({ grenades, mines }: BattleCore): void => {
+const bedLateMines = (core: BattleCore): void => {
+  const { grenades, mines } = core
   if (grenades.live() === 0 && mines.laid().length > 0) mines.bedAll()
+  else plantFalling(core)
+}
+
+/**
+ * The same pass for a weapon that spent the turn, from the end of its clip: the
+ * exe is in mode 13 from there on (0x4951ED → 0x494570 → 0x494641), while the
+ * remake comes to that wait only on the quiet after it (`spentBeat`).
+ */
+export const plantAfterShot = (core: BattleCore, acting: Pig): void => {
+  if (core.state.spent && !core.attack.striking() && !core.anim.animating(acting)) plantFalling(core)
 }
 
 /** Mode 13's wait at the turn's end, while it runs; true while it has the frame. */
