@@ -4,7 +4,6 @@
 // the physics', written already.
 
 import { Approach } from '../approach'
-import { FRAME_SECONDS } from '../ballistics'
 import { slamOnObject } from '../falling'
 import type { Pig } from '../game'
 import { answerPlain } from '../landing'
@@ -15,7 +14,7 @@ import { halveSpin } from '../spin'
 import type { BattleCore } from './core'
 
 /** The count of frames up that a jump or a plain fall is put back to (0x477558). */
-export const JUMP_TOUCHED = 3 * FRAME_SECONDS
+export const JUMP_TOUCHED = 3
 
 /** Which of the airborne arms answered. */
 export enum InTheAir {
@@ -72,7 +71,7 @@ const answerInTheAir = (
 ): InTheAir.Falling | InTheAir.Flying => {
   if (!isFlying(airborne)) {
     airborne.pushIn = null
-    airborne.aloft = JUMP_TOUCHED
+    airborne.counted = JUMP_TOUCHED
     return InTheAir.Falling
   }
   flight.spin = halveSpin(flight.spin)

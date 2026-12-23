@@ -40,11 +40,13 @@ import { WORLD_LIMIT, clampToWorld } from './terrain'
 import { BODY_OVER_FEET } from './aiGround'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
-import { WaterArm, bounceKick, skipsOffWater, waterSkipKick } from './landing'
+import { KickOff, WaterArm, bounceKick, skipsOffWater, waterSkipKick } from './landing'
 import { sweepFlight } from './flightContact'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction, Roof } from './obstacles'
 import { MetKind, contactPair, respondToStill, touched } from './pigContact'
+import { NO_STREAM, exeRand } from './random'
+import type { Rand, Random } from './random'
 import { GRUNT_WALK_GRANT } from './walkGrant'
 import { halveSpin, spinTurn } from './spin'
 import type { Spin } from './spin'
@@ -141,17 +143,22 @@ export const JUMP_RISE = 1
 export const JUMP_SPEED = fromExeSpeed(0x30) * JUMP_RISE
 export const JUMP_PUSH = fromExeSpeed(0x30)
 /**
- * How long each launch flies before the push. The count is the pig's update's, after
- * the world's step (0x4A8945), and the push goes on when it comes to 3.
+ * What a plain fall's count, the exe's `[pig+0x20C]`, stands at as it leaves the
+ * ground. The count is the pig's update's, after the world's step (0x4A8945), one a
+ * frame flown (0x46E92F..0x46E938).
  *
  * A STANDING jump is launched in the update's switch on the state, which it then leaves
- * (0x46E8FA, 0x46E8FF): it is counted first after its first frame, and flies three.
+ * (0x46E8FA, 0x46E8FF): it is counted first after its first frame.
  */
-export const PUSH_AFTER_STANDING = 3 * FRAME_SECONDS
+export const COUNTED_STANDING = 0
 /** A RUNNING one is launched before that switch (0x46C22F, inside 0x46D55C and
  * 0x46D734), which finds it falling in the same update (0x46DCD5..0x46DCE4) and counts
- * it before it has flown: it flies two. */
-export const PUSH_AFTER_RUNNING = 2 * FRAME_SECONDS
+ * it before it has flown; a walk off an edge starts in the same place (0x46B969). */
+export const COUNTED_RUNNING = 1
+/** The push goes on when the count comes to 3 (0x46E93E): how long each launch flies
+ * before it. */
+export const PUSH_AFTER_STANDING = (3 - COUNTED_STANDING) * FRAME_SECONDS
+export const PUSH_AFTER_RUNNING = (3 - COUNTED_RUNNING) * FRAME_SECONDS
 /**
  * How long the wind-up holds: one pass of clip 8, which is 14 keyframes of
  * `Chars/mcap.mad`.
@@ -368,13 +375,14 @@ export interface Airborne {
    */
   touched?: boolean
   /**
-   * Seconds this flight has been in the air — `fly` accumulates it. Past
-   * `FLY_AFTER_SECONDS` a plain fall has become FLYING, which is the exe's
-   * own conversion (0x46e95d: 25 airborne frames turn `+0x1fd` into
+   * The exe's count of a plain fall, `[pig+0x20C]`: it starts by the launch
+   * (`COUNTED_STANDING`, `COUNTED_RUNNING`; absent, it is an edge's) and goes up
+   * by one at the end of every frame flown. Past `FLY_PAST` the fall has become
+   * FLYING, which is the exe's own conversion (0x46e95d: `+0x1fd` turned into
    * `+0x21c`, the yelp, clip 38) — and only a FLYING body is hurt by the
    * ground (lib/game/falling.ts).
    */
-  aloft?: number
+  counted?: number
   /**
    * Born from a THROW — a blast's, a melee's, a bullet's knockdown — so
    * FLYING from its first frame: every fling path in the exe enters through
@@ -749,13 +757,19 @@ export const copyLocomotion = (state: LocomotionState): LocomotionState => ({
  * and the other pigs. It defaults to nothing in the way, which is what the
  * domain specs about terrain want and what a map whose objects failed to
  * load falls back to.
+ *
+ * `random` is the battle's stream: a flying pig's contact with a wall tile draws off
+ * it (`bounceKick`, lib/game/landing.ts), and nothing else here does. Legs that only
+ * walk, and hand a flight on in the step it begins, need none (lib/game/walkHome.ts,
+ * lib/game/madRun.ts).
  */
 export function updateLocomotion(
   state: LocomotionState,
   query: TerrainQuery,
   intent: Intent,
   delta: number,
-  obstruction: Obstruction = NO_OBSTACLES
+  obstruction: Obstruction = NO_OBSTACLES,
+  random: Random = NO_STREAM
 ): void {
   // Last frame's contact has been read by now or never will be
   // (lib/game/falling.ts runs off it each frame).
@@ -772,7 +786,7 @@ export function updateLocomotion(
   }
 
   if (state.airborne) {
-    fly(state, query, obstruction, delta)
+    fly(state, query, obstruction, delta, exeRand(random))
   } else {
     ground(state, query, obstruction, intent, delta)
   }
@@ -826,20 +840,20 @@ export const wedgedAt = (query: TerrainQuery, obstruction: Obstruction, x: numbe
   feetDownAt(query, x, y, z) && !query.walkable(x, z) && !standsOn(obstruction, x, y, z)
 
 /**
- * How long a plain fall stays harmless: the exe's conversion counter — 25
- * airborne frames (`cmp [esi+0x20c],0x19` at 0x46e95d) and the fall becomes
- * FLYING, yelp, clip 38, damage-eligible. Frames at the engine's own rate,
- * like every frame count (CLAUDE.md).
+ * How long a plain fall stays harmless: the exe's conversion counter — past a
+ * count of 25 (`cmp [esi+0x20c],0x19` at 0x46e95d) the fall becomes FLYING,
+ * yelp, clip 38, damage-eligible. That is 25 frames flown off a run or an edge and
+ * 26 from a standing jump, whose counts start apart (`COUNTED_RUNNING`).
  */
-export const FLY_AFTER_SECONDS = 25 * FRAME_SECONDS
+export const FLY_PAST = 25
 
 /**
  * Whether this flight is in the exe's FLYING state, the one the ground answers
  * through the impact handler (0x470d10) and can hurt (lib/game/falling.ts):
- * thrown, ejected, or a plain fall past the 25-frame conversion (0x46e95d).
+ * thrown, ejected, or a plain fall past the conversion (0x46e95d).
  */
 export const isFlying = (a: Airborne): boolean =>
-  a.hurled === true || a.ejected === true || (a.aloft ?? 0) > FLY_AFTER_SECONDS
+  a.hurled === true || a.ejected === true || (a.counted ?? COUNTED_RUNNING) > FLY_PAST
 
 /** Whether a throw now catches this pig getting up from an earlier flight, or in a
  * flight that began so (`Airborne.gettingUp`). */
@@ -924,12 +938,12 @@ function bounceOff(state: LocomotionState, a: Airborne, frame: AirFrame, sides: 
 }
 
 /**
- * A whole frame flown. The jump's push goes on at a frame's end, the running
- * one's second and the standing one's third: the pig's update counts it, and that
- * follows the world's step (0x46E92F..0x46E958, 0x4A8945), so it moves the pig in the
- * next.
+ * A whole frame flown: the pig's update counts it, and that follows the world's step
+ * (0x46E92F..0x46E958, 0x4A8945). The jump's push goes on then, at the running one's
+ * second frame and the standing one's third, so it moves the pig in the next.
  */
-function countPush(state: LocomotionState, a: Airborne): void {
+function countFrame(state: LocomotionState, a: Airborne): void {
+  a.counted = (a.counted ?? COUNTED_RUNNING) + 1
   if (a.pushIn === null) return
   a.pushIn -= FRAME_SECONDS
   if (!spent(a.pushIn)) return
@@ -943,12 +957,12 @@ function fly(
   state: LocomotionState,
   query: TerrainQuery,
   obstruction: Obstruction,
-  delta: number
+  delta: number,
+  rand: Rand
 ): void {
   const a = state.airborne as Airborne
   // Nothing in the air is in the water, whatever is under it.
   state.swimming = false
-  a.aloft = (a.aloft ?? 0) + delta
   const flying = isFlying(a)
   // FLYING until it has hit something, BOUNCING after (`Airborne.touched`);
   // an eject is FLYING too, until the ground's bounce arm puts on 39 like any
@@ -976,20 +990,22 @@ function fly(
   let answered = false
   while (!spent(left) && state.airborne !== null && !(answered && spent(FRAME_SECONDS - left))) {
     const now: Airborne = state.airborne
+    // Asked a frame at a time: the count turns a plain fall into FLYING between two.
+    const flies = isFlying(now)
     const frame = (now.frame ??= beginFrame(now))
     const stretch = Math.min(left, frame.seconds)
     left -= stretch
     frame.seconds -= stretch
-    const under = flyStretch(state, query, obstruction, now, frame, stretch, flying)
+    const under = flyStretch(state, query, obstruction, now, frame, stretch, flies)
     if (!spent(frame.seconds)) continue
     now.frame = undefined
     // The contact comes before the pig's update (0x4A8955, 0x4A8982), and one that is
-    // down counts no push.
+    // down is not counted.
     if (under === null) {
-      countPush(state, now)
+      countFrame(state, now)
       continue
     }
-    touchDown(state, query, now, under, flying)
+    touchDown(state, query, now, under, flies, rand)
     answered = true
   }
 }
@@ -1062,7 +1078,14 @@ function flyStretch(
 
 /** The end of a frame that is down on something: the contact, answered with the speed
  * the frame ends on. */
-function touchDown(state: LocomotionState, query: TerrainQuery, a: Airborne, { roof, floor }: Under, flying: boolean): void {
+function touchDown(
+  state: LocomotionState,
+  query: TerrainQuery,
+  a: Airborne,
+  { roof, floor }: Under,
+  flying: boolean,
+  rand: Rand
+): void {
   const onObject = roof !== null
   if (!onObject) state.touchedGround = { x: state.x, z: state.z }
   // Landing: the pig body's own response against the surface actually hit
@@ -1222,10 +1245,12 @@ function touchDown(state: LocomotionState, query: TerrainQuery, a: Airborne, { r
     // ground every way down the ladder ends in the bounce arm: 25 or more at the
     // fork, under it through the second `IsBlocked` (0x4711d8, 0x471231 ->
     // 0x471247). So the kick, at most 6 units a frame, is ADDED to the eject's
-    // launch (0x471305) — straight up, its tilt on blocked ground being
-    // senyaak/pigs-of-worldwar#937 as below — and clip 39 replaces the eject's 38
-    // (0x471320), worn from here on (`Airborne.touched`).
-    thrown.vy -= bounceKick(arrival, own.restitution, true)
+    // launch (0x471305), leaning as any off blocked ground, and clip 39 replaces the
+    // eject's 38 (0x471320), worn from here on (`Airborne.touched`).
+    const kick = bounceKick(arrival, own.restitution, KickOff.Blocked, rand)
+    thrown.vx += kick.x
+    thrown.vy += kick.y
+    thrown.vz += kick.z
     thrown.touched = true
     state.clip = ANIM.BOUNCE
     return
@@ -1236,11 +1261,11 @@ function touchDown(state: LocomotionState, query: TerrainQuery, a: Airborne, { r
   // handler's fork. What `Pig::Land` raises besides — the ring, I_PICKUP and the
   // scuff — is the pig owner's, off `impact` (lib/game/landing.ts `answerPlain`).
   if (flying && arrival >= BOUNCE_CUTOFF) {
-    // The kick is straight up, on the landscape alone (lib/game/landing.ts). On a
-    // blocked tile the exe tilts it up to 15/4096 of a turn off the vertical on a
-    // random bearing (0x471247..0x471305): not built, senyaak/pigs-of-worldwar#937.
-    const kick = bounceKick(arrival, own.restitution, !onObject)
-    state.airborne = offGround(a, { ...hit, y: hit.y - kick })
+    // The kick is the landscape's alone, and leans on a blocked tile
+    // (lib/game/landing.ts).
+    const off = onObject ? KickOff.Object : blocked ? KickOff.Blocked : KickOff.Free
+    const kick = bounceKick(arrival, own.restitution, off, rand)
+    state.airborne = offGround(a, { x: hit.x + kick.x, y: hit.y + kick.y, z: hit.z + kick.z })
     return
   }
   state.airborne = null
@@ -1330,7 +1355,8 @@ function ground(
       vx: 0,
       vz: 0,
       bouncing: false,
-      pushIn: PUSH_AFTER_STANDING
+      pushIn: PUSH_AFTER_STANDING,
+      counted: COUNTED_STANDING
     }
     state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
     state.clip = ANIM.JUMP_MIDDLE
@@ -1380,7 +1406,8 @@ function ground(
         vx: 0,
         vz: 0,
         bouncing: false,
-        pushIn: PUSH_AFTER_RUNNING
+        pushIn: PUSH_AFTER_RUNNING,
+        counted: COUNTED_RUNNING
       }
       state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
       state.clip = ANIM.JUMP_MIDDLE
@@ -1443,7 +1470,8 @@ function ground(
         vx: forwardX * intent.walk * speed * FALL_SPEED_FACTOR,
         vz: forwardZ * intent.walk * speed * FALL_SPEED_FACTOR,
         bouncing: false,
-        pushIn: null
+        pushIn: null,
+        counted: COUNTED_RUNNING
       }
       state.clip = ANIM.JUMP_MIDDLE
       return

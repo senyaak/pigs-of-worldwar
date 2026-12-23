@@ -17,6 +17,7 @@ import { createTumbles } from '../src/lib/game/tumble'
 import { ANIM, GET_UP } from '../src/lib/game/locomotion'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { NO_STREAM } from '../src/lib/game/random'
 import { fromExeSpeed } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
@@ -52,7 +53,8 @@ function struckBy(shove: number): { held: number; clips: { index: number; once: 
       pigs: () => [pig],
       obstacles: new ObstacleField([]),
       mines: { tread: () => false },
-      training: false
+      training: false,
+      random: NO_STREAM
     },
     (event: BattleEvent) => {
       if (event.kind === 'clip') clips.push({ index: event.index, once: event.once })
