@@ -164,7 +164,10 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
             // `Team::BuildTargetList` skips the hidden flag before
             // anything is priced (lib/game/hide.ts). Nor is a pig still
             // OFF THE FIELD: the enemy list's test skips states 8 and 1
-            // (0x44A803..0x44A82C, `objects/dead-pig-put-out.md`).
+            // (0x44A803..0x44A82C, `objects/dead-pig-put-out.md`). That test
+            // keeps a corpse still LYING, and `field` below, which the target is
+            // picked from, has it; this list drops every dead pig, and so does
+            // `friends` (senyaak/pigs-of-worldwar#1720).
             player.pigs.filter((pig) => !isDead(pig) && !pig.hidden && !game.waiting(pig)).map(seen)
       ),
       // The pig list in the exe's order, everyone on the field, the hidden

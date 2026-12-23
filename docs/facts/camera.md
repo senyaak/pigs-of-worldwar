@@ -419,8 +419,8 @@
   prod's strike are one routine, so all take it. `lib/game/strikes.ts` calls
   `follow` of `lib/game/blastCamera.ts`; spec `unit/deadKnockedUp.spec.ts`, R1.
   `[gap]` What the turning latch's two slots hold at this asker is not read
-  (`weapons/fire/follow-camera.md`); they are taken for empty, as after the
-  clock running out.
+  (`weapons/fire/follow-camera.md`; senyaak/pigs-disasm#1056); they are taken for
+  empty, as after the clock running out.
 - `[exe]` **A BODY A BLOW THROWS DOES NOT TAKE THE CAMERA by being thrown.**
   The one camera that takes a thrown pig is mode 2, whose picker makes the
   pig moving fastest its second subject (`objects/airship-camera.md` § Mode 2

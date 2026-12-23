@@ -285,6 +285,10 @@ A defect of the exe, built as it has it ([exe-fixes.md](exe-fixes.md)). Code
   flying pig turns (0x46EACA), so it is kept unseen until something gets the
   corpse up, and the settle clears it (0x471600). `movement/flight-spin.md` § A
   dead pig's spin; `keepSpin` in `lib/game/corpses.ts`.
+- `[gap]` **A medicine ball bursting by a corpse still lying does nothing to it
+  here** (senyaak/pigs-of-worldwar#1719): `mend` in `lib/game/blast.ts` passes over
+  every dead pig, where the ball's heal in the exe tests no state
+  (0x4778C6..0x477914), so the corpse's health rises.
 - `[gap]` The record of the second death — the side's count of its fallen and the
   pig's place in the order of deaths (0x468AF4..0x468B02) — is
   senyaak/pigs-of-worldwar#1677: `ui/battle/record.ts` keeps a pig once.
