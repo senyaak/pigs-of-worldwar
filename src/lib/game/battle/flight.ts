@@ -226,6 +226,16 @@ export const fling = (
   showKeptSpin(core, pig)
 }
 
+/**
+ * **Into the flying state from where it is** (0x470C70): the tumbling clip 0x26 at
+ * once (0x470CF5), whichever beat dresses the pig next, and no velocity written
+ * (0x470C70..0x470D0E), so it goes on with the `velocity` it is handed as its own.
+ */
+export const tumbleInPlace = (core: BattleCore, pig: Pig, velocity: Velocity): void => {
+  core.anim.setClip(pig, ANIM.EJECTED)
+  fling(core, pig, velocity, true)
+}
+
 /** The spin blasts left on it while it lay dead turns a pig that is up and flying
  * (0x46EACA; lib/game/corpses.ts, `keepSpin`). A corpse is only thrown. */
 const showKeptSpin = (core: BattleCore, pig: Pig): void => {

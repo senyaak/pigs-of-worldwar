@@ -203,9 +203,8 @@ export const settling = ({
   // beat that could not see it cut the rise short at the handover.
   state.loco.getUp > 0 ||
   // …and a DEATH whose dying is actually PLAYING — the clip, the sink, the
-  // boots (lib/game/corpses.ts). The exe's list asks the same (`0x47D800`,
-  // no pig still busy), and it is what keeps the camera on a kill until the
-  // body has finished coming apart. A corpse still LYING is NOT in it: it
+  // boots (lib/game/corpses.ts). It is what keeps the camera on a kill until
+  // the body has finished coming apart. A corpse still LYING is NOT in it: it
   // is at rest, and what it waits for is the turn-end pass that comes after this
   // very wait (`damage/dying-body.md` § Who kills it, and when).
   corpses.playing() > 0 ||
