@@ -114,7 +114,8 @@ press. Specs `unit/battlePad.spec.ts`, `e2e/002/pad-battle.spec.ts`.
   0x491A37).
 - `[gap]` The KEYS still ask for a fresh press in both: a key held over the
   handover presses nothing on the new turn, and one held through GET READY,
-  MISSION OVER or a missed turn does not end it.
+  MISSION OVER or a missed turn does not end it:
+  [#1689](https://github.com/senyaak/pigs-of-worldwar/issues/1689).
 
 ## The joystick in the menus
 
