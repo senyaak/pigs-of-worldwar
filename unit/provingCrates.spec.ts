@@ -101,7 +101,7 @@ test('at the start of the next turn it is back, drawn and takeable, for a second
   const { scenery, heard, crate, pig } = one
   scenery.collect(pig)
 
-  scenery.turnStarted()
+  scenery.turnStarted([pig])
   expect(onGround(one)).toBe(true)
   expect(goneList(one)).not.toContain(crate.id)
   expect(heard.at(-1)).toEqual({ kind: 'shown', id: crate.id, visible: true })
@@ -111,9 +111,9 @@ test('at the start of the next turn it is back, drawn and takeable, for a second
   expect(count(heard, 'collected')).toBe(2)
 
   // A turn start with nothing away announces nothing.
-  scenery.turnStarted()
+  scenery.turnStarted([pig])
   const said = heard.length
-  scenery.turnStarted()
+  scenery.turnStarted([pig])
   expect(heard.length).toBe(said)
 })
 
@@ -133,6 +133,27 @@ test('a pig with fifteen skills takes nothing and the crate stays, without a wor
   expect(amountOf(pig.carrying, SKILL_IN_CRATE)).toBe(0)
 })
 
+test('one whose place a full pig is in waits until that pig is out of it, wherever it was taken', { tag: '@nodata' }, () => {
+  const one = bench(true)
+  const { scenery, crate, pig } = one
+  const home = { ...pig.position }
+  // Thrown 2000 aside before it is taken: its place is where the map put it.
+  const [lying] = scenery.lying().filter(({ id }) => id === crate.id)
+  scenery.place({ ...lying, at: { ...lying.at, x: lying.at.x + 2000 } })
+  pig.position = { ...home, x: home.x + 2000 }
+  expect(scenery.collect(pig)).toBe(SKILL_IN_CRATE)
+  fill(pig)
+
+  pig.position = home
+  scenery.turnStarted([pig])
+  expect(onGround(one)).toBe(false)
+  scenery.turnStarted([pig])
+  expect(onGround(one), 'still in it').toBe(false)
+  pig.position = { ...home, x: home.x + 2000 }
+  scenery.turnStarted([pig])
+  expect(onGround(one)).toBe(true)
+})
+
 test('control: where crates do not come back, a taken one is gone for good', { tag: '@nodata' }, () => {
   const one = bench(false)
   const { scenery, heard, crate, pig } = one
@@ -140,7 +161,7 @@ test('control: where crates do not come back, a taken one is gone for good', { t
   expect(heard).toContainEqual({ kind: 'taken', id: crate.id })
   expect(count(heard, 'shown')).toBe(0)
 
-  scenery.turnStarted()
+  scenery.turnStarted([pig])
   expect(onGround(one)).toBe(false)
   expect(goneList(one)).toContain(crate.id)
   expect(count(heard, 'shown')).toBe(0)

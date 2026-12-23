@@ -13,8 +13,9 @@
 // `[gap]` A crate has no box in the flight's world (#1226). In the exe the physics answers
 // the touch before either owner is asked (0x411620, `movement/pig-contact.md`), so a pig
 // that comes at a face bounces off it, the crate taken or not, and a full kit thrown out of
-// a crate's middle is put on top at once (0x4711D8, 0x4798B0). Here it flies through, and
-// hops until it is out.
+// a crate's middle is put on top at once (0x4711D8, 0x4798B0). Here it flies through. Dead
+// over the middle its hop is plumb, so it comes down in the crate and hops again: on the
+// proving ground no crate comes back round such a pig (`turnStarted`, lib/game/scenery.ts).
 
 import type { Pig } from '../game'
 import type { LocomotionState } from '../locomotion'

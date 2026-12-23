@@ -262,11 +262,9 @@ test.describe('the turn — 0x436B90', () => {
 
   test('the bearing is atan2(dz, dx) and atan2(up, flat), in 4096ths', { tag: '@nodata' }, () => {
     // exe: 0x44E8E0 / 0x44E8A0. +z is a quarter turn of yaw; straight up a
-    // quarter turn of pitch (up is a SMALLER y here). Each comes out one short: the double
-    // at 0x4BC720 is under 4096 over a turn, and 0x4AE390 chops
-    // (`turns/hop-in-crate.py` runs them).
-    expect(bearingOf({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 100 })).toEqual({ yaw: 1023, pitch: 0 })
-    expect(bearingOf({ x: 0, y: 0, z: 0 }, { x: 100, y: -100, z: 0 })).toEqual({ yaw: 0, pitch: 511 })
+    // quarter turn of pitch (up is a SMALLER y here).
+    expect(bearingOf({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 100 })).toEqual({ yaw: 1024, pitch: 0 })
+    expect(bearingOf({ x: 0, y: 0, z: 0 }, { x: 100, y: -100, z: 0 })).toEqual({ yaw: 0, pitch: 512 })
   })
 })
 

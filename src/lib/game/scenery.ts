@@ -273,8 +273,14 @@ export interface Scenery {
    * A turn is starting: on a map whose crates come back, whatever was taken since
    * the last one is on the ground again, drawn and takeable. Nothing to do
    * anywhere else.
+   *
+   * `[deliberate]` One whose place a pig of `standing` is in, and would be refused it
+   * there, waits for the first turn that starts without one. It would come back round
+   * the pig, which hops straight up out of its middle and down into it again for ever:
+   * the exe puts such a pig on top (0x4711D8, 0x4798B0), and a crate here has no top
+   * yet (#1226).
    */
-  turnStarted(): void
+  turnStarted(standing: readonly Pig[]): void
 }
 
 export function createScenery(
@@ -727,13 +733,19 @@ export function createScenery(
     },
     restingY: (id) => places.get(id)?.y ?? null,
     at: (id) => places.get(id) ?? null,
-    turnStarted() {
+    turnStarted(standing) {
       for (const pickup of away.splice(0)) {
+        // Where the map put it, wherever a blast had thrown it.
+        const home = homes.get(pickup.id)
+        const back = home === undefined ? pickup : { ...pickup, body: { ...pickup.body, ...filedBox(home.at, home.half) } }
+        // No promotion point is on that map, the one pickup that asks whose pig it is.
+        if (standing.some((pig) => kitRefuses(pig, pickup, false) && reached(back, pig.position))) {
+          away.push(pickup)
+          continue
+        }
         gone.delete(pickup.id)
         pickups.push(pickup)
         obstacles.restore(pickup.id)
-        // Where the map put it, wherever a blast had thrown it.
-        const home = homes.get(pickup.id)
         if (home !== undefined) {
           place(home)
           emit({ kind: 'crateStopped', id: home.id, at: home.at })

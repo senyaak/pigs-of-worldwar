@@ -29,6 +29,7 @@ import { answerDropped, answerPlain } from '../src/lib/game/landing'
 import { MAX_SLOTS } from '../src/lib/game/inventory'
 import { ANIM, copyLocomotion } from '../src/lib/game/locomotion'
 import { PIG_HEIGHT } from '../src/lib/game/obstacles'
+import { PROVING_GROUND } from '../src/lib/game/provingGround'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -74,7 +75,11 @@ interface Scene {
   endTurn: () => void
 }
 
-const scene = ({ objects = [crate], mined = false }: { objects?: MapObject[]; mined?: boolean } = {}): Scene => {
+const scene = ({
+  objects = [crate],
+  mined = false,
+  map = 'SPEC'
+}: { objects?: MapObject[]; mined?: boolean; map?: string } = {}): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting', 'friend'] },
@@ -102,7 +107,7 @@ const scene = ({ objects = [crate], mined = false }: { objects?: MapObject[]; mi
       objects,
       clips: CLIPS,
       skeleton: [],
-      map: 'SPEC',
+      map,
       parachutes: false
     },
     bus,
@@ -284,8 +289,7 @@ test.describe('R2 pigs pressed into each other', () => {
     expect(theirs.vx).toBeCloseTo(HOP, 0)
     for (const { vy, vz } of [mine, theirs]) {
       expect(vy).toBeCloseTo(-HOP, 0)
-      // …along x but for a 4096th of a turn: half a turn is 0x7FF (0x4BC720, 0x4AE390).
-      expect(Math.abs(vz)).toBeLessThan(HOP * Math.tan((2 * Math.PI) / 4096))
+      expect(vz).toBeCloseTo(0, 0)
     }
     // exe: 0x47DC5F — the sound at the pig sent off.
     expect(squeals(heard).map(({ at }) => at.x).sort((a, b) => a - b)).toEqual([0, 100])
@@ -369,28 +373,40 @@ test.describe('a pig dead in the middle of a crate (#1799)', () => {
     one.until('the next turn', () => game.currentPig !== acting)
     const hops = flings(heard, friend)
     expect(hops).toHaveLength(1)
-    // exe: 0x47DDBC — 32 a frame along the line between the two middles, which is plumb.
-    // Its pitch is 0x3FF and not 0x400: the double at 0x4BC720 is a hair short, and
-    // 0x4AE390 chops (`turns/drop-and-shove.md` § A pig dead in the middle).
-    expect(hops[0].vy).toBeCloseTo(-fromExeSpeed(32), 2)
-    expect(hops[0].vx).toBeCloseTo(fromExeSpeed(32) * Math.sin((2 * Math.PI) / 4096), 6)
+    // exe: 0x47DDBC — 32 a frame along the line between the two middles, which is plumb:
+    // the pitch 0x400 (`turns/drop-and-shove.md` § A pig dead in the middle).
+    expect(hops[0].vy).toBeCloseTo(-fromExeSpeed(32), 6)
+    expect(hops[0].vx).toBeCloseTo(0, 6)
     expect(hops[0].vz).toBeCloseTo(0, 6)
     // exe: 0x466825, 0x4668AD — on the first step of the hop, whoever's turn it is.
     expect(heard.filter(({ kind }) => kind === 'collected')).toEqual([expect.objectContaining({ pig: friend.id })])
     expect(engine.scenery.remaining()).toEqual([])
   })
 
-  test('WHEN its kit is full THEN the hops lean until it is out, the crate stays, and the next turn comes', { tag: '@nodata' }, () => {
-    const one = scene({ objects: [under] })
-    const { game, engine, acting, friend, heard } = one
+  test('WHEN it has filled the kit THEN on the proving ground it does not come back round that pig, and the turns go on', { tag: '@nodata' }, () => {
+    // The bench's own rule (`turnStarted`, lib/game/scenery.ts); the exe would put the pig
+    // on top (0x4711D8, 0x4798B0; #1226).
+    const one = scene({ objects: [under], map: PROVING_GROUND })
+    const { game, engine, friend, enemy } = one
     friend.carrying.length = 0
-    for (let skill = 100; friend.carrying.length < MAX_SLOTS; skill++) friend.carrying.push({ skill, amount: 1 })
+    for (let skill = 100; friend.carrying.length < MAX_SLOTS - 1; skill++) friend.carrying.push({ skill, amount: 1 })
     one.endTurn()
-    one.until('the next turn', () => game.currentPig !== acting)
-    // exe: the pitch 0x3FF leans it along +x and nowhere else, more with every hop.
-    expect(friend.position.x).toBeGreaterThan(96)
-    expect(Math.abs(friend.position.z - 3000)).toBeLessThan(32)
-    expect(flings(heard, friend).length).toBeGreaterThan(1)
+    one.until("the enemy's turn", () => game.currentPig === enemy)
+    expect(friend.carrying, 'the crate filled it').toHaveLength(MAX_SLOTS)
+    expect(engine.scenery.remaining()).toEqual([])
+    game.cutTurnStart()
+    one.step(2)
+    one.endTurn()
+    one.until('the turn after it', () => game.currentPig !== enemy)
+    expect(engine.scenery.remaining()).toEqual([])
+
+    // Out of its place, and it is back at the next start.
+    put(friend, 2000, 0, 3000)
+    const now = game.currentPig
+    game.cutTurnStart()
+    one.step(2)
+    one.endTurn()
+    one.until('one more', () => game.currentPig !== now)
     expect(engine.scenery.remaining()).toHaveLength(1)
   })
 })

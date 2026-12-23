@@ -21,7 +21,6 @@
 
 import { originY } from './body'
 import { SKILL } from './skills'
-import { TO_UNITS } from './targetView'
 import type { Point } from './pose'
 import type { Pig } from './game'
 
@@ -182,10 +181,8 @@ export function snapTarget(point: Point, pigs: readonly Pig[], things: readonly 
 /**
  * The exe's bearing from one point to another — 0x44E8E0: `atan2(dz, dx)`
  * and `atan2(dy, flat)` in 4096ths, truncated and masked to a turn
- * (0x44E8A0), each 0 when both its arguments are. The exe's factor is a hair
- * short (`TO_UNITS`), so a right angle is 0x3FF: a line straight up leans by
- * one (`turns/drop-and-shove.md` § A pig dead in the middle). `dy` is
- * UP-positive, the exe's own sense, so this engine's Y-down difference is negated; x and z
+ * (0x44E8A0), each 0 when both its arguments are. `dy` is UP-positive, the
+ * exe's own sense, so this engine's Y-down difference is negated; x and z
  * are the exe's own (lib/formats/pog.ts says why the map is not mirrored).
  */
 export function bearingOf(from: Point, to: Point): { yaw: number; pitch: number } {
@@ -193,7 +190,7 @@ export function bearingOf(from: Point, to: Point): { yaw: number; pitch: number 
   const dy = Math.trunc(from.y) - Math.trunc(to.y)
   const dz = Math.trunc(to.z) - Math.trunc(from.z)
   const angle = (b: number, a: number): number =>
-    a === 0 && b === 0 ? 0 : Math.trunc(Math.atan2(b, a) * TO_UNITS) & (ANGLE_UNITS - 1)
+    a === 0 && b === 0 ? 0 : Math.trunc((Math.atan2(b, a) * ANGLE_UNITS) / (2 * Math.PI)) & (ANGLE_UNITS - 1)
   return { yaw: angle(dz, dx), pitch: angle(dy, Math.trunc(Math.hypot(dx, dz))) }
 }
 

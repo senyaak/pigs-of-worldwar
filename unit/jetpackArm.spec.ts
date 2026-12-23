@@ -73,9 +73,8 @@ test('#440 R2: on the ground it turns to Q at 45° with no charge and fires; onc
   // 0x200, the charge 0, the fire 0x448A60; `[ai+0x51C]` set answers −2.
   expect(JET_PITCH).toBe(0x200)
   const memory = freshJetMemory()
-  // Q straight up z from a pig at the origin: the exe's bearing 0x3FF (0x4BC720,
-  // `turns/hop-in-crate.py`).
-  expect(jetStep(ask(), memory)).toEqual({ kind: 'launch', bearing: 0x3ff })
+  // Q straight up z from a pig at the origin: the exe's bearing 0x400.
+  expect(jetStep(ask(), memory)).toEqual({ kind: 'launch', bearing: 0x400 })
   // The pig's height kept for the let-go's test (0x446B7B).
   expect(memory.low).toBe(exeBodyY(0))
   expect(jetStep(ask({ point: { x: 4096, z: 0 } }), freshJetMemory())).toEqual({ kind: 'launch', bearing: 0 })

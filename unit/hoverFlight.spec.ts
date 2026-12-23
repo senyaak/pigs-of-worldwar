@@ -43,14 +43,13 @@ test('#728 R3: a bee flies 64 a frame at its target, a butterfly 32, turned alon
   stepHover(bee, flat(0), drawing([], 0))
   stepHover(butterfly, flat(0), drawing([], 0))
   // The step is the exe's own table's (0x44E620, lib/game/targetView.ts), whose
-  // sine at 0x3FF is a hair under 1: 63 and 31 whole.
-  expect([bee.x, bee.z]).toEqual([0, along(0x40, 0x3ff).z])
-  expect([butterfly.x, butterfly.z]).toEqual([0, along(0x20, 0x3ff).z])
+  // sine at 0x400 is a hair under 1: 63 and 31 whole.
+  expect([bee.x, bee.z]).toEqual([0, along(0x40, 0x400).z])
+  expect([butterfly.x, butterfly.z]).toEqual([0, along(0x20, 0x400).z])
   expect(bee.z).toBeGreaterThan(butterfly.z)
   // exe: 0x439324..0x43933F — yaw the bearing, slot +0x4C (−yaw, 0, 0).
-  // Along +z that is 0x3FF (0x4BC720, `turns/hop-in-crate.py`).
-  expect(bee.yaw).toBe(0x3ff)
-  expect(bee.turn).toEqual({ order: 'yxz', y: 0xc01, x: 0, z: 0 })
+  expect(bee.yaw).toBe(0x400)
+  expect(bee.turn).toEqual({ order: 'yxz', y: 0xc00, x: 0, z: 0 })
 })
 
 test('#728 R3: a butterfly swaps BUTTFLY and BUTTFLY1 every frame; a bee keeps one', { tag: '@nodata' }, () => {

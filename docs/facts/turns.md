@@ -200,12 +200,15 @@
     foot that line points down. One decoy sends nobody off: that of the pig the look
     is asked for (0x47DC7C..0x47DC86), at a turn's end the first of the pig list
     (0x495305), else the one that landed or got out.
-  - **Straight over the thing's middle that line is plumb, and the hop goes straight up**,
-    but for a 4096th of a turn along +x: the exe's right angle is 0x3FF (0x4BC720). Out of
+  - **Straight over the thing's middle that line is plumb, and the hop goes straight up**
+    (0x44E8E0); straight under it, in a promotion point or a drum, straight down. Out of
     a crate the pig takes the crate with it on the first step
-    ([thrown-crate.md](thrown-crate.md) § Who takes it). One that is refused the crate comes
-    down in it, leans more with each hop, and is out after a few. `[gap]` In the exe that
-    one is put on top of the crate at once (0x4711D8, 0x4798B0): #1226.
+    ([thrown-crate.md](thrown-crate.md) § Who takes it). `[gap]` One that is refused the
+    crate is put on top of it in the exe (0x4711D8, 0x4798B0); here it comes down in it
+    again, and dead over the middle, to the whole unit, the turn does not end: #1226.
+    `[gap]` Nor does it with a pig dead under the middle of a drum or a building, or a
+    computer's full pig under that of a promotion point; what the exe makes of those is
+    not read (`turns/drop-and-shove.md` § What is still open).
   - **Never moved**: a pig dead or dying, hidden, inside something or on its way out,
     or not yet on the field (0x47D857..0x47D89B). Nobody is hurt by it.
 
