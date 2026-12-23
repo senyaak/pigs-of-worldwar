@@ -216,8 +216,7 @@ export interface BattleParts {
    * (lib/game/tumble.ts). */
   tumbles: Tumbles
   /** The deaths still playing out — the dying clip and the corpse
-   * blast (lib/game/corpses.ts). On the exe's own wait list: `0x47D800`, no
-   * pig is still busy, and a body coming apart is busy. */
+   * blast (lib/game/corpses.ts), which the waits hold for. */
   corpses: Corpses
   /** …and what gets a dead one up again (lib/game/revival.ts). */
   revival: Pick<Revival, 'revive'>

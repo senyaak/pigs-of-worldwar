@@ -37,6 +37,7 @@ import { originY } from './body'
 import type { Emit } from './events'
 import type { Pig } from './game'
 import { hurtPig, isDead } from './health'
+import { answerDropped } from './landing'
 import { liftClear } from './liftClear'
 import { ANIM, restingY } from './locomotion'
 import { fallDrop, landDrop } from './parachute'
@@ -166,9 +167,7 @@ export function touchDown(pig: Pig, end: CanopyEnd, canopy: boolean, world: Cano
   const surface = query.tileType(x, z)
   if (canopy) emit({ kind: 'dropCut', pig: pig.id })
   if (end.touchdown === Touchdown.Lost) {
-    // 0x471A10's dust, I_PICKUP at 40/150 and footstep at 60 (0x471B35,
-    // 0x471B58, 0x471B65) are `Pig::Land`'s own.
-    emit({ kind: 'landed', pig: pig.id, at: { ...pig.position }, surface })
+    answerDropped(pig, surface, emit)
     throwPig(pig, { vx: 0, vy: end.vy, vz: 0 }, world, emit)
     return false
   }

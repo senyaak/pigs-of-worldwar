@@ -11,6 +11,7 @@ import { isDead } from '../health'
 import { ANIM, inWater } from '../locomotion'
 import type { WalkAway } from '../walkAway'
 import type { BattleCore } from './core'
+import { stillToMove } from './dropAndShove'
 import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
 import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
@@ -191,7 +192,9 @@ export const walkAwayBeat = (core: BattleCore, delta: number): boolean => {
     // water (lib/game/locomotion.ts).
     state.loco.swimming = inWater(query, state.loco.x, state.loco.z, state.loco.y)
     if (indoors.holdsBody(game.currentPig)) dryInside(state.loco)
-    if (done) {
+    if (done && stillToMove(core)) {
+      state.walkAway.again()
+    } else if (done) {
       state.walkAway = null
       // The mode machine goes on from mode 13 to the pass over who was hurt
       // (0x494570, `[game+0x518]` -> 0x497760): each pig brought to nothing
@@ -316,9 +319,8 @@ export const spentBeat = (core: BattleCore, acting: Pig): boolean => {
   // aftermath block because that beat is part of the wait rather than something
   // that happens after it.
   //
-  // `anim.animating` is the pig's own half of it — the exe asks the same thing
-  // (`0x47D800`, no pig still busy) — so a bayonet's 36-frame swing is finished
-  // before the turn is taken away.
+  // `anim.animating` is the clip itself, mode 11's wait: a bayonet's 36-frame swing
+  // is finished before the turn is taken away.
   if (state.spent && !committed(core) && !anim.animating(acting) && !settling(core)) {
     waitOutTheTurn(core)
     return true

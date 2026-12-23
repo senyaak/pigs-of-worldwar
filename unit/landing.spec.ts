@@ -495,7 +495,7 @@ test('a plain landing raises the ring, I_PICKUP and the scuff, at any speed and 
     const state = plainContact(FREE_GROUND, down)
     const first = plainLanding(state)
     expect(first.heard, `at ${down} a frame`).toEqual([
-      { kind: 'landed', pig: first.pig.id, at: first.pig.position, surface: FREE_GROUND.tileType(state.x, state.z) }
+      { kind: 'landed', pig: first.pig.id, at: first.pig.position, surface: FREE_GROUND.tileType(state.x, state.z), dropped: false }
     ])
     const again = plainLanding(plainContact(FREE_GROUND, down))
     expect(again.heard.map((one) => one.kind)).toEqual(['landed'])

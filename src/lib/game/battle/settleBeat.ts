@@ -1,7 +1,8 @@
 // THE SETTLE BEAT, 0x495420: mode 13 with the turn kept. Nobody drives until
-// everything is still; then the pig is the player's again. Two things open it:
-// a pig's crate or medal made at its drop point, and a pig out of a vehicle on
-// dry ground.
+// everything is still; then the pig is the player's again. Three things open it:
+// a pig's crate or medal made at its drop point, a pig out of a vehicle on dry
+// ground, and a pig dropped or shoved by a plain landing or by a way out of a
+// building (lib/game/battle/dropAndShove.ts).
 //
 // **THE DROP POINT.** From the frame the pickup is made until it is down.
 // Both move-to-objective arms call the settle beat 0x495420 once their pickup
@@ -33,6 +34,10 @@
 // 0x436DD0), its fuse outlasts the four seconds, the clock runs out in here, and
 // the beat is the end of the turn's.
 //
+// **A PLAIN LANDING, AND A WAY OUT OF A BUILDING**: only when 0x47D800 has moved a
+// pig (0x470B25..0x470B2F, 0x47CB43..0x47CB51). It is the wait's own last test too
+// (0x49530B), so the beat ends on the first walk that moves nobody.
+//
 // The beat itself changes no camera. The count's own turn of the camera to the
 // crate (0x464BB0..0x464BBD) is senyaak/pigs-of-worldwar#1185's and not built:
 // the view stays where it was, on the pig.
@@ -42,6 +47,7 @@ import { inWater } from '../locomotion'
 import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { standIdle } from './dress'
+import { stillToMove } from './dropAndShove'
 import { flyOn, wallThrow } from './flight'
 import { footingAt } from './handover'
 import { belowEleven } from './normalMode'
@@ -125,7 +131,9 @@ export const settleBeat = (core: BattleCore, delta: number): boolean => {
   // 13: the whistle's three passes, then the idle picker (0x46F3A6..0x46F4C7).
   // Not in the air, which the flight owns, nor in the water, the swim's.
   if (state.loco.airborne === null && !state.loco.swimming) standIdle(core, acting)
-  if (done) {
+  if (done && stillToMove(core)) {
+    settle.again()
+  } else if (done) {
     // 0x494729: normal mode on the same pig, the camera on it, and a computer's
     // blow from a vehicle let go of.
     state.settle = null
