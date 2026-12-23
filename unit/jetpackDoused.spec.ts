@@ -28,7 +28,7 @@ import {
   SMOKE_A_FRAME,
   exhaustAt
 } from '../src/lib/game/packSmoke'
-import { liveCount, liveMotes } from '../src/lib/game/particleSlots'
+import { liveMotes } from '../src/lib/game/particleSlots'
 import { createProjectileEffects } from '../src/lib/game/projectileEffects'
 import { PUFF_14, TRAIL_14, TrailId, advanceTrail, hangTrail } from '../src/lib/game/trail'
 import type { Trail } from '../src/lib/game/trail'
@@ -40,7 +40,7 @@ import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
 /** Whether every puff of it has died (0x48A796). */
-const trailSpent = (trail: Trail): boolean => liveCount(trail.slots) === 0
+const trailSpent = (trail: Trail): boolean => trail.live === 0
 
 /** 45° in the aim's own units, the jetpack's floor (lib/game/aim.ts). */
 const AIM_45 = 512

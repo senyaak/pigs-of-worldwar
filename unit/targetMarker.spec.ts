@@ -20,8 +20,7 @@ import {
   RING_PUFFS,
   advanceRing,
   beginRing,
-  ringOffset,
-  ringSpent
+  ringOffset
 } from '../src/lib/game/targetMarker'
 import type { MarkerRing } from '../src/lib/game/targetMarker'
 import { moteGlow } from '../src/renderer/src/three/moteSprite'
@@ -42,7 +41,7 @@ const placeMarker = (at: typeof POINT, random: Random): MarkerRing[] =>
   Array.from({ length: MARKER_RINGS }, () => beginRing(at, random))
 
 /** Every ring's height above the point, up-positive. */
-const lifts = (rings: MarkerRing[]): number[] => rings.map((ring) => POINT.y - ring.motes[0].y)
+const lifts = (rings: MarkerRing[]): number[] => rings.map((ring) => POINT.y - ring.slots[0].y)
 
 /** One exe frame of all five, in the list's order. */
 const advance = (rings: MarkerRing[], random: Random): void => rings.forEach((ring) => advanceRing(ring, POINT, random))
@@ -54,7 +53,7 @@ test.describe('R1 the marker', () => {
     // (0x488539..0x48856A), each with forty particles (the count table).
     expect(rings).toHaveLength(MARKER_RINGS)
     expect(MARKER_RINGS).toBe(5)
-    for (const ring of rings) expect(ring.motes).toHaveLength(RING_PUFFS)
+    for (const ring of rings) expect(ring.slots).toHaveLength(RING_PUFFS)
     expect(RING_PUFFS).toBe(40)
     // exe: effects/marker.md § Effect 4, marker.py's table — the offsets off
     // the point, x and z, through the exe's own doubles (0x48843B, 0x48847F).
@@ -73,7 +72,7 @@ test.describe('R1 the marker', () => {
     }
     // …all five rings on the same forty points, at the point's own height.
     for (const ring of rings) {
-      ring.motes.forEach((one, i) => {
+      ring.slots.forEach((one, i) => {
         expect({ x: one.x - POINT.x, z: one.z - POINT.z }).toEqual(ringOffset(i))
         expect(one.y).toBe(POINT.y)
       })
@@ -92,30 +91,30 @@ test.describe('R1 the marker', () => {
       POINT,
       scripted(roll(0, 40), roll(0, 5), roll(1, 5), roll(2, 5), roll(39, 40), roll(4, 5), roll(3, 5), roll(2, 5))
     )
-    for (const one of first.motes) {
+    for (const one of first.slots) {
       expect(one.dy).toBe(-15)
       expect(one.kind.colour).toEqual([2, 3, 4])
     }
-    for (const one of second.motes) {
+    for (const one of second.slots) {
       expect(one.dy).toBe(-54)
       expect(one.kind.colour).toEqual([6, 5, 4])
     }
     // The stream ran dry: 0 again, the least of each roll.
-    expect(third.motes[0].dy).toBe(-15)
-    expect(third.motes[0].kind.colour).toEqual([2, 2, 2])
+    expect(third.slots[0].dy).toBe(-15)
+    expect(third.slots[0].kind.colour).toEqual([2, 2, 2])
   })
 
   test('a ring hops straight up and back, and hops again from where it fell, in a new tint', { tag: '@nodata' }, () => {
     // Every ring launched at 15, then the next hop at 30 in a tint of 6, 6, 6.
     const random = scripted(...Array.from({ length: 4 * MARKER_RINGS }, (_, k) => (k % 4 === 0 ? roll(0, 40) : roll(0, 5))))
     const rings = placeMarker(POINT, random)
-    const { x, z } = rings[0].motes[3]
+    const { x, z } = rings[0].slots[3]
     let peak = 0
     for (let frame = 1; frame <= 15; frame++) {
       advance(rings, random)
       peak = Math.max(peak, lifts(rings)[0])
       // The puffs never drift outward: straight up and down.
-      expect(rings[0].motes[3]).toMatchObject({ x, z })
+      expect(rings[0].slots[3]).toMatchObject({ x, z })
     }
     // exe: marker.py — D 15 peaks 49 above the point and is back below it
     // after 15 frames (0x48A73E..0x48A756), 15 below: the step goes −2 a frame.
@@ -126,12 +125,12 @@ test.describe('R1 the marker', () => {
     const next = scripted(roll(15, 40), roll(4, 5), roll(4, 5), roll(4, 5))
     advance(rings, next)
     expect(lifts(rings)[0]).toBe(-15 + 30 - 2)
-    for (const one of rings[0].motes) expect(one.kind.colour).toEqual([6, 6, 6])
+    for (const one of rings[0].slots) expect(one.kind.colour).toEqual([6, 6, 6])
   })
 
   test('drawn added, dim and fading, about 500 across', { tag: '@nodata' }, () => {
     const [ring] = placeMarker(POINT, scripted(roll(0, 40), roll(0, 5), roll(4, 5), roll(0, 5)))
-    const [one] = ring.motes
+    const [one] = ring.slots
     const born = moteGlow(one)
     // exe: effects/marker.md § How it is drawn — size (4·10 + 0)·6000, about
     // 500 world units edge to edge; each channel c·16·(100 − age)/256, so 2..6
@@ -169,7 +168,7 @@ test.describe('R1 the marker', () => {
     for (let frame = 0; frame < 30; frame++) field.update(FRAME_SECONDS)
     for (const { marker } of field.all()) {
       if (marker === null) continue
-      marker.motes.forEach((one, i) => {
+      marker.slots.forEach((one, i) => {
         expect({ x: one.x - 300, z: one.z - 400 }).toEqual(ringOffset(i))
       })
     }
@@ -190,6 +189,6 @@ test.describe('R1 the marker', () => {
     expect(drawn).toBe(4 * MARKER_RINGS)
     advance(rings, random)
     expect(drawn).toBe(8 * MARKER_RINGS)
-    expect(rings.some(ringSpent)).toBe(false)
+    expect(rings.map((ring) => ring.live)).toEqual(Array(MARKER_RINGS).fill(RING_PUFFS))
   })
 })

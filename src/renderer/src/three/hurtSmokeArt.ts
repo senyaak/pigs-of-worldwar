@@ -12,6 +12,7 @@ import { setByteColour } from './byteColour'
 import type { Effect } from '../../../lib/game/effects'
 import { PuffId } from '../../../lib/game/hurtPuff'
 import type { Mote } from '../../../lib/game/motes'
+import { liveMotes } from '../../../lib/game/particleSlots'
 import type { Point } from '../../../lib/game/pose'
 import { buildPuffTexture } from './effects'
 import { moteSprite } from './moteSprite'
@@ -60,7 +61,7 @@ export function createHurtSmokeArt(root: THREE.Object3D): HurtSmokeArt {
       drawn = []
       for (const { puff } of effects) {
         if (puff === null || !GREY.includes(puff.id)) continue
-        for (const one of puff.motes) {
+        for (const one of liveMotes(puff.slots)) {
           const shown = moteSprite(one)
           const sprite = spriteAt(n++)
           sprite.visible = true

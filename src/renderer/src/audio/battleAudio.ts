@@ -243,7 +243,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       clanged: ({ at }) => play(BATTLE_SOUNDS.hullClang, at),
       // A turning gun swinging into a pig (lib/game/gunSweep.ts).
       batted: ({ at }) => play(BATTLE_SOUNDS.batted, at),
-      // The weapon going away with the turn (lib/game/battle.ts, endTurnBeat).
+      // The weapon going away, on ACTION or with the turn (lib/game/battle/mayAct.ts,
+      // `stowsAloud`).
       holstered: ({ pig }) => play(BATTLE_SOUNDS.holster, ofPig(pig)),
       // A round ARRIVING: meat and masonry sound different, thin air is
       // nothing at all, and a round the water put out has already made its
@@ -446,6 +447,7 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       },
       menuOpened: () => play(BATTLE_SOUNDS.menuOpen, null),
       menuMoved: () => play(BATTLE_SOUNDS.menuMove, null),
+      menuCancelled: () => play(BATTLE_SOUNDS.menuCancel, null),
       menuShut: ({ by }) =>
         play(by === MenuShut.Gate ? BATTLE_SOUNDS.menuShut : BATTLE_SOUNDS.menuShutTurnEnd, null),
       // A skill CHOSEN out of it: two clicks on the right-hand speaker

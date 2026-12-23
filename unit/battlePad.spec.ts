@@ -24,10 +24,11 @@ import {
   storeKey,
   storePad
 } from '../src/lib/game/controlBindings'
-import type { Game } from '../src/lib/game/game'
+import type { Game, Pig } from '../src/lib/game/game'
 import { MenuPad, MenuPress } from '../src/lib/game/menuPad'
 import type { BattleCommand } from '../src/lib/game/network/frameRecord'
 import type { PauseVerb } from '../src/lib/game/pauseMenu'
+import { give } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
 import type { Controller } from '../src/renderer/src/input/controller'
 import type { SkillMenu } from '../src/renderer/src/ui/skillMenu'
@@ -114,7 +115,7 @@ interface Rig {
   /** One pass, and the calls it made of the battle, the menu and the pause. */
   pass(): Call[]
   stand: Stand
-  game: { handovers: number }
+  game: { handovers: number; currentPig: Pick<Pig, 'carrying' | 'holding'> }
   menu: { open: boolean }
   /** The pause as the app keeps it. */
   pause: { on: boolean }
@@ -169,7 +170,7 @@ async function rig(
     cutHurtWatch: verb('cutHurtWatch'),
     selectPass: verb('selectPass')
   } as unknown as Battle)
-  const game = { handovers: 0, currentPig: { carrying: [], holding: null } }
+  const game: Rig['game'] = { handovers: 0, currentPig: { carrying: [], holding: null } }
   const menu = { open: false }
   const pause = { on: false }
   const turn = { ours: true }
@@ -194,7 +195,7 @@ async function rig(
   const input = createBattleInput({
     battle: () => battle,
     game: () => game as unknown as Game,
-    emit: () => {},
+    emit: (event) => calls.push(['emit', event.kind]),
     skills,
     hold: verb('hold'),
     up: () => true,
@@ -469,6 +470,84 @@ test.describe('R1 a button held through', () => {
     expect(has(shut, 'hold')).toBe(false)
     expect(has(shut, 'action')).toBe(false)
     expect(has(pass(), 'action'), 'the same press put the weapon away').toBe(false)
+  })
+
+  test('the skill menu: a direction pressed is one step and one sound, held it is no more', { tag: '@nodata' }, async () => {
+    const { controller, pass, menu, game } = await rig()
+    give(game.currentPig.carrying, SKILL.RIFLE, 1)
+    menu.open = true
+    pass()
+    const moved = (calls: Call[]): Call[] => calls.filter(([name, what]) => name === 'menuMove' || what === 'menuMoved')
+    // exe: 0x493096..0x4930BF up, 0x493143..0x493164 down, 0x4931C2..0x4931EB
+    // left, 0x49326D..0x49328E right — a bit of this pass's word that last pass's
+    // had not, and the sound comes before the arm looks for a cell: one with
+    // nowhere to go is heard as well, which this menu of one skill is.
+    for (const [key, dx, dy] of [
+      ['walkForward', 0, -1],
+      ['walkBack', 0, 1],
+      ['turnLeft', -1, 0],
+      ['turnRight', 1, 0]
+    ] as const) {
+      controller.press(key)
+      expect(moved(pass()), key).toEqual([['menuMove', dx, dy], ['emit', 'menuMoved']])
+      expect(moved(pass()), `${key} held`).toEqual([])
+      controller.release(key)
+      pass()
+    }
+    // exe: 0x4931BC — the two axes are asked one after the other, each with its
+    // own sound.
+    controller.press('walkBack')
+    controller.press('turnRight')
+    expect(moved(pass())).toHaveLength(4)
+  })
+
+  test('…and with no skill in its first cell the menu has no cursor and no sound', { tag: '@nodata' }, async () => {
+    const { controller, pass, menu } = await rig()
+    menu.open = true
+    pass()
+    controller.press('turnRight')
+    // exe: 0x493077..0x49308A — the page's first cell empty goes past all four
+    // arms; the SKIP TURN of a pig with nothing is in the last (0x468F13).
+    const calls = pass()
+    expect(has(calls, 'menuMove')).toBe(false)
+    expect(has(calls, 'emit')).toBe(false)
+  })
+
+  test('the skill menu: ACTION is heard as the cancel, once, and not with a SELECT', { tag: '@nodata' }, async () => {
+    const { pad, pass, menu } = await rig()
+    menu.open = true
+    pass()
+    pad.hold(ACTION)
+    // exe: 0x4934B7..0x4934F3 — the cancel's S_OPEN, the menu shut.
+    const shut = pass()
+    expect(shut.filter(([name]) => name === 'emit')).toEqual([['emit', 'menuCancelled']])
+    expect(menu.open).toBe(false)
+    expect(has(pass(), 'emit'), 'held').toBe(false)
+    pad.hold()
+    pass()
+    menu.open = true
+    pass()
+    pad.hold(FIRE, ACTION)
+    // exe: 0x4934A6 — a SELECT leaves before BACK is read.
+    const both = pass()
+    expect(has(both, 'hold', SKILL.RIFLE)).toBe(true)
+    expect(has(both, 'emit', 'menuCancelled')).toBe(false)
+    expect(menu.open).toBe(false)
+  })
+
+  test('the skill menu: what is pressed with PAUSE neither acts nor sounds', { tag: '@nodata' }, async () => {
+    for (const key of ['turnRight', 'fire', 'action'] as const) {
+      const { controller, pass, menu, game } = await rig()
+      give(game.currentPig.carrying, SKILL.RIFLE, 1)
+      menu.open = true
+      pass()
+      controller.press('pause')
+      controller.press(key)
+      // exe: 0x493034..0x493076 — a fresh 0x4000 calls the pause and returns
+      // ahead of the four moves, SELECT and BACK.
+      expect(pass(), key).toEqual([['pause', true]])
+      expect(menu.open, key).toBe(true)
+    }
   })
 
   test('the pause: PAUSE opens and shuts it once a press, FIRE chooses and does not fire', { tag: '@nodata' }, async () => {

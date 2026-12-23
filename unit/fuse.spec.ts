@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test'
 
 import { cloudSize, cloudWidth } from '../src/lib/game/cloud'
-import { FUSE_LIFT, FUSE_TRAIL, advanceFuse, beginFuse, fuseOut, fuseSeat, fuseSpent } from '../src/lib/game/fuse'
+import { FUSE_LIFT, FUSE_TRAIL, advanceFuse, beginFuse, fuseOut, fuseSeat } from '../src/lib/game/fuse'
 
 /** A fixed roll, so a run is the same run every time. */
 const rolling = (): (() => number) => {
@@ -179,7 +179,7 @@ test('it never times out, and it does not outlive the charge', { tag: '@nodata' 
   for (let frame = 0; frame < 200; frame++) {
     advanceFuse(fuse, SEAT, lowest)
     expect(fuse.age).toBe(0x5a)
-    expect(fuseSpent(fuse)).toBe(false)
+    expect(fuse.live).toBe(1)
   }
   // exe: effects/cloud.md, 0x489FA0 — (200 − age) · 4 · 12.5, at the pinned age.
   expect(cloudSize(fuse)).toBe(5500)
@@ -199,7 +199,7 @@ test('it never times out, and it does not outlive the charge', { tag: '@nodata' 
   // drawn, was pinned at 90 with them and steps 1 a frame: the effect is there until it
   // reaches 100 (0x48A783, 0x48A796), nine frames after the charge.
   let frames = 2
-  while (!fuseSpent(fuse)) {
+  while (fuse.live > 0) {
     advanceFuse(fuse, null, lowest)
     frames++
   }

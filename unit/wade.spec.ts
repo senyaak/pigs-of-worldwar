@@ -136,7 +136,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     // …and no breakable is loose (lib/game/wokenPieces.ts).
     pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },
-    indoors: { all: () => [], hanging: () => false },
+    indoors: { all: () => [], hanging: () => false, inside: () => null },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },
@@ -448,7 +448,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     // …and no breakable is loose (lib/game/wokenPieces.ts).
     pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },
-    indoors: { all: () => [], hanging: () => false },
+    indoors: { all: () => [], hanging: () => false, inside: () => null },
     ejects: { live: () => 0 },
     effects: { busy: () => false },
     shots: { busy: () => false },

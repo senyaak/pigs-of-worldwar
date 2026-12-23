@@ -16,10 +16,9 @@ import {
   FLAME_PUFFS_A_FRAME,
   advanceDropletFlame,
   beginDropletFlame,
-  dropletFlameSpent,
   flamePuffStep
 } from '../src/lib/game/dropletFlame'
-import { liveCount, liveMotes } from '../src/lib/game/particleSlots'
+import { liveMotes } from '../src/lib/game/particleSlots'
 import { moteGlow } from '../src/renderer/src/three/moteSprite'
 
 /** No jitter: `rand() % 1024 · j >> 9 − j` at a draw of exactly half is 0. */
@@ -107,7 +106,7 @@ test('R1 each puff swells from 112..400 across and fades over 3..12 frames, as t
   for (const [step, frames, widthFirst, widthLast, greyFirst, greyLast] of table) {
     const flame = beginDropletFlame(AT, stepOf(step))
     const seen: { width: number; grey: number[]; opacity: number }[] = []
-    while (!dropletFlameSpent(flame)) {
+    while (flame.live > 0) {
       advanceDropletFlame(flame, null, STILL)
       for (const one of liveMotes(flame.slots)) {
         const shown = moteGlow(one)
@@ -132,7 +131,7 @@ test('R1 at the shortest lives two a frame keep 24 alive, under the room for 40'
   const counts: number[] = []
   for (let frame = 0; frame < 30; frame++) {
     advanceDropletFlame(flame, AT, () => 0)
-    counts.push(liveCount(flame.slots))
+    counts.push(flame.live)
   }
   expect(Math.max(...counts)).toBeLessThan(FLAME_CAPACITY)
   expect(counts[counts.length - 1]).toBe(24)
@@ -141,16 +140,16 @@ test('R1 at the shortest lives two a frame keep 24 alive, under the room for 40'
 test('R1 once the droplet is gone no puff is laid, and the last ones fade out within 12 frames', { tag: '@nodata' }, () => {
   const flame = beginDropletFlame(AT, STILL)
   for (let frame = 0; frame < 20; frame++) advanceDropletFlame(flame, AT, () => 0)
-  expect(liveCount(flame.slots)).toBeGreaterThan(0)
+  expect(flame.live).toBeGreaterThan(0)
   // exe: § Its end — the parent not found, the effect parks (0x48A5FB, 0x48A607)
   // and the arm is not reached (0x48A99E..0x48A9A6); the laid ones age out and
   // with none alive it finishes (0x48A796 → 0x48CC80).
   const counts: number[] = []
-  while (!dropletFlameSpent(flame)) {
-    const before = liveCount(flame.slots)
+  while (flame.live > 0) {
+    const before = flame.live
     advanceDropletFlame(flame, null, () => 0)
-    expect(liveCount(flame.slots)).toBeLessThanOrEqual(before)
-    counts.push(liveCount(flame.slots))
+    expect(flame.live).toBeLessThanOrEqual(before)
+    counts.push(flame.live)
   }
   expect(counts.length).toBeLessThanOrEqual(12)
 })

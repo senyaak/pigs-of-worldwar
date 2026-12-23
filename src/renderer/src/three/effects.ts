@@ -18,8 +18,8 @@
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, puffColour, ringColour } from '../../../lib/game/effects'
-import type { Effect, Particle, Ring } from '../../../lib/game/effects'
+import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, puffColour, ringBand, ringColour } from '../../../lib/game/effects'
+import type { Effect, Ring } from '../../../lib/game/effects'
 import type { Cloud } from '../../../lib/game/cloud'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { cloudSprite } from './cloudSprite'
@@ -30,6 +30,7 @@ import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
 import { streamerMotes } from '../../../lib/game/streamers'
 import type { Mote } from '../../../lib/game/motes'
+import { liveMotes } from '../../../lib/game/particleSlots'
 
 /** Two rings of vertices, one per segment boundary, closing where the exe's
  * angle step leaves off. */
@@ -72,8 +73,8 @@ export interface DrawnBlob {
  * space under the battle's root, its stage's authored colour and its age. */
 export interface DrawnPuff {
   at: Spot
-  colour: Particle['colour']
-  age: Particle['age']
+  colour: Mote['kind']['colour']
+  age: Mote['age']
 }
 
 /** One of a smoke jet's particles as the last draw left it: where its node
@@ -182,8 +183,7 @@ function buildBand(): Band {
  * over half a pig across its radius in both (e2e/002/bayonet-ring.spec.ts).
  */
 function shape(band: Band, one: Ring): void {
-  const outer = Math.max(0, one.radius)
-  const inner = Math.max(0, one.radius - one.width)
+  const { outer, inner } = ringBand(one)
   const array = band.position.array as Float32Array
   for (let s = 0; s <= RING_SEGMENTS; s++) {
     const angle = (s / RING_SEGMENTS) * RING_SWEEP
@@ -324,7 +324,7 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
    * 0x4210 — sixteen of thirty-one on every channel, the particle setter's own
    * default, which reads as the dark smoke play remembers — and a row's K and L
    * are the row's own. */
-  const drape = (sprite: THREE.Sprite, one: Particle, at: Spot): void => {
+  const drape = (sprite: THREE.Sprite, one: Mote, at: Spot): void => {
     const age = one.age / RING_DEAD
     // The drift is halved (`PUFF_DRIFT`); the point it started from is not.
     sprite.position.set(
@@ -390,7 +390,7 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
         sprite.visible = true
         drape(sprite, one, effect.at)
         const { x, y, z } = sprite.position
-        drawnPuffs.push({ at: { x, y, z }, colour: one.colour, age: one.age })
+        drawnPuffs.push({ at: { x, y, z }, colour: one.kind.colour, age: one.age })
       }
       for (const cloud of effect.clouds) {
         for (const blob of cloud.blobs) {
@@ -435,7 +435,7 @@ export function createEffectArt(root: THREE.Object3D, height: () => number): Eff
         }
         child++
       }
-      for (const one of effect.gas?.motes ?? []) {
+      for (const one of effect.gas === null ? [] : liveMotes(effect.gas.slots)) {
         const shown = gasSprite(one, height())
         const sprite = gasAt(g++)
         sprite.visible = true

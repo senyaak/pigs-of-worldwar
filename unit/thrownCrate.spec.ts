@@ -564,7 +564,7 @@ test('#932 R2: a crate past its canopy is thrown by a blast, with the puff and t
   // The canopy goes as any breakable does, in effect 0x3E (0x48D909..0x48D963).
   const [descent] = one.engine.airDrops.live()
   const [smoke] = one.engine.effects.all()
-  expect(smoke).toMatchObject({ at: { x: 0, y: descent.drop.y, z: 0 }, brewing: BREAK_EFFECT.clouds })
+  expect(smoke).toMatchObject({ at: { x: 0, y: descent.drop.y, z: 0 }, row: BREAK_EFFECT })
   expect(one.events.some((event) => event.kind === 'crateThud')).toBe(false)
   // exe: 0x46618D — the pointer to its canopy is 0, which the sweep's gate reads
   // (0x40A2C8); 0x40A296 → 0x4665B1 — the blast's contact is a touch.
