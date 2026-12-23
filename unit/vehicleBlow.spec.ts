@@ -270,6 +270,8 @@ test('#838 R1: on a level hull the enemy on its roof is too high, and the turn i
 const beside = (vehicle: string): void => {
   const one = scene('beside', { vehicle })
   one.until('run over', () => one.enemy.health < HEALTH)
+  const [hull] = one.engine.indoors.all()
+  const stopped = hull.box.turn
   // exe: 0x4781C9, 0x4783F6..0x4783FF — 120 a 40 ms step, 45 degrees up: 85 up on
   // the first of them, and away from the hull.
   const from = { ...one.enemy.position }
@@ -278,6 +280,9 @@ const beside = (vehicle: string): void => {
   expect(one.enemy.position.x - from.x).toBeGreaterThan(60)
   one.until('the turn passed', () => one.game.currentPig === one.enemy, 1000)
   expect(one.driver.holding).not.toBe(BLOW)
+  // exe: 0x4781DF, 0x49518A — the turn is over there and then, and no key turns
+  // the hull on once he is out of its way.
+  expect(hull.box.turn).toBe(stopped)
   // exe: 0x4781A5, 0x4783DE — 20 points, and once: mode 13 reads no keys
   // (0x49518A).
   expect(one.enemy.health).toBe(HEALTH - 20)

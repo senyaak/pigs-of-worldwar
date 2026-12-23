@@ -20,7 +20,7 @@
 // stands at the whole turn. The clock's block works it out again at the top of
 // the next step, 4 hundredths on: the length exactly. So the tick finds nothing
 // left and is silent (0x490825), and the run-out, which needs more than the
-// length (0x48FFF3), is not met.
+// length (0x48FFF3), is not met: a step here is shorter than those 4 hundredths.
 //
 // The rest of the battle runs on: the pause and leaving through it, the airship
 // nobody asks for (0x4916D5), and a blow on the acting pig, which ends the turn

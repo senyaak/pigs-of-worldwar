@@ -260,9 +260,6 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   // hands the turn on from inside the damage itself (0x467d4f).
   handBack(core)
   const ranOut = runClock(core, delta, clockHeld(core))
-  // The press flag of a computer's blow from a vehicle counts as busy, and the
-  // run-out ends nothing while it is up (0x490137; lib/game/battle/vehicleBlow.ts).
-  if (ranOut && core.state.blowPressed) return false
   // **RUNNING OUT INSIDE A BLOW** — one the hold let go of, a jetpack's ride
   // or a mine's clip: the turn is not cut there. The run-out finds the press
   // still busy, keeps the clock at its end and marks the turn, `[game+0x517]`,
