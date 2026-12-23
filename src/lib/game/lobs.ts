@@ -59,8 +59,9 @@ import { TrippedBy } from './trippedMine'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { clearsCarrier, shotAim, shotHeading } from './barrel'
+import { clearsCarrier, isEmplaced, shotAim, shotHeading } from './barrel'
 import type { Mounted } from './barrel'
+import { contains } from './orientedBox'
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { product } from './contactResponse'
@@ -643,9 +644,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (stillsOnTouch(row.kind)) return stopOnBody(shot, row, body, from, was.y)
     // The map's boxes and the crates, each touched by the lob's own collider
     // (lib/game/boxesMet.ts), except the mount a tank's round was fired from,
-    // on its way out of it (lib/game/barrel.ts, `clearsCarrier`).
-    const swept = boxesMet(world.obstacles, body, from, (id) =>
-      clearsCarrier(shot.carrier, id, shot.age / FRAME_SECONDS)
+    // on its way out of it (lib/game/barrel.ts, `clearsCarrier`), and the hull
+    // it was thrown inside of, which is met at the frame's end (`meetSeat`).
+    const swept = boxesMet(
+      world.obstacles,
+      body,
+      from,
+      (id) => id === shot.within || clearsCarrier(shot.carrier, id, shot.age / FRAME_SECONDS)
     )
     if (row.contact && swept.boxes.length > 0) {
       shot.y = was.y
@@ -710,6 +715,48 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     const lever = { x: point.x - centre.x, y: point.y - centre.y, z: point.z - centre.z }
     if (awake === null) answerContact(shot, { normal, lever }, pair)
     else givePig(shot, { normal, lever }, pair, awake)
+  }
+
+  /**
+   * A ball thrown by a pig in a seat, against the hull it was born in, at a
+   * frame's end; `was` is where the frame began.
+   *
+   * `[exe]` Nothing takes that hull out of the physics: the throw raises the
+   * pig's own body bit alone (0x47B1DB), and no sweep asks whose the shot is
+   * (0x406660, 0x406BB0). The pair is asked once a frame, about the whole of it
+   * (`movement/sweep.md` § The test; lib/game/boxesMet.ts), and a wall turns the
+   * ball back from the inside as from the outside (0x404200,
+   * `movement/box-sphere.md`): the exe's defect, built as it is
+   * (docs/facts/exe-fixes.md). Which throws come back is a matter of where the
+   * frames fall: thrown level, the least comes back off the nose of either tank,
+   * and one of half the gauge or more is out
+   * (`weapons/heal-from-vehicle.py`). Asked every `LOB_STEP` like the rest, one of
+   * half the gauge would hit the wall on its way.
+   *
+   * Once the ball stands clear outside, the hull is a box like any other.
+   */
+  const meetSeat = (shot: Lobbed, row: Lob, was: Point): void => {
+    const body = lobBody(shot, row)
+    if (!('sphere' in body)) throw new Error(`lobs: a kind ${row.kind} thrown from a seat has no sphere`)
+    const hull = world.obstacles.around(shot.x, shot.z, body.radius).find(({ id }) => id === shot.within)
+    if (hull === undefined) {
+      shot.within = undefined
+      return
+    }
+    const swept = boxesMet({ around: () => [hull] }, body, middleBefore(body, shot, was))
+    if (swept.boxes.length === 0) {
+      if (!contains(orientedOf(hull), body.sphere)) shot.within = undefined
+      return
+    }
+    if (!('sphere' in swept.body)) throw new Error('lobs: the sweep handed back another shape')
+    shot.x += swept.body.sphere.x - body.sphere.x
+    shot.y += swept.body.sphere.y - body.sphere.y
+    shot.z += swept.body.sphere.z - body.sphere.z
+    const speed = speedOf(shot)
+    const pair = product(lobBounce(row), lobSurface(0))
+    bounceOff(shot, row, { box: orientedOf(hull), body: swept.body, pair, awake: null }, { x: shot.x, y: shot.y, z: shot.z })
+    clickOnBounce(shot, row, speed, emit)
+    endHold(shot)
   }
 
   /**
@@ -998,7 +1045,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // A contact round's box as the frame's move left it, turned along that
       // move: the frame's gravity below is the next move's.
       const box = row !== null && row.contact ? lobBody(shot, row) : null
+      const began = {
+        x: shot.x - shot.vx * FRAME_SECONDS,
+        y: shot.y - shot.vy * FRAME_SECONDS,
+        z: shot.z - shot.vz * FRAME_SECONDS
+      }
       endLobFrame(shot)
+      if (row !== null && shot.within !== undefined) meetSeat(shot, row, began)
       if (row !== null && box !== null) {
         const landed = contactLanding(shot, row, box)
         if (landed === 'burst') return true
@@ -1046,19 +1099,29 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   return {
     throwOne(pig, aim, charge, mounted) {
       const skill = pig.holding
-      if (skill === null || !lobOf(skill)) return false
+      const row = skill === null ? null : lobOf(skill)
+      if (skill === null || row === null) return false
       // A TANK's three come out of the turret, not the trotters — and they have
       // to, because the pig is sitting in the middle of a solid box
-      // (lib/game/barrel.ts).
+      // (lib/game/barrel.ts). A pig's own ball leaves its hand even there
+      // (lib/game/seatShot.ts).
       const from = mounted ? mounted.from : world.pose.boneToWorld(pig, HAND_BONE, THROW_FROM)
       if (!from) return false
-      // …and it leaves the way the BARREL points, not the pig (lib/game/barrel.ts).
+      // …and a mount's leaves the way the BARREL points, not the pig (lib/game/barrel.ts).
       const shot = lob(skill, from, shotHeading(pig, mounted), shotAim(aim, mounted), charge, world.random)
       if (!shot) return false
       shot.id = named++
       shot.owner = pig.id
       shot.launchHold = LAUNCH_HOLD
-      if (mounted) shot.carrier = mounted.carrier
+      if (mounted && isEmplaced(skill)) shot.carrier = mounted.carrier
+      else if (mounted) {
+        // Thrown from a seat: the hand is where its CENTRE is born (0x47A128 →
+        // 0x47B24E), and its place is kept under that (lib/game/lobFlight.ts).
+        const radius = sphereOf(row)
+        if (radius === null) throw new Error(`lobs: skill ${skill} thrown from a seat has no sphere`)
+        shot.y += lobLift(radius)
+        shot.within = mounted.carrier
+      }
       flying.push(shot)
       tracked = shot
       chain.park(pig.id, shot)

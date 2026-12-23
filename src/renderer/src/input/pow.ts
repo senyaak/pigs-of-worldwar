@@ -141,6 +141,9 @@ export interface DebugHooks {
   /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
    * colour and age (three/effects.ts). */
   fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Show those sprites as last laid out, or hide them, and nothing else
+   * (three/effects.ts). */
+  paintFireball(live: boolean): void
   /** …and each smoke-jet particle as last drawn: WORLD space, its jet, its
    * particle type (2 the head, 0x1E the trail), authored colour, age and drawn
    * width (three/effects.ts). */

@@ -17,6 +17,7 @@ import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
 import { stowsAloud } from './mayAct'
 import { beginStillness } from './stillness'
 import { committed, pressHoldsTurn, settling } from './waits'
+import { stowWeapon } from './weaponOut'
 
 /**
  * Finish the turn the way the exe finishes one: into mode 13's wait, and
@@ -82,6 +83,9 @@ const waitOutTheTurn = (core: BattleCore, carry?: WalkAway): void => {
   if (game.currentPig.holding !== null && !isDead(game.currentPig)) {
     const aloud = stowsAloud(core, game.currentPig.holding)
     game.currentPig.holding = null
+    // …and a mount's barrel comes down with it, or the pig's own aim, if the
+    // weapon was still out (0x49451A; lib/game/battle/weaponOut.ts).
+    stowWeapon(core, game.currentPig)
     // …and the AIMING ARMS come down with it: the overlay is written by the
     // driving frame (see `holdingUp` below), which this beat never reaches,
     // so left alone the pig walked into the next turn still sighting.

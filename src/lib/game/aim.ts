@@ -112,6 +112,18 @@ export function readyAim(skill: number | null): number {
   return LEVEL_START.includes(skill) ? 0 : AIM_LOB
 }
 
+/** The two a mount's barrel comes up level for, the pillbox's own (0x46927C). */
+const LEVEL_BARREL = [45, 46]
+
+/**
+ * …and what a MOUNT's barrel starts at as the pig in it takes the weapon up: 45°
+ * for everything but the pillbox's two, a rifle level on foot or not — so the
+ * MEDIC DART lifts a tank's gun (0x469228..0x469250, 0x469281;
+ * `weapons/heal-from-vehicle.md`). Nothing in hand leaves it level.
+ */
+export const readyBarrelAim = (skill: number | null): number =>
+  skill === null || LEVEL_BARREL.includes(skill) ? 0 : AIM_LOB
+
 /**
  * The angle a weapon is allowed to hold.
  *
@@ -172,7 +184,7 @@ export const createAim = (
   skill: number | null,
   barrel: readonly [number, number] | null = null
 ): AimState => ({
-  angle: clampAim(skill, readyAim(skill), barrel),
+  angle: clampAim(skill, barrel === null ? readyAim(skill) : readyBarrelAim(skill), barrel),
   rate: 0
 })
 

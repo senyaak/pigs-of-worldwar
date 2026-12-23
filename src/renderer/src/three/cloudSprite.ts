@@ -1,8 +1,10 @@
 // How ONE of a cloud's records is laid out on screen: where it stands, how wide
-// it is, its colour, how solid it is and whether it adds light or covers.
+// it is and its colour. How it blends is the same for every record of every cloud
+// (`three/flatSquare.ts`).
 //
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers;
-// `three/effects.ts` puts what this returns on a sprite and nothing else.
+// `three/effects.ts` and `three/hoofPuffs.ts` put what this returns on a square and
+// nothing else.
 //
 // The exe draws every record through `0x489FA0`: one flat quad a record, no map
 // (the texture field is −1, 0x489FED), the size `(200 − age) × size × 12.5` as the
@@ -20,31 +22,8 @@
 //
 // Game space (Y-down), under the battle's converted root.
 
-import { CLOUD_DEAD, cloudChannel, cloudWidth } from '../../../lib/game/cloud'
+import { cloudChannel, cloudWidth } from '../../../lib/game/cloud'
 import type { Blob, Cloud } from '../../../lib/game/cloud'
-
-/**
- * The line between a cloud that is LIGHT and one that COVERS: a cloud whose
- * brightest authored channel is this or more is added, a darker one is laid over.
- *
- * The blend mode lives in `wh32LIB.DLL` and cannot be read out of the exe, so this
- * is the remake's pick — but it is not arbitrary, because row 0's two clouds sit on
- * opposite sides of any sensible line and each can only have been meant one way:
- *
- * - **(16,0,0)** is a saturated red with nothing else in it. A colour like that is
- *   LIGHT: added, it is the flash. Laid over the map it is a red stain, which play
- *   read as a spray of dirt — "граната делает взрыв землёй".
- * - **(4,3,0)** comes out of the draw's gain as (25,18,0), a near-black. A colour
- *   like that is SHADOW: added it is invisible, which is why the smoke was missing
- *   — "чёрного дыма нет на взрыве". Laid over, it is the smoke.
- *
- * So a cloud bright enough to read as light is added and a dark one covers. Row 0
- * then draws what play describes: a red flash with black smoke rolling out of it,
- * and no dirt in sight — which matters, because the exe has NO ground test anywhere
- * in the blast (the destructor's arm is unconditional and its tail, 0x4357f9, is
- * camera work), so the dirt could only ever have been the rendering.
- */
-export const LIT = 8
 
 /** What one record comes to on screen. */
 export interface CloudSprite {
@@ -56,28 +35,18 @@ export interface CloudSprite {
   width: number
   /** 0..1 a channel. */
   colour: [number, number, number]
-  opacity: number
-  /** Added to what is behind it, or laid over it. */
-  lit: boolean
 }
-
-/** Whether a cloud adds light (`LIT`). */
-export const cloudLit = (cloud: Pick<Cloud, 'colour'>): boolean => Math.max(...cloud.colour) >= LIT
 
 /**
  * Lay one record out.
  *
  * The engine's colour law is flat — `c * 400 >> 6` per channel, with nothing
- * dividing by the age — so unlike a ring a cloud does not flash and does not fade.
- * What it does is SHRINK, from twice its final size to it. The last tenth of the
- * life takes the alpha out for the same reason the ring's does (`three/effects.ts`,
- * `shape`), and like the ring's that line is the remake's own. Until then a record
- * is drawn whole: it is a flat quad in its own colour with nothing in the struct
- * to thin it (`effects/cloud.md`, 0x489FA0, 0x489FED), which is how the fuse draws
- * the same records (`three/fuse.ts`).
+ * dividing by the age (0x48A03E..0x48A086) — so unlike a ring a cloud does not flash
+ * and does not fade. What it does is SHRINK, from twice its final size to it. It is
+ * drawn whole while its age is under 100 and not at all from there (0x489FB5): the
+ * engine takes the cloud away on that step (`cloudSpent`, `lib/game/cloud.ts`).
  */
 export function cloudSprite(cloud: Cloud, blob: Blob): CloudSprite {
-  const fade = Math.min(1, (CLOUD_DEAD - cloud.age) / (CLOUD_DEAD * 0.1))
   return {
     x: blob.x,
     y: blob.y,
@@ -87,8 +56,6 @@ export function cloudSprite(cloud: Cloud, blob: Blob): CloudSprite {
       cloudChannel(cloud.colour[0]) / 255,
       cloudChannel(cloud.colour[1]) / 255,
       cloudChannel(cloud.colour[2]) / 255
-    ],
-    opacity: fade,
-    lit: cloudLit(cloud)
+    ]
   }
 }

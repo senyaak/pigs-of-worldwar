@@ -187,6 +187,9 @@ export interface DebugParts {
    * authored colour and age: what a paint check needs to know where to look
    * (e2e/002/black-smoke.spec.ts). */
   fireball: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+  /** Show those sprites as the last draw laid them, or hide them: in a pause, the
+   * same frozen world with them and without them (three/effects.ts). */
+  paintFireball: (live: boolean) => void
   /** …and where each smoke-jet particle was last drawn, WORLD space: which jet,
    * its particle type (2 the head, 0x1E the trail), its authored colour, age and
    * drawn width (e2e/002/bazooka-jets.spec.ts). */
@@ -757,6 +760,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * peak, over two clouds a frame apart (lib/game/cloud.ts). */
       fire: () => parts.fire(),
       fireball: () => parts.fireball(),
+      paintFireball: (live) => parts.paintFireball(live),
       /** The particles of the smoke jets: a grey head of three a jet, for
        * fifty frames, and the trail it lays in the row's colour
        * (lib/game/smokeJets.ts). */

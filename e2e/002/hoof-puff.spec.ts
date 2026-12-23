@@ -23,7 +23,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { parsePmg } from '../../src/lib/formats/pmg'
-import { HOOF_PUFF_COLOURS, HOOF_PUFF_STEP } from '../../src/lib/game/hoofPuff'
+import { cloudWidth } from '../../src/lib/game/cloud'
+import { HOOF_PUFF_CLOUD, HOOF_PUFF_COLOURS, HOOF_PUFF_STEP } from '../../src/lib/game/hoofPuff'
 import { PIG_HEIGHT } from '../../src/lib/game/obstacles'
 import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
 import { expect, test } from '../app'
@@ -107,20 +108,8 @@ const ownPuffAge = (page: Page, colour: Rgb): Promise<number | null> =>
  * (Y up). The pigs are off the picture, so it is only the ground that could stand
  * in a look's way, and the check takes the best side.
  *
- * Near enough for the byte to be read at a record's centre: a record wears the
- * remake's soft blob (three/effects.ts, `buildPuffTexture`), and the fewer pixels
- * it is across, the more of the sand its centre pixel lets through. Measured for
- * #1516 over a puff one frame old, the centres within DUST_SLACK of the byte:
- *
- *   21.7 pixels across (640x480, from 200 out)   44 of 80, the worst 10 a channel off
- *   26.3               (from 166)                71 of 80, 9
- *   32.3               (from 135)                79 of 80, 7
- *   39.1               (from 112)                80 of 80, 6
- *   48.8               (from 90)                 80 of 80, 5
- *
- * From 200 it was about 39 across when the floor below was measured (#1087): the
- * window was 1100x750 and the view 45° tall. The 53.13° view (#346) and the
- * launcher's 640x480 (#702) took it to 21.7, and either alone would have passed.
+ * Near enough that a record one frame old is about 43 pixels across, so that its
+ * corners can be read apart from its centre.
  */
 const SIDES: [number, number][] = [
   [100, 0],
@@ -130,14 +119,24 @@ const SIDES: [number, number][] = [
 ]
 const EYE_UP = 30
 
+/** How far out along both sides of its square a record's corner is read, the whole
+ * width being 1: outside the circle the square holds, where a round blob has nothing
+ * left, and far enough in to be clear of the edge. */
+const CORNER = 0.4
+
+/** One look at the puff: the pixels under the records' centres, and those near the
+ * four corners of each. */
+interface Look {
+  eye: Spot
+  at: Spot
+  spots: Pixel[]
+  corners: Pixel[]
+}
+
 /** Where the walking pig's held sand puff is on the canvas, from one side. */
-const lookAtThePuff = (
-  page: Page,
-  colour: Rgb,
-  side: [number, number]
-): Promise<{ eye: Spot; at: Spot; spots: Pixel[] }> =>
+const lookAtThePuff = (page: Page, colour: Rgb, side: [number, number], width: number): Promise<Look> =>
   page.evaluate(
-    ({ colour, side, up, reach }) => {
+    ({ colour, side, up, reach, wide, corner }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
@@ -158,16 +157,25 @@ const lookAtThePuff = (
       const through = (m: number[], v: number[]): number[] =>
         [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
       const spots: Pixel[] = []
+      const corners: Pixel[] = []
+      const put = (list: Pixel[], x: number, y: number): void => {
+        const pixel: Pixel = [Math.floor(x), Math.floor(y)]
+        if (pixel[0] >= 0 && pixel[1] >= 0 && pixel[0] < width && pixel[1] < height) list.push(pixel)
+      }
       for (const sprite of sprites) {
         const clip = through(projection, through(view, [sprite.x, sprite.y, sprite.z, 1]))
         if (clip[3] <= 0) continue
-        const x = Math.floor(((clip[0] / clip[3] + 1) / 2) * width)
-        const y = Math.floor(((1 - clip[1] / clip[3]) / 2) * height)
-        if (x >= 0 && y >= 0 && x < width && y < height) spots.push([x, y])
+        const x = ((clip[0] / clip[3] + 1) / 2) * width
+        const y = ((1 - clip[1] / clip[3]) / 2) * height
+        put(spots, x, y)
+        // The square faces the screen, so its corners are off its centre by its own
+        // width there: the projection's second row over the depth, in pixels.
+        const out = (corner * wide * projection[5] * (height / 2)) / clip[3]
+        for (const [right, down] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) put(corners, x + right * out, y + down * out)
       }
-      return { eye, at, spots }
+      return { eye, at, spots, corners }
     },
-    { colour, side, up: EYE_UP, reach: OWN_PUFF }
+    { colour, side, up: EYE_UP, reach: OWN_PUFF, wide: width, corner: CORNER }
   )
 
 /** The same look over the same held world, drawn with the puffs and without,
@@ -197,34 +205,33 @@ const puffsUp = (page: Page): Promise<number> =>
     return pow.debug.hoofPuffs().length
   })
 
-/** Sand puff sprites that must show on the sand, of the twenty thrown. With the
- * pigs off the picture every record showed the byte from every side, 640 reads of
- * 640 in eight freezes (#1087, round 1); the floor leaves a quarter for a record
- * whose centre pixel falls where the sprite's soft edge lets the sand through, the
- * way the worst read did: (49,37,4) over sand at (174,159,103). */
+/** Records whose centre must show dust from the best side, of the twenty thrown, and
+ * the share of the corners in the picture that must. The rest is for a square the
+ * ground cuts, and for a pixel the smoothed edge of a neighbour runs through. */
 const SHOWN_FLOOR = 15
+const CORNERS_FLOOR = 0.75
 
-/** How far a pixel must move for a sprite to count as on it, summed over the
- * channels. The two draws are otherwise the same to the last bit. */
-const MOVED = 8
-
-/** The dust's colour on the canvas is the exe's byte: (7,5,0) through the cloud
- * draw's `c × 400 >> 6` is (43,31,0), handed to the card as it is (exe:
+/** What one record adds is the exe's byte: (7,5,0) through the cloud draw's
+ * `c × 400 >> 6` is (43,31,0), handed to the card as it is and added ONE : ONE (exe:
  * effects/hoof-puff.md, 0x1CA0; effects/cloud.md, the colour packed at
- * 0x48A04A..0x48A086; library/notes.md, `afAdd2dPolyToSortList`, +0x14 copied to
- * the vertices at 0x1000F38D). Laid over whole (three/cloudSprite.ts), so a
- * record's centre is that byte, give or take DUST_SLACK a channel. */
+ * 0x48A03E..0x48A086, the flags at 0x489FF5; library/notes.md,
+ * `afAdd2dPolyToSortList`, +0x14 copied to the vertices at 0x1000F38D). One a
+ * channel is the card's rounding. */
 const SAND_DUST: Rgb = [43, 31, 0]
-const DUST_SLACK = 6
+const ROUNDING = 1
+
+/** exe: effects/hoof-puff.md, 0x489268 — the records of a puff. */
+const RECORDS = HOOF_PUFF_CLOUD.count
 
 /**
- * Whether the dust is what moved a pixel: it changed, and to the dust's own byte.
- * OASIS's sunset sand is at times darker than the dust and at times lighter, so the
- * byte is the check and not the direction.
+ * Whether the dust, and nothing else, is what moved a pixel: it is the ground plus
+ * the dust's byte once for each record over it, a whole number of them, up to white.
+ * A record laid over the ground, or one with a rim that thins, is not that.
  */
 const dusty = (lit: Rgb, bare: Rgb): boolean =>
-  Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED &&
-  lit.every((c, k) => Math.abs(c - SAND_DUST[k]) <= DUST_SLACK)
+  Array.from({ length: RECORDS }, (_, n) => n + 1).some((over) =>
+    lit.every((c, k) => Math.abs(c - Math.min(255, bare[k] + over * SAND_DUST[k])) <= ROUNDING)
+  )
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -253,19 +260,28 @@ test('a walk over sand kicks up brown dust at the hooves', async ({ app }) => {
     const age = await ownPuffAge(page, SAND_PUFF)
     return age !== null && age >= HOOF_PUFF_STEP
   })
-  let best: { look: { eye: Spot; at: Spot; spots: Pixel[] }; shown: number } | null = null
+  const age = await ownPuffAge(page, SAND_PUFF)
+  if (age === null) throw new Error('the held puff has gone')
+  const width = cloudWidth({ age, size: HOOF_PUFF_CLOUD.size })
+  let best: { look: Look; shown: number; corners: number } | null = null
   for (const side of SIDES) {
-    const look = await lookAtThePuff(page, SAND_PUFF, side)
-    const shot = await withAndWithout(page, look.eye, look.at, look.spots)
-    const shown = shot.lit.filter((pixel, i) => dusty(pixel, shot.bare[i])).length
+    const look = await lookAtThePuff(page, SAND_PUFF, side, width)
+    const shot = await withAndWithout(page, look.eye, look.at, [...look.spots, ...look.corners])
+    const dust = shot.lit.map((pixel, i) => dusty(pixel, shot.bare[i]))
+    const shown = dust.slice(0, look.spots.length).filter((one) => one).length
+    const corners = dust.slice(look.spots.length).filter((one) => one).length / look.corners.length
     console.log(`from ${side}: ${look.spots.length} sprites in the picture, ${shown} show dust`)
+    console.log(`  ${look.corners.length} corners in the picture, ${corners.toFixed(2)} of them show dust`)
     console.log(`  lit ${JSON.stringify(shot.lit)}`)
     console.log(`  bare ${JSON.stringify(shot.bare)}`)
-    if (best === null || shown > best.shown) best = { look, shown }
+    if (best === null || shown + corners > best.shown + best.corners) best = { look, shown, corners }
   }
   if (best === null) throw new Error('no look was taken')
   const { look } = best
+  // R2 (#1558): added to the sand, exe: effects/cloud.md, 0x489FF5.
   expect(best.shown, 'the dust is not on the canvas from any side').toBeGreaterThanOrEqual(SHOWN_FLOOR)
+  // R1 (#1558): …and the same out to its corners, exe: effects/cloud.md, 0x489FED.
+  expect(best.corners, "the records' corners are not the dust their centres are").toBeGreaterThanOrEqual(CORNERS_FLOOR)
 
   // Five frames and every puff is gone, from the list and from the picture.
   await release(page, 'walkForward')

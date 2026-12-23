@@ -71,3 +71,14 @@ test('a centre that passed right through is met on the face it came in by', { ta
   expect(boxEntry(PIG, { x: 10, y: 0, z: 0 }, { x: 300, y: 0, z: 0 })).toBeNull()
   expect(boxEntry(PIG, { x: -300, y: 0, z: 90 }, { x: 300, y: 0, z: 90 })).toBeNull()
 })
+
+test('a point that set out on the top came in by it, and one on the bottom did not', { tag: '@nodata' }, () => {
+  // exe: box-point.md § `0x4053F0` and `0x405190` — a start exactly on a + plane
+  // counts as coming through it (0x40523C), on a − plane not (0x4054AF), and the
+  // exe's y is up: the top is this box's y = −160.
+  const met = boxEntry(PIG, { x: 0, y: -160, z: 0 }, { x: 300, y: 100, z: 0 })
+  if (met === null) throw new Error('not met by the top')
+  near(met.point, 0, -160, 0)
+  expect(met.normal.y).toBe(-1)
+  expect(boxEntry(PIG, { x: 0, y: 160, z: 0 }, { x: 300, y: -100, z: 0 })).toBeNull()
+})

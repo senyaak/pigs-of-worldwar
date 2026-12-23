@@ -543,6 +543,9 @@ export function mend(at: Point, charge: Charge, world: BlastWorld, emit: Emit): 
   for (const pig of world.pigs()) {
     if (isDead(pig)) continue
     if (pig.hidden) continue
+    // …nor one inside a building or a vehicle, no sweep's candidate (0x406A3F;
+    // lib/game/wreck.ts, `Wrecks.sheltered`).
+    if (world.buildings !== undefined && world.buildings.sheltered(pig)) continue
     // Out of the field entirely: not even the cure reaches it.
     if (!catchesPig({ at, radius }, pig)) continue
     const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }

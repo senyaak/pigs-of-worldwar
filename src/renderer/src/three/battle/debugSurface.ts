@@ -205,6 +205,7 @@ export const exposeDebug = (core: SceneCore): void => {
     paintEffects: (live) => effectArt.draw(live ? state.now.effects : []),
     smoke: () => effects.smoke(),
     fire: () => effects.fire(),
+    paintFireball: (live) => effectArt.paintFireball(live),
     fireball: () =>
       effectArt.fireball().map(({ at, colour, age }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))

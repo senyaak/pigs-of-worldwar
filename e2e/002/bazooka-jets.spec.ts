@@ -10,8 +10,8 @@
 // wherever its range ends, on snow or on grass.
 //
 // Each frame the battle is frozen and the same look, from a fixed eye, is drawn with
-// the effects and without them: frozen, the two differ by the effects and nothing
-// else. The freezing starts only once the jets are up, never before the shot is
+// a part of the effects and without it: frozen, the two differ by that part and
+// nothing else. The freezing starts only once the jets are up, never before the shot is
 // away: a pause holds the pig's spoken line where it stands (audio/pigVoice.ts) and
 // lets go of every held key (ui/battle/pause.ts), and the shot waits out the pig's
 // firing line before it leaves (lib/game/shot.ts, `advanceFiring`) — so a freeze
@@ -24,7 +24,7 @@
 // alone over the frozen frame (`pow.debug.paintJets`) and so is its trail, each
 // against the frame with no jet at all. A head's pixel turns to 0x4210's grey and a
 // trail puff's to row 1's darker (8,8,8), whatever the ground was — smoke laid over
-// it — and nothing anywhere turns red, because row 1 has no red cloud.
+// it — and the fireball turns nothing red, because row 1 has no red cloud.
 
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -93,10 +93,13 @@ const LIFE = 100
 /** Two jets' pixels at least this far apart: the five are apart, not one blot. */
 const APART = 8
 
-/** A pixel that turned red: it gained this much red, and its red stands this much
- * over its green and its blue. Row 0's red cloud adds `cloudChannel(16)` = 100 of
- * red alone; row 1's near-black (3,2,0) is laid over and stands under it. */
+/** A pixel the fireball turned red: this much more red with it than without it, and
+ * hardly any more green. Row 0's red cloud adds `cloudChannel(16)` = 100 of red alone;
+ * row 1's near-black (3,2,0) adds 18 of red and 12 of green a record, two thirds of
+ * its red however many are stacked (exe: effects/rows.md; effects/cloud.md, 0x489FF5).
+ * A green the picture has at white already cannot say. */
 const RED_GAIN = 20
+const GREEN_SHARE = 0.2
 
 /** One frozen frame of the jets. */
 interface Frame {
@@ -164,7 +167,7 @@ const holding = (page: Page): Promise<number | null> =>
  * once their first LAST_AGE ticks are over. */
 const watchTheJets = (page: Page): Promise<void> =>
   page.evaluate(
-    ({ jets, perJet, head, trail, lastAge, drawn, neutral, apartPx, redGain, headByte, trailByte, byteSlack, life }) => {
+    ({ jets, perJet, head, trail, lastAge, drawn, neutral, apartPx, redGain, greenShare, headByte, trailByte, byteSlack, life }) => {
       const { pow } = window
       if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
       const { debug, battle } = pow
@@ -275,16 +278,18 @@ const watchTheJets = (page: Page): Promise<void> =>
           })
           const trailSpots = shownPuffs.map((one) => one.spot)
           const fireSpots = fire.map(pixelOf).filter((one): one is Pixel => one !== null)
-          // Everything, then the heads alone, the trail alone, no jet, and nothing.
+          // Everything, all but the fireball, then the heads alone, the trail alone and
+          // no jet.
           const all = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
+          debug.paintFireball(false)
+          const noFire = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
+          debug.paintFireball(true)
           debug.paintJets([head])
           const headLit = debug.pixelsFrom(eye, at, headSpots)
           debug.paintJets([trail])
           const trailLit = debug.pixelsFrom(eye, at, trailSpots)
           debug.paintJets([])
           const noJet = debug.pixelsFrom(eye, at, [...headSpots, ...trailSpots])
-          debug.paintEffects(false)
-          const bare = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
           debug.paintEffects(true)
           battle.pause(false)
 
@@ -309,8 +314,8 @@ const watchTheJets = (page: Page): Promise<void> =>
           const trailGrey = shownPuffs.filter((_, i) => isGrey(trailLit[i], noJetTrail[i])).length
           const trailAtByte = shownPuffs.filter((one, i) => nearByte(trailLit[i], noJetTrail[i], trailByte, one.age)).length
           const red = all.filter((lit, i) => {
-            const [r, g, b] = lit
-            return r - bare[i][0] >= redGain && r >= g + redGain && r >= b + redGain
+            const red = lit[0] - noFire[i][0]
+            return red >= redGain && lit[1] < 255 && lit[1] - noFire[i][1] <= red * greenShare
           }).length
           frames.push({
             age,
@@ -345,6 +350,7 @@ const watchTheJets = (page: Page): Promise<void> =>
       neutral: NEUTRAL,
       apartPx: APART,
       redGain: RED_GAIN,
+      greenShare: GREEN_SHARE,
       headByte: HEAD_BYTE,
       trailByte: TRAIL_BYTE,
       byteSlack: BYTE_SLACK,

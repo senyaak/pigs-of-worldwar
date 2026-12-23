@@ -7,7 +7,7 @@
   word into the quad's vertices as their diffuse (`library/notes.md`,
   `afAdd2dPolyToSortList`, 0x1000F38D), which the card draws as it is. So a
   bazooka's jet, 50 of 255, is (50,50,50) on the screen, and row 0's black cloud
-  (25,18,0). Three.js takes a bare colour as linear and encodes it to sRGB on the
+  adds (25,18,0). Three.js takes a bare colour as linear and encodes it to sRGB on the
   way out, which drew those as (124,124,124) and a mid brown
   (senyaak/pigs-of-worldwar#251); every effect's colour is now set as sRGB
   (`three/byteColour.ts`), as the sky's haze already was. The rings, the
@@ -62,16 +62,29 @@
   pig is this one, five box units at half size
   ([space-and-scale.md](space-and-scale.md), `PIG_HEIGHT`), so a rise of 64 is a
   fifth of a pig in both worlds.
-- **A blast's fireball is specks, and its black smoke shows between the red ones.**
-  `[exe]` Every cloud record is drawn at `cloudWidth`, the reading above: row 0's
-  are 21 units across at birth and 11 at the end, against a pig of 320
-  (`library/notes.md`, § The SIZE unit; `effects/cloud.md`, 0x489FA0). A record is a
-  flat quad in its own colour with nothing to thin it (0x489FED), so it is drawn
-  whole, opacity 1 (`three/cloudSprite.ts`). At that size
-  seventy red records no longer pile into a ball, and the near-black cloud, laid
-  over rather than added (`LIT`, the remake's split), shows dark among them from
-  its first frames (`e2e/002/black-smoke.spec.ts`). A record is drawn as far from
-  the blast as it has flown, world units with no scale
+- **Every cloud is flat squares of light, and none of it is dark smoke.** `[exe]` A
+  blast's fireball, its near-black cloud, a hoof's puff and a fuse are drawn by one
+  routine (`effects/cloud.md` § The draw, 0x489FA0), and its records differ in
+  place, size and colour alone:
+  - a record is a square facing the screen, in one colour from edge to edge, with no
+    image and no soft rim (0x489FED);
+  - it is added to the picture, whatever its colour (0x489FF5; ONE : ONE, `_d3d.dll`
+    0x1000ECC8..0x1000ED0E), and no fog is on it (`effects/particle-sprite.md` § No fog
+    on it, 0x1000F40F). So row 0's near-black cloud adds (25,18,0) and darkens
+    nothing: one record is a faint pale square, and where many lie over one another,
+    as in a blast's first frames, they are bright yellow to white. The dark smoke play
+    asked for is a wish for after rc1 ([../wishes.md](../wishes.md));
+  - it is drawn whole while its cloud's age is under 100, and is gone at once there
+    (0x489FB5).
+
+  Three's material for it is `three/flatSquare.ts`, the layout `three/cloudSprite.ts`;
+  `unit/cloudSprite.spec.ts`, and on the canvas `e2e/002/black-smoke.spec.ts` and
+  `e2e/002/hoof-puff.spec.ts`.
+- **A blast's fireball is specks.** `[exe]` Every cloud record is drawn at
+  `cloudWidth`, the fuse's reading above: row 0's are 21 units across at birth and 11
+  at the end, against a pig of 320 (`library/notes.md`, § The SIZE unit;
+  `effects/cloud.md`, 0x489FA0), so seventy red records are no ball. A record is drawn
+  as far from the blast as it has flown, world units with no scale
   ([space-and-scale.md](space-and-scale.md); `unit/cloudSprite.spec.ts`).
 - **A bazooka's blast is row 1: a black cloud and five jets of grey smoke, no
   red.** `[exe]` Kind 10's destructor arm (0x433220, off the table at 0x435A6C)
@@ -410,11 +423,9 @@
   three draws each (0x489890). `unit/hoofPuff.spec.ts`.
   `lib/game/hoofPuff.ts` holds the table, `lib/game/footsteps.ts`
   puts the hoof's point on the step, and `three/hoofPuffs.ts` draws each record the
-  way every cloud is drawn (`three/cloudSprite.ts`, `LIT` included). Not built: the
-  exe's record is a flat square with no image, added to the picture (`effects/cloud.md`,
-  0x489FED, 0x489FF5), and a cloud's here wears the soft blob, a dark one laid over.
-  So the ground shows through a record's rim, the more the fewer pixels it is across
-  (`e2e/002/hoof-puff.spec.ts`, `SIDES`). The second
+  way every cloud is drawn, a flat square added to the ground (above): sand's adds
+  (43,31,0), so the dust is lighter than the sand it is thrown from
+  (`e2e/002/hoof-puff.spec.ts`). The second
   register the switch loads goes to the controller on a landing, never on a walk
   (0x47549D), and is not built.
   On a BRIDGE the puff is the tile's with the feet within 32 of the landscape,
