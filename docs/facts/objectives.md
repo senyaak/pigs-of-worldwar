@@ -74,12 +74,14 @@ object is finished.
 - **The camera follows it down — unless the follow camera has the view.**
   The crate turn hands the first crate to the camera in the ordinary chase
   (0x4661C9, 0x4661D8): in every camera mode but 2 it is the subject
-  (0x49EC7E) and the descent is watched. Camera mode 2, the follow camera,
-  refuses anything but a pig (0x49EC2B..0x49EC3F); after a SUICIDE or a strike
+  (0x49EC7E) from the step that switches it on, so no picture has the crate in
+  the air and the camera still on the blow, and the descent is watched. Camera
+  mode 2, the follow camera, refuses anything but a pig
+  (0x49EC2B..0x49EC3F); after a SUICIDE or a strike
   bomb its subject is nothing, and the view stops dead where it stands until
   the wait's way out (0x4A0EEB..0x4A0EF0). `turns/crate-turn-camera.md`.
   `lib/game/crateTurn.ts` (`crateTurnTakesCamera`),
-  `lib/game/blastCamera.ts` (`freeze`). `[exe]`
+  `lib/game/blastCamera.ts` (`freeze`); `unit/crateTurn.spec.ts`. `[exe]`
 
 - **A made crate is a record like a placed one.** The remake gives it the type
   and box every shipped CRATE1 (type 67, box counts 4, 3, 3) or CRATE2 (type 68,
