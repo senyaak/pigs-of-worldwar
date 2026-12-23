@@ -675,13 +675,16 @@
   (`scale/frontend-frame-rate.md`): one step an animation frame.
 - `[gap]` **NAME ENTRY's entrance and leave run on the battle's 40 ms step**, as
   the other front-end screens' do, where the exe steps them once a display
-  refresh (`scale/frontend-frame-rate.md`).
+  refresh (`scale/frontend-frame-rate.md`):
+  [#1807](https://github.com/senyaak/pigs-of-worldwar/issues/1807).
 - `[gap]` **ESC over a pig's or a side's name entry is silent.** In the exe it
   runs the back routine until the screen shuts, which first deletes what was
   typed a letter at a time, each with its `click1` (0x47ED39..0x47ED54;
   `frontend/name-entry-back.md` § ESC). The name is given up either way.
-- `[gap]` **ESC pressed right after RENAME freezes the exe**, and here closes the
-  name entry at once: the exe's defect, in [exe-fixes.md](exe-fixes.md),
+- `[gap]` **ESC pressed right after RENAME freezes the exe.** Here the press is lost
+  while the pig menu leaves (`ui/pigMenu.ts`), the name entry opening only after it;
+  from the entry's first frame on ESC closes it, its entrance included. The
+  exe's defect, in [exe-fixes.md](exe-fixes.md),
   [#1805](https://github.com/senyaak/pigs-of-worldwar/issues/1805). It waits
   on what a screen coming in does with a key,
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).

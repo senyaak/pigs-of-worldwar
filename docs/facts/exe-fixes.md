@@ -961,8 +961,9 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x426026..0x42606B), and on the one tick the name entry asks for its panel
   (0x424F2D, 0x424F7A), on RENAME TEAM's entry too. Source:
   `frontend/name-entry-back.md` § ESC, § When the flag is clear. Not
-  built yet, senyaak/pigs-of-worldwar#1805: here ESC closes the entry at any
-  moment ([menu.md](menu.md)). What a patch would change: leave the loop when the back routine has done nothing, so
+  built yet, senyaak/pigs-of-worldwar#1805: here the press is lost while the pig
+  menu leaves, and closes the entry from its first frame on
+  ([menu.md](menu.md)). What a patch would change: leave the loop when the back routine has done nothing, so
   that the press is lost as BACK's is.
 - **The blast view starts turning off two stale stack slots.** Camera mode
   2's handler starts turning onto the pig it follows only once the look is
