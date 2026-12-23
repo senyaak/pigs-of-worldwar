@@ -232,9 +232,13 @@ for (const { who, starts, saying } of [
   }
 ]) {
   test(`#1064 R2 SPEECH turned off in the pause cuts the line of ${who}, and turned on again does not bring it back`, { tag: '@nodata' }, async () => {
+    const before = sources.length
     const one = await field()
+    // The turn's opening line has arrived, so the next source is this speaker's.
+    await expect.poll(() => sources.length).toBe(before + 1)
     await starts(one)
     const made = sources.length
+    expect(made).toBe(before + 2)
     const line: StandInSource = sources[made - 1]
     expect(line.playing).toBe(true)
     one.speechRow('left')
