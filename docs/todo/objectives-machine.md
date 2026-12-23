@@ -27,8 +27,7 @@ marker's command runs at the end of the death dispatcher (0x468AE5)
   battle map; the follow camera after an ordinary shot, which in the exe
   leaves the crate unwatched with the view stopped dead, and the follow camera
   on a pig, which leaves it for the chase behind that pig
-  (`turns/crate-turn-camera.md`); and the beat's one quiet frame outside a
-  shot's way (`[game+0x518]` lowered, 0x495435..0x495450); and the settle
+  (`turns/crate-turn-camera.md`); and the settle
   beat's own wait, so a dead pig's crate made with no wait open (the map's
   bound on a walk, a crush) is held until the next one (0x495420)
   ([../facts/objectives.md](../facts/objectives.md)).

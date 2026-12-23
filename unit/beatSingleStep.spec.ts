@@ -25,8 +25,9 @@ import { terrain, terrainBlocks } from './fixture'
 
 /** A grunt; any class does, nobody acts. */
 const GRUNT = 0
-/** Steps the beat is watched for: well inside its fifteen quiet exe frames
- * (turns/aftermath.md, 0x4952BC — 0.6 s, 36 of the engine's steps). */
+/** Steps the beat is watched for, all of them while the blast's own picture is still
+ * drawn, which holds it (`settling`, lib/game/battle/waits.ts): the quiet frame it
+ * asks for in a turn being played (turns/aftermath.md, 0x4952BC) comes after. */
 const STEPS = 20
 
 /** The four things the beat used to step on its own, by name; a damage number, the fifth,

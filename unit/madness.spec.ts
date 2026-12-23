@@ -278,7 +278,7 @@ test.describe('the run', () => {
     madness.release(pigs)
     frames(25)
     // exe: 0x437600 -> 0x49EC20 — the camera's subject is the pig itself.
-    expect(run.watching()).toEqual(pig.position)
+    expect(run.watching()).toEqual({ id: pig.id, ...pig.position })
     expect(pig.position.z).toBeGreaterThan(0)
   })
 })
