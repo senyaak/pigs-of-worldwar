@@ -17,6 +17,7 @@
 // Game space (Y-down) throughout.
 
 import {
+  MINE_LAYER,
   armed,
   blastRange,
   answerContact,
@@ -54,7 +55,8 @@ import { burstPoint } from './burstPoint'
 import type { Gas } from './gas'
 import type { Bullets } from './bullets'
 import { fanRounds } from './bulletFan'
-import type { Mines } from './mines'
+import { ARM_FRAMES, SHELL_MINE, isMine } from './mines'
+import type { Laid, Mines } from './mines'
 import { TrippedBy } from './trippedMine'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
@@ -149,8 +151,8 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
   query: TerrainQuery
   obstacles: Obstruction
   /** What is buried in the ground: a thrown thing sets a mine off the same way a
-   * foot does (lib/game/mines.ts) — and a MINE-LAYER that comes to rest is
-   * handed over to it as a laid mine (`Lob.lays`). */
+   * foot does (lib/game/mines.ts) — and a mine that comes to rest is handed
+   * over to it (`Lob.lays`), and taken back by an explosion that throws it. */
   mines: Mines
   /** The poison canister's stream (lib/game/gas.ts). Optional the way `fling`
    * is: a bare spec that throws no gas needs none. */
@@ -208,8 +210,13 @@ export interface Lobs {
    * different PLACE, at the laying clip's own event (lib/game/grenade.ts) —
    * and it is made with the `charge` the attack hands it, which for every
    * laid charge is `LAID_CHARGE`, nothing (lib/game/gauge.ts): the exe's shot
-   * arm makes TNT and 38 with a charge of 0 and a pitch of 0, so they are born
-   * with no speed (`weapons/laid-charge-rest.md`, 0x47B3EC, 0x47B3F3).
+   * arm makes all four with a charge of 0 and a pitch of 0, so they are born
+   * with no speed (`weapons/laid-charge-rest.md`, 0x47B3EC, 0x47B3F3; the
+   * mines' 0x47B336, 0x47B33D).
+   *
+   * A MINE or an AP MINE is not parked on the pig, as a TNT is: its arm never
+   * writes `[pig+0x16C]` (0x47B2C8..0x47B3AC), so neither the press nor the
+   * camera has it.
    * False when what it holds is not something a pig plants.
    */
   plant(pig: Pig, charge: number): boolean
@@ -226,9 +233,9 @@ export interface Lobs {
   /** One frame of every grenade in the air or rolling. */
   update(delta: number): void
   /** A blast went off: its one sweep shoves every lob it reaches and does not
-   * set any of them off (lib/game/shellShove.ts, `shoveLob`) — a laid charge
-   * lying still among them, which flies until it is stilled again where it
-   * comes down (`layDown`). */
+   * set any of them off (lib/game/shellShove.ts, `shoveLob`) — a laid charge or
+   * an AP MINE lying still among them, which flies until it is stilled again
+   * where it comes down (`layDown`). */
   blasted(sweep: Sweep): void
   /**
    * The balls among them that can cut a blast's sight line
@@ -352,8 +359,9 @@ export interface Lobs {
  * the AIRBURST (0x433755), 32 the SUPER GRENADE (its arm leaves at 0x433033
  * into the airburst's after-loop stores, 0x433755 and 0x43375E), 42 the mortar
  * (0x433CC5), 48 the tank's airburst (0x435313) and 51 the tank's mortar
- * (0x4357EF), 7 the MINE SHELL (0x434C4C, 0x434C55); and 3 (0x4344EF, then
- * 0x43485A and 0x434860), 5, 39 and 41, which no row here carries
+ * (0x4357EF), 7 the MINE SHELL (0x434C4C, 0x434C55), 39 the AP MINE going off
+ * in the air; and 3 (0x4344EF, then 0x43485A and 0x434860), 5 and 41, which no
+ * row here carries
  * (`weapons/missiles.md` § Which shots one press
  * reaches; the switch is 0x4328DE over the table at 0x435A6C). Every other
  * arm, the CLUSTER's and the SUPER AIRBURST's among them, hands it on.
@@ -403,10 +411,12 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   /** Which shot each pig's press goes to, and the chains behind them
    * (lib/game/shotChain.ts). */
   const chain = createShotChain<Lobbed>()
-  /** The laid things STILLED this frame (`layDown`): a MINE-LAYER is out of
-   * the air without a blast, a laid mine from now on; a charge lies where it
-   * stopped with its fuse running. */
+  /** The laid things STILLED this frame (`layDown`): a mine is out of the air
+   * without a blast, the mines' from now on; a charge lies where it stopped
+   * with its fuse running. */
   const down = new Set<Lobbed>()
+  /** The projectile each mine at rest is: what an explosion throws. */
+  const layers = new WeakMap<Laid, Lobbed>()
   /** The lobs a fire-rain droplet that ended on them has STRUCK (lib/game/droplet.ts,
    * `dropletMeets`): the one contact goes through both handlers, so each goes
    * off at its next test, whichever of the two the update reached first. */
@@ -808,9 +818,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * first thing it touches): its velocity and spin zeroed (0x4A9EE0), off the
    * world's list so nothing moves it (0x4A9E50), and its rotation set back to
    * none (slot +0x48 with (0, 0, 0)) — `unturned` (lib/game/projectilePose.ts,
-   * `lobPose`). Its underside is at `bottom`. A MINE-LAYER is a laid mine
-   * from then on (`Lob.lays`), handed to the mines with its age, whose arming
-   * it has partly run in the air; a charge lies there, its fuse running,
+   * `lobPose`). Its underside is at `bottom`. A mine is the mines' from then
+   * on (`Lob.lays`), with its age, for it has partly armed in the air; the
+   * MINE SHELL's is a plain MINE. A charge lies there, its fuse running,
    * until it goes off or an explosion throws it (`blasted`) — and is stilled
    * here again where that throw brings it down.
    */
@@ -822,8 +832,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     shot.spin = { x: 0, y: 0, z: 0 }
     shot.unturned = true
     world.hangs?.landed(shot)
-    if (row.lays === true) world.mines.put({ x: shot.x, y: bottom, z: shot.z }, shot.age)
-    else shot.resting = true
+    if (row.lays === true) {
+      const mine = world.mines.put(shot, shot.skill === MINE_LAYER ? SHELL_MINE : shot.skill)
+      if (mine !== null) layers.set(mine, shot)
+    } else shot.resting = true
     down.add(shot)
   }
 
@@ -1189,6 +1201,21 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     return shot === undefined || isPlanted(shot.skill) ? null : shot
   }
 
+  /** A mine at rest is reached as the projectile it is, its arming counted on
+   * from where the ground had it. One no lob came down as is said, and stays. */
+  const throwMine = (sweep: Sweep, mine: Laid): void => {
+    const shot = layers.get(mine)
+    if (shot === undefined) {
+      console.warn(`lobs: a mine of skill ${mine.skill} came down as no lob`)
+      return
+    }
+    if (!shoveLob(sweep, shot, world.sight)) return
+    world.mines.lift(mine)
+    shot.age = Math.max(shot.age, fromExeFrames(ARM_FRAMES) - mine.arming)
+    flying.push(shot)
+    world.holds?.reached(shot.owner)
+  }
+
   return {
     throwOne(pig, aim, charge, mounted) {
       const skill = pig.holding
@@ -1247,8 +1274,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       shot.id = named++
       shot.owner = pig.id
       flying.push(shot)
-      tracked = shot
-      chain.park(pig.id, shot)
+      if (!isMine(skill)) {
+        tracked = shot
+        chain.park(pig.id, shot)
+      }
       world.hangs?.made(shot)
       // **AND IT IS NOT A WEAPON FIRING.** `fired` was emitted here for one
       // commit and play threw it out on sight — "какой ещё файред на динамит".
@@ -1297,7 +1326,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         // flying alike, so the plume follows wherever it goes (lib/game/gas.ts).
         const row = lobOf(shot.skill)
         if (row?.gas !== undefined) world.gas?.stream(shot)
-        // A MINE-LAYER clicks when its 25 frames of arming are up, in the air
+        // A mine clicks when its 25 frames of arming are up, in the air
         // as on the ground: state 0 counts from its birth and its a2 of 1
         // plays L_MINETR as it parks (0x436961, 0x43699D). One that comes
         // down later is laid already armed (lib/game/mines.ts, `put`).
@@ -1324,12 +1353,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           continue
         }
         if (!fly(shot, shot.age - delta)) {
-          // A MINE-LAYER that came to rest is the mines' now: out of the air,
-          // with no blast and nothing born of it. A charge stays, at rest.
+          // A mine that came to rest is the mines' now: out of the air, with
+          // no blast and nothing born of it, and no destructor run, so its
+          // owner's press goes where it went. A charge stays, at rest.
           if (down.delete(shot) && row !== null && row.lays === true) {
             flying.splice(i, 1)
             reseat(shot, flying.length)
-            ended(shot)
+            chain.retire(shot, undefined, false)
           }
           continue
         }
@@ -1340,6 +1370,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     blasted(sweep) {
       // The bursting ones are out of the list before their blasts are told.
       for (const shot of flying) if (shoveLob(sweep, shot, world.sight)) world.holds?.reached(shot.owner)
+      // …and the mines at rest, an AP MINE thrown as a laid TNT is and the plain
+      // one never (lib/game/blastSweep.ts, `BLAST_PROOF`).
+      for (const mine of [...world.mines.laid()]) throwMine(sweep, mine)
     },
     spheres() {
       const out: SightSphere[] = []

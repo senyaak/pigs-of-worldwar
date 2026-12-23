@@ -27,6 +27,7 @@ import { TerrainQuery } from '../src/lib/game/terrain'
 import { TrippedBy } from '../src/lib/game/trippedMine'
 import { SINK_FRAMES } from '../src/lib/game/waterSink'
 import { terrain, terrainBlocks } from './fixture'
+import { layUnder } from './mineWorld'
 
 /** The battle's own step (lib/game/engine.ts). */
 const STEP = 1 / 60
@@ -292,7 +293,7 @@ test('R3: a laid anti-personnel mine refused its tile turns them by its layer\'s
   const heading = 0.7
   const sapper = pigAt(3000, 3000, 5, heading)
   const { mines, lobs, heard } = field({ pigs: [sapper] })
-  expect(mines.lay(sapper, AP_MINE)).toBe(true)
+  layUnder(mines, sapper, AP_MINE)
   // It keeps the way its layer faced at the lay, whichever way it turns after.
   sapper.heading = 2.5
   mines.bedAll()
@@ -312,7 +313,7 @@ test('R3: a plain mine throws none, buried or laid', { tag: '@nodata' }, () => {
   expect(buried.lobs.all()).toEqual([])
   const sapper = pigAt(3000, 3000, 5)
   const laid = field({ pigs: [sapper] })
-  laid.mines.lay(sapper, 35)
+  layUnder(laid.mines, sapper, 35)
   laid.mines.bedAll()
   laid.mines.update(2)
   expect(blasts(laid.heard)).toHaveLength(1)

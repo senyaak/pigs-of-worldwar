@@ -21,7 +21,6 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { NO_STREAM } from '../src/lib/game/random'
-import { NO_POSE } from '../src/lib/game/pose'
 import { NO_BODY } from '../src/lib/game/body'
 import { TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
 import type { Pig } from '../src/lib/game/game'
@@ -88,8 +87,7 @@ function thrown(query: TerrainQuery, z: number): Run {
       present: () => true,
       training: false,
       query,
-      random: () => 0,
-      pose: NO_POSE
+      random: () => 0
     },
     () => undefined
   )

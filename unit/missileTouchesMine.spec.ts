@@ -38,6 +38,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Point } from '../src/lib/game/pose'
 import type { ProjectileBody } from '../src/lib/game/projectileBody'
 import { terrain, terrainBlocks } from './fixture'
+import { restMine } from './mineWorld'
 
 /** Level flight: a pitch of 0 in the aim's own units — a missile the player
  * has steered level (the walk keys turn the pitch, `weapons/missiles.md`). */
@@ -97,7 +98,7 @@ test('#628 R1 a guided missile flown into a laid mine goes off on it, and the mi
   // mine goes on that line, on the ground.
   const length = Math.hypot(born.vx, born.vz)
   const mine = { x: born.x + (born.vx / length) * AHEAD, y: 0, z: born.z + (born.vz / length) * AHEAD }
-  expect(engine.mines.put(mine, 0)).toBe(true)
+  restMine(engine.mines, mine)
 
   // Until it has gone off or flown well past the mine.
   const past = (): boolean => {

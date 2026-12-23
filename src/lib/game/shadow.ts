@@ -22,6 +22,7 @@ import type { GroundAt, LaidSquare } from './groundSquare'
 import { GUIDED_KIND } from './guided'
 import { HOMING_KIND } from './homing'
 import { lobOf } from './grenade'
+import { JETPACK_KIND } from './jetpack'
 import { stillsOnTouch } from './laidCharge'
 import { lobLift } from './lobFlight'
 import { ANIM } from './locomotion'
@@ -63,9 +64,8 @@ export function projectileShadowSize(kind: ProjectileKind): number {
 /** The exe's projectile kind of what this skill fires, throws or lays, or null
  * for a skill that makes none. The guns' and the lobs' rows carry it; the two
  * missiles keep theirs beside their own flight (lib/game/guided.ts,
- * lib/game/homing.ts); the two LAID mines are kinds 38 and 39, skills 35 and
- * 36 (`weapons/laid-mine-draw.md`, 0x431F8A), and the JETPACK's pack is row
- * 435, kind 47 (lib/game/ammo.ts). */
+ * lib/game/homing.ts), and the JETPACK's pack is row 435, kind 47
+ * (lib/game/ammo.ts). */
 export function projectileKindOf(skill: number): ProjectileKind | null {
   const gun = projectileOf(skill)
   if (gun) return gun.kind
@@ -73,14 +73,8 @@ export function projectileKindOf(skill: number): ProjectileKind | null {
   if (lob) return lob.kind
   if (skill === SKILL.GUIDED_MISSILE) return GUIDED_KIND
   if (skill === HOMING_SKILL) return HOMING_KIND
-  return OTHER_KINDS.get(skill) ?? null
+  return skill === SKILL.JETPACK ? JETPACK_KIND : null
 }
-
-const OTHER_KINDS: ReadonlyMap<number, ProjectileKind> = new Map([
-  [35, 38],
-  [36, 39],
-  [SKILL.JETPACK, 47]
-])
 
 /** A TRODDEN mine, rows 428 and 429 of the name table (lib/game/ammo.ts): kind
  * 40, a box of 64 like the laid ones (0x432226). */

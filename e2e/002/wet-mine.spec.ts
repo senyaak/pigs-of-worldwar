@@ -20,7 +20,6 @@ import { parsePtg } from '../../src/lib/formats/ptg'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import type { BattleEvent } from '../../src/lib/game/events'
 import { createMines } from '../../src/lib/game/mines'
-import { NO_POSE } from '../../src/lib/game/pose'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { TrippedBy } from '../../src/lib/game/trippedMine'
 import { buildWaterMask } from '../../src/lib/game/watermask'
@@ -48,7 +47,7 @@ const queryOf = (map: string): TerrainQuery => {
 const treadAll = (query: TerrainQuery): { sunk: string[]; burst: string[] } => {
   const heard: BattleEvent[] = []
   const mines = createMines(
-    { ...NO_SHELLS, pigs: () => [], targets: [], present: () => true, training: false, query, random: () => 0, pose: NO_POSE },
+    { ...NO_SHELLS, pigs: () => [], targets: [], present: () => true, training: false, query, random: () => 0 },
     (event) => heard.push(event)
   )
   const ended: { sunk: string[]; burst: string[] } = { sunk: [], burst: [] }

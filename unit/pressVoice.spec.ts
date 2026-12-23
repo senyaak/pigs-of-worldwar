@@ -80,7 +80,6 @@ test('R1 the throw\'s release hands the skill in hand to the press\'s voice', { 
       shockwave: { begin: () => false },
       jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
       guided: { launch: () => false, detonate: () => false, live: () => false },
-      mines: { lay: () => false },
       sights: { refuse: () => {} } as unknown as Sights,
       anim: {} as unknown as Anim,
       clips: [],

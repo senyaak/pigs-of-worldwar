@@ -15,7 +15,7 @@
 // Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
-import { FUSE_JITTER, SUB_SHELL, blastReach, inOrderMade, scattered } from './grenade'
+import { AP_SHELLS, FUSE_JITTER, blastReach, inOrderMade, scattered } from './grenade'
 import type { Scatter } from './grenade'
 import { MINE_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
@@ -90,38 +90,14 @@ export const MINE_FUSE_FRAMES = 12
  * against the trodden tile's twelve. */
 export const LAID_FUSE_FRAMES = 25
 
-/**
- * What an ANTI-PERSONNEL mine throws out as it bursts, buried or laid: FOUR of
- * the mortar's sub-shells (kind 11, id 399). The destructor's arm for kinds 39
- * and 41 (0x433D1F) lets three go at a pitch of 0x3B6, 0x555 of yaw apart from
- * the mine's own (0x433E45), each 40 over the last, and the fourth straight up
- * at 0x400 over them all (0x433F66); every one at half a charge, 0x800, and
- * nobody's. `weapons/tripped-mine.md`.
- *
- * `step` is **−0x555** where the exe steps +0x555, and the two are the same
- * way round: the engine's heading turns against the exe's yaw
- * (senyaak/pigs-of-worldwar#922).
- */
-const SHELLS: Scatter = {
-  child: SUB_SHELL,
-  count: 3,
-  aim: 0x3b6,
-  step: -0x555,
-  upright: 0x400,
-  seeded: true,
-  lift: 40,
-  charge: 0x800,
-  ownerless: true
-}
-
 /** What a mine goes off with, by the kind of projectile it is: its row's fuse,
  * damage and force, and what it throws out. A laid anti-personnel one hurts
  * more, **3200**, than the same mine trodden on. */
 const ROWS: Record<MineKind, { fuse: number; damage: number; force: number; shells: Scatter | null }> = {
   [MineKind.Laid]: { fuse: LAID_FUSE_FRAMES, damage: MINE_DAMAGE, force: MINE_FORCE, shells: null },
-  [MineKind.LaidAntiPersonnel]: { fuse: LAID_FUSE_FRAMES, damage: 3200, force: MINE_FORCE, shells: SHELLS },
+  [MineKind.LaidAntiPersonnel]: { fuse: LAID_FUSE_FRAMES, damage: 3200, force: MINE_FORCE, shells: AP_SHELLS },
   [MineKind.Buried]: { fuse: MINE_FUSE_FRAMES, damage: MINE_DAMAGE, force: MINE_FORCE, shells: null },
-  [MineKind.BuriedAntiPersonnel]: { fuse: MINE_FUSE_FRAMES, damage: MINE_DAMAGE, force: TRODDEN_AP_FORCE, shells: SHELLS }
+  [MineKind.BuriedAntiPersonnel]: { fuse: MINE_FUSE_FRAMES, damage: MINE_DAMAGE, force: TRODDEN_AP_FORCE, shells: AP_SHELLS }
 }
 
 /** The kind a laid mine's projectile is: 38 for the MINE, 39 for the

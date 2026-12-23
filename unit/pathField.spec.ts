@@ -16,13 +16,12 @@ import { DISGUISE_MODELS } from '../src/lib/game/hide'
 import { createMines } from '../src/lib/game/mines'
 import { drawn, loose, pathFieldOf } from '../src/lib/game/pathField'
 import { takeDamage } from '../src/lib/game/pieceDamage'
-import { NO_POSE } from '../src/lib/game/pose'
 import { bootsTarget, targetsOf } from '../src/lib/game/targets'
 import { builtMarks } from '../src/lib/game/searchMarks'
 import { GRID_OFFSET } from '../src/lib/game/searchGrid'
 import { terrain } from './fixture'
 import { TrippedBy } from '../src/lib/game/trippedMine'
-import { NO_SHELLS } from './mineWorld'
+import { NO_SHELLS, layUnder } from './mineWorld'
 
 /** Skill 35, the plain MINE (lib/game/mines.ts, `isMine`). */
 const MINE = 35
@@ -137,8 +136,7 @@ test('R2: a mine that goes off is a cleared bit; one bedded is a set one', { tag
         () => 0,
         (x, z) => (x === -1024 && z === -1024 ? { type: 0x40 } : {})
       ),
-      random: () => 0,
-      pose: NO_POSE
+      random: () => 0
     },
     () => undefined
   )
@@ -152,7 +150,7 @@ test('R2: a mine that goes off is a cleared bit; one bedded is a set one', { tag
   const [sapper] = fivePigs()
   sapper.position = { x: -768, y: 0, z: -768 }
   pigs.push(sapper)
-  mines.lay(sapper, MINE)
+  layUnder(mines, sapper, MINE)
   sapper.position.x = 9000
   mines.bedAll()
   expect(mines.bits()).toEqual([{ x: -768, z: -768, live: true }])

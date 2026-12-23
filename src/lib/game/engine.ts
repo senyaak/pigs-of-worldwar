@@ -1084,7 +1084,6 @@ export function createEngine(parts: EngineParts): Engine {
       spin,
       sight,
       soak,
-      pose,
       buildings,
       wake,
       loosen,
@@ -1915,14 +1914,16 @@ export function createEngine(parts: EngineParts): Engine {
   const inFlight = (): InFlight[] => {
     const out: InFlight[] = []
     for (const one of shots.live()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: one.sink !== null })
-    for (const one of grenades.all()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: one.sink !== null })
+    // A mine keeps its lob's name from the air to the ground and back: coming to
+    // rest, it is not gone.
+    for (const one of grenades.all()) out.push({ key: `lob:${one.id}`, x: one.x, y: one.y, z: one.z, sinking: one.sink !== null })
     const missile = guided.state().missile
     if (missile !== null) out.push({ key: 'guided', x: missile.x, y: missile.y, z: missile.z, sinking: missile.sinking })
     const seeker = homing.state().missile
     if (seeker !== null) out.push({ key: 'homing', x: seeker.x, y: seeker.y, z: seeker.z, sinking: seeker.sinking })
     const pack = jetpack.state().pack
     if (pack !== null) out.push({ key: 'pack', x: pack.x, y: pack.y, z: pack.z, sinking: pack.doused })
-    for (const one of mines.laid()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: false })
+    for (const one of mines.laid()) out.push({ key: `lob:${one.id}`, x: one.x, y: one.y, z: one.z, sinking: false })
     for (const one of mines.at()) out.push({ key: one, x: one.x, y: one.y, z: one.z, sinking: one.sink !== null })
     return out
   }

@@ -76,7 +76,7 @@ interface Rig {
   core: BattleCore
   /** Every blast's effect, in order. */
   blasts: number[]
-  /** How many charges and mines went down. */
+  /** How many charges are in the world, and how many mines have come to rest. */
   planted: () => number
   laid: () => number
   /** How many presses reached the HEALING HANDS. */
@@ -99,7 +99,13 @@ function rig(skill: number): Rig {
       training: false,
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
-      mines: { tread: () => false } as never,
+      mines: {
+        tread: () => false,
+        put: () => {
+          laid++
+          return null
+        }
+      } as never,
       pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
       random: () => 0
     },
@@ -124,12 +130,6 @@ function rig(skill: number): Rig {
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: {
-      lay: () => {
-        laid++
-        return true
-      }
-    },
     sights: { refuse: () => {}, angle: () => 0 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: CLIPS,

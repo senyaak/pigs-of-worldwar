@@ -22,6 +22,8 @@ import { JETPACK_KIND } from '../src/lib/game/jetpack'
 import type { Point } from '../src/lib/game/pose'
 import { createProjectileEffects } from '../src/lib/game/projectileEffects'
 import type { Carrier, ProjectileEffects } from '../src/lib/game/projectileEffects'
+import { MINE_LAYER } from '../src/lib/game/grenade'
+import { lobTrail, trailOf } from '../src/lib/game/trailMap'
 
 /** A draw that shakes nothing (0x48A6D6). */
 const STILL = (): number => 0.5
@@ -70,6 +72,7 @@ const rig = (): Rig => {
 const flying = (kind: number, at: Point, more: Partial<Carrier> = {}): Carrier => ({
   key: `kind ${kind}`,
   kind,
+  trail: trailOf(kind),
   at,
   velocity: along(300),
   frames: 0,
@@ -283,10 +286,11 @@ test('#807: a mine shell\'s child loses its trail as it lands, and a laid charge
   // exe: 0x437F82..0x437FA0 on the ground and 0x43850A..0x438530 on a body — kinds
   // 38..41 alone; a charge's arm goes to 0x437FA5.
   const mine = rig()
-  mine.hangs.made(flying(38, ORIGIN))
-  mine.frame([flying(38, along(100))])
+  const child = (at: Point): Carrier => flying(38, at, { trail: lobTrail(MINE_LAYER, 38) })
+  mine.hangs.made(child(ORIGIN))
+  mine.frame([child(along(100))])
   expect(mine.ids()).toEqual([0x14])
-  mine.frame([], () => mine.hangs.landed(flying(38, along(200))))
+  mine.frame([], () => mine.hangs.landed(child(along(200))))
   expect(mine.ids()).toEqual([])
   const charge = rig()
   charge.hangs.made(flying(53, ORIGIN))

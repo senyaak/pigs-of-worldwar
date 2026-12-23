@@ -622,7 +622,6 @@ test('the press ARMS like a gun, the launch is at the end of the fuse, and a pre
       },
       live: () => up
     },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => AIM_45 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],

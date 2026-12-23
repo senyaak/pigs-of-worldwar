@@ -306,7 +306,7 @@ test('R1: a fire-rain droplet takes 25 off the building it comes down on, and is
       training: false,
       query: terrain(() => 0),
       obstacles: new ObstacleField([buildingOf('BIG_GUN')]),
-      mines: { tread: () => false, laid: () => [], put: () => false } as never,
+      mines: { tread: () => false, laid: () => [], put: () => null } as never,
       pose: NO_POSE,
       random: () => 0,
       buildings: one.wrecks
