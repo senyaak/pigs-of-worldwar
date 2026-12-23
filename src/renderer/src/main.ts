@@ -452,8 +452,9 @@ function openRecord(record: FrontendRecord, way = Way.Forward): void {
     toSquad(way)
     return
   }
-  // Record 15 names the team; the rename's is an overlay of its own.
-  if (record === 'name') nameScreen.use('team')
+  // Record 18 names the new team, and its entry fills the name with the
+  // nation's own each time it is come to (0x42CFE7..0x42D032).
+  if (record === 'name') nameScreen.use('team', teams()[chosenNation].name)
   // SELECT TEAM's entry, the campaign's NEW GAME, puts FIELD CONDITIONS'
   // HEALTH back on NORMAL (0x42CE5A); LOAD GAME does not, an exe defect
   // (docs/facts/exe-fixes.md).
@@ -1087,7 +1088,7 @@ const closeRename = (entry: SquadEntry.PigNamed | SquadEntry.OverlayClosed): voi
 // a PIG off the pig menu — record 13's own max of seven, committed to the
 // roster and straight back to the squad, the exe's own path (0x42B118).
 const nameScreen = initNameScreen({
-  onName: (name) => {
+  onName: (name, kept) => {
     // ENTER THE LEVEL CODE's accept: the code typed is the level's, and the
     // PLAYER screen (0x42B0FE..0x42B106).
     if (codeEntry !== null) {
@@ -1098,7 +1099,13 @@ const nameScreen = initNameScreen({
     }
     if (sideNaming !== null) {
       const { what, slot } = sideNaming
-      const named = what === SideNaming.Team ? renameSide(setUp, sideAt, name) : renameSetUpPig(setUp, sideAt, slot, name)
+      // The old name kept writes nothing, and marks no slot as named by hand
+      // (0x42B033 → 0x42B085, 0x42B118..0x42B11E).
+      const named = kept
+        ? setUp
+        : what === SideNaming.Team
+          ? renameSide(setUp, sideAt, name)
+          : renameSetUpPig(setUp, sideAt, slot, name)
       // Both accepts run the team-name compare on the side on screen
       // (0x42B185..0x42B190): MARDY PIGS makes it Team Lard on the spot.
       setUp = mardySide(named, sideAt, lardWords(), Math.random)
@@ -1107,7 +1114,7 @@ const nameScreen = initNameScreen({
     }
     if (renaming !== null) {
       const slot = renaming
-      campaign.amend((save) => renamePig(save, slot, name))
+      if (!kept) campaign.amend((save) => renamePig(save, slot, name))
       closeRename(SquadEntry.PigNamed)
       return
     }
@@ -1191,8 +1198,13 @@ const playerScreen = initPlayerScreen({
     refreshSquad(campaign.amend((it) => swapPigs(it, a, b)))
   },
   rename: (slot) => {
+    const save = campaign.current()
+    if (save === null) {
+      console.warn('RENAME chosen with no campaign: nothing to name')
+      return
+    }
     renaming = slot
-    nameScreen.use('pig')
+    nameScreen.use('pig', save.squad[slot].name)
     show('name', Way.Unlinked)
     void nameScreen.load()
   },
@@ -1423,7 +1435,7 @@ const levelSelect = initLevelSelect({
   onCode: (deathMatch) => {
     if (noSides()) return
     codeEntry = { deathMatch }
-    nameScreen.use('code')
+    nameScreen.use('code', null)
     show('name', Way.Unlinked)
     void nameScreen.load()
   },
@@ -1464,7 +1476,9 @@ const closeSideNaming = (): void => {
 
 const openSideNaming = (what: SideNaming, slot: PigSlot): void => {
   sideNaming = { what, slot }
-  nameScreen.use(what === SideNaming.Team ? 'team' : 'pig')
+  const side = setUp[sideAt]
+  if (what === SideNaming.Team) nameScreen.use('team', side.name)
+  else nameScreen.use('pig', side.pigs[slot].name)
   show('name', Way.Unlinked)
   void nameScreen.load()
 }
