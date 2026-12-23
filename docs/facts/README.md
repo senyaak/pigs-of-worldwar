@@ -71,7 +71,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [heave.md](heave.md) — the grunt, the fatigue and the breath of a throw, a standing jump, a blade, a heavy weapon drawn, a door and the celebrations
 - [hoofprints.md](hoofprints.md) — the marks a hoof leaves on the ground: which steps, what refuses one, how it lies and how long
 - [hud.md](hud.md) — the name plates: when they are up, where they stand, what they say; the dashboard's own numbers, the gauge and icons; the sights overlay of the rifle cam and the barrel cam
-- [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick's stick
+- [input.md](input.md) — the controller, one keydown one action, an action spent by a view change, the battle's keys, the joystick in the menus, the joystick's stick
 - [knock-and-throw.md](knock-and-throw.md) — a flight bowls a pig over, a bullet's knock, damage throws
 - [launcher.md](launcher.md) — the dialog every start opens with, its three lists, what is remembered, its keys; the battle drawn at the mode's size, the rest at 640x480
 - [load-screen.md](load-screen.md) — the grunt that crosses the screen after every battle, before a one-player mission and back to the squad: its two branches, the nation, the overlay pig

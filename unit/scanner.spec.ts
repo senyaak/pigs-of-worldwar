@@ -29,6 +29,7 @@ import {
   scannerShrink,
   scannerWanted
 } from '../src/lib/game/scanner'
+import type { BlipScene } from '../src/lib/game/scanner'
 import { GROUND_PALETTE, MINE_TEXEL, RASTER_SIZE, RASTER_WORLD, mapRaster } from '../src/lib/game/mapRaster'
 import type { TerrainBlock } from '../src/lib/formats/pmg'
 import { BLOCKS_PER_SIDE, TILES_PER_SIDE, TILE_MINE, TILE_STEP, TILE_WATER } from '../src/lib/formats/pmg'
@@ -38,8 +39,9 @@ import { LARD } from '../src/lib/game/nations'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { die } from '../src/lib/game/health'
 
-/** Nobody off the field (lib/game/game.ts, `waiting`). */
-const NONE_AWAY = (): boolean => false
+/** Nobody off the field and nobody in a mount (unit/insideBlip.spec.ts has
+ * those), and no targeting view. */
+const ON_FOOT: BlipScene = { away: () => false, inside: () => false, targeting: false }
 
 const pig = (name: string, pigClass: number, x = 0, z = 0, health = 50): Pig =>
   ({ id: name.length, name, index: 0, health, carrying: [], holding: null, position: { x, y: 0, z }, heading: 0, pigClass, record: pigClass, drop: null }) as unknown as Pig
@@ -64,17 +66,17 @@ test('a SCOUT, SNIPER or SPY is off the map on anybody else\'s turn', { tag: '@n
   const theirs = team('THEIRS', [pig('THEIRGRUNT', 0, 300), pig('THEIRSPY', 10, 400)])
 
   // My turn: both of mine, and only their grunt.
-  expect(pigBlips([mine, theirs], 0, 0, NONE_AWAY, SHIPPED_PATCHES).map((one) => one.x)).toEqual([100, 200, 300])
+  expect(pigBlips([mine, theirs], 0, 0, ON_FOOT, SHIPPED_PATCHES).map((one) => one.x)).toEqual([100, 200, 300])
   // Their turn: their spy comes back and MINE goes. It is the turn and
   // nothing else — no range, no spotting, and it cuts both ways.
-  expect(pigBlips([mine, theirs], 1, 0, NONE_AWAY, SHIPPED_PATCHES).map((one) => one.x)).toEqual([100, 300, 400])
+  expect(pigBlips([mine, theirs], 1, 0, ON_FOOT, SHIPPED_PATCHES).map((one) => one.x)).toEqual([100, 300, 400])
 })
 
 test('a dead pig has no blip', { tag: '@nodata' }, () => {
   const down = pig('DOWN', 0, 0, 0, 0)
   die(down)
   const squad = team('MINE', [pig('UP', 0), down])
-  expect(pigBlips([squad], 0, 0, NONE_AWAY, SHIPPED_PATCHES)).toHaveLength(1)
+  expect(pigBlips([squad], 0, 0, ON_FOOT, SHIPPED_PATCHES)).toHaveLength(1)
 })
 
 test('the acting pig flashes white, once every two seconds, and nobody else does', { tag: '@nodata' }, () => {
@@ -83,8 +85,8 @@ test('the acting pig flashes white, once every two seconds, and nobody else does
   // -- "раз в 2 секунды". So a state is a second and a cycle is two.
   expect(BLINK_SECONDS).toBeCloseTo(1, 6)
   const squad = team('MINE', [pig('ACTING', 0), pig('OTHER', 0)], 0)
-  const dark = pigBlips([squad], 0, 0, NONE_AWAY, SHIPPED_PATCHES)
-  const lit = pigBlips([squad], 0, BLINK_SECONDS, NONE_AWAY, SHIPPED_PATCHES)
+  const dark = pigBlips([squad], 0, 0, ON_FOOT, SHIPPED_PATCHES)
+  const lit = pigBlips([squad], 0, BLINK_SECONDS, ON_FOOT, SHIPPED_PATCHES)
   expect(dark[0].colour).toEqual(BLIP_COLOURS[0])
   expect(lit[0].colour).toEqual(BLIP_WHITE)
   // The pig that is not acting keeps its team's colour through the flash.
@@ -97,7 +99,7 @@ test("a blip takes its pig's NATION colour, through the skin", { tag: '@nodata' 
   // cyan — so the pair proves the remap rather than the ordering
   // (lib/game/nations.ts, `Team::SkinOf` 0x4508E0).
   const sides = [team('BR', [pig('A1', 0)], 0, 0), team('FR', [pig('B1', 0)], 0, 1), team('US', [pig('C1', 0)], 0, 2)]
-  const blips = pigBlips(sides, 0, 0, NONE_AWAY, SHIPPED_PATCHES)
+  const blips = pigBlips(sides, 0, 0, ON_FOOT, SHIPPED_PATCHES)
   expect(blips.map((one) => one.colour)).toEqual([BLIP_COLOURS[0], BLIP_COLOURS[2], BLIP_COLOURS[1]])
   // Six colours and no seventh: Team Lard has none in either table.
   expect(BLIP_COLOURS).toHaveLength(6)
@@ -108,10 +110,10 @@ test("R3: a Team Lard pig's blip is the brown past the table, and the patch give
   // exe: _d3d.dll 0x100049A9..0x100049DC indexes 0x1002BE70 by the skin with
   // no clamp, so skin 6 reads 0x1002BEB8, the ground palette's first row:
   // (60, 50, 40) (scanner/board.md, army/campaign-lap.md, frontend/mardy-pigs.md).
-  expect(pigBlips(lard, 0, 0, NONE_AWAY, SHIPPED_PATCHES)[0].colour).toEqual([60, 50, 40])
+  expect(pigBlips(lard, 0, 0, ON_FOOT, SHIPPED_PATCHES)[0].colour).toEqual([60, 50, 40])
   // exe-fix: Lard's row of the words' seven colours at 0x4CF1E0,
   // (255, 32, 255) (turns/strength-strip.md).
-  expect(pigBlips(lard, 0, 0, NONE_AWAY, { ...SHIPPED_PATCHES, lardBlip: true })[0].colour).toEqual([255, 32, 255])
+  expect(pigBlips(lard, 0, 0, ON_FOOT, { ...SHIPPED_PATCHES, lardBlip: true })[0].colour).toEqual([255, 32, 255])
 })
 
 test('only crates and propoints get a marker — a drum does not', { tag: '@nodata' }, () => {
