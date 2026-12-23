@@ -118,6 +118,14 @@ One rule for all three pages, the campaign's and the two BATTLE RESULTS below;
   not the loose one beside its table: 785 of its 12288 pixels differ from
   `SMALL.tim`'s, along the letters' edging. BIG's is the same
   (`debrief/fonts.py`).
+- `[gap]` **The library leaves out a letter's first row of art; the remake
+  draws it.** It stretches the other 11 of SMALL's 12 rows, or 31 of BIG's 32,
+  over the same 24 or 45 px (`text/notes.md` § Battle glyph geometry, § The rest
+  a faithful renderer needs; 0x430DCC, `_d3d.dll` 0x1000DFCC..0x1000E0C7), where
+  the remake stretches them all. So a letter's rows sit up to about 2 px off:
+  the solid body of a SMALL letter covers rows 4..18 of its 24 in the exe and
+  5..18 here, BIG's rows 7..37 of 45 against 8..36. Owned by
+  senyaak/pigs-of-worldwar#119.
 
 ## After a battle that is not the campaign
 
