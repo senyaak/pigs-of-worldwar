@@ -1066,7 +1066,12 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the sneeze of a pig hurt with a bit on, the brushoff of one hurt
    * with none, rolled off the battle's stream like everything else. */
   const reaction = createReaction(
-    { pigs, afflicted, roll: () => Math.floor(random() * 0x8000) },
+    {
+      pigs,
+      afflicted,
+      inside: (pig) => indoors.inside(pig) !== null,
+      roll: () => Math.floor(random() * 0x8000)
+    },
     bus.emit
   )
   /** …and the flinch of a pig the acting pig comes near (lib/game/flinch.ts). */
@@ -1755,6 +1760,11 @@ export function createEngine(parts: EngineParts): Engine {
     battle.update(STEP_SECONDS)
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
     flinch.settle()
+    // A pig inside a building or a vehicle plays an attack's clip and no other: its
+    // arm of the update moves the cursor only in an attack (0x46E112, 0x46E12E;
+    // `objects/inside-update.md`), a door's clip among them. Those are the clips
+    // played once; anything else it wears stands still, with no step and no noise.
+    for (const pig of pigs()) if (indoors.inside(pig) !== null && !anim.animating(pig)) anim.hold(pig)
     anim.update(STEP_SECONDS)
     // Straight after the clips, because it reads their cursors: the hooves
     // that landed during the step just taken (lib/game/footsteps.ts).
