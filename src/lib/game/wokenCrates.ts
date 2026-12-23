@@ -124,7 +124,7 @@ export interface WokenCrateWorld {
    * (lib/game/battle/loosePigs.ts). */
   pigs(): readonly PigNear[]
   /** It is awake: off whatever it lay on, and how fast it was falling already,
-   * units a frame — a crate whose canopy was cut (lib/game/airDrop.ts). */
+   * units a frame — a crate whose canopy is gone (lib/game/airDrop.ts). */
   woke(id: MapObject['id']): number
   /** Where it now is, for everything that asks (lib/game/scenery.ts, `place`). */
   moved(body: PickupBody): void

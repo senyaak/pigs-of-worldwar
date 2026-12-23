@@ -442,9 +442,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // ——— things coming down ———
       // The aeroplane; a crate's canopy opens and hangs in silence (0x466010).
       crateSent: () => play(BATTLE_SOUNDS.plane, null),
-      // …and its landing, which rides nothing: a crate's two sites play the
-      // thud at its point (0x4663F2, 0x466649), where a pig's goes with the pig.
-      crateLanded: ({ at }) => play({ ...BATTLE_SOUNDS.land, place: Place.Point }, at),
+      // …and its first touch, the ground's or another body's, at its point.
+      crateThud: ({ at }) => play(BATTLE_SOUNDS.crateThud, at),
       // A pig from off the field: the same aeroplane, BG_PLANE at 70, ahead of
       // its canopy (the arrival 0x467820, 0x4678D6;
       // `parachute/drop-heights.md` § The arrival).

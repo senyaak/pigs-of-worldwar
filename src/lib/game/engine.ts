@@ -524,18 +524,14 @@ export function createEngine(parts: EngineParts): Engine {
       flung: ({ pig }) => hides.reveal(pig),
       // A crate on the ground is something to walk into again. Collision, not
       // art — the canopy coming off is the scene's half of the same event.
-      crateLanded: ({ id, at }) => {
+      crateLanded: ({ id }) => {
         obstacles.restore(id)
         // …and its landing slot lets go of the turn clock an arrival's crate
         // holds (0x466421, lib/game/crateClock.ts).
         scenery.touched(id)
-        // A crate arriving kicks something up. Play named it — "там ещё эффект
-        // от падения" — and this is the remake's own: nothing has been read that
-        // spawns an effect for a placed object. It takes row 0's SMOKE and not
-        // its fire, because a crate landing raises dust — and play saw what
-        // happened when it got the whole row ("коробка когда падает — искрит").
-        effects.dust(at)
       },
+      // A crate's canopy goes as any breakable does (lib/game/airDrop.ts).
+      crateCut: ({ at }) => effects.broke(at),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
@@ -1360,7 +1356,9 @@ export function createEngine(parts: EngineParts): Engine {
       decoys: () => hides.decoys()
     }),
     passed(pig, id) {
-      const how = { descending: descending(id) !== null, computer: played(pig) }
+      // The crate's first touch since it was sent is handed over whatever the pig
+      // carries (0x4665B1, 0x466690); one touched before is as one on the ground.
+      const how = { descending: airDrops.touched(id), computer: played(pig) }
       if (scenery.metInPassing(pig, id, how)) airDrops.taken(id)
     },
     throwOff: (pig, velocity) => battle.fling(pig, velocity, true, false, pig.position)

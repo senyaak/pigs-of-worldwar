@@ -154,12 +154,3 @@ export function landDrop(drop: DropState, y: number): void {
   drop.vy = 0
   drop.landed = true
 }
-
-/** One frame of a descent onto a floor at `floorY` — a crate's
- * (lib/game/airDrop.ts). A pig's has more than a floor to meet
- * (lib/game/canopyLanding.ts). */
-export function updateDrop(drop: DropState, floorY: number, delta: number): void {
-  if (drop.landed) return
-  fallDrop(drop, delta)
-  if (drop.y >= floorY) landDrop(drop, floorY)
-}
