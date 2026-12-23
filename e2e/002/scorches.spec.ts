@@ -23,8 +23,10 @@ import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
+import { parsePtg } from '../../src/lib/formats/ptg'
 import { GAUGE_STEP } from '../../src/lib/game/gauge'
-import { TerrainQuery } from '../../src/lib/game/terrain'
+import { buildQuery } from '../../src/lib/game/engine'
+import type { TerrainQuery } from '../../src/lib/game/terrain'
 
 type Rgb = [number, number, number]
 
@@ -47,6 +49,7 @@ interface Read {
 }
 
 const GRENADE = 19
+const TNT = 37
 const SUPER_TNT = 38
 
 /** The blot's one colour, (1,1,1) of 31 (`[measured]` effects/blast-scorch.py § 5). */
@@ -62,7 +65,11 @@ interface Ground {
   objects: ReturnType<typeof parsePog>
 }
 const groundOf = (map: string): Ground => ({
-  query: new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', `${map}.PMG`)))),
+  // With the art, which is asked about water as the tile is.
+  query: buildQuery(
+    parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', `${map}.PMG`))),
+    parsePtg(readFileSync(path.join(GAME_DIR, 'Maps', `${map}.PTG`)))
+  ),
   objects: parsePog(readFileSync(path.join(GAME_DIR, 'Maps', `${map}.POG`)))
 })
 
@@ -88,19 +95,28 @@ function openPlace({ query, objects }: Ground, reach: number, steep: number): { 
   throw new Error('the map has no such ground')
 }
 
-/** Dry open ground with the water's edge along it: where to stand, and which way to
- * lob so that the whole of the way there is within 250 of water. */
-function shoreOf(query: TerrainQuery): { x: number; z: number; heading: number } {
-  const wet = (x: number, z: number): boolean => query.isWater(x, z)
-  for (let x = -12032; x <= 12000; x += 512) {
-    for (let z = -12032; z <= 10000; z += 512) {
-      for (const side of [1, -1]) {
-        const dry = [-200, 200, 600, 1000, 1400, 1800].every(
-          (on) => [-240, 0, 240].every((off) => !wet(x + off, z + on) && query.walkable(x + off, z + on) && !query.hasMine(x + off, z + on))
-        )
-        const edge = [200, 600, 1000, 1400, 1800].every((on) => wet(x + side * 500, z + on) && wet(x + side * 300, z + on))
-        if (dry && edge) return { x, z, heading: 0 }
+/** How far in front of its layer a charge goes down (lib/game/laidCharge.ts). */
+const AHEAD = 181
+
+/** Where to lay TNT so that it lies on dry ground with a point of its scorch's grid,
+ * 1000 across, on water, and where its layer can wait. */
+function shoreOf({ query, objects }: Ground): { x: number; z: number; refuge: { x: number; z: number } } {
+  const dry = (x: number, z: number): boolean => query.walkable(x, z) && !query.isWater(x, z) && !query.hasMine(x, z)
+  const clear = (x: number, z: number): boolean => dry(x, z) && !objects.some((one) => Math.hypot(one.x - x, one.z - z) < 700)
+  for (let x = -12032; x <= 12000; x += 256) {
+    for (let z = -12032; z <= 12000; z += 256) {
+      const round = [-160, 0, 160].every((dx) => [-160, 0, 160].every((dz) => dry(x + dx, z + AHEAD + dz)))
+      if (!round || !clear(x, z)) continue
+      // The edges and the tile lines between them. A charge comes to rest a few off
+      // where it is laid, so the point is wet all round.
+      const cuts = (centre: number): number[] => {
+        const lines = [-500, 500].map((off) => centre + off)
+        for (let line = Math.ceil(lines[0] / 512) * 512; line < centre + 500; line += 512) lines.push(line)
+        return lines
       }
+      const soaked = (px: number, pz: number): boolean => [-32, 0, 32].every((dx) => [-32, 0, 32].every((dz) => query.isWater(px + dx, pz + dz)))
+      if (!cuts(x).some((px) => cuts(z + AHEAD).some((pz) => soaked(px, pz)))) continue
+      for (const off of [1500, -1500]) if (clear(x + off, z)) return { x, z, refuge: { x: x + off, z } }
     }
   }
   throw new Error('the map has no such shore')
@@ -111,8 +127,6 @@ function shoreOf(query: TerrainQuery): { x: number; z: number; heading: number }
  * its layer is out of its reach. */
 function widePlace({ query, objects }: Ground): { place: { x: number; z: number }; refuge: { x: number; z: number } } {
   const HALF = 1792
-  /** How far in front of its layer the charge goes down (lib/game/laidCharge.ts). */
-  const AHEAD = 181
   let best: { x: number; z: number; rise: number } | null = null
   // The near edges at 440 of their tile.
   for (let x = -10240 + 440 + HALF; x < 10240 - HALF; x += 512) {
@@ -232,6 +246,32 @@ async function lobAt(page: Page, x: number, z: number, heading: number): Promise
   return (await scorches(page)).filter((one) => !before.has(one.id))
 }
 
+/** Lay a charge here, get off it before it goes up, or the turn ends in his funeral, and
+ * stop the clock once it is gone. Where it lay, game space. */
+async function layAndLeave(
+  page: Page,
+  skill: number,
+  at: { x: number; z: number },
+  refuge: { x: number; z: number }
+): Promise<{ x: number; y: number; z: number }> {
+  await takeInHand(page, skill)
+  await warp(page, at.x, at.z, 0)
+  await tap(page, 'fire')
+  await expect.poll(() => flying(page), { message: 'the charge goes down' }).toBe(1)
+  await warp(page, refuge.x, refuge.z, 0)
+  const lying = (): Promise<{ x: number; y: number; z: number; fuse: number } | undefined> =>
+    page.evaluate(() => {
+      const { pow } = window
+      if (!pow || !pow.debug) throw new Error('no battle scene is up')
+      return pow.debug.grenades()[0]
+    })
+  const rested = await lying()
+  if (rested === undefined) throw new Error('the charge went up before it was read')
+  await expect.poll(() => flying(page), { message: 'the charge goes up', timeout: 20_000 }).toBe(0)
+  await holdClock(page)
+  return rested
+}
+
 test('a grenade leaves a faint round blot 600 across under it', async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
@@ -262,15 +302,18 @@ test('a grenade leaves a faint round blot 600 across under it', async ({ app }) 
   await letClockGo(page)
 })
 
-test('a grenade by the water leaves none', async ({ app }) => {
-  test.setTimeout(90_000)
+test('TNT on dry ground by the water leaves none', async ({ app }) => {
+  test.setTimeout(120_000)
   const { page } = app
-  const { query } = groundOf('CAMP')
-  // A spot whose every point 300 to 1100 ahead, where the lob comes to rest, is dry
-  // with water inside the scorch's reach of it: two rows of tiles along a shore.
-  const shore = shoreOf(query)
+  const ground = groundOf('CAMP')
+  const shore = shoreOf(ground)
   await openBattle(page)
-  expect(await lobAt(page, shore.x, shore.z, shore.heading), 'a scorch by the water').toEqual([])
+  const rested = await layAndLeave(page, TNT, shore, shore.refuge)
+  expect(ground.query.isWater(rested.x, rested.z), 'it lay on dry ground').toBe(false)
+  expect(Math.abs(rested.y - ground.query.height(rested.x, rested.z)), 'and on it, not under').toBeLessThan(100)
+  // exe: effects/blast-scorch.md § The builder, 0x44C28D, 0x44C36A — one wet point
+  // takes the whole mark.
+  expect(await scorches(page), 'a scorch by the water').toEqual([])
   await letClockGo(page)
 })
 
@@ -279,14 +322,7 @@ test('SUPER TNT\'s blot is cut off along +x and +z', async ({ app }) => {
   const { page } = app
   const { place, refuge } = widePlace(groundOf('CAMP'))
   await openBattle(page)
-  await takeInHand(page, SUPER_TNT)
-  await warp(page, place.x, place.z, 0)
-  await tap(page, 'fire')
-  await expect.poll(() => flying(page), { message: 'the charge goes down' }).toBe(1)
-  // Off it before it goes up, or the turn ends in his funeral.
-  await warp(page, refuge.x, refuge.z, 0)
-  await expect.poll(() => flying(page), { message: 'the charge goes up', timeout: 20_000 }).toBe(0)
-  await holdClock(page)
+  await layAndLeave(page, SUPER_TNT, place, refuge)
   const [scorch] = await scorches(page)
   expect(scorch, 'the blast left nothing').toBeDefined()
   expect(scorch.side).toBe(3584)
