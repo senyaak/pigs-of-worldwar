@@ -40,7 +40,10 @@ import { BODY_OVER_FEET } from './aiGround'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
 import { KickOff, WaterArm, bounceKick, skipsOffWater, waterSkipKick } from './landing'
-import { sweepFlight } from './flightContact'
+import { looksUp, sweepFlight } from './flightContact'
+import { liftClear } from './liftClear'
+import { approachOf } from './approach'
+import type { Approach } from './approach'
 import { NO_OBSTACLES, STANDING_ON } from './obstacles'
 import type { Obstruction, Roof } from './obstacles'
 import { MetKind, contactPair, respondToStill, touched } from './pigContact'
@@ -444,6 +447,14 @@ export interface Intent {
   jump: boolean
 }
 
+/** One contact of a flight: `LocomotionState.impact`. */
+interface Impact {
+  speed: number
+  flying: boolean
+  onObject: boolean
+  surface: number
+}
+
 export interface LocomotionState extends WedgeCount {
   x: number
   z: number
@@ -567,7 +578,14 @@ export interface LocomotionState extends WedgeCount {
    * (lib/game/falling.ts, lib/game/landing.ts): this state knows no pig, the same
    * split as `wounded`.
    */
-  impact: { speed: number; flying: boolean; onObject: boolean; surface: number } | null
+  impact: Impact | null
+  /**
+   * The second contact of a frame that met an object's top AND the landscape, or null:
+   * the object's own call, after the landscape has answered and left the pig FLYING
+   * (0x4776C5..0x4777E2). Its speed is the same arrival, `approach` the class the
+   * object's damage is behind (0x4776EA). Written, read and cleared as `impact` is.
+   */
+  topImpact: (Impact & { approach: Approach }) | null
   /**
    * The WATER ARM a flying contact took this frame, or null: the impact
    * handler's arm for the landscape on a wet tile (0x470d8a..0x470fc7), which
@@ -733,6 +751,7 @@ export function createLocomotion(
     winded: false,
     effort: Effort.Still,
     impact: null,
+    topImpact: null,
     waterArm: null,
     touchedGround: null,
     heldAtLimit: true,
@@ -762,7 +781,8 @@ export const copyLocomotion = (state: LocomotionState): LocomotionState => ({
     ? { ...state.airborne, frame: state.airborne.frame ? { ...state.airborne.frame } : undefined }
     : null,
   bounciness: { ...state.bounciness },
-  impact: state.impact ? { ...state.impact } : null
+  impact: state.impact ? { ...state.impact } : null,
+  topImpact: state.topImpact ? { ...state.topImpact } : null
 })
 
 /**
@@ -789,6 +809,7 @@ export function updateLocomotion(
   // Last frame's contact has been read by now or never will be
   // (lib/game/falling.ts runs off it each frame).
   state.impact = null
+  state.topImpact = null
   state.waterArm = null
   state.touchedGround = null
   // Every clip plays at its own rate unless this frame's walk says otherwise.
@@ -1031,7 +1052,7 @@ function fly(
       continue
     }
     touchDown(state, query, now, under, flies, rand)
-    if (under.roof !== null && under.ground !== null && flies) thenOnTop(state, now, under.roof)
+    if (under.roof !== null && under.ground !== null && flies) thenOnTop(state, query, now, under.roof, under.onTop)
     answered = true
   }
 }
@@ -1073,6 +1094,8 @@ const offGround = (a: Airborne, { x, y, z }: Velocity): Airborne => ({
 interface Under {
   roof: Roof | null
   ground: PigOnGround | null
+  /** Where the feet are put if it is the top's contact that stops the pig. */
+  onTop: number
 }
 
 /**
@@ -1129,7 +1152,15 @@ function flyStretch(
   const lifted = line - (sunk === null ? 0 : sunk.lift)
   state.y = on === null ? lifted : Math.min(lifted, on.top)
   frame.under = Math.max(0, line - state.y)
-  return on === null && sunk === null ? null : { roof: on, ground: sunk }
+  if (on === null && sunk === null) return null
+  // A pig a top has stopped is lifted clear of all its box is in, from where the step left
+  // it, sunk in the top and in the ground both (0x4709E1, 0x4715C2, 0x4798B0). Out of the
+  // ground it is put on the top itself.
+  const { x, z } = state
+  const touching = (footY: number): boolean =>
+    obstruction.blocks(x, z, footY, 0) || pigOnGround(query, { x, y: footY, z }, (atX, atZ) => restingY(query, atX, atZ)) !== null
+  const onTop = on === null ? state.y : sunk === null ? on.top : liftClear(touching, lifted)
+  return { roof: on, ground: sunk, onTop }
 }
 
 /**
@@ -1141,7 +1172,8 @@ function flyStretch(
  * **Down on a top and on the ground at once, the ground is answered first**: the contacts
  * are kept as a stack and the landscape's is the last put on it (0x409D24..0x409D37,
  * 0x4076C5). So a pig that stops at a deck's end with a corner on the bank is put on the
- * ground under the deck, an exe defect (docs/facts/exe-fixes.md).
+ * ground under the deck, an exe defect (docs/facts/exe-fixes.md). A plain fall the ground
+ * does not land yet (`justOff`) comes here with the top alone, and is landed on it.
  */
 function touchDown(
   state: LocomotionState,
@@ -1151,9 +1183,8 @@ function touchDown(
   flying: boolean,
   rand: Rand
 ): void {
-  const { roof, ground } = under
-  const onObject = ground === null
-  const rest = onObject && roof !== null ? roof.top : restingY(query, state.x, state.z)
+  const onObject = under.ground === null
+  const rest = onObject ? under.onTop : restingY(query, state.x, state.z)
   if (!onObject) state.touchedGround = { x: state.x, z: state.z }
   // Landing: the pig body's own response against the surface actually hit
   // (lib/game/pigContact.ts) — the normal part comes back at `e` of itself and
@@ -1320,13 +1351,23 @@ function touchDown(
 }
 
 /** …and then on the top it touched as well, if the ground has left it FLYING: the object's
- * own call of the same handler (0x4776C5..0x4777E2), which kicks nothing, throws nobody out
- * and stops it under 25 whatever the tile. */
-function thenOnTop(state: LocomotionState, a: Airborne, roof: Roof): void {
+ * own call of the same handler (0x4776C5..0x4777E2), which charges the arrival again
+ * (`topImpact`), kicks nothing, throws nobody out and stops it under 25 whatever the tile,
+ * its feet at `onTop`. A face that does not look up charges it and does no more
+ * (0x477783). */
+function thenOnTop(state: LocomotionState, query: TerrainQuery, a: Airborne, roof: Roof, onTop: number): void {
   if (state.airborne === null) return
+  const speed = Math.hypot(a.vx, a.vy, a.vz)
+  state.topImpact = {
+    speed,
+    flying: true,
+    onObject: true,
+    surface: query.tileType(state.x, state.z),
+    approach: approachOf({ x: a.vx, y: a.vy, z: a.vz })
+  }
   state.spin = halveSpin(state.spin)
   state.bounciness = touched(state.bounciness, false)
-  if (Math.hypot(a.vx, a.vy, a.vz) < BOUNCE_CUTOFF) comeToRest(state, roof.top, true)
+  if (speed < BOUNCE_CUTOFF && looksUp(roof)) comeToRest(state, onTop, true)
 }
 
 /** Down for good, its feet at `y`. */

@@ -606,11 +606,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   it (0x4076C5), so it is the first one answered. A pig on the deck's end with a corner
   in the bank and its middle over the gap stops by the ground's contact, and is put on the
   ground under its middle, with no look at the deck (0x4709BF); the deck's contact then
-  finds it landed. Source: `movement/landing.md` § A top and the ground in one frame.
+  finds it landed. Not in a jump's first frames: at a count of 2 or less the ground lands
+  nobody (0x4770E4), and the deck's contact puts the pig on the deck. Source:
+  `movement/landing.md` § A top and the ground in one frame.
   Built as the exe has it: `touchDown` in `lib/game/locomotion.ts`, pinned by
-  `unit/pigGround.spec.ts`. `[measured]` 3,649 of 440,128 jumps tried on the shipped
-  maps' bridges end so. The change a patch would make: answer the object first. No patch
-  is written.
+  `unit/pigGround.spec.ts`. `[measured]` 5,365 of 524,784 jumps tried on the bridges
+  of the 22 shipped maps that have one end so. The change a patch would make: answer the
+  object first. No patch is written.
 - **The effect after a swamp death can start on another's particles.** The death's
   thrower of streamers, effect 0x03, leaves its slot marked (0x48838B), and the next
   Init in that slot reads the mark (0x488104) before it writes it (0x48816C), and so does

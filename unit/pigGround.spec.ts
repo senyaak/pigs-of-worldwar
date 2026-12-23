@@ -7,7 +7,10 @@ import { expect, test } from '@playwright/test'
 
 import { TILE_WALL } from '../src/lib/formats/pmg'
 import { FRAME_SECONDS, WALL_MATERIAL, fromExeSpeed, groundMaterial } from '../src/lib/game/ballistics'
+import { NO_BODY } from '../src/lib/game/body'
 import { STEP_SECONDS } from '../src/lib/game/engine'
+import { chargeLanding } from '../src/lib/game/falling'
+import type { Pig } from '../src/lib/game/game'
 import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { Airborne, LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
@@ -168,20 +171,23 @@ test('a jump up a hillside still goes', { tag: '@nodata' }, () => {
 
 /** A bank, level from 512 on, and one in one down into a gorge before it. */
 const bank = (tile: object = {}): TerrainQuery => terrain((x) => Math.min(0, x - 512), () => tile)
-/** A deck flush with the bank. */
-const DECK: Obstruction = {
+/** A deck flush with the bank, and a pig's box in something of it while its feet are under
+ * `clearAt`. */
+const deckOf = (clearAt: number, normal = { x: 0, y: -1, z: 0 }): Obstruction => ({
   ...NO_OBSTACLES,
   standOn: (_x, _z, footY) => (footY <= 0 ? 0 : null),
-  roof: (_x, _z, footY) => (footY <= 0 ? { top: 0, normal: { x: 0, y: -1, z: 0 }, building: false } : null)
-}
+  blocks: (_x, _z, footY) => footY > clearAt,
+  roof: (_x, _z, footY) => (footY <= 0 ? { top: 0, normal, building: false } : null)
+})
+const DECK = deckOf(0)
 /** Its centre over the gorge, 52 short of the bank, its fore corners over the bank. */
 const SHORT = 460
 
 /** Down on the deck's end, `down` a frame. */
-const onDeckEnd = (down: number, more: Partial<Airborne>, tile?: object): LocomotionState => {
+const onDeckEnd = (down: number, more: Partial<Airborne>, tile?: object, deck = DECK): LocomotionState => {
   const query = bank(tile)
   const pig = inTheAir(query, SHORT, 512 - SHORT + moved(down) - 1.5, down, more)
-  frame(pig, query, DECK)
+  frame(pig, query, deck)
   return pig
 }
 
@@ -207,9 +213,67 @@ test('…but where the ground throws it out, the deck stops it under 25', { tag:
   // object's (0x4777E2) settles it, whatever the tile (0x4711DE → 0x47123A).
   const slow = onDeckEnd(downTo(20), { hurled: true }, wall)
   expect(slow.airborne).toBeNull()
-  expect(slow.y).toBe(0)
+  // exe: 0x4715C2, 0x479A57 — `OnHit` has cleared the landscape's mark (0x47739D), so the
+  // settle lifts it clear by a step of 32 from where it is, 1.5 under.
+  expect(slow.y).toBeCloseTo(1.5 - 32, 6)
   const fast = onDeckEnd(downTo(40), { hurled: true }, wall)
   expect(fast.airborne?.ejected).toBe(true)
+})
+
+test('…a face that does not look up stops nobody', { tag: '@nodata' }, () => {
+  // exe: 0x477783, 0x479B04..0x479B1A — under 0.65 the handler is not asked, but the
+  // charge, the spin and the pair have been.
+  const steep = { x: -0.8, y: -0.6, z: 0 }
+  const pig = onDeckEnd(downTo(20), { hurled: true }, wall, deckOf(0, steep))
+  expect(pig.airborne?.ejected).toBe(true)
+  expect(pig.topImpact).not.toBeNull()
+})
+
+test('a plain fall just off lands on the deck, not under it, and is lifted clear of both', { tag: '@nodata' }, () => {
+  // exe: 0x4770E4 — at a count of 2 or less the ground's call leaves it in the air; the
+  // object's (0x4775A6) lands it, and `Pig::Land` with the landscape's mark clear lifts it
+  // (0x4709E1, 0x4798B0): 32 at a time, up to 128.
+  const land = (clearAt: number, counted = 1): LocomotionState =>
+    onDeckEnd(downTo(20), { bouncing: false, counted }, {}, deckOf(clearAt))
+  for (const [clearAt, up] of [
+    // In the ground alone, and that counts (0x4076C5, 0x407856).
+    [1000, 32],
+    [0, 32],
+    [-40, 64],
+    [-1000, 128]
+  ]) {
+    const pig = land(clearAt)
+    expect(pig.airborne).toBeNull()
+    expect(pig.impact?.onObject).toBe(true)
+    expect(pig.y, `in it up to ${clearAt}`).toBeCloseTo(1.5 - up, 6)
+  }
+  // …and the next step, which stands it on what is under it, finds the deck.
+  const pig = land(0)
+  frame(pig, bank(), DECK)
+  expect(pig.y).toBe(0)
+  // From 3 on the ground lands it, under the deck.
+  expect(land(0, 3).y).toBeCloseTo(512 - SHORT, 9)
+})
+
+test('the deck charges a thrown pig as well as the ground: damage over 250, the fatigue over 70', { tag: '@nodata' }, () => {
+  // exe: 0x477282 and 0x477713 — 508/128 over 200, then 635/128 over 250; 0x471325 — 60
+  // on the fatigue, by each call of the handler. 0x4776EA — a grazing one costs
+  // nothing on the deck; the ground's own exemption is #1019.
+  const charged = (down: number, across = 0, more: Partial<Airborne> = { hurled: true }): [number, number, string[]] => {
+    const pig = { id: 1, health: 75, exertion: 0, position: { x: 0, y: 0, z: 0 }, body: NO_BODY } as unknown as Pig
+    const heard: string[] = []
+    const flight = onDeckEnd(down, { ...more, vz: fromExeSpeed(across) }, wall)
+    chargeLanding(pig, flight, false, (event) => void heard.push(event.kind))
+    expect(flight.topImpact, 'read once').toBeNull()
+    return [75 - pig.health, pig.exertion, heard.filter((kind) => kind === 'thudded')]
+  }
+  expect(charged(downTo(60))).toEqual([0, 0, ['thudded']])
+  expect(charged(downTo(80))).toEqual([0, 120, ['thudded']])
+  expect(charged(downTo(230))).toEqual([508 / 128, 120, ['thudded']])
+  expect(charged(downTo(260))).toEqual([(508 + 635) / 128, 120, ['thudded']])
+  expect(charged(downTo(200), 260)[0]).toBe(508 / 128)
+  // `Pig::Land` charges nobody (0x470910).
+  expect(charged(downTo(260), 0, { bouncing: false, counted: LANDS_AT })).toEqual([0, 0, []])
 })
 
 // ——— the walk's end ———

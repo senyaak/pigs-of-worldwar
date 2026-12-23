@@ -195,7 +195,15 @@
   - A plain jump or fall is not landed while its count is 2 or less (0x4770DD),
     only lifted and turned, so a jump up a hillside goes.
   - With an object's top in the same frame the ground is answered first
-    ([exe-fixes.md](exe-fixes.md), the deck's end).
+    ([exe-fixes.md](exe-fixes.md), the deck's end), and the top after it, if the pig is
+    still in the air: a plain fall at a count of 2 or less is landed on the top
+    (0x4775A6), and a thrown pig is charged again by the object, 635/128 of a point over
+    250 unless it came in grazing (0x4776EA, 0x477713) and the fatigue over 70
+    (0x471325), and stopped under 25 a frame whatever the tile (0x4711DE). A face that
+    does not look up charges it and stops nobody (0x477783).
+  - The one a top stops so is lifted clear of all its box is in, the ground counted: 32
+    at a time, 128 at most (0x4709E1, 0x4715C2, 0x4798B0; `movement/landing.md` § A top
+    and the ground in one frame). `lib/game/liftClear.ts`.
 
   Jumps, falls, throws, knocks, a wall's throw, bounces, a pig dropped by an
   airship, a dead pig thrown, and a landing under a canopy take it. A pig on its
@@ -203,9 +211,10 @@
   `lib/game/pigGround.ts`, `lib/game/boxGround.ts`, `lib/game/locomotion.ts`,
   `lib/game/canopyLanding.ts`; pinned by `unit/pigGround.spec.ts` and
   `unit/canopyLanding.spec.ts`. The normal's length is #943.
-- `[gap]` **A top and the ground met in one frame hurt a thrown pig once here.** In
-  the exe the object's own damage arm (0x477713) runs after the ground's (0x477282);
-  here one contact is reported, the ground's.
+- `[gap]` **A pig that comes down on an object's top alone is put on it here.** The
+  exe's `Pig::Land` and settle lift it too, by 32s from where its last step left it sunk
+  in the top (0x4709E1, 0x4715C2). And a pig lifted off a top is stood on it again by
+  its next step here (`ground` in `lib/game/locomotion.ts`).
 - `[exe]` **The Scramble is the walk in a wall**, not a property of the ground.
   `Pig::Walk` puts a forward step in the wall slot when the feet are down, the
   spot a full request ahead holds nothing but landscape, the ground there is
