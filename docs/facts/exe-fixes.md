@@ -695,6 +695,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   Built as the exe has it: `MenuPad` in `lib/game/menuPad.ts`, pinned by
   `unit/menuPad.spec.ts` R3 and `e2e/001/pad-menus.spec.ts`
   ([input.md](input.md) § The joystick in the menus). No patch is written.
+- **The menus' joystick has PAUSE and word 15 the wrong way round.** The
+  front end's own controller sets JOY BUTTON 10 on PAUSE and JOY BUTTON 9 on
+  the word with no name, 15 (0x45DDD8, 0x45DDE1), where the bindings in force
+  have 9 on PAUSE and 10 on 15 (0x482417, 0x482420). It keeps them after a cold
+  start and after entry mode 3, the way back from DEMO MODE, which the shipped
+  game never plays (`[host+0x488]`, 0x47E817..0x47E821), until a battle
+  (0x42702C, 0x4271AA), a button bound on CONTROLLER SETUP (0x42E2FD) or a LOAD
+  with nothing rebound (0x42C4D8) gives it the ones in force. Nobody can see it:
+  the menus ask neither word for anything, and either button only holds off the
+  next press (0x418376..0x4183EF). A battle's controllers get the right ones
+  (0x485B72, 0x485CFE). Source: `frontend/control-bindings.md`; #802. Built as
+  the exe has it: `CONTROLLER_PAD_DEFAULTS` in `lib/game/controlBindings.ts`,
+  pinned by `unit/battlePad.spec.ts` R3 ([input.md](input.md) § The joystick in
+  the menus). The masks a patch would write are 0x0100 and 0x0200. None is
+  written.
 - **The joystick ignores the lobby's typing lock.** While a line is typed on
   NETWORK: PLAYERS, or an address on NETWORK: CONNECT, the window keeps every
   key from the menu (0x47EC1B, 0x47EC0A); the joystick's poll asks neither flag
