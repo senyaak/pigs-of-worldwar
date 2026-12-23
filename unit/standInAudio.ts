@@ -6,6 +6,15 @@
 // keeps the bank from one spec file to the next: every spec that needs a
 // context imports this one, so that whichever runs first leaves the others
 // nodes they know.
+//
+// The worker keeps the rest of the audio's modules the same way: where the
+// knobs stand (audio/mixer.ts), the pause menu's click once a spec has loaded
+// it (audio/menuClick.ts). A red test ends its worker, so a spec finds them
+// either as some other left them or as the exe builds them. A spec that reads a
+// level therefore sets the knobs before each test (`openKnobs`), and one that
+// counts a line's sources asks for that bus's own (`sourcesInto`).
+
+import { setMasterVolume, setSfxVolume, setSpeechOn } from '../src/renderer/src/audio/mixer'
 
 type StandInNode = StandInGain | StandInMerger | StandInDestination
 
@@ -85,6 +94,24 @@ class StandInContext {
 }
 
 ;(globalThis as unknown as { AudioContext: unknown }).AudioContext = StandInContext
+
+/** Both knobs full and SPEECH on: nothing taken off any level. Not where the
+ * exe's manager starts, which has the effects at 80 (`BUILT_LEVELS`,
+ * lib/game/volumeControl.ts). */
+export function openKnobs(): void {
+  setMasterVolume(100)
+  setSfxVolume(100)
+  setSpeechOn(true)
+}
+
+const passes = (from: StandInNode | null, bus: StandInNode): boolean =>
+  from === bus || (from instanceof StandInGain && from.outs.some((next) => passes(next, bus)))
+
+/** Every source made whose sound goes through `bus`, the newest last. */
+export function sourcesInto(bus: AudioNode | null): StandInSource[] {
+  if (bus === null) throw new Error('the stand-in context was not taken')
+  return sources.filter((source) => passes(source.to, bus as unknown as StandInNode))
+}
 
 /** How loud a sound sent into `node` reaches the speakers: every gain on its
  * way to the destination, multiplied. */

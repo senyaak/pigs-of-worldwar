@@ -15,12 +15,13 @@ import { test, expect } from '@playwright/test'
 import { audioClock, context, musicOut, speechOut, effectsOut, wakeAudio } from '../src/renderer/src/audio/mixer'
 import { followFocus, setForeground } from '../src/renderer/src/audio/focus'
 import type { FocusSource } from '../src/renderer/src/audio/focus'
-import { heard } from './standInAudio'
+import { heard, openKnobs } from './standInAudio'
 
 // The mixer is built on first use; every test starts with it built, so each
 // stands on its own in a worker Playwright has restarted.
 test.beforeEach(() => {
   if (effectsOut() === null) throw new Error('the stand-in context was not taken')
+  openKnobs()
 })
 
 test.afterEach(() => {

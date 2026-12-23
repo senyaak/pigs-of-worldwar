@@ -12,7 +12,7 @@ import { loadBank } from '../src/renderer/src/audio/bank'
 import type { Bank } from '../src/renderer/src/audio/bank'
 import { Pool } from '../src/renderer/src/audio/channels'
 import { setMasterVolume, setSfxVolume } from '../src/renderer/src/audio/mixer'
-import { StandInGain, heard, sources } from './standInAudio'
+import { StandInGain, heard, openKnobs, sources } from './standInAudio'
 import type { StandInSource } from './standInAudio'
 
 const NAMES = ['E_1000P', 'S_CLOCK']
@@ -43,10 +43,10 @@ const given = (source: StandInSource): { decibels: number; left: number; right: 
 
 const newest = (): StandInSource => sources[sources.length - 1]
 
+test.beforeEach(openKnobs)
+
 test.afterEach(() => {
   for (const source of sources) if (source.playing) source.stop()
-  setMasterVolume(100)
-  setSfxVolume(100)
 })
 
 test('R6 a volume is (v − 100) × 35 hundredths of a decibel: 50 is 17.5 dB down', { tag: '@nodata' }, async () => {
