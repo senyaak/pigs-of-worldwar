@@ -3,7 +3,7 @@
 
 import type { AiFacts, MountFact } from '../ai'
 import { wholeHundredths } from '../battleClock'
-import { mountCentre } from '../mountCentre'
+import { mountCentre, mountHinge } from '../mountCentre'
 import { mountRoom } from '../mounts'
 import { cornerOf as recordCorner } from '../searchMarks'
 import { drowns } from '../drowning'
@@ -139,7 +139,13 @@ export const factsFor = (core: BattleCore, acting: Pig): AiFacts => {
           const mount = core.indoors.inside(acting)
           return mount === null
             ? null
-            : { id: mount.id, mount: mount.mount, kind: mount.kind, magazine: mount.magazine.map((cell) => ({ ...cell })) }
+            : {
+                id: mount.id,
+                mount: mount.mount,
+                kind: mount.kind,
+                magazine: mount.magazine.map((cell) => ({ ...cell })),
+                hinge: mountHinge(mount)
+              }
         })(),
         holding: acting.holding,
         carrying: acting.carrying.map((slot) => ({ ...slot })),

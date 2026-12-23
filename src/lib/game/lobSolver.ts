@@ -16,7 +16,7 @@
 // an answer out.
 
 import type { AiWorld } from './ai'
-import { exeBodyY } from './aiGround'
+import { bodyPoint } from './aiGround'
 import { FlightMode, aimFlight, word } from './aimFlight'
 import type { ExePoint, Flown, GunAim, LineWorld } from './aimFlight'
 import { lobOf } from './grenade'
@@ -257,25 +257,22 @@ export function lobFor(
 }
 
 /**
- * **The computer's throw from where it stands**: the acting pig with its
- * soles at `from` (our space, Y-down) throwing `skill` at `target`, each at
- * its body's point, 160 over its feet in the exe's units (lib/game/aiGround.ts,
- * `exeBodyY`; the kind-1 arm hands the solver the pigs' body positions,
- * 0x4458B9..0x44592F, 0x445A61..0x445ADF). Null as `lobFor` is.
+ * **The computer's throw**: `skill` lobbed from `start`, the aim's start words
+ * (lib/game/shotAim.ts, `shotStart`), at a body whose soles are at `target`
+ * (0x445A61..0x445ADF). Null as `lobFor` is.
  */
 export function lobFrom(
   world: LineAsk & { acting: Pick<AiWorld['acting'], 'id'> },
   skill: number,
-  from: { x: number; y: number; z: number },
+  start: ExePoint,
   target: { x: number; y: number; z: number },
   inBuilding: boolean
 ): LobSolution | null {
-  const body = (at: { x: number; y: number; z: number }): ExePoint => ({ x: at.x, y: exeBodyY(at.y), z: at.z })
   return lobFor(
     skill,
-    body(from),
-    body(target),
+    start,
+    bodyPoint(target),
     inBuilding,
-    lineWorldFor(world, { id: world.acting.id, x: from.x, z: from.z })
+    lineWorldFor(world, { id: world.acting.id, x: start.x, z: start.z })
   )
 }
