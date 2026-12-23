@@ -181,7 +181,7 @@ const field = (name: string, field12 = 255, random: Random = seeded(7)) => {
       ambient: { standing: () => [], blasted: () => {} },
       revive: () => {},
       patches: SHIPPED_PATCHES
-    })
+    }, emit)
   } satisfies BlastWorld
   const centre = mountCentre(indoors.all()[0])
   return { inside, outside, world, indoors, hulls, events, flung, centre, objects }

@@ -205,7 +205,7 @@ const field = (name: string, random: Random = seeded(7)): {
       ambient: { standing: () => [], blasted: () => {} },
       revive: () => {},
       patches: SHIPPED_PATCHES
-    })
+    }, emit)
   }
   return { inside, outside, world, indoors, events, flung }
 }
@@ -360,7 +360,7 @@ test('#438: a pig that went on from the building into a vehicle is put out from 
     ambient: { standing: () => [], blasted: () => {} },
     revive: () => {},
     patches: SHIPPED_PATCHES
-  })
+  }, emit)
   wrecks.finish({ id: 9, x: 3000, y: -100, z: 0 })
   // exe: objects/building-to-vehicle.md § Every reader of the building's list, the
   // finish 0x43F68F → 0x46A5B0 — the putter-out acts on `[pig+0x170]` now: off
