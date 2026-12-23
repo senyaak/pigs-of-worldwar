@@ -15,9 +15,9 @@
 // first (0x446DF5), which the brain asks before it rolls (lib/game/grunt.ts,
 // `AiFacts.secondLap`).
 //
-// Not built here, each a `[gap]` in docs/facts/computer-aim.md: the light
-// branch for an unaimed weapon (which deeds reach it is the note's open
-// point) and the second-press window `[ai+0x488]`.
+// An unaimed weapon, a gun, takes the light branch (`lightPushes`): built for a
+// pig inside a building or a vehicle. On foot it is a `[gap]` in
+// docs/facts/computer-aim.md, and so is the second-press window `[ai+0x488]`.
 
 import { mapId } from './missions'
 import { SKILL } from './skills'
@@ -91,15 +91,20 @@ export function aimDivisor(shot: AimShot): number {
   return shot.skill === SKILL.MORTAR ? floored + MORTAR_EXTRA : floored
 }
 
-/** The three pushes of an aimed shot, each signed. */
+/** The three pushes of a shot, each signed. */
 export interface AimPush {
   /** On the charge, gauge units of 0xFFF. */
   charge: number
   /** On the pitch, aim units of 4096 a turn. */
   pitch: number
-  /** On the bearing, the same units. */
+  /** On the bearing, the same units, taken off the solved word
+   * (lib/game/grunt.ts): a negative one adds to it. */
   bearing: number
 }
+
+/** `rand % n`: a whole number 0..n−1 off the stream. A roll of exactly 1 (a
+ * spec's rigged stream) is the top of the range, not past it. */
+const draw = (n: number, roll: () => number): number => Math.min(n - 1, Math.floor(roll() * n))
 
 /**
  * The aimed branch's three pushes for a divisor `e` (0x446E97..0x446FAD):
@@ -112,15 +117,47 @@ export interface AimPush {
  * caller's stream, 0..1.
  */
 export function aimPushes(divisor: number, roll: () => number): AimPush {
-  // `rand % n`: a whole number 0..n−1 off the stream. A roll of exactly 1
-  // (a spec's rigged stream) is the top of the range, not past it.
-  const pick = (n: number): number => Math.min(n - 1, Math.floor(roll() * n))
+  const pick = (n: number): number => draw(n, roll)
   const signed = (size: number): number => (pick(2) === 0 ? size : -size)
   const charge = signed(pick(divisor) * CHARGE_STEP + divisor)
   const pitch = signed(divisor + 2 * pick(divisor))
   const bearing = signed(divisor + 3 * pick(divisor))
   return { charge, pitch, bearing }
 }
+
+/** The class whose light branch tosses a coin where the others draw one of
+ * three (0x447046). */
+const SCOUT = 8
+
+/**
+ * **The light branch's pushes** for an unaimed weapon and a divisor `e`
+ * (0x447046..0x4470E0), or null for the draw that adds none:
+ *
+ * - `rand % 3`, a coin for a SCOUT; 0 is no error and no cut (0x44706F);
+ * - the pitch by `e / 2`, added when a coin comes up non-zero (0x447075);
+ * - the bearing by the same, with a coin of its own (0x4470A7): non-zero adds
+ *   to the solved word (0x4470BA), so the push is negative (`AimPush`).
+ *
+ * The charge is not touched.
+ */
+export function lightPushes(divisor: number, rank: Pig['pigClass'], roll: () => number): AimPush | null {
+  if (draw(rank === SCOUT ? 2 : 3, roll) === 0) return null
+  const half = Math.trunc(divisor / 2)
+  const pitch = draw(2, roll) === 0 ? -half : half
+  const bearing = draw(2, roll) === 0 ? half : -half
+  return { charge: 0, pitch, bearing }
+}
+
+/** The most a pig in a building is handed for a pitch, 45°. */
+export const BUILDING_PITCH = 0x200
+
+/**
+ * **The cut of a pig in a building**: a pitch over 0x200 is 0x200
+ * (0x446F2F..0x446F44, 0x4470E7..0x447101, and kind 0x20000's own
+ * 0x4457BB..0x4457CB). Nothing holds one from below: a pillbox's pitch under
+ * its barrel's −0x200 goes to the fire as it is (`ai/mount-pitch.md`).
+ */
+export const cutInBuilding = (pitch: number): number => Math.min(BUILDING_PITCH, pitch)
 
 /**
  * A solved charge, gauge units, pushed: above 0xFFF it is 0xFFF, and so is
