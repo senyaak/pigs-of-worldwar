@@ -1,4 +1,5 @@
-// PHASE 001 — the two QUIT questions, both on the kind-12 confirm box
+// PHASE 001 — the two QUIT questions and what ESC and BACKSPACE do on PLAY
+// TRAINING MISSION? (record 39), all on the kind-12 confirm box
 // (ui/confirmBox.ts): REALLY QUIT APP? (record 43), which QUIT APPLICATION
 // and ESC on the main menu open, and REALLY QUIT? (record 24), which ESC on
 // the squad opens. Each opens on YES, NO goes back where it came from, and
@@ -16,7 +17,7 @@ import { PHASE_ENV, launchApp } from '../launch'
 import { test } from '../app'
 import { tap } from '../controller'
 import { changedCentre, readRegion } from '../ink'
-import { FIRST_ARMY, TEST_TEAM, choose, goBack, labels, lightBar, nameTeam, selection } from '../menu'
+import { FIRST_ARMY, TEST_TEAM, choose, goBack, labels, lightBar, nameTeam, raiseCampaign, selection, squadStands, standing } from '../menu'
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -175,6 +176,43 @@ test('ESC on the squad asks REALLY QUIT?: NO is the squad again, YES the main me
   await page.mouse.click(yes.x, yes.y)
   await expect(page.locator('#menu')).toBeVisible()
   await page.mouse.move(0, 0)
+  expect(app.errors()).toEqual([])
+})
+
+test('ESC on PLAY TRAINING MISSION? is the main menu, BACKSPACE the squad', async ({ app }) => {
+  const { page } = app
+  await raiseCampaign(page, TEST_TEAM)
+  await squadStands(page)
+  // The squad opens on START MISSION, its ninth place.
+  expect(await selection(page, 'playerScreen')).toBe(8)
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#ask')).toBeVisible()
+
+  // exe: frontend/confirm-box.md § ESC and BACKSPACE on record 39, 0x42D790 —
+  // the back routine: the squad, START MISSION still lit.
+  await goBack(page, 'askTraining')
+  await expect(page.locator('#ask')).toBeHidden()
+  await expect(page.locator('#player')).toBeVisible()
+  expect(await selection(page, 'playerScreen')).toBe(8)
+
+  // exe: 0x47ED2B → 0x47ED5F — ESC is the MAIN MENU, no REALLY QUIT? between.
+  await squadStands(page)
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#ask')).toBeVisible()
+  await standing(page, 'askTraining')
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#ask')).toBeHidden()
+  await expect(page.locator('#menu')).toBeVisible()
+  // exe: 0x42DD97 — a navigation opens the record on its first item.
+  expect(await selection(page)).toBe(0)
+  await standing(page, 'menu')
+  await page.locator('#menu-screen').screenshot({ path: test.info().outputPath('menu-after-esc.png') })
+
+  // exe: 0x42DE60 — the main menu is linked to the question ESC left, so
+  // BACKSPACE asks it again, on YES.
+  await goBack(page, 'menu')
+  await expect(page.locator('#ask')).toBeVisible()
+  expect(await selection(page, 'askTraining')).toBe(0)
   expect(app.errors()).toEqual([])
 })
 

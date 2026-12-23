@@ -27,4 +27,4 @@ whatever the player has bound (0x47F06C, 0x47F08C;
   from any other record goes to the MAIN MENU (0x47ED5F).
 
 `lib/game/backLinks.ts`, wired in `main.ts`; specs `unit/backLinks.spec.ts`,
-`e2e/001/menu.spec.ts`, `e2e/001/level-select.spec.ts`.
+`e2e/001/menu.spec.ts`, `e2e/001/level-select.spec.ts`, `e2e/001/quit.spec.ts`.
