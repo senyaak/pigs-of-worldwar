@@ -113,7 +113,11 @@ what crosses the wire and how the steps are kept together are the remake's
   the army's setting.
 - `[exe]` **It stays off to the end**: the pause panel's SPEECH row does
   nothing in this game, left or right (0x4923AA..0x4923B2,
-  0x4924F1..0x4924F9; `frontend/network-pause.md`).
+  0x4924F1..0x4924F9; `frontend/network-pause.md`). So no shot waits for a
+  line in it: each goes at the end of its fuse, at every machine alike. The
+  remake's steps do not rest on that: they run on the acting machine's sound
+  flags (§ Another machine's turn), whatever another's SPEECH says.
+  `unit/networkLink.spec.ts`.
 - `[exe]` **After it, each army has the VOICES it went in with, but the first
   player's, which comes home with VOICES off** (0x430A40..0x430AB6,
   0x4271D6..0x427203): a defect of the exe, built as it is

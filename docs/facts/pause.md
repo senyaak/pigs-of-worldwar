@@ -88,7 +88,9 @@ mute 0x43A5F0 at 0x491FB0, the unmute 0x43A6D0 at 0x491F0F and 0x492166) and
   (0x4907F5, 0x4908E8; [battle-sound.md](battle-sound.md)).
 - **While paused** no battle sound starts; MASTER, SFX and SPEECH play only the
   menu's blips, and a world sound set again stays silent (0x43C4B9..0x43C4C5).
-  Switching SPEECH off throws the stopped sentence away (0x4923EB..0x492406).
+  Switching SPEECH off throws the stopped sentence away, whoever was saying it,
+  and switching it on again does not bring it back (0x4923EB..0x492406).
+  `unit/speechOff.spec.ts`.
 - **Closing**, by CONTINUE or the pause button: the sentence carries on from
   the syllable it stopped at (0x43CFC0(0) at 0x43A754) — a pig's at the
   MASTER of now, being re-placed every step, the sergeant's and the
