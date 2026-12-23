@@ -5,16 +5,22 @@
   0x4166A0). The pull is worked out from the speed as it was, (320 down less it)
   over 32 (0x40A950, before the move at 0x410DE0), and moves the pig in the next
   frame. So a launch counts whole: a running jump, 74 a frame (0x46C1E7..0x46C1F8),
-  rises 262, a standing one, 48, rises 125; they carry 493 and 297,
-  the last frame's whole move with them (0x4167E8). Nothing is made whole on the
-  way.
+  rises 262, a standing one, 48, rises 125, and a grunt's off a step back, 61,
+  rises 188; they carry 493, 297 and 401, the last frame's whole move with them
+  (0x4167E8). Nothing is made whole on the way.
 
-  **The jump's push forward goes on when the pig's update has counted three**
+  **The jump's push goes on when the pig's update has counted three**
   (0x46E92F..0x46E958), after the world's step. A running jump is launched early in
   the update (0x46C22F) and counted in the same one, before it has flown: its push
-  comes after two frames and moves it in the third. A standing one is launched where
-  the count is kept, and the update left (0x46E8FA..0x46E8FF): after three frames, in
-  the fourth. A walk off an edge has none (0x46B96E).
+  comes after two frames and moves it in the third. One from a stand or a step back
+  is launched where the count is kept, and the update left (0x46E8FA..0x46E8FF):
+  after three frames, in the fourth. A walk off an edge has none (0x46B96E).
+
+  **The push goes along the heading the jump was asked on, and backwards when the pig
+  was backing** (`movement/jump.md`): the sign of its step then decides, a step of 0
+  going forwards (0x46C1F6..0x46C21A), and the push reads the heading kept, not the
+  facing (0x46E94B). `jumpHeading` in `lib/game/locomotion.ts`;
+  `unit/airStep.spec.ts`.
 
   What a pig touches is answered after the move, with the speed the frame ends on
   (0x416896, 0x4168B6), so even a level pig is met at 10 down, and the answer moves
