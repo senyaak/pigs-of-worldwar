@@ -18,6 +18,7 @@ import type { KindEighteen } from './kindEighteen'
 import { MOST_GAMES, gamesEvery, gamesRowCount, keptRow, stepRow } from '../../../../lib/game/network/lobby'
 import { HOST_GAME_TEXT, gamesRows } from '../../../../lib/game/network/rows'
 import type { Found } from '../../../../lib/game/network/wire'
+import type { SelectAnswer } from '../../input/controller'
 import { reportFailure } from '../../failures/report'
 
 /** Sound 21, `Crunch`, at 99 through 0x43A780: the failed host (0x42E878..0x42E890). */
@@ -63,7 +64,9 @@ export function initGamesScreen(handlers: {
 
   const rows = (): string[] => gamesRows(games.map((game) => game.name), feText(HOST_GAME_TEXT))
 
-  const choose = (): void => {
+  /** SELECT: a game joined answers at once (0x42E841), a hosting once it is
+   * known, a failed one having taken the action back (0x42E895). */
+  const choose = (): SelectAnswer => {
     const game = games[lit]
     if (game !== undefined) {
       // The join's answer is not read (0x42E85A): the PLAYER screen opens as
@@ -72,14 +75,18 @@ export function initGamesScreen(handlers: {
         () => handlers.onJoined(),
         (error: unknown) => reportFailure('joining a network game', error)
       )
-      return
+      return true
     }
-    void window.api.net.host().then(
+    return window.api.net.host().then(
       (hosted) => {
         if (hosted) handlers.onHosted()
         else void loadFrontend().then((shared) => shared.bank.play(HOST_FAILED.name, { gain: HOST_FAILED.gain }))
+        return hosted
       },
-      (error: unknown) => reportFailure('hosting a network game', error)
+      (error: unknown) => {
+        reportFailure('hosting a network game', error)
+        return false
+      }
     )
   }
 
@@ -92,7 +99,7 @@ export function initGamesScreen(handlers: {
     frozen: () => searching,
     onAction(action) {
       if (action === 'menuUp' || action === 'menuDown') lit = stepRow(lit, action === 'menuUp' ? -1 : 1, rows().length)
-      else if (action === 'menuSelect') choose()
+      else if (action === 'menuSelect') return choose()
       else if (action === 'menuBack') handlers.onBack()
       else if (action === 'menuEscape') handlers.onEscape()
     },

@@ -25,13 +25,21 @@ const actionsOf = (keys: KeyMap, event: KeyboardEvent): readonly Action[] => {
   return action === undefined ? NO_ACTIONS : [action]
 }
 
+/**
+ * What a screen answers a select with: true when it came to something, which
+ * is when RETURN clicks (`input/returnKey.ts`), or a promise of it where the
+ * select has to be waited for.
+ */
+export type SelectAnswer = boolean | Promise<boolean>
+
 export interface Controller {
-  /** Start holding an action (idempotent). */
-  press(action: Action): void
+  /** Start holding an action (idempotent). What comes back is what the screen
+   * that is up answered a select with; false for everything else. */
+  press(action: Action): SelectAnswer
   /** Stop holding an action (idempotent). */
   release(action: Action): void
   /** A single press-and-release, for one-shot actions like jump. */
-  tap(action: Action): void
+  tap(action: Action): SelectAnswer
   /** Is this action currently held? A one-shot action is too, for as long as
    * its key is down: what a pad's button does under a key that is down turns
    * on it (lib/game/battlePad.ts). */
@@ -51,8 +59,9 @@ export interface Controller {
   releaseAll(): void
   /** …everything but these, each held until its own key comes up. */
   releaseAllBut(kept: readonly Action[]): void
-  /** Called for one-shot actions (jump, endTurn). */
-  onAction(listener: (action: Action) => void): () => void
+  /** Called for one-shot actions (jump, endTurn). A screen of the front end
+   * answers its select. */
+  onAction(listener: (action: Action) => SelectAnswer | void): () => void
   /**
    * THE ACTION IS SPENT: stop delivering it to anyone else.
    *
@@ -81,7 +90,7 @@ export function createController(): Controller {
    * `tookPress`. A one-shot action needs no latch: it is announced through
    * `onAction` the moment it happens, and the battle queues those in order. */
   const latched = new Set<Action>()
-  const actionListeners = new Set<(action: Action) => void>()
+  const actionListeners = new Set<(action: Action) => SelectAnswer | void>()
 
   /**
    * Set by `stopDispatch` when a listener changes the view under an action:
@@ -89,31 +98,35 @@ export function createController(): Controller {
    */
   let handed = false
 
-  const fired = (action: Action): void => {
+  const fired = (action: Action): SelectAnswer => {
     handed = false
+    let answer: SelectAnswer = false
     for (const listener of actionListeners) {
-      if (handed) return
-      listener(action)
+      if (handed) return answer
+      const answered = listener(action)
+      if (answered !== undefined) answer = answered
     }
+    return answer
   }
 
   const controller: Controller = {
     press(action) {
       if (HELD_ACTIONS.includes(action)) {
-        if (held.has(action)) return
+        if (held.has(action)) return false
         held.add(action)
         latched.add(action)
-      } else {
-        held.add(action)
-        fired(action)
+        return false
       }
+      held.add(action)
+      return fired(action)
     },
     release(action) {
       held.delete(action)
     },
     tap(action) {
-      controller.press(action)
+      const answer = controller.press(action)
       controller.release(action)
+      return answer
     },
     isDown: (action) => held.has(action),
     tookPress: (action) => latched.delete(action),

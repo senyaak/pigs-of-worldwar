@@ -89,12 +89,12 @@ export function initMultiPlayer(handlers: {
       if (slot !== null) {
         slots = stepSlot(slots, slot, 1)
         STEP.forEach(play)
-        return null
+        return true
       }
       if (row === MultiPlayerRow.Network) return () => handlers.onNetwork()
       if (!startable(slots)) {
         play(REFUSED)
-        return null
+        return false
       }
       slots = packSlots(slots)
       const sides = sidesOf(slots)

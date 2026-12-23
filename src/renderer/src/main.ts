@@ -5,6 +5,7 @@ import { byId } from './ui/dom'
 import { controller } from './input/controller'
 import { bindings } from './input/bindings'
 import { createMenuPad } from './input/menuPad'
+import { bindReturnKey } from './input/returnKey'
 import { enterFromBattle } from '../../lib/game/controlBindings'
 import { probePad, watchFirstPad } from './input/pad'
 import type { BarScreenView } from './input/pow'
@@ -56,7 +57,7 @@ import { normalizeMap } from './ui/battle/open'
 import { animationFrames, filter, firstValueFrom } from 'rxjs'
 import { ActionName, runAction } from './actions/actions'
 import type { ActionEnd } from './actions/actions'
-import { SCREEN, feText } from './ui/barScreen'
+import { SCREEN, feText, loadFrontend } from './ui/barScreen'
 import { installSargeConsole, sarge } from './audio/sarge'
 import { createFrontMusic } from './audio/frontMusic'
 import { MusicStage } from '../../lib/game/frontMusic'
@@ -1678,6 +1679,9 @@ const menuPad = createMenuPad({
   capture: controls.capture,
   press: controller.tap
 })
+
+/** …and RETURN, whose click is the front end's bank's. */
+bindReturnKey(controller, ({ name, gain }) => void loadFrontend().then(({ bank }) => bank.play(name, { gain })))
 
 /**
  * …and the mission chain's four, which have no bars to read. The DEBRIEF

@@ -108,7 +108,8 @@ export interface PigMenu {
   reset(): void
   /** 'closed' is not on screen at all; the squad routes input here otherwise. */
   state(): 'arriving' | 'here' | 'leaving' | 'closed'
-  handle(action: string): void
+  /** What a select answers (`SelectAnswer`, input/controller.ts). */
+  handle(action: string): boolean
   tick(): void
   draw(context: CanvasRenderingContext2D, sprites: SpriteSet, plain: Font): void
   use(bank: Bank): void
@@ -167,7 +168,7 @@ export function initPigMenu(record: PigMenuRecord, handlers: {
     bank.play(STEAM, { gain: 1.0 })
   }
 
-  const choose = (): void => {
+  const choose = (): boolean => {
     const { does } = record[selection]
     const { promotion } = handlers
     if (does === PigMenuChoice.Promote && promotion !== null) {
@@ -181,17 +182,22 @@ export function initPigMenu(record: PigMenuRecord, handlers: {
         bank.play(HISS.name, { gain: HISS.gain })
         close(() => promotion.onCareer(slot))
       }
-      // 'none' — a HERO: the exe's arm falls through to nothing at all.
-      return
+      // 'none' — a HERO: the exe's arm falls through to nothing at all, and
+      // the select still answers its action. The one that answers nothing is a
+      // GRUNT too poor for its four ways, whose action is taken back
+      // (0x42BE7A); a pig with one way too dear keeps it (0x42BDDE → 0x42C095).
+      return result.kind !== 'refused' || promotionsFrom(rank).length === 1
     }
     if (does === PigMenuChoice.Swap) {
       // The action's own steam over the close's, the exe's double.
       bank.play(STEAM, { gain: 1.0 })
       close(() => handlers.onSwap(slot))
-      return
+      // Action 8 answers nothing (0x42C829): the steam is all of it.
+      return false
     }
     bank.play(HISS.name, { gain: HISS.gain })
     close(() => handlers.onRename(slot))
+    return true
   }
 
   const step = (by: number): void => {
@@ -269,11 +275,12 @@ export function initPigMenu(record: PigMenuRecord, handlers: {
     },
     state: () => phase,
     handle(action) {
-      if (phase === 'closed' || phase === 'leaving') return
+      if (phase === 'closed' || phase === 'leaving') return false
       if (action === 'menuUp') step(-1)
       else if (action === 'menuDown') step(1)
-      else if (action === 'menuSelect') choose()
+      else if (action === 'menuSelect') return choose()
       else if (action === 'menuBack' || action === 'menuEscape') close(null)
+      return false
     },
     tick() {
       if (phase === 'arriving') {
