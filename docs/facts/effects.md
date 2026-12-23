@@ -315,6 +315,20 @@
   0x17 six, 0x1B sixty, 0x21 a hundred and twenty, 0x22 ninety, 0x23 forty and 0x1D one; a spawn is refused by itself at the
   count (0x48A91C..0x48A923), its setter and its rolls with it, and otherwise takes the
   first dead slot (0x48A890). `lib/game/particleSlots.ts`; `unit/trail.spec.ts`.
+- **Every effect shares fifty slots and one memory with the rest.** `[exe]` When a
+  fifty-first is made the oldest goes for it (0x4874F0), a flame thrower's trail 0x1B
+  and five others excepted (0x487410), and the one going can be the very effect that is
+  building it, whose child then looks quite unlike its stage (0x4D6159;
+  [effect-pool.md](effect-pool.md)). The effect made in the slot a swamp death's
+  streamers came from starts on what an older one's particles left (0x488104, 0x48816C),
+  and with the particle memory full a new effect shows nothing and the oldest ends early
+  (0x486A18..0x486A3A; [effect-memory.md](effect-memory.md)).
+- `[exe]` **A ring's radius is a signed sixteen bits, and nothing holds it or its inner
+  edge at 0** (0x48A0DE, 0x48A250..0x48A2F9): a band wider than its radius reaches past
+  its point and out the other side, and a ring slowed past a stop closes on its point and
+  opens again from there. A sword's second does: it is out to about 200, closes by its
+  eighteenth frame and has a radius of some 4,600 the other way, faint, by its last.
+  `three/effects.ts`, `shape`.
 - `[exe]` **A burst's children are made one after another behind its blast**: a
   child's fuse is rolled (0x432080, a droplet's a second time at 0x43209D), then its own
   effect is made and rolls, and then the next child's. The ones of the ring come first
@@ -377,8 +391,7 @@
   zero, as a streamer's head does when the pass, which has no ground test, lets
   it fall through. `lib/game/motes.ts` holds it in the one step every setter
   particle takes (`MOTE_FLOOR`, `stepMote`), so the motes, a flame thrower's
-  trail and every streamer and smoke jet take it, and the advance loop of
-  `lib/game/effects.ts` applies it to a burst's puffs; `unit/particleFloor.spec.ts`
+  trail, a burst's puffs and every streamer and smoke jet take it; `unit/particleFloor.spec.ts`
   holds it, and `unit/streamers.spec.ts` and `unit/smokeJets.spec.ts` for the
   streamers and the jets.
 - **Every hoof that lands throws a little puff in the ground's colour.** `[exe]`
@@ -410,8 +423,8 @@
   alone (0x48936C..0x489396). The other grounds' effect is made and lives its five
   updates, and rolls nothing, its records never aimed (`effects/hoof-puff.md` § At
   night). What they show is what the effect's slot and memory were left with, nothing
-  where they were never used; the remake shows nothing always, its slots keeping
-  nothing yet ([#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)).
+  where they were never used; the remake shows nothing always, its slots not
+  handing a cloud's size on yet ([#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)).
   `unit/hoofPuff.spec.ts`; [exe-fixes.md](exe-fixes.md).
 - `[gap]` **The footstep's own two rolls are not off the battle's stream.** Before it
   builds the puff the routine rolls the volume of each of its two sounds (0x4753AA,
