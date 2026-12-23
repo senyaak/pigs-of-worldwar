@@ -1,0 +1,71 @@
+# The effect pool: at most fifty effects
+
+Every effect of a battle, drawn or not, lives in one of fifty slots
+(`effects/pool.md` in the disasm repo, 0x4874F0, 0x4875A0, 0x487410). The slots are
+`lib/game/effectPool.ts`, the list of effects that lives in them and the walk over it
+`lib/game/effectList.ts`, and what each effect is [effects.md](effects.md).
+
+- `[exe]` **A fifty-first effect destroys the one made longest ago and takes its
+  slot.** The slots stand in an order of their own: the free ones first, the last one
+  freed ahead of the others, then the used ones, the oldest first. A new effect takes
+  the first, whatever lives in it (0x487541..0x487545), and the slot goes to the back
+  (0x487570); a freed one goes to the front (0x48760A). It does not matter how long
+  the oldest had still to go or whether it is on screen, and a parent that only
+  stands in the list for its hundred updates counts as much as a fireball.
+  `unit/effectPool.spec.ts`, `unit/effectLimit.spec.ts`.
+- `[exe]` **What is destroyed is gone there and then** (0x489B70). It leaves the
+  list with all it was drawing and every stage it had still to let go, and rolls
+  nothing more; what it threw before is made of effects of their own and stays. One
+  that hung on a projectile is off its chain (0x489B93..0x489BC8), so the next on it
+  is the first the water or a let-go finds. If the world's walk was to go to it next,
+  the walk goes to the one behind it (0x4A7EA5). A turn waiting for it waits no
+  longer.
+- `[exe]` **Six effects are kept: never the one destroyed, and one slot fewer for the
+  rest while they live.** 0x1B a flame thrower's trail, 0x21 a jetpack's jet, 0x23 a
+  fire-rain flame, 0x35 a damage number, and 0x3A and 0x3B, a chimney's smoke among
+  them, which are not built (0x487410, called at 0x488CFD, 0x488E6D, 0x488F3B,
+  0x489139 and 0x489168). `Effect.kept` in `lib/game/effects.ts`.
+- `[exe]` **With all fifty kept nothing is made**, and nothing of it is rolled: the
+  slot comes before the Init (0x487506).
+- `[exe]` **An effect can be destroyed by its own child.** The oldest effect of a full
+  pool builds a ring, a cloud, a burst or a jet in its own slot; none of its later
+  stages goes off, that frame's or any after it, and the child has the rest of its
+  parent's update besides its own (`effects/self-destroy.md`). Effect 0x03 with as few
+  slots open to it as it has children throws one streamer fewer than there are slots.
+- `[gap]` **What such a child looks like.** It reads its numbers from ahead of the
+  parameter table (`effects/self-destroy.md` § The child reads row −1): most show
+  nothing, a jet is a huge grey glow, a third ring never fades, a cloud is a huge flash
+  if the particle memory holds it. The remake builds the child its stage has, in
+  the row's own numbers. Five airship bombs among five pigs do it four or five times,
+  a burst each time. It waits on the particle memory (#807 R4).
+- `[gap]` **A target marker with five slots or fewer open to it crashes the exe**
+  (0x48857D, `effects/self-destroy.md` § Effect 5). The remake goes on with the rings
+  there is room for ([exe-fixes.md](exe-fixes.md)).
+- `[gap]` **The fifty-first comes later than in the exe**, since the remake does not
+  make every effect the exe does: the muzzle's of every shot first, then the chimneys'
+  smoke 0x3A and 0x3B, kept ones. Each takes its slot when it is built.
+- `[gap]` **A slot hands nothing on yet.** The exe never clears one, and some effects
+  read what the last tenant left (#807 R3, #763 R3;
+  [exe-fixes.md](exe-fixes.md)). `Slot` is one object for the whole battle, for that.
+  The order of the free slots carries over from one battle to the next in the exe
+  (nothing sets it back) and starts anew here; only what is left in a slot could show
+  it.
+- A warp of the debug surface gives the slots back, and so does the end of a battle,
+  whose list goes with it. `[exe]` The level's end deletes the effects in the list's
+  order (0x4A6A78).
+
+## The damage number, effect 0x35
+
+- `[exe]` **It climbs 10 a frame for a hundred frames, four seconds, shaking by up to 10
+  on every axis.** One particle of type 0x23 (0x488E4F; its setter 0x4870F5: age step 1,
+  jitter 10, no gravity), printed as digits by the draw (0x489DAF). Three rolls a frame
+  off the battle's stream. It fades in step with its age, to nothing at the end
+  (0x489DDE..0x489E06). `lib/game/damage.ts`, `unit/damageNumbers.spec.ts`.
+- `[exe]` **A heal lays a heart round it on every sixth of its first sixty frames**:
+  type 5, 100 over it and up to 50 off to the sides, two rolls for the place
+  (0x48B92D..0x48B9B2, setter 0x486CF3). `[gap]` They are laid and rolled, and not
+  drawn: the dashboard draws one heart beside the number (`ui/hud/numbers.ts`). Its
+  letters and their size are the remake's too; the exe's are `expltims`' digits,
+  sized by the distance (0x489E50).
+- The beat after a blow waits a second for a number, `NUMBER_WAIT`: the remake's own,
+  until #1189 says what the exe waits on. No other wait counts one.

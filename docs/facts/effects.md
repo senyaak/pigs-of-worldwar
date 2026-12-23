@@ -207,8 +207,10 @@
   climb, and a `% 10 − 5` nothing drawn reads (0x48C3BD, 0x48CAFE). One that has
   ended leaves the list right after its own update, inside the walk
   (0x4A8985..0x4A899F). The parent draws nothing and stands in the list a hundred
-  updates (0x48BF05..0x48BF17), effect 0x03 one (0x48A5BB). `launch` and
-  `walkEffects` in `lib/game/effects.ts`; `unit/effectWalk.spec.ts`. Not built: a
+  updates (0x48BF05..0x48BF17), effect 0x03 one (0x48A5BB). `launch` in
+  `lib/game/effects.ts`,
+  the walk in `lib/game/effectList.ts`; `unit/effectWalk.spec.ts`. There are at most
+  fifty at once ([effect-pool.md](effect-pool.md)). Not built: a
   record of row 0's red cloud, whose (16,0,0) packs to 0x4000, takes two draws more
   and a green of its own, 0 to 14, off the second (`effects/cloud.md`,
   0x489839..0x489855).
@@ -230,7 +232,7 @@
   the list, and so is stepped in the step that made it (`fresh`
   in `lib/game/effects.ts`; `unit/hoofPuff.spec.ts`, `unit/pigEffects.spec.ts`). Not
   built: a pig that is the last object of the whole list, whose puff would wait; and
-  the world's other objects built after an effect (a projectile, a damage number),
+  the world's other objects built after an effect (a projectile),
   which the remake keeps on no list beside the effects. A projectile is asked for by
   its own effects alone (below).
 - **What the pigs let go stands in the one list too, in the order of a pig's
@@ -408,8 +410,8 @@
   alone (0x48936C..0x489396). The other grounds' effect is made and lives its five
   updates, and rolls nothing, its records never aimed (`effects/hoof-puff.md` § At
   night). What they show is what the effect's slot and memory were left with, nothing
-  where they were never used; the remake shows nothing always, having no slots to
-  leave anything in ([#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)).
+  where they were never used; the remake shows nothing always, its slots keeping
+  nothing yet ([#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)).
   `unit/hoofPuff.spec.ts`; [exe-fixes.md](exe-fixes.md).
 - `[gap]` **The footstep's own two rolls are not off the battle's stream.** Before it
   builds the puff the routine rolls the volume of each of its two sounds (0x4753AA,
@@ -476,9 +478,8 @@
   whole, cut toward zero (0x489CDA..0x489CF3), which `lib/game/motes.ts`,
   `moteSize`, does. Not built: the puff's texture is the remake's soft blob for
   every effect sprite rather than `expltims.mad`'s `ptp0`, dark red through
-  orange to near white (`effects/particle-sprite.md` § The puff textures; senyaak/pigs-of-worldwar#910); a second step the particle carries, which the draw does not read; and the effect
-  pool's fifty slots, of which each burning droplet keeps one
-  (`effects/pool.md`), since the remake has no pool to run out of.
+  orange to near white (`effects/particle-sprite.md` § The puff textures; senyaak/pigs-of-worldwar#910); and a second step the particle carries, which the draw does not read. Each
+  burning droplet keeps one of the fifty slots ([effect-pool.md](effect-pool.md)).
 - `[exe]` **A smoking pig that goes into a building or a vehicle smokes on in
   there, about the middle of the mount.** The pig's update runs on every step in
   every state (0x4A8982) and its smoke block tests none (0x46CC0C..0x46CD01), so
