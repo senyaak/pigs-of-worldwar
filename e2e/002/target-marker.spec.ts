@@ -24,13 +24,14 @@
 // read out of the installation: over the marker's upper rim, pixel by pixel, the
 // light added is the sum of the texels of the puffs that cover it.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { expect, test } from '../app'
 import { chooseSkill, hold, holding, tap } from '../controller'
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { picture } from '../picture'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseTim } from '../../src/lib/formats/tim'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
@@ -273,21 +274,6 @@ function lightAt(puffs: readonly Particle[], { view, projection, width, height }
 
 const lensOn = (page: Page, eye: Spot, at: Spot): Promise<Lens> =>
   page.evaluate(({ eye, at }) => (window as unknown as { pow: Pow }).pow.debug.lensFrom(eye, at), { eye, at })
-
-/** The frozen marker from `eye`, as a picture for whoever checks `## Play`. */
-const picture = async (page: Page, eye: Spot, at: Spot, name: string): Promise<void> => {
-  const url = await page.evaluate(
-    ({ eye, at }) => {
-      const { debug } = (window as unknown as { pow: Pow }).pow
-      debug.pixelsFrom(eye, at, [])
-      const canvas = document.querySelector<HTMLCanvasElement>('#battle-canvas canvas:not(#battle-hud)')
-      if (canvas === null) throw new Error('no battle canvas')
-      return canvas.toDataURL('image/png')
-    },
-    { eye, at }
-  )
-  writeFileSync(test.info().outputPath(name), Buffer.from(url.split(',')[1], 'base64'))
-}
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
   page.evaluate((wanted) => {

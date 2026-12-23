@@ -82,9 +82,12 @@ import { buildMapProps } from './props'
 import { createRemainsArt } from './remains'
 import type { SceneHost } from './scene'
 import { createBulletArt } from './shots'
-import { createMissileTrails } from './missileTrails'
+import { createDropletFlameArt } from './dropletFlames'
+import { createFuseArt } from './fuse'
+import { createTrailArt } from './trailArt'
 import { createRocketArt } from './rocketArt'
 import { createJetpackArt } from './jetpackArt'
+import { createPackSmokeArt } from './packSmokeArt'
 import { buildFog } from './fog'
 import { buildSky } from './sky'
 import { advanceSkyFade, createSkyFadeClock } from './skyFade'
@@ -396,8 +399,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // buried in it.
     return y - query.surface(x, z) > 100
   })
-  /** …and the marker a placed target leaves, heard off the engine's
-   * `targetPlaced` (three/targetMarkerArt.ts). */
+  /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
   const targetMarkerArt = made.keep(createTargetMarkerArt(root, assets.ptp1))
 
   /**
@@ -410,19 +412,16 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
    * listener hung afterwards misses both, and the map comes up with the eight
    * dummies standing on it that the script has not placed yet.
    */
-  /** 50 JETPACK: the pack worn and let go, its exhaust and its puff
-   * (three/jetpackArt.ts). Before the listeners, which hand it the let-go. */
+  /** 50 JETPACK: the pack worn and let go (three/jetpackArt.ts). */
   const jetpackArt = made.keep(createJetpackArt(root, (name) => props.spawn(name)))
   listen({
     bus,
     props,
-    jetpackArt,
     dropInArt,
     squad,
     chase,
     airDropArt,
     onCollected,
-    targetMarkerArt,
     faces,
     remainsArt: () => remainsArt
   })
@@ -498,18 +497,23 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const hurtSmokeArt = made.keep(createHurtSmokeArt(root))
   /** …and those that show the coloured (three/colouredPuffArt.ts). */
   const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height))
+  /** …and those that show what hangs on the projectiles: the trails
+   * (three/trailArt.ts), the charges' fuses (three/fuse.ts), the fire-rain
+   * droplets' flames (three/dropletFlames.ts) and the jetpack's exhaust, with
+   * every effect 6 (three/packSmokeArt.ts). */
+  const trailArt = made.keep(createTrailArt(root))
+  const packSmokeArt = made.keep(createPackSmokeArt(root))
+  const fuseArt = made.keep(createFuseArt(root))
+  const dropletFlameArt = made.keep(createDropletFlameArt(root))
   /** The field of view the camera had before anything magnified it. */
   const openFov = FIELD_OF_VIEW
   /** The spheres that show the bullets (three/shots.ts). */
   const bulletArt = made.keep(createBulletArt(root))
-  /** The grenade models and the smoke behind them (three/grenades.ts). */
+  /** The grenade models (three/grenades.ts). */
   const grenadeArt = made.keep(createGrenadeArt(root, (name) => props.spawn(name)))
   /** …and the rounds that wear a model of their own, the 15 ROCKET's
    * `WE_ROCKT`, nose along the flight (three/rocketArt.ts). */
   const rocketArt = made.keep(createRocketArt(root, (name) => props.spawn(name)))
-  /** …and the smoke behind the GUIDED and HOMING MISSILES
-   * (three/missileTrails.ts)… */
-  const missileTrails = made.keep(createMissileTrails(root))
   /** …and the guided one's body, `WE_ROCKT` like the ROCKET's round
    * (three/rocketArt.ts). */
   const missileRocket = made.keep(createRocketArt(root, (name) => props.spawn(name)))
@@ -584,6 +588,10 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     colouredPuffArt,
     hoofPuffArt,
     hurtSmokeArt,
+    trailArt,
+    packSmokeArt,
+    fuseArt,
+    dropletFlameArt,
     targetMarkerArt,
     airDrops,
     dropIn,
@@ -592,7 +600,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     bulletArt,
     rocketArt,
     grenadeArt,
-    missileTrails,
     missileRocket,
     homingRocket,
     jetpackArt,
@@ -703,14 +710,13 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     marker.bob(state.time)
     // …and what the engine says is in the air gets drawn where it now is. Once
     // a frame, after everything that could have moved or spent one.
-    bulletArt.draw(state.now.bullets, delta, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
+    bulletArt.draw(state.now.bullets, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
     rocketArt.draw(state.now.bullets, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
-    grenadeArt.draw(state.now.lobs, delta, (lob) => drawnAt(core, `lob:${lob.id}`, lob))
-    missileTrails.draw(state.now.missile, state.now.homing, delta, (key, one) => drawnAt(core, key, one))
+    grenadeArt.draw(state.now.lobs, (lob) => drawnAt(core, `lob:${lob.id}`, lob))
     missileRocket.draw(state.now.missile ? [state.now.missile] : [], (one) => drawnAt(core, 'missile', one))
     homingRocket.draw(state.now.homing ? [state.now.homing] : [], (one) => drawnAt(core, 'homing', one))
     const pack = state.now.jetpack.pack
-    jetpackArt.draw(state.now, squad, pack === null ? null : drawnAt(core, 'pack', pack), delta)
+    jetpackArt.draw(state.now, squad, pack === null ? null : drawnAt(core, 'pack', pack))
     // The minefield, through the eyes of whoever's turn it is: a buried mine is
     // shown to the side that has somebody near it who can see one, and to nobody
     // else, in the ground itself (lib/game/mines.ts).
@@ -771,7 +777,11 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     hoofPuffArt.draw(state.now.effects)
     groundMarkArt.draw(state.now.groundMarks)
     hurtSmokeArt.draw(state.now.effects)
-    targetMarkerArt.draw(delta)
+    trailArt.draw(state.now.effects)
+    fuseArt.draw(state.now.effects)
+    dropletFlameArt.draw(state.now.effects)
+    packSmokeArt.draw(state.now.effects)
+    targetMarkerArt.draw(state.now.effects)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
     // …and the shadow under everything that casts one, where it now stands
     // (three/battle/shadows.ts).

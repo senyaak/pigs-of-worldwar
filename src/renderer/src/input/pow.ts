@@ -201,6 +201,11 @@ export interface DebugHooks {
   /** Each of their particles as last drawn: WORLD space, with its age, drawn
    * width and the colour it was drawn in, 0..1 (three/dropletFlames.ts). */
   dropletFlame(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Lay the trails out as they are, or as if none were up (three/trailArt.ts). */
+  paintTrails(live: boolean): void
+  /** Each of their puffs as last drawn: WORLD space, with the id of its effect, its
+   * age and drawn width (three/trailArt.ts). */
+  trails(): { effect: number; x: number; y: number; z: number; age: number; width: number }[]
   /** Let a fire-rain droplet go a little over the ground at this point, from no
    * hand (lib/game/lobs.ts, `Lobs.drop`): its id, or null with no row. */
   sowDroplet(x: number, z: number): number | null
@@ -314,16 +319,20 @@ export interface DebugHooks {
   heldWeapon(): { name: string; x: number; y: number; z: number; radius: number; bone: number } | null
   /** Take the held weapons off the picture, or put them back. */
   paintHeld(live: boolean): void
-  /** 50 JETPACK as drawn: the worn pack, the exhaust, the pack let go
+  /** 50 JETPACK as drawn: the worn pack and the pack let go
    * (three/jetpackArt.ts), world space. */
   jetpackDrawn(): {
     worn: { name: string; x: number; y: number; z: number; radius: number; bone: number } | null
-    exhaust: { x: number; y: number; z: number; radius: number; count: number } | null
     pack: { name: string; x: number; y: number; z: number; radius: number } | null
   }
-  /** Take one of its pictures off — `worn`, `exhaust` or `pack`, the values
+  /** Take one of its pictures off — `worn` or `pack`, the values
    * of three/jetpackArt.ts `JetpackPart` — or put it back. */
-  paintJetpack(part: 'worn' | 'exhaust' | 'pack', live: boolean): void
+  paintJetpack(part: 'worn' | 'pack', live: boolean): void
+  /** Lay its smoke out as it is, or as if none were up (three/packSmokeArt.ts). */
+  paintPackSmoke(live: boolean): void
+  /** Each particle of the smoke as last drawn: WORLD space, with the id of the effect
+   * it is of, its age and drawn width (three/packSmokeArt.ts). */
+  packSmoke(): { effect: number; x: number; y: number; z: number; age: number; width: number }[]
   /** 50's pack as the engine has it, or null when none is up. */
   jetpack(): JetpackState['pack']
   /** 58 AIR STRIKE's airships as drawn (three/airshipArt.ts): the model's name,

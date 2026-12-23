@@ -31,7 +31,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   (`[crate+0x84]`, `parachuting`): the ground (0x4662EE), a pig, a round, a blast
   (0x4665B1). That touch ends the canopy if it still has one, puffs effect 6
   (0x4663CD, 0x46661E) and thuds, `I_PICKUP` at 30/100 at the crate (0x4663F2,
-  0x466649). It does so once: a crate touched on its way lands with no puff and no
+  0x466649; `lib/game/darkPuff.ts`, [effects.md](effects.md)). It does so once: a crate touched on its way lands with no puff and no
   thud.
 - `[exe]` **A pig that touches it while it is parachuting is handed it whatever it
   carries** (0x466690); after the first touch a full kit gets nothing, as on the

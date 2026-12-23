@@ -1,9 +1,9 @@
 // One effect alone in the world, with everything its stages build: each child is an
-// entry of its own in the list (lib/game/effects.ts, `advanceEffects`), and a spec
+// entry of its own in the list (lib/game/effects.ts, `walkEffects`), and a spec
 // about a row asks what the row shows, whichever entry carries it.
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { advanceEffects, beginEffect, waitedOn } from '../src/lib/game/effects'
+import { beginEffect, oweFrames, waitedOn, walkEffects } from '../src/lib/game/effects'
 import type { Effect, HitEffect } from '../src/lib/game/effects'
 import type { Random } from '../src/lib/game/random'
 
@@ -46,7 +46,10 @@ export function loneEffect(row: HitEffect, at: Effect['at']): LoneEffect {
     },
     gas: parent.gas,
     at: parent.at,
-    step: (random = Math.random, frames = 1) => advanceEffects(live, frames * FRAME_SECONDS, random),
+    step(random = Math.random, frames = 1) {
+      oweFrames(live, frames * FRAME_SECONDS)
+      walkEffects(live, random)
+    },
     over: () => !live.some(waitedOn)
   }
 }

@@ -79,6 +79,9 @@ export interface FirstAid {
   running(): boolean
   /** Count the fuse and the clip down, and land the kit at the end. */
   update(delta: number): void
+  /** The pig using it was hurt, for any amount but none: a kit
+   * still in its fuse is never used, and is kept (`Attack.hurt`, lib/game/attack.ts). */
+  hurt(): void
   /** A new turn, or a warp. A use cut short still goes through: the press
    * was answered, the same rule the other gestures follow (lib/game/suicide.ts). */
   reset(): void
@@ -144,6 +147,9 @@ export function createFirstAid(world: FirstAidWorld, emit: Emit): FirstAid {
         if (pending.left > 0) return
       }
       finish()
+    },
+    hurt() {
+      if (pending?.stage === 'fuse') pending = null
     },
     reset: finish
   }

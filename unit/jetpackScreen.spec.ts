@@ -30,19 +30,22 @@ import {
   EXHAUST_BELOW,
   EXHAUST_SMOKE,
   EXHAUST_SPARK,
-  LET_GO_PUFF,
-  PUFF_COUNT,
+  ExhaustId,
   SMOKE_A_FRAME,
+  SMOKE_ROOM,
   SPARKS_A_FRAME,
   SPARK_DROP,
-  advancePackSmoke,
-  beginPackSmoke,
+  SPARK_ROOM,
+  advanceExhaust,
   exhaustAt,
-  letGoPuff
+  hangExhaust
 } from '../src/lib/game/packSmoke'
-import type { PackFrame } from '../src/lib/game/packSmoke'
+import type { Exhaust } from '../src/lib/game/packSmoke'
+import { DARK_MOTE, DARK_MOTES, DARK_PUFF_ID } from '../src/lib/game/darkPuff'
 import { MOTE_DEAD, moteWidth } from '../src/lib/game/motes'
 import type { Mote, MoteKind } from '../src/lib/game/motes'
+import { liveCount, liveMotes } from '../src/lib/game/particleSlots'
+import { PUFF_14 } from '../src/lib/game/trail'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { PROJECTILE_MODEL, SPAWNED_MODELS } from '../src/lib/game/ammo'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -135,6 +138,19 @@ test('R2 the exhaust hangs 150 below and 100 behind the LAUNCH heading', { tag: 
   expect(at.y).toBe(-1000 + 150)
 })
 
+/** A pack standing still with its exhaust at `x`. */
+const still = (x: number) => ({ at: { x, y: -1000, z: 0 }, velocity: { x: 0, y: 0, z: 0 } })
+
+/** How often a stream is drawn from while `run` has it. */
+const rolls = (run: (random: () => number) => void): number => {
+  let n = 0
+  run(() => {
+    n++
+    return 0.5
+  })
+  return n
+}
+
 test('R2 the exhaust lays six grey and four dark a frame, and moves with the pack', { tag: '@nodata' }, () => {
   // exe: effects/jetpack-exhaust.md — type 0x17 (0x486F2D): size 2, growth −2,
   // age step 10, jitter 10, grey; type 0x18 (0x486F16): size 2, growth 4, age
@@ -143,53 +159,70 @@ test('R2 the exhaust lays six grey and four dark a frame, and moves with the pac
   expect(EXHAUST_SMOKE).toEqual({ type: 0x18, size: 2, growth: 4, ageStep: 5, jitter: 20, gravity: 0, colour: [5, 5, 5], brightness: 16 })
   // exe: 0x48AF3C six, 0x48ADC1 four.
   expect([SPARKS_A_FRAME, SMOKE_A_FRAME]).toEqual([6, 4])
-  const smoke = beginPackSmoke()
-  const pack = (x: number): PackFrame => ({ at: { x, y: -1000, z: 0 }, launch: 0, velocity: { x: 0, y: 0, z: 0 }, sparking: true, smoking: true })
-  // The first frame has nothing to lay along.
-  advancePackSmoke(smoke, pack(0), STILL)
-  expect([smoke.sparks.length, smoke.smoke.length]).toEqual([0, 0])
-  advancePackSmoke(smoke, pack(600), STILL)
-  expect([smoke.sparks.length, smoke.smoke.length]).toEqual([6, 4])
-  // Laid along the way it came, the last at where the exhaust now is — the
-  // grey ones short of it by their own drop (0x48AEFF, `+ 100` on the step).
-  expect(smoke.smoke.map((one) => one.x)).toEqual([150, 300, 450, 600])
-  expect(smoke.sparks.map((one) => one.x)).toEqual([100, 200, 300, 400, 500, 600])
+  const jet = hangExhaust(ExhaustId.Jet, still(0).at, STILL)
+  const smoke = hangExhaust(ExhaustId.Smoke, still(0).at, STILL)
+  // exe: 0x488CE6, 0x488CCC — Init lays one where it is born: 0x21's of its own type,
+  // 0x22's of the rocket trail's 0x14.
+  expect(jet.slots.map(({ x, y, z, kind }) => [x, y, z, kind])).toEqual([[0, -1000, 0, EXHAUST_SPARK]])
+  expect(smoke.slots.map(({ x, y, z, kind }) => [x, y, z, kind])).toEqual([[0, -1000, 0, PUFF_14]])
+  advanceExhaust(jet, still(600), STILL)
+  advanceExhaust(smoke, still(600), STILL)
+  // Laid along the way it came, the last at where the exhaust now is — the grey ones
+  // short of it by their own drop (0x48AEFF, `+ 100` on the step), −100/6 cut to −16 a
+  // piece, and gone 100 down since (0x48A756): 4 past it.
+  expect(smoke.slots.slice(1).map((one) => [one.x, one.y])).toEqual([150, 300, 450, 600].map((x) => [x, -1000]))
+  expect(jet.slots.slice(1).map((one) => one.x)).toEqual([100, 200, 300, 400, 500, 600])
+  expect(jet.slots.slice(1).map((one) => one.y)).toEqual([84, 68, 52, 36, 20, 4].map((down) => -1000 + down))
   // exe: 0x48AF30 — the grey ones are thrown 100 a frame DOWN (+y here); the
   // dark ones stand still (0x48AE1F..0x48AE2F).
-  expect(smoke.sparks.every((one) => one.dy === SPARK_DROP)).toBe(true)
-  expect(smoke.smoke.every((one) => one.dx === 0 && one.dy === 0 && one.dz === 0)).toBe(true)
-  const y = smoke.sparks[0].y
-  advancePackSmoke(smoke, pack(600), STILL)
-  expect(smoke.sparks[0].y).toBe(y + SPARK_DROP)
-  // Ten frames for the grey (age step 10), twenty for the dark (5). Each
-  // frame's are aged the frame they are laid (0x48A68F before 0x48A6AB), so
-  // after seven more the first frame's six are at 90, the second's at 80; a
-  // step more and the first six are dead (age 100), and one more takes the
-  // rest.
-  for (let n = 0; n < 7; n++) advancePackSmoke(smoke, null, STILL)
-  expect(smoke.sparks.map((one) => one.age)).toEqual([90, 90, 90, 90, 90, 90, 80, 80, 80, 80, 80, 80])
-  advancePackSmoke(smoke, null, STILL)
-  expect(smoke.sparks).toHaveLength(6)
-  advancePackSmoke(smoke, null, STILL)
-  expect(smoke.sparks).toHaveLength(0)
-  expect(smoke.smoke.length).toBeGreaterThan(0)
-  for (let n = 0; n < 10; n++) advancePackSmoke(smoke, null, STILL)
-  expect(smoke.smoke).toHaveLength(0)
-  expect(MOTE_DEAD).toBe(100)
+  expect(jet.slots.slice(1).every((one) => one.dy === SPARK_DROP)).toBe(true)
+  expect(smoke.slots.every((one) => one.dx === 0 && one.dy === 0 && one.dz === 0)).toBe(true)
+  // exe: 0x48A68F before 0x48A6AB — the arm lays before the particle loop, so the new
+  // ones are aged the frame they are laid.
+  expect(jet.slots.slice(1).map((one) => one.age)).toEqual(Array(SPARKS_A_FRAME).fill(10))
+  expect(smoke.slots.slice(1).map((one) => one.age)).toEqual(Array(SMOKE_A_FRAME).fill(5))
+  // The pack gone: nothing more is laid (0x48A9A4). Ten frames for the grey (age step
+  // 10), twenty for the dark (5), the one they were laid in counted.
+  const lives = (exhaust: Exhaust): number => {
+    let frames = 1
+    for (; liveCount(exhaust.slots) > 0; frames++) advanceExhaust(exhaust, null, STILL)
+    return frames
+  }
+  expect([lives(jet), lives(smoke)]).toEqual([MOTE_DEAD / 10, MOTE_DEAD / 5])
 })
 
-test('R4 the arms lay before the particle loop: a puff laid this frame is aged this frame', { tag: '@nodata' }, () => {
-  // exe: effects/fuse.md § The frame — Effect::Update 0x48A570 calls the
-  // update arm 0x48A990 at 0x48A68F, and only then runs the particle loop
-  // 0x48A6AB..0x48A788 (jitter, gravity, move, age). The remake stepped the
-  // particles first and laid after, so a fresh puff ended its frame at age 0.
-  const smoke = beginPackSmoke()
-  const pack = (x: number): PackFrame => ({ at: { x, y: -1000, z: 0 }, launch: 0, velocity: { x: 0, y: 0, z: 0 }, sparking: true, smoking: true })
-  advancePackSmoke(smoke, pack(0), STILL)
-  advancePackSmoke(smoke, pack(600), STILL)
-  // Type 0x17's age step 10 (0x486F2D), type 0x18's 5 (0x486F16).
-  expect(smoke.sparks.map((one) => one.age)).toEqual([10, 10, 10, 10, 10, 10])
-  expect(smoke.smoke.map((one) => one.age)).toEqual([5, 5, 5, 5])
+test('#807: a grey particle takes a 256th of the pack\'s velocity with it, cut to a whole number', { tag: '@nodata' }, () => {
+  // exe: 0x48AE44..0x48AEC1 — `int(v / 256)` an axis, onto the particle's own speed and
+  // off the way it is laid along.
+  const jet = hangExhaust(ExhaustId.Jet, still(0).at, STILL)
+  advanceExhaust(jet, { at: still(612).at, velocity: { x: 600, y: -300, z: 100 } }, STILL)
+  const [, first] = jet.slots
+  expect([first.dx, first.dy, first.dz]).toEqual([2, SPARK_DROP - 1, 0])
+  expect(first.x).toBe(Math.trunc((612 - 2) / SPARKS_A_FRAME) + 2)
+})
+
+test('#807: the exhaust\'s rolls: one for each grey and dark particle laid, three for each it shakes', { tag: '@nodata' }, () => {
+  // exe: 0x486F48..0x486F54 — the setter of 0x17 and 0x18 rolls once; 0x14's does not
+  // (0x486F07). 0x48A6D6..0x48A735 — the shake, once an axis, of every particle up.
+  const jet = hangExhaust(ExhaustId.Jet, still(0).at, STILL)
+  const smoke = hangExhaust(ExhaustId.Smoke, still(0).at, STILL)
+  expect(rolls((random) => hangExhaust(ExhaustId.Jet, still(0).at, random))).toBe(1)
+  expect(rolls((random) => hangExhaust(ExhaustId.Smoke, still(0).at, random))).toBe(0)
+  expect(rolls((random) => advanceExhaust(jet, still(600), random))).toBe(6 + 7 * 3)
+  expect(rolls((random) => advanceExhaust(smoke, still(600), random))).toBe(4 + 5 * 3)
+  expect(rolls((random) => advanceExhaust(smoke, null, random))).toBe(5 * 3)
+})
+
+test('#807: the exhaust has room for all it lays: 54 grey at most and 76 dark', { tag: '@nodata' }, () => {
+  // exe: effects/system.md, the count table 0x487D34..0x488088 — 120 for 0x21, 90 for
+  // 0x22. At six a frame for ten frames and four for twenty neither fills it.
+  expect([SPARK_ROOM, SMOKE_ROOM]).toEqual([120, 90])
+  const jet = hangExhaust(ExhaustId.Jet, still(0).at, STILL)
+  const smoke = hangExhaust(ExhaustId.Smoke, still(0).at, STILL)
+  for (let n = 1; n <= 40; n++) for (const one of [jet, smoke]) advanceExhaust(one, still(n * 100), STILL)
+  // …each frame's own with those of the nine, or nineteen, before it still up, the
+  // oldest of them gone at its hundredth of age.
+  expect([liveMotes(jet.slots).length, liveMotes(smoke.slots).length]).toEqual([6 * 9, 4 * 19])
 })
 
 test('R3 letting go puffs where the pack was, and the pack flies the other way at half speed', { tag: '@nodata' }, () => {
@@ -218,38 +251,28 @@ test('R3 letting go puffs where the pack was, and the pack flies the other way a
   expect(after.launch).toBe(before.launch)
 })
 
-test('R3 the let-go finishes the grey jet, the dark smoke stays on the pack, and the puff rises', { tag: '@nodata' }, () => {
-  const smoke = beginPackSmoke()
-  const pack = (x: number, sparking: boolean): PackFrame => ({
-    at: { x, y: -1000, z: 0 },
-    launch: 0,
-    velocity: { x: 0, y: 0, z: 0 },
-    sparking,
-    smoking: true
-  })
-  advancePackSmoke(smoke, pack(0, true), STILL)
-  advancePackSmoke(smoke, pack(300, true), STILL)
-  expect(smoke.sparks).toHaveLength(6)
-  // exe: effects/jetpack-exhaust.md, 0x435DF8..0x435E16 — 0x48CC80 on the
-  // FIRST effect parented to the pack, 0x21: its particles go with it.
-  advancePackSmoke(smoke, pack(0, false), STILL)
-  expect(smoke.sparks).toHaveLength(0)
-  // …and 0x22, appended after it (0x487CE5..0x487D0D, built at 0x488D58),
-  // goes on laying four a frame after the pack.
-  expect(smoke.smoke).toHaveLength(8)
+test('R3 the puff of a let-go is five dark particles that rise together and are gone in twenty frames', { tag: '@nodata' }, () => {
   // exe: 0x4885A7 — effect 6 is five type-8 particles (the count table's 5),
   // and type 8 (0x486D41): size 3, growth 4, age step 5, jitter 20, gravity
   // the signed −5, (5,5,5), brightness 16.
-  expect(LET_GO_PUFF).toEqual({ type: 8, size: 3, growth: 4, ageStep: 5, jitter: 20, gravity: -5, colour: [5, 5, 5], brightness: 16 })
-  expect(PUFF_COUNT).toBe(5)
-  letGoPuff(smoke, { x: 0, y: -1000, z: 0 })
-  expect(smoke.puffs).toHaveLength(5)
-  advancePackSmoke(smoke, null, STILL)
-  advancePackSmoke(smoke, null, STILL)
+  expect(DARK_PUFF_ID).toBe(6)
+  expect(DARK_MOTE).toEqual({ type: 8, size: 3, growth: 4, ageStep: 5, jitter: 20, gravity: -5, colour: [5, 5, 5], brightness: 16 })
+  expect(DARK_MOTES).toBe(5)
+  const field = createEffectField(STILL)
+  // exe: 0x4885A7, 0x486D5E — Init rolls nothing.
+  expect(rolls((random) => createEffectField(random).dark({ x: 0, y: -1000, z: 0 }))).toBe(0)
+  field.dark({ x: 0, y: -1000, z: 0 })
+  const [puff] = field.all()
+  expect(puff.dark.map(({ x, y, z, age }) => [x, y, z, age])).toEqual(Array(5).fill([0, -1000, 0, 0]))
+  field.update(FRAME_SECONDS)
+  field.update(FRAME_SECONDS)
   // Rising (up is −y here), faster each frame: −5 then −10.
-  expect(smoke.puffs[0].y).toBe(-1000 - 5 - 10)
-  for (let n = 0; n < 18; n++) advancePackSmoke(smoke, null, STILL)
-  expect(smoke.puffs).toHaveLength(0)
+  expect(puff.dark.map((one) => one.y)).toEqual(Array(5).fill(-1000 - 5 - 10))
+  // exe: 0x48A783 — age step 5: the twentieth frame takes them all, and the effect.
+  for (let n = 3; n < 20; n++) field.update(FRAME_SECONDS)
+  expect(field.all()).toHaveLength(1)
+  field.update(FRAME_SECONDS)
+  expect(field.all()).toHaveLength(0)
 })
 
 test('R2 R3 the exhaust and the puff are drawn the exe size, in their shade, fading out', { tag: '@nodata' }, () => {
@@ -264,7 +287,7 @@ test('R2 R3 the exhaust and the puff are drawn the exe size, in their shade, fad
   expect(moteWidth(mote(EXHAUST_SPARK, 0))).toBe(250)
   expect(moteWidth(mote(EXHAUST_SPARK, 90))).toBe(25)
   // Type 8 (a1 3, a2 4): 375 at birth.
-  expect(moteWidth(mote(LET_GO_PUFF, 0))).toBe(375)
+  expect(moteWidth(mote(DARK_MOTE, 0))).toBe(375)
   // exe: 0x489CD7..0x489D90 — each channel `c × a10 × (100 − age) / 256`, a10
   // 16: the grey (16) is 100 of 255 at birth, the dark (5) 31. Held at birth's
   // and the linear fade put onto the opacity, as a smoke jet's is

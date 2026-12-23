@@ -21,12 +21,27 @@
   `effects/particle-sprite.md` § The size); a channel fades as
   `c·(15·(100 − age) >> 4) >> 4` of 255 (0x4870B1). It is ADDED (flags 0x5A,
   0x489D9D): it lightens what is behind it and darkens nothing. A cloud is seen
-  for 30 pictures and gone in its 31st step; a stream's first cloud shows its
-  five puffs unstepped for one picture more (§ Its first picture). The shiver
+  for 30 pictures and gone in its 31st step. The shiver
   rolls the battle's stream, as the exe's rolls its one `rand`.
   `lib/game/gasPuffs.ts`, `three/gasSprite.ts`; `unit/gasCloud.spec.ts`,
   `e2e/002/gas-cloud.spec.ts`. The puff wears the remake's soft blob, not the
   exe's `ptp1` ([#1262](https://github.com/senyaak/pigs-of-worldwar/issues/1262)).
+- `[exe]` **A cloud takes its first step in the step it is made whenever anything
+  stands behind its canister in the world's list**, and otherwise shows its five
+  puffs unstepped for one picture more (0x4A896B, `effects/child-first-update.md`
+  § The two cases; `effects/gas-cloud.md` § Its first picture). What stands there
+  is any object made since the canister; the engine counts the projectiles and the
+  effects, not a crate let down meanwhile
+  ([#1683](https://github.com/senyaak/pigs-of-worldwar/issues/1683)). The canisters 24,
+  25 and 26 always have their own 0x15 there, hung by the constructor (0x43247B),
+  so their first cloud is stepped at once. **41 GAS SHELL has nothing of its own**:
+  kind 4 gets no effect from the constructor and none from the update's map
+  (0x436D68). The one effect its shot makes behind it, 0x0C at the muzzle, lays its
+  last puffs on its fifth update (0x48B76C) and is out on its tenth (age step 0x13,
+  0x486DFA), before the first cloud's fifteenth (0x4365AB). So its first cloud
+  waits a step, unless something else was made since, a pig's puff say, and the
+  ones after it have an earlier cloud behind the shell.
+  `lib/game/projectileEffects.ts`, `behind`; `unit/projectileEffectsBattle.spec.ts`.
 - `[exe]` **The touch is a weapon's hit.** Its fifteen pass cause 0 (0x477b54,
   `weapons/gas.md`), so on the pig being played they end its turn at any health
   (0x467c56, `turns/notes.md`); `lib/game/gas.ts`. The poison's own ten a turn

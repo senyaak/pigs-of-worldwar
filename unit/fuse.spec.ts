@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test'
 
 import { cloudSize, cloudWidth } from '../src/lib/game/cloud'
-import { FUSE_LIFT, FUSE_TRAIL, advanceFuse, beginFuse, fuseSeat, fuseSpent } from '../src/lib/game/fuse'
+import { FUSE_LIFT, FUSE_TRAIL, advanceFuse, beginFuse, fuseOut, fuseSeat, fuseSpent } from '../src/lib/game/fuse'
 
 /** A fixed roll, so a run is the same run every time. */
 const rolling = (): (() => number) => {
@@ -17,6 +17,9 @@ const rolling = (): (() => number) => {
     return seed / 0x80000000
   }
 }
+
+/** The seat of a charge that stands. */
+const SEAT = { x: 0, y: 0, z: 0 }
 
 /** A roll that always comes up the same: yaw, pitch and speed at their least. */
 const lowest = (): number => 0
@@ -48,7 +51,7 @@ test('the row: the count, the cone and the colour', { tag: '@nodata' }, () => {
 
 test('every record is its own orange, and keeps it', { tag: '@nodata' }, () => {
   const roll = rolling()
-  const fuse = beginFuse(roll)
+  const fuse = beginFuse(SEAT, roll)
   expect(fuse.colours).toHaveLength(10)
   const first = fuse.colours.map((one) => [...one])
   for (const [r, g, b] of fuse.colours) {
@@ -61,38 +64,60 @@ test('every record is its own orange, and keeps it', { tag: '@nodata' }, () => {
   expect(new Set(fuse.colours.map(([, g]) => g)).size, 'they are not all one colour').toBeGreaterThan(1)
   // exe: effects/fuse.md, 0x48B85C — a renewal writes position and velocity, and
   // nothing of the colour word at +0x10.
-  for (let frame = 0; frame < 30; frame++) advanceFuse(fuse, true, roll)
+  for (let frame = 0; frame < 30; frame++) advanceFuse(fuse, SEAT, roll)
   expect(fuse.colours).toEqual(first)
 })
 
 test('R1 the flame stands 0x3C straight up off the charge, not on the fuse tip', { tag: '@nodata' }, () => {
-  // A laid charge is kept at its UNDERSIDE (lib/game/laidCharge.ts, `laidBirth`).
-  const at = { x: 1200, y: -340, z: -75 }
-  // exe: weapons/laid-charge-rest.md, 0x437FC0 — at rest the charge's body, its
-  // position, is its box's y half-extent over the ground: b = 64 for TNT (kind 53,
-  // 0x4322A2), 96 for skill 38's charge (kind 52, 0x432296).
-  // exe: effects/fuse.md, 0x432447 — both
-  // kinds hang 0x1D with the offset (0, 0x3C, 0) off that position, and
+  // exe: effects/fuse.md, 0x432447 — kinds 52 and 53 both hang 0x1D with the offset
+  // (0, 0x3C, 0) off the charge's position, its body's centre
+  // (unit/projectileEffects.spec.ts puts one on a laid charge), and
   // effects/system.md, 0x48A3D0 — the effect stands at the parent's position plus the
   // offset, 60 world units drawn 1:1 (docs/facts/space-and-scale.md). Y-down: up is −.
-  expect(fuseSeat(at, 53)).toEqual({ x: 1200, y: -340 - 64 - 60, z: -75 })
-  expect(fuseSeat(at, 52)).toEqual({ x: 1200, y: -340 - 96 - 60, z: -75 })
-  // exe: effects/fuse.md, 0x48B892 — a renewed record starts on the effect's
-  // position, which the remake's records keep as the origin of their offsets.
-  const fuse = beginFuse(lowest)
-  advanceFuse(fuse, true, lowest)
-  const renewed = fuse.blobs[1]
-  expect({ x: renewed.x, y: renewed.y, z: renewed.z }).toEqual({ x: 0, y: 0, z: 0 })
+  const seat = fuseSeat({ x: 1200, y: -404, z: -75 })
+  expect(seat).toEqual({ x: 1200, y: -404 - 60, z: -75 })
+  // exe: effects/fuse.md, 0x48B892 — a renewed record starts on the effect's position.
+  const fuse = beginFuse(seat, lowest)
+  advanceFuse(fuse, seat, lowest)
+  const { x, y, z } = fuse.blobs[1]
+  expect({ x, y, z }).toEqual(seat)
+})
+
+test('#807: a record keeps its own place when the charge falls from under it', { tag: '@nodata' }, () => {
+  const fuse = beginFuse(SEAT, lowest)
+  advanceFuse(fuse, SEAT, lowest)
+  // exe: effects/fuse.md, 0x48B892 — only the record renewed is put on the seat; the
+  // rest go by their own velocities (0x48A7E0): −16 + 2.
+  const fallen = { x: 0, y: 500, z: 0 }
+  advanceFuse(fuse, fallen, lowest)
+  expect([fuse.blobs[1].y, fuse.blobs[2].y]).toEqual([-14, 500])
+})
+
+test('#807: lighting one takes five rolls a record, and the fifth is its green', { tag: '@nodata' }, () => {
+  // exe: effects/cloud.md, 0x489740 — the three of an aim (0x489890), one thrown away
+  // (0x489839) and `rand() % 15` (0x489855), for each of the ten.
+  let taken = 0
+  const fuse = beginFuse(SEAT, () => (taken++ % 5 === 4 ? 0.5 : 0.99))
+  expect(taken).toBe(50)
+  expect(fuse.colours.map(([, green]) => green)).toEqual(Array(10).fill(7))
+  // exe: effects/fuse.md § The frame — a frame aims one record, three rolls; its
+  // undrawn particle has no jitter.
+  taken = 0
+  advanceFuse(fuse, SEAT, () => (taken++, 0))
+  expect(taken).toBe(3)
+  taken = 0
+  advanceFuse(fuse, null, () => (taken++, 0))
+  expect(taken).toBe(0)
 })
 
 test('one record a frame goes back to the seat, in turn', { tag: '@nodata' }, () => {
   const roll = rolling()
-  const fuse = beginFuse(roll)
+  const fuse = beginFuse(SEAT, roll)
   // exe: effects/fuse.md, 0x48B85C — the counter [+0x9C] wrapped on ten, and § The
   // frame, 0x48A5D6 — it has already ticked by the time the arm reads it, so record 1
   // is first.
   for (let frame = 1; frame <= 25; frame++) {
-    advanceFuse(fuse, true, roll)
+    advanceFuse(fuse, SEAT, roll)
     const renewed = fuse.blobs[frame % 10]
     expect({ x: renewed.x, y: renewed.y, z: renewed.z }).toEqual({ x: 0, y: 0, z: 0 })
     // Everything renewed since has flown, this one alone is on the seat.
@@ -105,13 +130,13 @@ test('one record a frame goes back to the seat, in turn', { tag: '@nodata' }, ()
 
 test('it is thrown UP a narrow cone, at a quarter of the speed', { tag: '@nodata' }, () => {
   const roll = rolling()
-  const fuse = beginFuse(roll)
+  const fuse = beginFuse(SEAT, roll)
   // exe: effects/cloud.md, 0x489890 — the pitch is under 0xC9 of the turn, 44°,
   // and up is twice out here, so a velocity leans at most tan(44°)/2 off the vertical.
   const leanest = Math.tan((44 * Math.PI) / 180) / 2
   const speeds: number[] = []
   for (let frame = 1; frame <= 2000; frame++) {
-    advanceFuse(fuse, true, roll)
+    advanceFuse(fuse, SEAT, roll)
     const { dx, dy, dz } = fuse.blobs[frame % 10]
     // Y-down: up is negative (lib/game/cloud.ts has the sign).
     expect(dy).toBeLessThan(0)
@@ -127,32 +152,32 @@ test('it is thrown UP a narrow cone, at a quarter of the speed', { tag: '@nodata
 })
 
 test('the frame after it is thrown it has already begun to fall back', { tag: '@nodata' }, () => {
-  const fuse = beginFuse(lowest)
+  const fuse = beginFuse(SEAT, lowest)
   // The lowest roll is straight up at the least speed: 32 · 2 · 128/128 = 64, a
   // quarter of it 16 (effects/cloud.md 0x489890, effects/fuse.md 0x48B8C2).
-  advanceFuse(fuse, true, lowest)
+  advanceFuse(fuse, SEAT, lowest)
   expect(fuse.blobs[1]).toEqual({ x: 0, y: 0, z: 0, dx: 0, dy: -16, dz: 0 })
   // exe: effects/cloud.md, 0x48A7E0 — gravity onto the vertical FIRST, then the
   // whole velocity onto the position. Y-down, so -16 + 2 = -14.
-  advanceFuse(fuse, true, lowest)
+  advanceFuse(fuse, SEAT, lowest)
   expect(fuse.blobs[1]).toEqual({ x: 0, y: -14, z: 0, dx: 0, dy: -14, dz: 0 })
 })
 
 test('until a record first comes up it only falls', { tag: '@nodata' }, () => {
   // exe: effects/fuse.md, 0x4892C8 — Init passes an up and an out of nothing, so
   // the ten start with no velocity; the step's gravity is all that moves them.
-  const fuse = beginFuse(lowest)
+  const fuse = beginFuse(SEAT, lowest)
   expect(fuse.blobs[5]).toEqual({ x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 })
-  advanceFuse(fuse, true, lowest)
+  advanceFuse(fuse, SEAT, lowest)
   expect(fuse.blobs[5]).toEqual({ x: 0, y: 2, z: 0, dx: 0, dy: 2, dz: 0 })
 })
 
 test('it never times out, and it does not outlive the charge', { tag: '@nodata' }, () => {
-  const fuse = beginFuse(lowest)
+  const fuse = beginFuse(SEAT, lowest)
   // exe: effects/fuse.md, 0x48B85C — the age pinned at 90 after the step, every
   // frame, for as long as the charge stands: far past a cloud's twenty frames.
   for (let frame = 0; frame < 200; frame++) {
-    advanceFuse(fuse, true, lowest)
+    advanceFuse(fuse, SEAT, lowest)
     expect(fuse.age).toBe(0x5a)
     expect(fuseSpent(fuse)).toBe(false)
   }
@@ -165,9 +190,18 @@ test('it never times out, and it does not outlive the charge', { tag: '@nodata' 
   // exe: effects/fuse.md, § The frame, 0x48A607 — parks the effect when the parent
   // has gone, and the arm is gated on that (0x48A9A4), so the step's +5 runs on: 95
   // still draws (effects/cloud.md, the draw's gate under 100) and 100 does not.
-  advanceFuse(fuse, false, lowest)
+  advanceFuse(fuse, null, lowest)
   expect(fuse.age).toBe(95)
-  expect(fuseSpent(fuse)).toBe(false)
-  advanceFuse(fuse, false, lowest)
-  expect(fuseSpent(fuse)).toBe(true)
+  expect(fuseOut(fuse)).toBe(false)
+  advanceFuse(fuse, null, lowest)
+  expect(fuseOut(fuse)).toBe(true)
+  // exe: effects/fuse.md § The frame, 0x486C2F — the effect's one particle, never
+  // drawn, was pinned at 90 with them and steps 1 a frame: the effect is there until it
+  // reaches 100 (0x48A783, 0x48A796), nine frames after the charge.
+  let frames = 2
+  while (!fuseSpent(fuse)) {
+    advanceFuse(fuse, null, lowest)
+    frames++
+  }
+  expect(frames).toBe(9)
 })
