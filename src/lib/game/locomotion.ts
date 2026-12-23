@@ -347,8 +347,9 @@ export interface Airborne {
   /** Riding out an impact rather than jumping. */
   bouncing: boolean
   /** Seconds of flight until the jump's forward impulse (`PUSH_AFTER_RUNNING`,
-   * `PUSH_AFTER_STANDING`), or null when there is none left to spend. Only a jump sets it; a fall off a ledge keeps its walking
-   * speed instead and an eject was already launched outward. */
+   * `PUSH_AFTER_STANDING`), or null when there is none left to spend. Only a jump
+   * sets it; a fall off a ledge keeps its walking speed instead and an eject was
+   * already launched outward. */
   pushIn: number | null
   /** Thrown out of a wall — wears the EJECTED clip until it lands. */
   ejected?: boolean
