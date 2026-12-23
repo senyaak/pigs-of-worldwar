@@ -95,6 +95,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [pig-slots.md](pig-slots.md) — a pig's slots in rising skill order: which events re-sort them, the cap at 99, who reads the order
 - [pig-voices.md](pig-voices.md) — a human's turn opens on its pig's line, the computer's on a hum and the music; a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's line is heard from the pig, faint and to the side when far; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
+- [prop-order.md](prop-order.md) — the order the props are drawn in, far to near by the depth of each one's middle, and so which of two faces in one plane shows
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table
 - [remains.md](remains.md) — what a death leaves: the corpse's bang and noises by the tile it ends on, a pig dying in the swamp burns

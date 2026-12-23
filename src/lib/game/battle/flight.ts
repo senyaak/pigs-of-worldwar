@@ -8,7 +8,7 @@ import { crushWedged } from '../crush'
 import { chargeLanding } from '../falling'
 import type { Pig } from '../game'
 import { isDead } from '../health'
-import { ANIM, caughtGettingUp, updateLocomotion, wedgedAt } from '../locomotion'
+import { ANIM, caughtGettingUp, isFlying, updateLocomotion, wedgedAt } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { tripOnContact } from '../mineContact'
 import type { Point } from '../pose'
@@ -158,6 +158,14 @@ export const fling = (
   from?: Point
 ): void => {
   const { game, tumbles, emit, state } = core
+  // A round's knockdown is for a pig not FLYING yet: one that is keeps its clip
+  // and takes the velocity alone (0x478AA6..0x478AAE).
+  const flight = pig === game.currentPig ? state.loco : tumbles.flight(pig)
+  const flew = flight === undefined ? null : flight.airborne
+  if (struck && flew !== null && isFlying(flew)) {
+    ejected = flew.ejected === true
+    struck = flew.touched === true
+  }
   emit({
     kind: 'flung',
     pig: pig.id,
