@@ -271,7 +271,7 @@
   the corpse's blast included, which keeps the end of a turn about 1.45 s
   past a death's boots before the fifteen frames start. No test of the exe's
   wait asks after an effect (`turns/aftermath.md` § After a death, the
-  blast's row).
+  blast's row): #1189.
 
 - **A map script's crate or medal holds the clock until that crate is down.**
   When a pig reaching its drop point makes a crate or a medal, the clock
