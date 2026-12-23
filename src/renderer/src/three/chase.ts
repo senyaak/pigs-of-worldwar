@@ -832,8 +832,15 @@ export interface Chase {
    */
   barrel(hinge: { x: number; y: number; z: number }, heading: number, aim: number, delta: number | null): void
   /**
-   * **THE PIG THE TURN'S END LOOKS AT**, camera mode 3: the cut in front of a
-   * hurt or dying pig, and the slow backing off from a dying one. Every number
+   * **MODE 3 WITH NOBODY TO LOOK AT**: its handler leaves at once (0x4A19EE), so
+   * the camera stays where the view before put it, turned the way it was, a
+   * pause's flight over it or not.
+   */
+  rest(delta: number | null): void
+  /**
+   * **THE PIG MODE 3 LOOKS AT**: the cut in front of a living pig — hurt at the
+   * turn's end, reacting to the sergeant, or come to by the ending's tour — or a
+   * dying one, and the slow backing off from a dying one. Every number
    * is lib/game/passCamera.ts's; this steps it a whole exe frame at a time,
    * carries it into the scene's axes and draws between the last two steps. A
    * pig other than the last picture's is a new `SetMode`, and cut to; so is the
@@ -900,6 +907,10 @@ export function createChase(
     now: PassCamera
     clock: number
   } | null = null
+  /** Which way the camera was turned when mode 3 was left with nobody to look
+   * at (`rest`). Null under every other view, but not under the pause's flight,
+   * which moves the screen's camera and not this rig. */
+  let resting: THREE.Quaternion | null = null
   /** The follow views' and the press view's look above the subject, the exe's
    * `[cam+0x6C]` in 4096ths (lib/game/handLook.ts). The other views build no
    * look of their own and leave it at none. */
@@ -962,6 +973,7 @@ export function createChase(
     chasing = false
     barrelled = null
     visiting = null
+    resting = null
     const ground = (x: number, z: number): number => -query.surface(x, z)
     const next = (from: Spot, frames: number): Spot =>
       pressEase(from, pressSpot(from, look, heading, ground, inside), frames)
@@ -1111,6 +1123,7 @@ export function createChase(
       chasing = false
       barrelled = null
       visiting = null
+      resting = null
       const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye)
       // The look above the subject: a snap has no old view to ease from, and
       // the scope, bolted to the hand, has none at all.
@@ -1131,6 +1144,7 @@ export function createChase(
       chasing = false
       barrelled = null
       visiting = null
+      resting = null
       above = restingLook(NO_LOOK)
       // Mode 1 in full: the position is left alone — `at` is not touched, so
       // whatever view the throw was made from is still standing there and the
@@ -1146,6 +1160,7 @@ export function createChase(
       chasing = false
       barrelled = null
       visiting = null
+      resting = null
       above = restingLook(NO_LOOK)
       at.set(eye.x, -eye.y, -eye.z)
       snapped = true
@@ -1157,6 +1172,7 @@ export function createChase(
     pursue(point, heading, delta) {
       barrelled = null
       visiting = null
+      resting = null
       above = restingLook(NO_LOOK)
       // Where the camera stands round the thing, and how far. `bearing` runs
       // from the SUBJECT out to the camera, which is the sense `0x44E620` is
@@ -1229,6 +1245,7 @@ export function createChase(
       chasing = false
       barrelled = null
       visiting = null
+      resting = null
       // Mode 0's look, 0x46 above the crate (0x49FCF8), eased from the old
       // mode's (0x49F78C..0x49F790); the turn's mode 4 hands it the camera.
       lookToward(CHASE_LOOK, delta, delta === null || !snapped)
@@ -1281,6 +1298,7 @@ export function createChase(
       chasing = false
       barrelled = null
       visiting = null
+      resting = null
       // No look of its own (0x49F794), and the common tail that adds one is not
       // reached (0x4A36C5).
       above = restingLook(NO_LOOK)
@@ -1295,6 +1313,7 @@ export function createChase(
     barrel(hinge, heading, aim, delta) {
       chasing = false
       visiting = null
+      resting = null
       above = restingLook(NO_LOOK)
       // The view's own frame is the game's ground plane with height UP; the
       // scene's is three's, z the game's negated.
@@ -1339,6 +1358,7 @@ export function createChase(
       chasing = false
       barrelled = null
       visiting = null
+      resting = null
       above = restingLook(NO_LOOK)
       // The view's frame is the game's ground plane with height UP; three's
       // z is the game's negated.
@@ -1349,9 +1369,23 @@ export function createChase(
       rattle(delta)
       aimAlong(pose.yaw, pose.pitch)
     },
+    rest(delta) {
+      const stood = resting ?? camera.quaternion.clone()
+      chasing = false
+      barrelled = null
+      visiting = null
+      above = restingLook(NO_LOOK)
+      resting = stood
+      snapped = true
+      camera.position.copy(at)
+      // The shake runs in every mode (0x49FEB0, after the handler).
+      rattle(delta)
+      camera.quaternion.copy(stood)
+    },
     visit(subject, delta) {
       chasing = false
       barrelled = null
+      resting = null
       // The collision ground, `Map::SampleHeight` (0x4A5140), height up.
       const ground = (x: number, z: number): number => -query.height(x, z)
       if (visiting === null || visiting.pig !== subject.pig) {
@@ -1430,6 +1464,7 @@ export function createChase(
       chasing = false
       barrelled = null
       visiting = null
+      resting = null
     }
   }
 }

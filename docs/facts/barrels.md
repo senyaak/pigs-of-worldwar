@@ -84,9 +84,8 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   the same as the round's way out above (`lib/game/barrel.ts` `barrelTip`;
   the exe's whole-number cuts are not kept). A tank's tip is inside its own
   hull and a pillbox's tilted up is inside its own walls, so a round passes out through its own
-  carrier for ten frames: the exe takes the carrier's body out of the physics
-  for the ten frames of `[pig+0x1A2]` (0x476D0F). The remake does it for the
-  round alone (`clearsCarrier`), which is all the physics a round meets.
+  carrier, which is out of the physics while the shot leaves
+  ([weapons/launch-hold.md](weapons/launch-hold.md)).
 
 - `[exe]` **A turning gun bats away the pigs it swings into, and anything else
   stops it** (`objects/buildings.md` § It turns whole, 0x4403F0..0x440571). The

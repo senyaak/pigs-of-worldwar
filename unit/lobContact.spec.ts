@@ -48,7 +48,6 @@ const at = (velocity: Velocity): Lobbed => ({
   sinceClick: 0,
   weightless: false,
   gravityCount: 0,
-  launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
   axes: UNTURNED,
   resting: false,

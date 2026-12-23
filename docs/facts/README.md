@@ -142,6 +142,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/homing-missile.md](weapons/homing-missile.md) — the homing missile's target snaps onto a pig, and the missile steers onto the point
 - [weapons/jetpack.md](weapons/jetpack.md) — the jetpack rides a straight line, falls, and bursts or lets go
 - [weapons/laid-charge.md](weapons/laid-charge.md) — a laid TNT is born in front of its layer, drops or is lifted onto what is under it, and lies level, unturned; an explosion throws it
+- [weapons/launch-hold.md](weapons/launch-hold.md) — a shot leaves its shooter or its mount untouched for ten frames, out of every round's and blast's way, then hits it like anyone
 - [weapons/lob-bounce.md](weapons/lob-bounce.md) — a thrown grenade is a sphere of 64 that bounces, spins and rolls by the exe's contact response
 - [weapons/lob-map-edge.md](weapons/lob-map-edge.md) — anything thrown or lobbed goes off at the map's edge, in the air; on the ground there it is held
 - [weapons/lob-pig.md](weapons/lob-pig.md) — a thrown lob bounces off a pig without bursting or hurting it, and passes its thrower for ten frames

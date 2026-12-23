@@ -49,6 +49,7 @@ import { flingVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
 import type { Wrecks } from './wreck'
+import type { Held } from './launchHold'
 import type { Emit } from './events'
 
 /** The droplet's kind, `id − 388` (0x431F8A). */
@@ -197,6 +198,7 @@ export interface DropletWorld extends ScorchWorld {
    * `bodied`), and the buildings, which a droplet hurts (lib/game/wreck.ts).
    * Optional the way `BlastWorld.buildings` is. */
   buildings?: Pick<Wrecks, 'sheltered' | 'hurt'>
+  holds?: Held
   /** The map's boxes, met by the droplet's own sphere of 128 (0x432232). */
   obstacles: Obstruction
   /** The crates, out of this engine's collision world (lib/game/bodyTouch.ts).
@@ -216,8 +218,8 @@ export interface DropletWorld extends ScorchWorld {
  *   takes its row's whole damage first (0x43832D, lib/game/wreck.ts,
  *   lib/game/pickupDamage.ts), and the crate is told it was touched (lib/game/bodyTouch.ts, `bodyMet`);
  * - a PIG is scorched (`scorch`) and the droplet goes the same frame
- *   (0x477FEE, and 0x4384AD for its own side). No launch hold: nobody threw
- *   it;
+ *   (0x477FEE, and 0x4384AD for its own side), one whose own shot is still
+ *   leaving aside (lib/game/launchHold.ts);
  * - a LAID MINE goes off where it lies, its own handler taking kind 21 to
  *   state 6 (0x43841E → 0x43845C; `Mines.setOff`), and the droplet ends on it
  *   (0x438429);
@@ -251,7 +253,7 @@ export function dropletMeets(
       return true
     }
   }
-  const pig = pigTouching(body, shot.owner, false, bodied(world.pigs(), world.buildings))
+  const pig = pigTouching(body, bodied(world.pigs(), world.buildings, world.holds))
   if (pig !== null) {
     // The bearing is taken from the droplet's own place (0x44E8E0 at 0x477F7E).
     scorch(pig, { x: shot.x, y: shot.y, z: shot.z }, row, world, emit, shot.owner)

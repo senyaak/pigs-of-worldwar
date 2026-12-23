@@ -15,6 +15,7 @@
 // lowers it, and frame 26 ends it. The 15 ROCKET's round, kind 0x2E, is
 // proved the same in unit/waterSink.spec.ts.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -63,6 +64,7 @@ const firer = (): Pig => {
  * the way but the firer. */
 const pondWorld = (pig: Pig) => ({
   pigs: () => [pig],
+  holds: createLaunchHolds(),
   targets: [],
   present: () => true,
   training: false,

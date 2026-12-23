@@ -1,5 +1,7 @@
 // CAMERA MODE 3: the camera the turn's end puts on a pig — one it left badly
-// hurt, or one dying.
+// hurt, or one dying. The pig that reacts to the sergeant's remark (0x497926;
+// lib/game/battle/sargeBeat.ts) and each survivor the ending's tour comes to
+// (0x490F7F; lib/game/battle/ending.ts) are looked at the same way.
 //
 // The pass 0x497760 makes the pig the camera's subject and asks for the mode
 // (0x49780B..0x497821; lib/game/battle/hurtWatch.ts). What the player sees

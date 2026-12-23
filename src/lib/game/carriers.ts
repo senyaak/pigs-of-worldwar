@@ -16,7 +16,7 @@
 import { FRAME_SECONDS } from './ballistics'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
-import { framesFlown } from './lobFlight'
+import { framesFlown } from './frameClock'
 import { GUIDED_KIND } from './guided'
 import type { GuidedState } from './guided'
 import { ARMING_FRAMES, HOMING_KIND } from './homing'
