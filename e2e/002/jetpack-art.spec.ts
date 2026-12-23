@@ -23,6 +23,7 @@ import { holding, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { cloudOf, exhaustOf, packSmoke } from '../packSmoke'
 import type { PackSmokeDebug } from '../packSmoke'
+import { picture } from '../picture'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { DARK_MOTES, DARK_PUFF_ID } from '../../src/lib/game/darkPuff'
 import { ExhaustId } from '../../src/lib/game/packSmoke'
@@ -123,6 +124,9 @@ const painted = async (page: Page, part: Part, at: Spot, radius: number): Promis
   expect(seen.changed, `pixels the ${part} changes, of ${seen.spots}`).toBeGreaterThan(seen.spots / 8)
 }
 
+/** Where a picture of it is taken from: aside and a little over it. */
+const off = (at: Spot): Spot => ({ x: at.x + 1200, y: at.y + 400, z: at.z + 900 })
+
 /** Freeze the battle in the frame the let-go's puff is on the picture with the grey jet
  * off it, a frame of the pack later. `puffFrozen` waits for it. */
 const freezeAtThePuff = (page: Page): Promise<void> =>
@@ -206,7 +210,7 @@ test('the pack on the back, its exhaust, the ride camera, and the pack let go ar
     expect(ride.pack, 'the flying pack is not drawn while ridden').toBeNull()
     await painted(page, 'worn', ride.worn, ride.worn.radius)
     await painted(page, 'exhaust', exhaust, Math.min(exhaust.radius, 400))
-    await page.screenshot({ path: test.info().outputPath('exhaust.png') })
+    await picture(page, off(exhaust), exhaust, 'exhaust.png')
   } finally {
     await pause(page, false)
   }
@@ -239,7 +243,7 @@ test('the pack on the back, its exhaust, the ride camera, and the pack let go ar
     const puff = cloudOf(smoke, [DARK_PUFF_ID])
     if (puff === null) throw new Error('no puff')
     await painted(page, 'exhaust', puff, Math.max(puff.radius, 100))
-    await page.screenshot({ path: test.info().outputPath('let-go.png') })
+    await picture(page, off(puff), puff, 'let-go.png')
   } finally {
     await pause(page, false)
   }

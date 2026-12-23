@@ -20,6 +20,7 @@ import { holding, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
 import { exhaustOf } from '../packSmoke'
 import type { PackSmokeDebug } from '../packSmoke'
+import { picture } from '../picture'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
 import { parsePtg } from '../../src/lib/formats/ptg'
@@ -295,6 +296,7 @@ test('a pack ridden into the water is not drawn while it sinks, and its dark smo
     const radius = Math.min(exhaust.radius, 400)
     const smoke = await withAndWithout(page, 'exhaust', exhaust, radius)
     expect(smoke.changed, `pixels the smoke changes, of ${smoke.spots}`).toBeGreaterThan(smoke.spots / 8)
+    await picture(page, { x: exhaust.x + 1200, y: exhaust.y + 700, z: exhaust.z + 900 }, exhaust, 'doused.png')
     // …and nothing of a pack is there to take off the picture.
     const none = await withAndWithout(page, 'pack', exhaust, radius)
     expect(none.changed, 'pixels a pack changes').toBe(0)
