@@ -19,7 +19,7 @@
 // makes its mixer agree — `revision` is what tells it a clip was RESTARTED
 // rather than merely still running.
 
-import { clipSeconds } from './clips'
+import { clipSeconds, passesOver } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import { PHASE_UNITS } from './melee'
@@ -45,6 +45,10 @@ export interface WornClip {
    * something drew it (lib/game/clipPose.ts).
    */
   elapsed: number
+  /** The passes, `from` up to but not `to`, whose key-frame rows stay silent:
+   * the latest run of passes begun at a wrap that did not start the rows over
+   * (`keepRows`). Passes count from 0. */
+  silent: { from: number; to: number }
 }
 
 /** The upper-body clip laid over the worn one — the weapon channel
@@ -56,7 +60,7 @@ export interface WornOverlay {
   phase: number
 }
 
-const NOTHING: WornClip = { index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1 }
+const NOTHING: WornClip = { index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1, silent: { from: 0, to: 0 } }
 const NO_OVERLAY: WornOverlay = { index: -1, phase: 0 }
 
 export interface Anim {
@@ -72,10 +76,17 @@ export interface Anim {
   /** This frame the pig's cursor stands still: the next `update` leaves it
    * where it is. */
   hold(pig: Pig): void
+  /** Whether the last `update` left this pig's cursor where it was, held: its
+   * clip's rows are not asked for then (lib/game/keyFrames.ts). */
+  held(pig: Pig): boolean
   /** This frame the pig's cursor runs at `rate` times the clip's own: the next
    * `update` moves it that much — the exe's cursor that goes by the distance
    * walked (`movement/clips.md`, the Scramble). */
   pace(pig: Pig, rate: number): void
+  /** This frame a wrap of the pig's cursor does not start the clip's key-frame
+   * rows over: the pass it begins, in the next `update`, fires none
+   * (lib/game/keyFrames.ts). Every other wrap does (0x4735C0). */
+  keepRows(pig: Pig): void
   /** Lay a clip's upper body over whatever is worn, held at `phase`; -1
    * clears it. */
   overlay(pig: Pig, index: number, phase: number): void
@@ -94,16 +105,20 @@ export interface Anim {
 export function createAnim(clips: ClipTiming[]): Anim {
   const worn = new Map<Pig, WornClip>()
   const over = new Map<Pig, WornOverlay>()
-  /** The pigs whose cursor the next `update` moves at other than its own
-   * rate — 0 for one held still. */
+  /** The pigs whose cursor the next `update` moves at other than its own rate. */
   const paced = new Map<Pig, number>()
+  /** …and those whose wrap in it leaves the rows as they are. */
+  const kept = new Set<Pig>()
+  /** The pigs held for the next `update`, and those the last one left alone. */
+  let holding = new Set<Pig>()
+  let stood = new Set<Pig>()
   let revision = 0
 
   const start = (pig: Pig, index: number | null, once: boolean, fromPhase = 0, passes = 1): void => {
     revision++
     const whole = once && index !== null ? clipSeconds(clips[index]) : 0
     const elapsed = (whole * fromPhase) / PHASE_UNITS
-    worn.set(pig, { index, once, revision, left: whole - elapsed, elapsed, passes })
+    worn.set(pig, { index, once, revision, left: whole - elapsed, elapsed, passes, silent: { from: 0, to: 0 } })
   }
 
   return {
@@ -122,10 +137,14 @@ export function createAnim(clips: ClipTiming[]): Anim {
       start(pig, index, true, fromPhase)
     },
     hold(pig) {
-      paced.set(pig, 0)
+      holding.add(pig)
     },
+    held: (pig) => stood.has(pig),
     pace(pig, rate) {
       paced.set(pig, rate)
+    },
+    keepRows(pig) {
+      kept.add(pig)
     },
     overlay(pig, index, phase) {
       if (index < 0) over.delete(pig)
@@ -134,11 +153,20 @@ export function createAnim(clips: ClipTiming[]): Anim {
     animating: (pig) => (worn.get(pig)?.left ?? 0) > 0,
     update(delta) {
       for (const [pig, one] of worn) {
+        if (holding.has(pig)) continue
         const step = delta * (paced.get(pig) ?? 1)
+        const pass = kept.has(pig) && one.index !== null ? passesOver(one.elapsed, clips[one.index]) : null
         one.elapsed += step
+        if (pass !== null && one.index !== null) {
+          const now = passesOver(one.elapsed, clips[one.index])
+          if (now > pass) one.silent = { from: one.silent.to === pass + 1 ? one.silent.from : pass + 1, to: now + 1 }
+        }
         if (one.left > 0) one.left = Math.max(0, one.left - step)
       }
       paced.clear()
+      kept.clear()
+      stood = holding
+      holding = new Set()
     },
     wornBy: (pig) => worn.get(pig) ?? NOTHING,
     overlayOf: (pig) => over.get(pig) ?? NO_OVERLAY,
@@ -146,6 +174,9 @@ export function createAnim(clips: ClipTiming[]): Anim {
       worn.clear()
       over.clear()
       paced.clear()
+      kept.clear()
+      holding.clear()
+      stood.clear()
     }
   }
 }

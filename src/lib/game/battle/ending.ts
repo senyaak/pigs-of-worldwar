@@ -3,8 +3,8 @@
 
 import { advanceEndOfGame } from '../endOfGame'
 import { isDead } from '../health'
-import { ANIM } from '../locomotion'
 import type { BattleCore } from './core'
+import { dressEnding } from './dress'
 import { flyOn } from './flight'
 
 /**
@@ -19,7 +19,7 @@ export const watchable = ({ indoors, everyone }: BattleCore): number[] =>
 
 /** The END OF GAME beat; true once the mission is over, every frame from then. */
 export const endingBeat = (core: BattleCore, delta: number): boolean => {
-  const { game, indoors, anim, tumbles, emit, everyone, attack, state } = core
+  const { emit, attack, state } = core
   // **THE MISSION IS OVER**, and this beat is the last thing the battle does:
   // the exe's mode 2, END OF GAME (lib/game/endOfGame.ts). The clock does not
   // run, nothing is driven, and the camera walks the survivors one every two
@@ -38,41 +38,10 @@ export const endingBeat = (core: BattleCore, delta: number): boolean => {
     // last enemy point-blank stood still through its own knockback (play,
     // 2026-08-28).
     flyOn(core, delta)
-    // **THE HANDS ARE EMPTY AND THE TOUR CHEERS.** Play, in two rounds:
-    // first "при выигрыше остаётся оружие в руках свина, он не танцует" —
-    // then "должно идти по свинам и каждого показывать как он радуется".
-    // The exe's mode 2 arm plays no clip and touches no weapon (0x490E7E
-    // is a camera, a countdown and the way out), so the staging is the
-    // remake's own: the pig the camera ARRIVES at plays one of the three
-    // real celebration clips ONCE (41..43, lib/game/locomotion.ts —
-    // rotated so neighbours differ), everyone else stands easy, and a
-    // loss stands everyone easy throughout.
-    for (const pig of everyone()) {
-      if (isDead(pig) || indoors.inside(pig)) continue
-      // A pig still IN THE AIR is not re-dressed — the same guard the
-      // other two whole-squad dressing loops carry. The flight clip is
-      // announced ONCE, at launch (lib/game/tumble.ts emits on change),
-      // so one IDLE stamp here held for the whole arc and the thrown pig
-      // flew in its standing pose (play: "летел в режиме стояния будто").
-      if (tumbles.has(pig)) continue
-      if (pig === game.currentPig && state.loco.airborne !== null) continue
-      pig.holding = null
-      // …and the AIMING POSE goes with the weapon. Play: "анимация победы
-      // играется в позе вытащенного оружия — все оружия надо убрать у всех
-      // свинов." The pose is the second animation channel (lib/game/anim.ts),
-      // so putting the dance on the first one leaves the arms where the rifle
-      // was until this clears it.
-      anim.overlay(pig, -1, 0)
-      if (state.ending.won && pig.id === state.ending.watching && !state.cheeredPigs.has(pig.id)) {
-        state.cheeredPigs.add(pig.id)
-        anim.playOnce(pig, ANIM.CELEBRATIONS[state.cheeredPigs.size % ANIM.CELEBRATIONS.length])
-      } else if (!anim.animating(pig)) {
-        // A cheer plays OUT — setClip every frame would wipe it (the
-        // idle loop's own rule, further down).
-        anim.setClip(pig, ANIM.IDLE)
-      }
-    }
-    state.holding = null
+    // The winners were set celebrating as the battle ended
+    // (lib/game/battle/celebration.ts); from here everybody stands about, the
+    // camera on them or not.
+    if (state.endingPig !== null) dressEnding(core, state.endingPig)
     const leave = state.leaveRequested
     state.leaveRequested = false
     // Everything still running runs on: the engine steps it after this call,

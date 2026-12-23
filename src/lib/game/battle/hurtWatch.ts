@@ -13,6 +13,7 @@ import { flyOn } from './flight'
 import { handOver } from './handover'
 import { beginSarge } from './sargeBeat'
 import { beginStillness } from './stillness'
+import { clockRunsOn } from './turnEnd'
 
 /**
  * The pass 0x497760. The walk finds the next pig that is dead and lying, the
@@ -72,6 +73,7 @@ export const hurtWatchBeat = (core: BattleCore, delta: number): boolean => {
   const { attack, computerTurn, state } = core
   const watch = state.hurtWatch
   if (watch === null) return false
+  clockRunsOn(core, delta)
   // Nobody drives anything in modes 15 and 16.
   state.jumpRequested = false
   attack.swallow()

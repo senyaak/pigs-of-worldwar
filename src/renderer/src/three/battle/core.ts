@@ -78,6 +78,7 @@ export interface SceneCore {
   mines: Engine['mines']
   effects: Engine['effects']
   effectArt: EffectArt
+  /** The sprites of the hooves' puffs in the engine's list (three/hoofPuffs.ts). */
   hoofPuffArt: HoofPuffArt
   /** …and the puffs a hurt pig lets go (three/hurtSmokeArt.ts). */
   hurtSmokeArt: HurtSmokeArt

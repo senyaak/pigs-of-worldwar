@@ -67,9 +67,11 @@ const stubAnim = (): Anim & { busy: boolean; played: number[] } => {
     animating: () => stub.busy,
     replay: () => {},
     hold: () => {},
+    held: () => false,
     pace: () => {},
+    keepRows: () => {},
     update: () => {},
-    wornBy: () => ({ index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1 }),
+    wornBy: () => ({ index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1, silent: { from: 0, to: 0 } }),
     overlayOf: () => ({ index: -1, phase: 0 }),
     clear: () => {}
   }

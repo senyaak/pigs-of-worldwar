@@ -206,6 +206,16 @@ export function weatherFor(map: string): 'snow' | 'rain' | null {
   return mood === 0 ? 'snow' : mood === 5 ? 'rain' : null
 }
 
+/** The moods whose sky is the night's, 2, 3 and 4: the word Init's hoof arm tests
+ * for the three before it fills a cloud (`[0x520708]`, 0x48936C..0x489396,
+ * `effects/hoof-puff.md`). */
+const NIGHT_MOODS: ReadonlySet<number> = new Set([2, 3, 4])
+
+/** Whether a map is a night one. */
+export function nightFor(map: string): boolean {
+  return NIGHT_MOODS.has(moodOf(map))
+}
+
 /** The moods whose maps stand their pigs in IDLE COLD, clip 75; the rest — the
  * desert, sunny and sunset ones, and anything past 8 — take IDLE HOT, 76. The
  * battle's setup writes the byte the idle picker reads, `[game+0x328]`, as 1

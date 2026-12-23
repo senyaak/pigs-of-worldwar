@@ -246,6 +246,7 @@ const bench = (
   }
   const computer = (): boolean => false
   const bus = createBus()
+  const still = { running: () => false }
   const core = {
     game,
     bus,
@@ -259,7 +260,17 @@ const bench = (
     poison: { poisoned: () => false },
     indoors: { inside: () => null },
     anim: { playOnce: () => undefined, replay: () => undefined },
-    attack: { charging: () => false },
+    // Normal play: nothing in its fuse and no gesture on.
+    attack: { charging: () => false, firing: () => null, striking: () => false },
+    swings: still,
+    heals: still,
+    pockets: still,
+    hides: still,
+    sacrifice: still,
+    firstAid: still,
+    shockwave: still,
+    airStrike: still,
+    ejects: { live: () => 0 },
     scenery: { medalCommands: () => [], remaining: () => [] },
     scoreboard: { killed: () => undefined, hurt: () => undefined, score: (side: number) => scores[side] ?? 0 }
   } as unknown as BattleCore

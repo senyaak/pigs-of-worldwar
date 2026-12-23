@@ -85,6 +85,29 @@ test('a looping clip fires its rows every lap, the one at phase 0 on its first f
   ])
 })
 
+test('a pass begun at a wrap that keeps the rows fires none, and the next plain wrap starts them over', { tag: '@nodata' }, () => {
+  // exe: anim/standing-arm.md § The flinch — its three cursors wrap with no
+  // 0x4735C0 (0x46F0D9, 0x46F15C, 0x46F1F1), every other wrap calls it
+  const anim = createAnim(CLIPS)
+  const pig = onePig()
+  anim.setClip(pig, 1)
+  const cursor = createKeyCursor(anim, CLIPS, rowsOf)
+  const out: [number, number][] = []
+  for (let frame = 0; frame <= 105; frame++) {
+    for (const row of cursor.crossed(pig)) out.push([frame, row.phase])
+    // Passes 1 and 2 begin on frames 20 and 40, pass 3 at a plain wrap, pass 4 not.
+    if (frame < 45 || (frame > 65 && frame < 85)) anim.keepRows(pig)
+    anim.update(FRAME)
+  }
+  expect(out).toEqual([
+    [0, 0],
+    [10, 1920],
+    [60, 0],
+    [70, 1920],
+    [100, 0]
+  ])
+})
+
 test('a clip with no rows fires nothing, and a restart starts the count again', { tag: '@nodata' }, () => {
   expect(fired((anim, pig) => anim.setClip(pig, 0), 20)).toEqual([])
   const anim = createAnim(CLIPS)
@@ -175,4 +198,27 @@ test('R1 a gone pig fires none of its rows, through the cursor or the pump, what
     anim.update(FRAME)
   }
   expect(fired).toBe(0)
+})
+
+test('a clip held still fires none of its rows, and goes on where it stood once let go', { tag: '@nodata' }, () => {
+  // exe: the pump is the end of the routine that moves the cursor (0x473467..0x473498
+  // in 0x473350), so a pig whose cursor is not moved asks for no row: a pig inside a
+  // building or a vehicle, outside an attack (objects/inside-update.md, 0x46E12E)
+  const anim = createAnim(CLIPS)
+  const looping = onePig()
+  const once = onePig()
+  anim.setClip(looping, 1)
+  anim.playOnce(once, 3, 2000)
+  const cursor = createKeyCursor(anim, CLIPS, rowsOf)
+  const pump = createRowPump(anim, CLIPS, rowsOf)
+  const seen = (): number[] => [...cursor.crossed(looping), ...pump.crossed(once)].map((row) => row.phase)
+  for (let frame = 0; frame < 30; frame++) {
+    anim.hold(looping)
+    anim.hold(once)
+    anim.update(FRAME)
+    expect(seen(), `held frame ${frame}`).toEqual([])
+  }
+  expect(anim.wornBy(looping).elapsed).toBe(0)
+  anim.update(FRAME)
+  expect(seen()).toEqual([0, 1170])
 })
