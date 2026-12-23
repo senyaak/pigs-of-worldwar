@@ -104,7 +104,7 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     everyone: () => pigs,
     state,
     drowning,
-    scenery: { obstacles: NO_OBSTACLES, counting: () => false },
+    scenery: { obstacles: NO_OBSTACLES, remaining: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack: {
       swallow: () => {
@@ -141,14 +141,16 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },
     indoors: { all: () => [], hanging: () => false, inside: () => null, holdsBody: () => false },
-    ejects: { live: () => 0 },
+    ejects: { live: () => 0, climbingIn: () => false },
+    holds: { passes: () => false },
     effects: { busy: () => false },
     shots: { busy: () => false },
     grenades: { laid: () => null, live: () => 0, thrown: () => 0, all: () => [] },
     mines: { live: () => 0, bedAll: () => {} },
-    corpses: { playing: () => 0, mark: () => {}, takeSpin: () => 0 },
+    corpses: { playing: () => 0, playingOut: () => false, mark: () => {}, takeSpin: () => 0 },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0 },
+    airDrops: { falling: () => 0, live: () => [] },
+    computer: () => false,
     training: false,
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
@@ -427,7 +429,7 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     everyone: () => pigs,
     state,
     drowning,
-    scenery: { obstacles: NO_OBSTACLES, counting: () => false },
+    scenery: { obstacles: NO_OBSTACLES, remaining: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack,
     // What the clock's beat asks after the handback (lib/game/battle/waits.ts
@@ -459,14 +461,16 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     pickupDamage: { counting: () => false },
     woken: { awake: () => 0, counting: () => false },
     indoors: { all: () => [], hanging: () => false, inside: () => null, holdsBody: () => false },
-    ejects: { live: () => 0 },
+    ejects: { live: () => 0, climbingIn: () => false },
+    holds: { passes: () => false },
     effects: { busy: () => false },
     shots: { busy: () => false },
     grenades: { laid: () => null, live: () => 0, thrown: () => 0, all: () => [] },
     mines: { live: () => 0, bedAll: () => {} },
-    corpses: { playing: () => 0, mark: () => {}, takeSpin: () => 0 },
+    corpses: { playing: () => 0, playingOut: () => false, mark: () => {}, takeSpin: () => 0 },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0 },
+    airDrops: { falling: () => 0, live: () => [] },
+    computer: () => false,
     training: false,
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.

@@ -22,6 +22,7 @@ import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { ArmsPose } from './armsPose'
 import { letIn } from './arrival'
+import { onCrate } from './bodies'
 import { celebrate } from './celebration'
 import { handleLeavers } from './departure'
 import { handoverCounted, nextTurnBegins, roundStrip } from './roundStrip'
@@ -330,14 +331,19 @@ const ladderAtTurnStart = (core: BattleCore): void => {
  * A pig inside a mount that stands on water is out of it
  * (lib/game/battle/swimmer.ts). One hanging where it climbed to an airship has
  * no footing: it is where it hangs (`hangOn`).
+ *
+ * One put on top of a crate it was refused (lib/game/battle/crateMeeting.ts) is where it
+ * was put, until its first step: the walking world holds no crate (#1226).
  */
-export const footingAt = ({ query, scenery, indoors }: BattleCore, pig: Pig): LocomotionState => {
+export const footingAt = (core: BattleCore, pig: Pig): LocomotionState => {
+  const { query, scenery, indoors } = core
   const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
     y: pig.position.y,
     obstruction: scenery.obstacles
   })
   if (indoors.holdsBody(pig)) dryInside(loco)
   if (indoors.hanging(pig)) hangOn(loco, pig)
+  if (pig.position.y < loco.y && onCrate(core, pig)) loco.y = pig.position.y
   return loco
 }
 

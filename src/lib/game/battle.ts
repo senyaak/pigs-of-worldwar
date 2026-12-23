@@ -55,6 +55,7 @@ import { offerSelection, selectionBeat } from './battle/selection'
 import { pigMetByLob } from './battle/lobbedPig'
 import { vehicleMeetsPickup } from './battle/hullCrates'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
+import { meetCrates } from './battle/crateMeeting'
 import { meetPigs } from './battle/pigMeeting'
 import { awakeCount } from './battle/awake'
 import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
@@ -643,9 +644,9 @@ export interface Battle {
   /** Whether this pig is climbing in, its body out of the physics, and so out of
    * every blast's sweep (lib/game/battle/bodies.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
-  /** What a pig in the air makes of every other it touches, its flight just stepped
-   * (lib/game/battle/pigMeeting.ts). */
-  meetPigs(flyer: Pig, flight: LocomotionState): void
+  /** What a pig in the air makes of every crate that lies and every other pig it
+   * touches, its flight just stepped (lib/game/battle/crateMeeting.ts, pigMeeting.ts). */
+  meetInFlight(flyer: Pig, flight: LocomotionState): void
   /** Every pig a loose piece of scenery can meet, and the one whose floor has gone
    * dropped (lib/game/battle/loosePigs.ts). */
   pigsNearPieces(): PigNear[]
@@ -897,7 +898,10 @@ export function createBattle(parts: BattleParts): Battle {
     spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),
     still: (pig) => still(core, pig),
-    meetPigs: (flyer, flight) => meetPigs(core, flyer, flight),
+    meetInFlight(flyer, flight) {
+      meetCrates(core, flyer, flight)
+      meetPigs(core, flyer, flight)
+    },
     pigsNearPieces: () => pigsNearPieces(core),
     pigMetByLob: (pig, lostCanopy) => pigMetByLob(core, pig, lostCanopy),
     dropPig: (id) => dropPig(core, id),

@@ -26,6 +26,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { hurtPig } from '../src/lib/game/health'
 import { answerDropped, answerPlain } from '../src/lib/game/landing'
+import { MAX_SLOTS } from '../src/lib/game/inventory'
 import { ANIM, copyLocomotion } from '../src/lib/game/locomotion'
 import { PIG_HEIGHT } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
@@ -348,6 +349,82 @@ test.describe('R3 a pig pressed into an object', () => {
       expect(friend.position.z, name).toBeGreaterThan(320)
     }
   })
+})
+
+test.describe('a pig dead in the middle of a crate (#1799)', () => {
+  /** A CRATE1 as the exe builds one, 192 by 192 by 256 (`objects/pickup-box.md`), with
+   * a weapon in it, under the friend. */
+  const under: MapObject = {
+    ...thing(CRATE, 'CRATE1', 0, { x: 192, y: 192, z: 256 }),
+    type: 67,
+    z: 3000,
+    contents: { weapon: 1, amount: 2 }
+  }
+
+  test('WHEN the crate has something for it THEN it hops once, straight up, and has it on the way', { tag: '@nodata' }, () => {
+    const one = scene({ objects: [under] })
+    const { game, engine, acting, friend, heard } = one
+    one.endTurn()
+    one.until('the next turn', () => game.currentPig !== acting)
+    const hops = flings(heard, friend)
+    expect(hops).toHaveLength(1)
+    // exe: 0x47DDBC — 32 a frame along the line between the two middles, which is plumb:
+    // the pitch 0x400 (`turns/drop-and-shove.md` § A pig dead in the middle).
+    expect(hops[0].vy).toBeCloseTo(-fromExeSpeed(32), 6)
+    expect(hops[0].vx).toBeCloseTo(0, 6)
+    expect(hops[0].vz).toBeCloseTo(0, 6)
+    // exe: 0x466825, 0x4668AD — on the first step of the hop, whoever's turn it is.
+    expect(heard.filter(({ kind }) => kind === 'collected')).toEqual([expect.objectContaining({ pig: friend.id })])
+    expect(engine.scenery.remaining()).toEqual([])
+  })
+
+  for (const whose of ['another pig', 'the acting one'] as const) {
+    test(`WHEN its kit is full THEN ${whose} hops once and is put on top, the crate still there`, { tag: '@nodata' }, () => {
+      const one = scene({ objects: [under] })
+      const { game, engine, acting, heard } = one
+      const pig = whose === 'the acting one' ? acting : one.friend
+      pig.carrying.length = 0
+      for (let skill = 100; pig.carrying.length < MAX_SLOTS; skill++) pig.carrying.push({ skill, amount: 1 })
+      if (pig === acting) {
+        put(one.friend, 2000, 0, 3000)
+        engine.battle.warp(0, 3000, 0)
+        one.step(1)
+      }
+      one.endTurn()
+      one.until('its hop', () => engine.battle.aloft(pig))
+      engine.battle.spin(pig, 81)
+      one.until('it is down', () => !engine.battle.aloft(pig))
+      if (pig === acting) {
+        // What the camera follows and the pig wears: exe: 0x4714E7..0x47150C, clip 10 once,
+        // and 0x471600, the spin gone.
+        const { loco } = engine.battle.view()
+        expect(loco).toMatchObject({ y: pig.position.y, clip: ANIM.LAND, commit: true, spin: 0 })
+      }
+      one.until('the next turn', () => game.currentPig !== acting)
+      expect(flings(heard, pig)).toHaveLength(1)
+      // exe: 0x4711D8, 0x47123A: 52.3 up after the second step it moves at 9.9, under 25,
+      // and settles. 0x4798B0: the lift in steps of 32 clears the crate's 192 with the
+      // fourth, 128 (`turns/hop-in-crate.py`).
+      expect(-pig.position.y).toBeCloseTo(52.3 + 128, 1)
+      expect(pig.position.x).toBeCloseTo(0, 6)
+      expect(pig.position.z).toBeCloseTo(3000, 6)
+      expect(engine.battle.aloft(pig)).toBe(false)
+      expect(engine.scenery.remaining().map(({ id }) => id)).toEqual([CRATE])
+      // …and there it stays through the enemy's turn. Its own ends too, wherever that one
+      // leaves it.
+      for (let turn = 0; turn < 4; turn++) {
+        const now = game.currentPig
+        game.cutTurnStart()
+        one.step(2)
+        one.endTurn()
+        one.until(`turn ${turn + 2} over`, () => game.currentPig !== now)
+        // …and is seen up there at its own card, whose picture is the walk's own.
+        if (game.currentPig === pig) expect(engine.battle.view().loco.y).toBeCloseTo(pig.position.y, 6)
+        if (turn === 0) expect(flings(heard, pig)).toHaveLength(1)
+        expect(-pig.position.y).toBeCloseTo(52.3 + 128, 1)
+      }
+    })
+  }
 })
 
 test('R5 WHEN they are dead, hidden, inside or off the field THEN the wait moves none of them', { tag: '@nodata' }, () => {

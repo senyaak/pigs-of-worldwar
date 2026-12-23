@@ -16,6 +16,7 @@ import type { Spin } from '../spin'
 import type { Velocity } from '../tumble'
 import type { BattleCore } from './core'
 import { dropDoorClip, inTheDoor } from './doorClip'
+import { meetCrates } from './crateMeeting'
 import { meetPigs } from './pigMeeting'
 
 /**
@@ -116,8 +117,9 @@ const stepUndriven = (core: BattleCore, delta: number): void => {
     core.random
   )
   game.moveCurrentPig(state.loco.x, state.loco.y, state.loco.z, state.loco.heading)
-  // …and what it makes of every pig it is in now: this pig's flight is the one
-  // lib/game/tumble.ts does not step.
+  // …and what it makes of every crate and every pig it is in now: this pig's flight
+  // is the one lib/game/tumble.ts does not step.
+  meetCrates(core, game.currentPig, state.loco)
   meetPigs(core, game.currentPig, state.loco)
   // …and a pig only standing wedged keeps the clip it is standing in.
   if (!wasFlying && !flying(core)) return
