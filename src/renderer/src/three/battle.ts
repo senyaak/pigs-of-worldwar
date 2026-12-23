@@ -88,6 +88,7 @@ import { createJetpackArt } from './jetpackArt'
 import { buildFog } from './fog'
 import { buildSky } from './sky'
 import { advanceSkyFade, createSkyFadeClock } from './skyFade'
+import { orderEachView } from './sortList'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
 import { dressGround, layGround } from './terrain'
@@ -365,6 +366,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   // the training map the dummies and the gate.
   const props = made.keep(buildMapProps(assets.objects, assets.props))
   root.add(props.group)
+  made.keep(orderEachView(host.scene, props.order))
   // What could stand between the camera and the pig (`battle/seeThrough.ts`).
   const blockers = buildBlockers(assets)
 
@@ -534,7 +536,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const remainsArt = made.keep(createRemainsArt(root, (name) => props.spawn(name)))
   /** …and the DISGUISES — a bush where a hidden pig stands
    * (three/decoyArt.ts). */
-  const decoyArt = made.keep(createDecoyArt(root, (name) => props.spawn(name)))
+  const decoyArt = made.keep(createDecoyArt(root, (name) => props.spawn(name), props.sorted))
   /** …and the MOUNTS: a hull driven, a gun turned, and the barrel hung on
    * each that has one (three/mountArt.ts). */
   const mountArt = made.keep(createMountArt(assets.objects, props))

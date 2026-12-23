@@ -336,17 +336,13 @@ test('the battle draws the map objects where the file puts them', async ({ app }
   // model and the record is placed anyway.
   expect(drawn.at.filter((at) => at.x === 0 && at.z === 0)).toHaveLength(0)
 
-  // **AND EVERY ONE HAS ITS OWN DRAW ORDER**, which is what stops the house
-  // flickering. Play: "дом имеет мерцающие текстуры" — CAMP's house overlaps its
-  // own wall pieces at every corner (measured: twelve pairs sharing a 64×512×64
-  // column, the wall's own thickness), so their faces are coplanar and the LAST
-  // one drawn wins the depth test. Three sorts opaque meshes by distance when
-  // nothing else separates them, so the winner used to flip as the camera moved.
-  // Distinct render orders make it the map's own order, once and for all
-  // (three/props.ts).
+  // **AND EVERY ONE HAS ITS OWN PLACE IN THE DRAWING ORDER**, the exe's sort list's
+  // (three/sortList.ts; which place is unit/sortList.spec.ts and
+  // e2e/002/prop-order-paint.spec.ts). Play: "дом имеет мерцающие текстуры" — two
+  // props of one place would be left to three's own distance, and where their
+  // faces share a plane the winner would flip as the camera moves.
   const orders = drawn.at.map((at) => at.order)
   expect(new Set(orders).size, 'two props share a draw order').toBe(orders.length)
-  expect(Math.min(...orders), 'the order is the record id, which is 1-based').toBe(1)
 
   expect(app.errors()).toEqual([])
 })
