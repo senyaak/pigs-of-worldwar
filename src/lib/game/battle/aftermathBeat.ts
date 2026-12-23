@@ -89,11 +89,15 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
       // crate is down (`settling`, `airDrops.falling()`).
       if (core.scenery.crateTurn().length > 0) {
         state.aftermath.quiet = SETTLE
-        // The camera takes the crate — the chase follows it down through
-        // `airDrops.watching()` below — unless the follow camera, mode 2,
-        // has the view: then it is refused, and the view stops where it
-        // stands (0x49EC2B..0x49EC3F, 0x4A0EEB..0x4A0EF0).
+        // The camera takes the crate in this very step: 0x4661A0 makes it the
+        // subject in the pass that switches it on (0x4661B9, 0x4661C9), and
+        // the chase follows it down through `airDrops.watching()` below —
+        // unless the follow camera, mode 2, has the view: then it is refused,
+        // and the view stops where it stands (0x49EC2B..0x49EC3F,
+        // 0x4A0EEB..0x4A0EF0).
+        const crate = airDrops.watching()
         if (!crateTurnTakesCamera(core.blastCamera.open())) core.blastCamera.freeze()
+        else if (crate) watchAftermath(state.aftermath, crate)
         return true
       }
       // **THE CAMERA NEVER GOES BACK TO THE SHOOTER.** The exe's wait is
