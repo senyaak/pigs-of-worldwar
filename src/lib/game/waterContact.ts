@@ -78,7 +78,8 @@ const STEERED_ROWS: readonly ProjectileKind[] = [34, 35]
  * In skills: the rounds of the guns 6..14 (kinds 12..23), the pillbox's 45
  * HEAVY M-GUN and 46 FLAME THROWER (0x2C, 0x2D), the 15 ROCKET (0x2E), and the
  * two steered missiles, 16 GUIDED and 34 HOMING. The 29 BAZOOKA is kind 10 with
- * a `+0x1C` of 0, outside all three, so it reaches the skip like a grenade.
+ * a `+0x1C` of 0, outside all three, so it reaches the skip; it meets the water
+ * by its box and not by a sphere, though (lib/game/lobs.ts, `contactLanding`).
  */
 export const dousedWhateverTheSpeed = (kind: ProjectileKind): boolean =>
   (kind >= 0x0c && kind <= 0x17) ||
