@@ -24,6 +24,10 @@ import { trackFile } from '../src/renderer/src/audio/cdPlayer'
 // exe: anim/cd-music.md § Every play — every front-end site asks 0x43C5F0(2, 3),
 // and an MCI play stops at the start of `to` (0x45FB10): Track02 alone.
 const TRACK02 = { act: MusicAct.Play, track: 2, level: 60 } as const
+// exe: § The level — the front end's main plays on the engine it built just
+// before (0x426D1E, 0x426D36), the keeper on the one in use (0x427588).
+const OPENING = { ...TRACK02, newEngine: true } as const
+const KEPT = { ...TRACK02, newEngine: false } as const
 
 /** Run the keeper `passes` menu frames from `count`, every one with the same
  * `quiet`; the cues it asked for, by the pass (1-based) that asked. */
@@ -51,13 +55,13 @@ test('#692 R1 the front end opening plays Track02 at 60', { tag: '@nodata' }, ()
   expect(FRONT_LEVEL).toBe(60)
   // At the launch the main opens on the title screen (0x427299,
   // frontend/title-screen.md), after the play: the piece is under the title.
-  expect(cueOnArrival(null, MusicStage.Title)).toEqual(TRACK02)
-  expect(cueOnArrival(MusicStage.Elsewhere, MusicStage.Title)).toEqual(TRACK02)
+  expect(cueOnArrival(null, MusicStage.Title)).toEqual(OPENING)
+  expect(cueOnArrival(MusicStage.Elsewhere, MusicStage.Title)).toEqual(OPENING)
   // A spec's launch, with no cold start, opens straight on a record.
-  expect(cueOnArrival(null, MusicStage.Record)).toEqual(TRACK02)
+  expect(cueOnArrival(null, MusicStage.Record)).toEqual(OPENING)
   // Back from every battle: the main is entered again at 0x47E82E, after the
   // load picture — from the load screen, a film or a results page.
-  expect(cueOnArrival(MusicStage.Elsewhere, MusicStage.Record)).toEqual(TRACK02)
+  expect(cueOnArrival(MusicStage.Elsewhere, MusicStage.Record)).toEqual(OPENING)
   // Moving between records, or off the title onto the main menu, is inside
   // the one call of 0x426CE0: no new play, the piece runs on.
   expect(cueOnArrival(MusicStage.Record, MusicStage.Record)).toEqual({ act: MusicAct.None })
@@ -80,11 +84,11 @@ test('#692 R2 a piece that ended is played again within 200 menu frames', { tag:
   expect(ended.cues.filter(([, cue]) => cue.act === MusicAct.Stop).map(([pass]) => pass)).toEqual(
     Array.from({ length: 50 }, (_, at) => 150 + at).filter((pass) => pass < 200)
   )
-  expect(ended.cues.at(-1)).toEqual([200, TRACK02])
+  expect(ended.cues.at(-1)).toEqual([200, KEPT])
   expect(ended.count).toBe(0)
   // The worst case: it ends right after a wrap and waits the full 200.
   const late = run(0, 200, (pass) => pass >= 1)
-  expect(late.cues.filter(([, cue]) => cue.act === MusicAct.Play)).toEqual([[200, TRACK02]])
+  expect(late.cues.filter(([, cue]) => cue.act === MusicAct.Play)).toEqual([[200, KEPT]])
   // Before 100 a silent disc is left alone: no stop on passes 1..99.
   expect(late.cues.filter(([pass, cue]) => cue.act === MusicAct.Stop && pass < 100)).toEqual([])
 })
@@ -94,7 +98,7 @@ test('#692 R2 the count carries on where the last visit left it', { tag: '@nodat
   // 51A5D0`: 0x427503, 0x42750C, 0x42753D, 0x42754F) — nothing resets it when
   // the front end opens. From 190, the tenth pass is the restart.
   const resumed = run(190, 10, () => true)
-  expect(resumed.cues.at(-1)).toEqual([10, TRACK02])
+  expect(resumed.cues.at(-1)).toEqual([10, KEPT])
 })
 
 test('#692 R3 a speech line holds the keeper off, and it comes back after the line', { tag: '@nodata' }, () => {
@@ -105,7 +109,7 @@ test('#692 R3 a speech line holds the keeper off, and it comes back after the li
   // 200th pass costs that restart; the next 200 brings the piece back.
   const speaking = (pass: number): boolean => pass < 250
   const withLine = run(0, 400, (pass) => !speaking(pass))
-  expect(withLine.cues.filter(([, cue]) => cue.act === MusicAct.Play)).toEqual([[400, TRACK02]])
+  expect(withLine.cues.filter(([, cue]) => cue.act === MusicAct.Play)).toEqual([[400, KEPT]])
   // Under the line nothing at all is asked: no stop either.
   expect(withLine.cues.filter(([pass]) => pass < 250)).toEqual([])
 })
@@ -116,7 +120,9 @@ test('#692 R4 the debrief plays Track02 again at 100, won or lost', { tag: '@nod
   // level set after it: the play's own 100 (0x43C655..0x43C657). The page is
   // the same for a win and a loss, so the cue does not ask which.
   expect(DEBRIEF_LEVEL).toBe(100)
-  const debrief = { act: MusicAct.Play, track: 2, level: 100 }
+  // The page is before the battle's engine is freed (0x47E6DA), so it is the
+  // battle's it plays on.
+  const debrief = { act: MusicAct.Play, track: 2, level: 100, newEngine: false }
   expect(cueOnArrival(MusicStage.Elsewhere, MusicStage.Debrief)).toEqual(debrief)
   expect(cueOnArrival(MusicStage.Record, MusicStage.Debrief)).toEqual(debrief)
   // The newspaper comes before the battle's manager is freed (0x47E68E, then
