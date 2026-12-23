@@ -210,7 +210,8 @@ house pieces are scenery ([scenery-damage.md](scenery-damage.md)).
     sat (0x499170..0x499198).
   - **A pig that dies inside a mount** is taken off that mount's list, once, and
     is inside nothing from then on (0x467D54..0x467D7E). So its own mount's
-    break leaves it dead, unless it was on that list twice. Still listed in
+    break leaves it dead and unseen, unless it was on that list twice
+    ([remains.md](remains.md) § A pig that dies in a vehicle or a building). Still listed in
     another, one it went on from, it gets up when that one breaks, from its
     body: where the mount it died in last seated it (`damage/dying-inside.md`).
     That mount may have driven on since, and takes no dead pig along, a departed

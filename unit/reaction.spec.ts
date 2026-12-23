@@ -344,7 +344,7 @@ test('a bystander plays a sneeze through; the stand comes back after it', { tag:
     // lib/game/cowerBox.ts).
     flinch: createFlinch({ pigs: () => [acting, bystander], afflicted: () => false }),
     cowerBox: createCowerBox(),
-    indoors: { inside: () => null },
+    indoors: { inside: () => null, holdsBody: () => false },
     idleCold: false,
     computerTurn: () => false,
     state: { holding: null },

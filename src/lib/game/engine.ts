@@ -875,7 +875,7 @@ export function createEngine(parts: EngineParts): Engine {
     // (0x46A3F4, 0x46A0ED; lib/game/battle/bodies.ts).
     // …or its own shot still leaving (0x47A24B).
     inside: (pig) =>
-      indoors.inside(pig) !== null || jetpack.rides(pig) || battle.climbingIn(pig) || holds.misses(pig),
+      indoors.holdsBody(pig) || jetpack.rides(pig) || battle.climbingIn(pig) || holds.misses(pig),
     firing: (id) => holds.missesMount(id),
     mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),
@@ -1008,6 +1008,7 @@ export function createEngine(parts: EngineParts): Engine {
       // binding is safe.
       still: (pig) => battle.still(pig),
       roll: random,
+      seatedAt: (pig) => indoors.seatedAt(pig),
       sideOf,
       // The poison is built below, and only asked once a body's dying starts —
       // the same late binding as `still`.
@@ -1104,7 +1105,7 @@ export function createEngine(parts: EngineParts): Engine {
       game,
       anim,
       query,
-      bodies: () => pigs().filter((pig) => !pig.gone && indoors.inside(pig) === null),
+      bodies: () => pigs().filter((pig) => !pig.gone && !indoors.holdsBody(pig)),
       outside: (pig) => indoors.clear(pig),
       poison: { cure: (pig) => poison.cure(pig) },
       freeze,
@@ -1451,7 +1452,7 @@ export function createEngine(parts: EngineParts): Engine {
     pig.gone ||
     pig.hidden ||
     game.waiting(pig) ||
-    indoors.inside(pig) !== null ||
+    indoors.holdsBody(pig) ||
     jetpack.rides(pig) ||
     holds.passes(pig) ||
     corpses.playingOut(pig)
@@ -1699,7 +1700,7 @@ export function createEngine(parts: EngineParts): Engine {
     query,
     obstacles,
     training,
-    riding: (pig) => indoors.inside(pig) !== null,
+    riding: (pig) => indoors.holdsBody(pig),
     tumbles,
     wear: (pig, clip) => anim.setClip(pig, clip),
     worn: (pig) => anim.wornBy(pig).index,
@@ -1715,7 +1716,7 @@ export function createEngine(parts: EngineParts): Engine {
     query,
     obstacles,
     madness,
-    riding: (pig) => indoors.inside(pig) !== null,
+    riding: (pig) => indoors.holdsBody(pig),
     tumbles,
     random,
     pose,
@@ -1947,7 +1948,7 @@ export function createEngine(parts: EngineParts): Engine {
     // arm of the update moves the cursor only in an attack (0x46E112, 0x46E12E;
     // `objects/inside-update.md`), a door's clip among them. Those are the clips
     // played once; anything else it wears stands still, with no step and no noise.
-    for (const pig of pigs()) if (indoors.inside(pig) !== null && !anim.animating(pig)) anim.hold(pig)
+    for (const pig of pigs()) if (indoors.holdsBody(pig) && !anim.animating(pig)) anim.hold(pig)
     anim.update(STEP_SECONDS)
     // Straight after the clips, because it reads their cursors: the hooves
     // that landed during the step just taken (lib/game/footsteps.ts).
@@ -2114,11 +2115,12 @@ export function createEngine(parts: EngineParts): Engine {
   }
 
   const housingOf = (pig: Pig): PigShot['housing'] => {
+    // One dead in a mount is not drawn and is in no mount: no plate
+    // (0x459B92..0x459BA1).
+    if (isDead(pig) && indoors.holdsBody(pig)) return { health: null, first: false }
     const mount = indoors.inside(pig)
     if (mount === null) return null
-    // One dead in there is not drawn and is in no mount: no plate
-    // (0x459B92..0x459BA1).
-    const first = !isDead(pig) && indoors.aboard(mount.id)[0] === pig.id
+    const first = indoors.aboard(mount.id)[0] === pig.id
     return { health: mountHealth(mount.id), first }
   }
 
@@ -2141,7 +2143,7 @@ export function createEngine(parts: EngineParts): Engine {
       overlay: over.index,
       overlayPhase: over.phase,
       underCanopy: dropIn.underCanopy(pig),
-      sheltered: indoors.inside(pig) !== null,
+      sheltered: indoors.holdsBody(pig),
       housing: housingOf(pig),
       hidden: pig.hidden,
       aboard: airships.carrying(pig),

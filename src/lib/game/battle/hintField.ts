@@ -10,11 +10,11 @@ import type { BattleCore } from './core'
 /**
  * Whether a pig is on the map as the exe's `[pig+0x30]` has it: not removed
  * (state 8, `Pig.gone`, which clears the byte at 0x4682C0) and not inside a
- * vehicle or a building (`objects/inside-not-drawn.md`), and not still off
+ * vehicle or a building, nor dead in one (`objects/inside-not-drawn.md`), and not still off
  * the field, whose arm clears the byte at 0x466FB9 (`objects/getting-inside.md`).
  */
 const onMap = (core: BattleCore, pig: Pig): boolean =>
-  !pig.gone && !core.game.waiting(pig) && core.indoors.inside(pig) === null
+  !pig.gone && !core.game.waiting(pig) && !core.indoors.holdsBody(pig)
 
 /** A side's pigs still on the map and gone — two mirrors over its list,
  * state 8 and not (0x499070, 0x4990A0). */
