@@ -47,12 +47,14 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each), what a round takes off a building and a blade does not, a building broken by a blast or by rounds: its pigs put out, then its own blast
 - [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight's aim point, which may leave it out of the top of the frame
 - [campaign-lap.md](campaign-lap.md) — after FINAL: the second lap as MARDY PIGS against the former nation, PRYING PIGS after the second, or the stop at 26 on three fallen counted over eight slots
+- [chimney-smoke.md](chimney-smoke.md) — the smoke of the windmill's chimney on EYRIE and ROAD: when a puff comes, how it flies, the wind the sails give it, what ends it
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [clip-sounds.md](clip-sounds.md) — a pig's clips make their own noises: groans, the brush-off, the sneeze, cowering, the cold and hot idles, the itch, a tired pig's sigh, the wall scramble's scrapes and bare steps, flight, death, the clap, the winners' whoop; never the canopy
 - [code-layout.md](code-layout.md) — the domains, fixed steps and one random stream, the brain's process, the snapshot, the bus
 - [computer-aim.md](computer-aim.md) — a gun aimed straight and taken only on the exe's clear line; no level to choose: the computer's one skill is its aim error, sized by rank tier, sides, range and map id
 - [computer-jetpack.md](computer-jetpack.md) — how a computer pig flies its jetpack: the walk to the take-off, the turn onto the spot and FIRE, the let-go, the canopy steered to the spot and the landing
 - [computer-plan.md](computer-plan.md) — which plan the computer makes: the exe's lister, the price of a shot, a blow, a heal and a crate, the list's order and what follows a plan given up
+- [computer-standoff.md](computer-standoff.md) — the battle two computer sides never end: the last scout, sniper or spy, with no clear shot, hides every turn, the other side has nobody to target
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-targeting.md](computer-targeting.md) — how the computer works the targeting view: the glide onto the point, the strike's bearing, the press, 34's launcher and charge, from inside a building
 - [computer-vehicle.md](computer-vehicle.md) — a computer pig in a vehicle: the hull turned on the spot to the gun's bearing or to face the target, the get-out when it will not turn, and never a drive

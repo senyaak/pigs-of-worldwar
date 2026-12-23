@@ -27,16 +27,22 @@ import { clockRunsOn } from './turnEnd'
  * sergeant's remark (0x49787E, 0x498310) or the next turn (0x4978B1).
  */
 export const turnEndPass = (core: BattleCore): void => {
-  const { reaction, state } = core
+  const { game, reaction, state } = core
   const found = reaction.settle()
+  const own = found !== null && game.currentPlayer.pigs.includes(found.pig)
   // Dead or hurt, it is the camera's subject, in mode 3 (0x49780B..0x497821).
   if (found !== null) state.visited = found.pig
   if (found !== null && found.dead) {
+    // …and the sergeant's count, by side (0x4977C8..0x4977DF).
+    if (own) state.tally.found.own++
+    else state.tally.found.foes++
     core.corpses.mark(found.pig)
     state.hurtWatch = watchDying(found.pig.id)
     return
   }
   if (found !== null) {
+    // A foe left hurt is counted for him too (0x497842..0x49784A).
+    if (!own) state.tally.wounded++
     state.hurtWatch = watchHurt(found.pig.id)
     return
   }

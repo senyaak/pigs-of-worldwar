@@ -67,7 +67,7 @@ import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
 import { clockBeat, spentBeat, walkAwayBeat } from './battle/turnEnd'
-import { turnPassBeat } from './battle/turnPass'
+import { newTurnBeat } from './battle/turnPass'
 import { wadeBeat } from './battle/wade'
 import { settleBeat } from './battle/settleBeat'
 import { departSide, handleLeavers } from './battle/departure'
@@ -740,9 +740,10 @@ export function createBattle(parts: BattleParts): Battle {
     if (settleBeat(core, delta)) return
     // Pigs from off the field coming down at the top of the turn, its card held.
     if (arrivalBeat(core, delta)) return
-    // The first frame START OF TURN is over: what the turn brings its pig, the
-    // poison's ten or a tent's healing, ahead of the clock.
-    if (turnPassBeat(core)) return
+    // The first frame START OF TURN is over: the sergeant's counts start again, then
+    // what the turn brings its pig, the poison's ten or a tent's healing, ahead of
+    // the clock.
+    if (newTurnBeat(core)) return
     // The turn clock, and a dead acting pig: either ends the turn.
     if (clockBeat(core, delta)) return
     // PIG SELECTION under the SELECT PIG option, with the clock running.

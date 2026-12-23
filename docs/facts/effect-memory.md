@@ -26,10 +26,10 @@ one `lib/game/effectList.ts`. The slots the effects themselves live in are
   (4,800 and 3,600) and the chimney smoke 0x3A (2,400; 0x488059, 0x48800C) ask for more. The
   highest byte used in a scene that can be played was 59,240, a flame thrower fired over
   water, and 71,880 in one that cannot, blasts, splashes, streamers and markers thrown
-  without end over twelve kept flames. The chimneys are in none of these, being not built
-  ([#928](https://github.com/senyaak/pigs-of-worldwar/issues/928)). Their smoke is kept and
-  lasts all battle, but no shipped map has a prop that makes 0x3A, and only ROAD and EYRIE
-  have one of the smaller kind 0x3B (1,600): by sum, not measured, 60,840 and 73,480. That
+  without end over twelve kept flames. None of these had a chimney. Its smoke is kept and
+  lasts all battle ([chimney-smoke.md](chimney-smoke.md)), but no shipped map has a prop
+  that makes 0x3A, and only ROAD and EYRIE have one of the smaller kind 0x3B (1,600): by
+  sum, not measured, 60,840 and 73,480. That
   is no proof that no scene fills it: a cloud built in its own parent's slot
   asks for 22,800 at once ([effect-pool.md](effect-pool.md)) and none of these scenes had
   one. The scenes and their figures are in `effects/memory.md` § How full it gets.
@@ -76,6 +76,5 @@ one `lib/game/effectList.ts`. The slots the effects themselves live in are
 - `[gap]` **The effects not built yet ask for nothing**
   ([#1695](https://github.com/senyaak/pigs-of-worldwar/issues/1695),
   [#1696](https://github.com/senyaak/pigs-of-worldwar/issues/1696),
-  [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697),
-  [#928](https://github.com/senyaak/pigs-of-worldwar/issues/928)), so an array can lie
+  [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697)), so an array can lie
   lower here than in the exe, and what it finds there can differ.

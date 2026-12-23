@@ -259,8 +259,7 @@ test('#548 the swim’s no-shore death steps the side counters and is nobody’s
   const { core, credited } = swimFor(withWrong(WATER, WATER))
   // exe: damage/kill-handler.md § The deaths that reach none of them — the arm bumps
   // `[0x537F14]` for a pig of another side than the acting one's (0x47310D)…
-  expect(core.state.tally.kills).toBe(1)
-  expect(core.state.tally.losses).toBe(0)
+  expect(core.state.tally.sites).toEqual({ foes: 1, own: 0 })
   // …and never calls the kill handler 0x467DB0 (0x4730D5..0x4731F5): no kill and no
   // damage dealt for the acting pig.
   expect(credited).toEqual([])
@@ -296,6 +295,6 @@ test('#548 the walk home’s no-shore death is nobody’s kill either', { tag: '
   expect(kinds(death.heard)).toEqual(['killed', 'remains'])
   expect(death.heard.filter((event) => event.kind === 'remains')).toMatchObject([{ death: DeathKind.Land, boots: null }])
   // damage/kill-handler.md, 0x4730D5..0x4731F5 — the counters, no kill handler.
-  expect(death.core.state.tally.kills).toBe(1)
+  expect(death.core.state.tally.sites).toEqual({ foes: 1, own: 0 })
   expect(death.credited).toEqual([])
 })

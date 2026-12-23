@@ -3772,3 +3772,27 @@ test('#822 R1: a give-up with its list spent ends the program only when nobody i
     expect(brain.explain?.()?.rung).toBe('gun-no-line')
   }
 })
+
+test('#1295 R1: a scout, sniper or spy with no gun shot to take hides, and the enemy left with nobody to see skips', { tag: '@nodata' }, () => {
+  // No shot by the reach here; the ground in the way drops it by the same arm.
+  // The shipped core, open ground, a RIFLE, the one enemy 12000 off: past the
+  // rifle's 9867 (exe: ai/aim-solver.md § The straight branch, 33 frames of
+  // 299), so the shot, the target once more and the late drop's shot are each
+  // dropped (−2: 0x445C9A, 0x444A24 refused at 0x461B08, 0x445772), and the
+  // give-up asks for 55 HIDE for classes 8..10 on foot (0x44A0CE..0x44A0F2).
+  const far = { foes: [foe({ z: 12000 })], cells: OPEN_CELLS, patches: SHIPPED_PATCHES }
+  for (const rank of [8, 9, 10]) {
+    const brain = createGruntBrain()
+    const orders: Order[] = []
+    while (orders.at(-1)?.kind !== 'hold' && orders.length < 20) orders.push(brain.decide(world({ ...far, rank })))
+    expect(orders.at(-1), `class ${rank}`).toEqual({ kind: 'hold', skill: SKILL.HIDE })
+    expect(new Set(orders.slice(0, -1).map((order) => order.kind)), `class ${rank}`).toEqual(new Set(['watch']))
+  }
+  // exe: 0x44A81A..0x44A822, 0x448FDD..0x448FE5 — a hidden pig is on neither
+  // the enemy list nor the picker's, so the lister lists nothing
+  // (0x441A83..0x441A97) and the think asks for 65 (0x4418C9 → 0x441914).
+  const scene = world(far)
+  const brain = createGruntBrain()
+  expect(brain.decide({ ...scene, field: scene.field.map(hiding(FOE_IDS)) })).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+  expect(brain.explain?.()?.candidates).toEqual([])
+})
