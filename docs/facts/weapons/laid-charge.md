@@ -27,7 +27,8 @@ lying still, and what an explosion does to one lying there. The reading is
 - `[exe]` **IT STOPS DEAD WHERE IT FIRST TOUCHES**, on flat ground or a slope:
   velocity and spin zeroed (0x4A9EE0), off the world's list (0x4A9E50), so it
   never slides or rolls. On a pig, a box or a crate it stops on top of it,
-  where it touched, with no height taken (0x4384DF); nothing goes off. Into
+  where its own box touched it, with no height taken (0x4384DF), so one coming
+  down within 32 of a wall's side stays on its edge; nothing goes off. Into
   water slower than 150 a frame it is doused: a splash, a sink, no blast
   (0x437C8C, 0x437CCE). Onto a buried mine's tile it sets the mine off
   (0x437A6E). `stillsOnTouch` in `src/lib/game/laidCharge.ts` (kinds 38, 39,

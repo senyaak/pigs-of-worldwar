@@ -905,10 +905,13 @@ and a mistake in it stops it. The remake handles every defect the same way
   compared with the wrong edge of the two (0x405DF4; the second axis has it
   right, 0x405D8A). So the area the test weighs is too large there, and it can
   name another face as the one touched. Whether the two touch does not change,
-  so a blast catches exactly what it would have, and the player sees nothing of
-  it. Source: `movement/box-sphere.md` § The face routine, 0x405C80; #677. The
-  remake's test answers only whether they touch, so it has no area to get wrong:
-  `sphereTouches` in `lib/game/orientedBox.ts`. No patch is written.
+  so a blast catches exactly what it would have; a grenade off a box's edge can
+  leave it a little askew. Source: `movement/box-sphere.md` § The face routine,
+  0x405C80; #677. Built as it is where the face is read, a thrown lob's bounce:
+  `sphereContact` in `lib/game/sphereContact.ts` (#880), pinned by
+  `unit/sphereContact.spec.ts`; the test that answers only whether they touch
+  has no area to get wrong (`sphereTouches` in `lib/game/orientedBox.ts`). No
+  patch is written.
 - **A MULTI-PLAYER pig's typed name stays with its slot through SWAP
   POSITION.** The swap exchanges the two pigs' records whole (0x42BCEA..
   0x42BD59), but the five "renamed by hand" bytes `0x51A878 + 5t` it leaves
