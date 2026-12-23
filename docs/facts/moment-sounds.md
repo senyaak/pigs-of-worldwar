@@ -58,8 +58,13 @@ the pitch percentages of nominal. The corpse's own noises are
   `e2e/002/audio.spec.ts`.
 - `[exe]` **The menu cancelled is one `S_OPEN` at 90/100**, pan 100, on a fresh
   ACTION // CANCEL (0x4934B7..0x4934D8); a pass with a SELECT in it never gets
-  there (0x4934A6, 0x49351B). `menuCancelled`; `menuCancel`, `audio/battle.ts`.
+  there (0x4934B6, 0x49351B). `menuCancelled`; `menuCancel`, `audio/battle.ts`.
   The same specs.
+- `[exe]` **A press on the pass that pauses is lost**: the menu's handler answers
+  a fresh PAUSE first and leaves (0x493034..0x493076), so a direction, SELECT or
+  CANCEL fresh with it neither acts nor sounds. In a network battle the same
+  press opens the panel and empties that pass's word (0x490550..0x49057C).
+  `poll`, `input/battleInput.ts`. Spec `unit/battlePad.spec.ts`.
 - `[exe]` **A weapon put away sounds `S_UNHOLS` at 60/100**, the draw's sound at
   its own pitch: event 45's stowing arm (0x4746AC, `anim/audio-events.md` id 45),
   on the draw clip played backward (0x46917C..0x469194). So it is silent where

@@ -535,6 +535,21 @@ test.describe('R1 a button held through', () => {
     expect(menu.open).toBe(false)
   })
 
+  test('the skill menu: what is pressed with PAUSE neither acts nor sounds', { tag: '@nodata' }, async () => {
+    for (const key of ['turnRight', 'fire', 'action'] as const) {
+      const { controller, pass, menu, game } = await rig()
+      give(game.currentPig.carrying, SKILL.RIFLE, 1)
+      menu.open = true
+      pass()
+      controller.press('pause')
+      controller.press(key)
+      // exe: 0x493034..0x493076 — a fresh 0x4000 calls the pause and returns
+      // ahead of the four moves, SELECT and BACK.
+      expect(pass(), key).toEqual([['pause', true]])
+      expect(menu.open, key).toBe(true)
+    }
+  })
+
   test('the pause: PAUSE opens and shuts it once a press, FIRE chooses and does not fire', { tag: '@nodata' }, async () => {
     const { pad, pass, pause } = await rig({ sights: true })
     pass()
