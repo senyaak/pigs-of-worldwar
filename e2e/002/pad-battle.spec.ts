@@ -21,7 +21,6 @@ import { openBattle } from '../load'
 import { EXE_FRAME_MS } from '../view'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
 import { SKILL } from '../../src/lib/game/skills'
-import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
 import { LAYOUT as PAUSE_LAYOUT } from '../../src/renderer/src/ui/pauseMenu'
 
 /** The defaults' button indices (0x4823D2..0x482432). */
@@ -91,21 +90,19 @@ const pauseRow = (page: Page): Promise<number | null> =>
 
 /** What the dashboard's canvas shows: the share of opaque pixels over the skill
  * menu's body, W − 312 to the right edge (0x4592E0), and how many of the pause
- * title's green there are in its own box. */
+ * title's green there are in its own box, which hangs off the screen's middle. A
+ * pixel of the canvas is a pixel of the layout. */
 const painted = (page: Page): Promise<{ menu: number; pause: number }> =>
   page.evaluate(
-    ({ authored, half, top }) => {
+    ({ half, top }) => {
       const canvas = document.getElementById('battle-hud')
       if (!(canvas instanceof HTMLCanvasElement)) throw new Error('no dashboard canvas')
       const context = canvas.getContext('2d')
       if (context === null) throw new Error('the dashboard has no 2d context')
-      const scale = canvas.height / authored
-      const read = (x: number, y: number, width: number, height: number): Uint8ClampedArray =>
-        context.getImageData(Math.round(x), Math.round(y), Math.round(width), Math.round(height)).data
-      const body = read(canvas.width - 304 * scale, 153 * scale, 296 * scale, 180 * scale)
+      const body = context.getImageData(canvas.width - 304, 153, 296, 180).data
       let opaque = 0
       for (let i = 3; i < body.length; i += 4) if (body[i] > 200) opaque++
-      const title = read(canvas.width / 2 - half * scale, top * scale, 2 * half * scale, 30 * scale)
+      const title = context.getImageData(canvas.width / 2 - half, canvas.height / 2 + top, 2 * half, 30).data
       let green = 0
       for (let i = 0; i < title.length; i += 4) {
         if (title[i] < 40 && title[i + 1] > 100 && title[i + 2] < 40 && title[i + 3] > 200) green++
@@ -113,9 +110,8 @@ const painted = (page: Page): Promise<{ menu: number; pause: number }> =>
       return { menu: opaque / (body.length / 4), pause: green }
     },
     {
-      authored: AUTHORED_HEIGHT,
       half: PAUSE_LAYOUT.panel.halfWidth,
-      top: PAUSE_LAYOUT.centreY - PAUSE_LAYOUT.panel.halfHeight + PAUSE_LAYOUT.title
+      top: PAUSE_LAYOUT.title - PAUSE_LAYOUT.panel.halfHeight
     }
   )
 
