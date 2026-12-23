@@ -123,14 +123,10 @@ export function ramOver(
     if (pig === driver) continue
     const corpse = isDead(pig)
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-    // Same side only (0x478201), not a corpse (0x47820E), and not one with less than
-    // a point left once this turn's damage is taken off again (0x478214..0x478222).
-    if (
-      carries &&
-      !corpse &&
-      (world.friendly?.(pig) ?? false) &&
-      pig.health - (world.taken?.(pig) ?? 0) >= DEAD_BELOW
-    ) {
+    // Same side only (0x478201), and not one with less than a point left once
+    // this turn's damage is taken off again (0x478214..0x478222): never a corpse,
+    // which stands at none and which the exe turns away by its state (0x47820E).
+    if (carries && (world.friendly?.(pig) ?? false) && pig.health - (world.taken?.(pig) ?? 0) >= DEAD_BELOW) {
       if (world.board === undefined) continue
       world.board(pig)
       out.boarded.push(pig.id)

@@ -36,7 +36,6 @@ interface StabbedDebug {
   fell(pig: number): void
   nodeAt(pig: number): Spot | null
   remains(): number
-  hurryTurn(seconds: number): void
   view(): string
   paintPigs(live: boolean): void
   lensFrom(eye: Spot, at: Spot): { width: number; height: number }
@@ -133,19 +132,27 @@ test('#850 R1..R3: a pig stabbed as it dies is flung under the follow camera, st
   await advance(page, 200)
   await picture(page, '1-flung.png')
 
-  // R2: past the first death's clip, 69 frames (2.76 s), and still there: no boots
-  // of it, and the pig in the picture.
-  await advance(page, 2800)
-  const standing = await seen(page)
-  expect(standing.boots, 'nothing left of the first death').toBe(0)
-  if (standing.node === null) throw new Error('the dead pig did not stay up')
-  await picture(page, '2-standing.png')
-  expect(await pigsIn(page, world(standing.node)), 'the pig in the picture').toBeGreaterThan(0.5)
+  // R2: down, and it has not moved for a third of a second: the fifteen quiet frames
+  // the turn's end waits are not out yet, and it is still in the picture.
+  let last = lay
+  let still = 0
+  await advanceUntil(page, 'the pig down', async () => {
+    const { node } = await seen(page)
+    if (node === null) throw new Error('the dead pig did not stay up')
+    still = Math.hypot(node.x - last.x, node.z - last.z) < 0.5 ? still + 1 : 0
+    last = node
+    return still >= 8
+  })
+  const down = await seen(page)
+  expect(down.view, 'the turn not ended yet').toBe('blast')
+  await picture(page, '2-down.png')
+  expect(await pigsIn(page, world(last)), 'the pig in the picture').toBeGreaterThan(0.5)
 
-  // R3: the turn's end kills it for good.
-  await page.evaluate(() => (window as unknown as StabbedWindow).pow.debug.hurryTurn(0.1))
-  await advanceUntil(page, 'the camera on it', async () => (await seen(page)).view === 'cut', 30_000)
+  // R3: the blow ends the turn, the camera cuts to the pig and it dies for good. The
+  // first death left no boots; this one does.
+  await advanceUntil(page, 'the camera on it', async () => (await seen(page)).view === 'cut')
   expect((await hud(page)).pig, 'still our turn').toBe(ours)
+  expect((await seen(page)).boots, 'nothing left of the first death').toBe(0)
   await advance(page, 1200)
   await picture(page, '3-dying-again.png')
   await advanceUntil(page, 'its boots', async () => (await seen(page)).boots === 1, 15_000)
