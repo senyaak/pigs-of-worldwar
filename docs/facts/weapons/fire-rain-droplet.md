@@ -20,7 +20,8 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   of arming.** The constructor adds the second roll for kind 0x15 alone
   (0x432066..0x4320AD). `fuseSeconds`, `Lob.fuseExtra`.
 - `[exe]` **It burns out with nothing.** Its destructor slot is the common
-  tail 0x4357F9: no blast, no sound, no effect. `Lob.burnsOut`.
+  tail 0x4357F9: no blast, no sound, no effect. `Lob.burnsOut`. The tail marks the
+  ground as it does for every projectile ([../scorches.md](../scorches.md)).
 - `[exe]` **It is drawn as nothing.** The constructor's arm 0x4324BB hangs
   its flame on it and clears the draw gate `[obj+0x30]` (0x4324F2), so
   neither its model, nor its shadow, nor a countdown over it is drawn

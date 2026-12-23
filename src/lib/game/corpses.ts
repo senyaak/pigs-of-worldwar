@@ -416,7 +416,7 @@ export interface Corpses {
    * the one watched. One drowning in a mount is watched by nobody
    * (`Corpse.unwatched`).
    */
-  watching(): { x: number; y: number; z: number } | null
+  watching(): (Point & Pick<Pig, 'id'>) | null
   /** Drop everything: a new battle. */
   clear(): void
 }
@@ -762,7 +762,7 @@ export function createCorpses(
     watching: () => {
       const one = dying.find((corpse) => !corpse.lying && !corpse.unwatched)
       return one
-        ? { x: one.pig.position.x, y: one.pig.position.y, z: one.pig.position.z }
+        ? { id: one.pig.id, x: one.pig.position.x, y: one.pig.position.y, z: one.pig.position.z }
         : null
     },
     clear: () => {

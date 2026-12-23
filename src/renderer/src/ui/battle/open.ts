@@ -17,6 +17,7 @@ import { mapRaster } from '../../../../lib/game/mapRaster'
 import { MINE_GROUND_ART } from '../../../../lib/game/mines'
 import { WATER_ART } from '../../../../lib/game/waterGrid'
 import { HOOFPRINT_IMAGES } from '../../../../lib/game/hoofprint'
+import { SCORCH_IMAGE } from '../../../../lib/game/scorch'
 import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, fielded, musterGame } from '../../../../lib/game/muster'
@@ -398,11 +399,12 @@ const open = async (
   if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
 
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts),
-  // the puff a target marker is made of and the prints the hooves leave
-  // (lib/game/hoofprint.ts), out of one archive (lib/game/explTims.ts). Failing
+  // the puff a target marker is made of, the prints the hooves leave
+  // (lib/game/hoofprint.ts) and the scorches of the projectiles
+  // (lib/game/scorch.ts), out of one archive (lib/game/explTims.ts). Failing
   // an image costs what wears it and nothing else.
   const explTims = await staged(LoadStage.Shadows, window.api.loadTims(EXPLTIMS_ARCHIVE))
-  if (!explTims.ok) reportFailure(`opening ${name} without shadows, a target marker or hoofprints`, explTims.error)
+  if (!explTims.ok) reportFailure(`opening ${name} without shadows, a target marker, hoofprints or scorches`, explTims.error)
   const explTim = (image: string, wearer: string): TimImage | null => {
     if (!explTims.ok) return null
     const found = explTims.images.find((one) => one.name === image)
@@ -413,10 +415,12 @@ const open = async (
   const shadow = explTim(SHADOW_IMAGE, 'shadows')
   const ptp1 = explTim(PTP1, 'a target marker')
   const groundMarks = new Map(
-    HOOFPRINT_IMAGES.flatMap((image) => {
-      const print = explTim(image, 'some hoofprints')
-      return print === null ? [] : [[image, print] as const]
-    })
+    [...HOOFPRINT_IMAGES.map((image) => ({ image, wearer: 'some hoofprints' })), { image: SCORCH_IMAGE, wearer: 'scorches' }].flatMap(
+      ({ image, wearer }) => {
+        const mark = explTim(image, wearer)
+        return mark === null ? [] : [[image, mark] as const]
+      }
+    )
   )
 
   // The squads, standing (lib/game/muster.ts). All the renderer supplies is

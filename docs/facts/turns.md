@@ -265,11 +265,26 @@
   `lib/game/battle/hurtWatch.ts`; `unit/turnEndModes.spec.ts`. `[exe]`
 
 - **The beats wait fifteen quiet frames, 0.6 s.** The end of a turn, each
-  dying at its end and the aftermath of a blow all hold until everything has
-  been still for fifteen frames; anything that moves again starts the count
-  over. `turns/aftermath.md` (0x4952BC, 0x495340, 0x415420);
+  dying at its end and the aftermath of a blow that ends one all hold until
+  everything has been still for fifteen frames; anything that moves again starts
+  the count over. `turns/aftermath.md` (0x4952BC, 0x495340, 0x415420);
   `BEAT_QUIET_FRAMES` in `lib/game/aftermath.ts`, `WALK_AWAY_QUIET`,
   `lib/game/battle/stillness.ts`. `[exe]`
+- **…and one, 40 ms, while the turn is still being played.** The wait asks
+  `[game+0x518]` on every frame: up it is fifteen, down it is one
+  (0x4952BC..0x4952D3). The flag is up once the turn is over: a shot whose record
+  watches the hurt (0x494340), a blow on the acting pig or its death
+  (`Game::EndTurn`, 0x4944BC), the clock run out (0x49004E). It is down for a
+  shot that keeps the turn, and the settle beat, which opens the wait in the
+  turn being played, lowers it itself (0x495435..0x495450). So a crate or a medal
+  made by something nobody shot is switched on after one still frame, and the
+  same pig is given back one still frame after it is down; a turn that ends in the
+  middle of a wait makes the rest of it the fifteen. The step a wait is opened in
+  is not one of its frames: the mode machine runs its list from the next one
+  (0x47FB35 before 0x47FBD4, `scale/frame-rate.md`). `turns/aftermath.md` § The
+  wait, `turns/crate-turn-camera.md`; `SETTLE_KEPT` in `lib/game/aftermath.ts`,
+  `quietAsked` in `lib/game/battle/aftermathBeat.ts`;
+  `unit/afterBlowQuiet.spec.ts`. `[exe]`
 
 - **After a death the boots hold nothing.** Once the dying pig goes off, the
   end of the turn waits the same fifteen quiet frames from the step its boots

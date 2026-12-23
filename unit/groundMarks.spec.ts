@@ -3,7 +3,7 @@
 //
 // Every number is the exe's, read in `effects/hoof-print.md` (the object
 // 0x44B2B0, its draw 0x44B400 and the frame's walk 0x44E50E) in the disasm repo.
-// The fade's top and the life are the print's, which is the one type built.
+// The fade's top and the life are the print's; the scorch's are unit/scorch.spec.ts's.
 
 import { test, expect } from '@playwright/test'
 

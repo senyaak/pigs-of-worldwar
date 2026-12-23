@@ -70,10 +70,10 @@ export interface AirDrops {
   /** Every descent, for a renderer to lift its art to. */
   live(): readonly Descent[]
   /**
-   * Where the first one still coming down is, for the camera to sit on — null
-   * when the sky is empty.
+   * Which one is the first still coming down and where, for the camera to sit on
+   * — null when the sky is empty.
    */
-  watching(): Point | null
+  watching(): (Point & Pick<Descent, 'id'>) | null
   /**
    * A body has TOUCHED this crate on its way down: a puff and a thud, the
    * canopy finished if it still has one, and the crate falls the rest of the way
@@ -181,7 +181,7 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
       if (!first) return null
       const at = world.at(first.id)
       if (!at) return null
-      return { x: at.x, y: first.drop.y, z: at.z }
+      return { id: first.id, x: at.x, y: first.drop.y, z: at.z }
     },
     touched(id) {
       const one = live.find((descent) => descent.id === id)

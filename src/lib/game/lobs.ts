@@ -472,6 +472,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     for (const { shot, seats } of off) {
       const born = flying.length
       detonate(shot)
+      const row = lobOf(shot.skill)
+      if (row !== null) {
+        emit({ kind: 'detonated', at: burstPoint(bodyCentre(shot, row.kind)), projectile: row.kind, damage: row.damage })
+      }
       if (seats) reseat(shot, born)
       ended(shot)
     }
@@ -483,8 +487,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // No row and there is nothing to announce either: a lob without one cannot
     // have been thrown in the first place (`throwOne` refuses).
     if (!row) return
-    // A fire-rain DROPLET goes out with nothing: its destructor is the common
-    // tail (0x4357F9; lib/game/droplet.ts).
+    // A fire-rain DROPLET goes out with no effect and no sound: its destructor is
+    // the common tail (0x4357F9; lib/game/droplet.ts), which `goOff` tells of.
     if (row.burnsOut === true) return
     // A GAS canister does not burst: its destructor is one last cloud and a
     // pop, with no 0x54 and no push — the exe's own shape (lib/game/gas.ts).

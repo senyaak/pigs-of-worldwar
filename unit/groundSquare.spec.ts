@@ -6,7 +6,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { SQUARE_LIFT, laySquare, squareCuts } from '../src/lib/game/groundSquare'
+import { SQUARE_LIFT, everyCut, laySquare, squareCuts } from '../src/lib/game/groundSquare'
 import { terrain } from './fixture'
 
 /** Flat ground at elevation 0: game y 0 everywhere. */
@@ -48,4 +48,16 @@ test('every corner sits on the ground under it, 5 up, so a piece follows its til
   expect(near[0]).toMatchObject({ u: 0, v: 0 })
   expect(far[2]).toMatchObject({ u: 1, v: 1 })
   expect(near[2].u).toBeCloseTo((1024 - 951) / 98, 9)
+})
+
+test('a square of many tiles is cut at every line it crosses, eight points at most', { tag: '@nodata' }, () => {
+  // exe: effects/blast-scorch.md § The builder, 0x44C0EB..0x44C1AF.
+  expect(everyCut(100, 400, 8)).toEqual([100, 400])
+  expect(everyCut(-700, 500, 8)).toEqual([-700, -512, 0, 500])
+  // An end on a line is one point, and no piece of no width comes with it.
+  expect(everyCut(0, 1024, 8)).toEqual([0, 512, 1024])
+  expect(everyCut(-512, 100, 8)).toEqual([-512, 0, 100])
+  // The eighth is the last (0x44C122): the far end is not reached.
+  expect(everyCut(1, 3585, 8)).toEqual([1, 512, 1024, 1536, 2048, 2560, 3072, 3584])
+  expect(everyCut(0, 3584, 8)).toEqual([0, 512, 1024, 1536, 2048, 2560, 3072, 3584])
 })
