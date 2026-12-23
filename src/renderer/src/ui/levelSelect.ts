@@ -143,7 +143,8 @@ export interface LevelSelectScreen {
   /** CUSTOM LEVEL OPTIONS' rows' states as they stand. */
   custom(): CustomStates
   /** …and the rows set: a network game's start copies the host's over a
-   * joiner's (0x42EC0D..0x42EC7F). */
+   * joiner's (0x42EC0D..0x42EC7F), and the launch of a code's level writes its
+   * set over THEME (0x41A756). */
   setCustom(states: CustomStates): void
   /** FIELD CONDITIONS' rows' states as they stand (lib/game/fieldConditions.ts). */
   fields(): FieldStates

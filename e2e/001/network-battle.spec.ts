@@ -332,6 +332,42 @@ test('#719: Page Up on another player\'s turn opens a line; RETURN shuts it and 
   }
 })
 
+/** CUSTOM LEVEL OPTIONS' values as they are drawn. */
+const optionValues = (page: Page): Promise<(string | null)[]> =>
+  page.evaluate(() => (window as unknown as { pow: { levelSelect: { values(): (string | null)[] } } }).pow.levelSelect.values())
+
+/** Out of the battle and the game, into CUSTOM LEVEL OPTIONS. */
+async function leaveForOptions(page: Page, other: ReturnType<typeof peer>): Promise<void> {
+  await leaveBattle(page)
+  other.network.leave()
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#menu')).toBeVisible()
+  await openGenerate(page)
+  await tap(page, 'menuSelect')
+  await choose(page, 'SURVIVAL-CUSTOM', 'levelSelect')
+}
+
+test('#925 R5: after the host\'s level from a code the joiner\'s THEME is the code\'s set, the other rows the host\'s', async () => {
+  test.setTimeout(120_000)
+  // The cold start's rows but for LOTS of land: THEME SNOWY at the host.
+  const level = { source: LevelSource.Code, code: 'MUDLEVELCDX', states: [1, 0, 1, 2, 1, 0, 0, 1] }
+  const other = peer()
+  expect(await other.network.host(), 'the peer hosts on the loopback').toBe(true)
+  const { app, page, errors } = await launch()
+  try {
+    await intoBattle(page, other, { map: 'GENMUD', deathMatch: false, seed: 1, level })
+    await leaveForOptions(page, other)
+    // measured: the code's set is 3, MUDDY. exe: 0x41A756 — the joiner's own
+    // launch writes it into THEME; 0x42EC0D..0x42EC5C — the rest are the host's.
+    await expect.poll(() => optionValues(page)).toEqual(['LOTS', 'MUDDY', 'SOME', 'HIGH', 'SOME', 'OFF', 'SUNNY', 'SOME', null])
+    expect(errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await app.close()
+  }
+})
+
 test('#925 R5: the host\'s custom level is the joiner\'s: the same ground, objects and pig spots, and its rows the joiner\'s own', async () => {
   test.setTimeout(150_000)
   // Every row off the cold start's own.
@@ -382,16 +418,9 @@ test('#925 R5: the host\'s custom level is the joiner\'s: the same ground, objec
     await shoot(page, 'net-battle-generated.png')
 
     // exe: 0x42EC0D..0x42EC5C — the host's rows are this machine's own now.
-    await leaveBattle(page)
-    other.network.leave()
-    await expect(page.locator('#multiplayer')).toBeVisible()
-    await tap(page, 'menuEscape')
-    await expect(page.locator('#menu')).toBeVisible()
-    await openGenerate(page)
-    await tap(page, 'menuSelect')
-    await choose(page, 'SURVIVAL-CUSTOM', 'levelSelect')
+    await leaveForOptions(page, other)
     await expect
-      .poll(() => page.evaluate(() => (window as unknown as { pow: { levelSelect: { values(): (string | null)[] } } }).pow.levelSelect.values()))
+      .poll(() => optionValues(page))
       // exe: custom-generated-level.md § The rows — the words of those states.
       .toEqual(['LOTS', 'MUDDY', 'LOTS', 'LOW', 'LOTS', 'ON', 'NIGHT', 'LOTS', null])
     expect(errors).toEqual([])

@@ -9,13 +9,16 @@
 // 0x41A89E), names the map `0x35 + [0x520748]` and hashes the code again for
 // the generator's stream (0x41A507) from what the routine before left in `ecx`.
 // A code level keeps CUSTOM's PICK-UPS row, which no code sets (§ The
-// parameters).
+// parameters). It writes the code's set over the THEME row (0x41A756), the one
+// state of the rows a launch changes.
 //
 // In a network game every machine launches from the host's start block
 // (`frontend/network-lobby.md` § The start), so the level is the same on each:
 // a code's from the code, and a custom one from the rows, its hills the first
 // draws after the block's seed (`srand` 0x42EB52 at the host, 0x42EC08 at a
-// joiner) and its code the host's, no fresh one (0x41A878..0x41A89C).
+// joiner) and its code the host's, no fresh one (0x41A878..0x41A89C). In the exe
+// a leaving PLAYER screen can draw before those hills on one machine: not built
+// yet, #1786 (`docs/facts/generated-level.md`).
 //
 // Pure: a code or the rows in, the level out.
 
@@ -37,7 +40,9 @@ export enum LevelSource {
 /** What the host's start says of the level (the block's `[0x520744]`,
  * `[0x520770]` and the rows' states, 0x42EB57..0x42EBAC): with everything a
  * generated one is made from, and the rows whatever the source is, as a joiner
- * takes them for its own (0x42EC0D..0x42EC5C). */
+ * takes them for its own (0x42EC0D..0x42EC5C). THEME stands here as the host's
+ * row before the launch; after a code's level each machine's row is the code's
+ * set, which its own launch writes (0x41A756, `GeneratedLevel.states`). */
 export interface StartLevel {
   source: LevelSource
   /** The code chosen or typed, or the one CUSTOM LEVEL OPTIONS made as it was
@@ -54,6 +59,10 @@ export interface GeneratedLevel {
   parameters: LevelParameters
   /** `[0x52076C]`, the PICK-UPS row's state: five crates a step (0x4534C4). */
   pickUps: number
+  /** CUSTOM LEVEL OPTIONS' rows as the launch leaves them: THEME's state is the
+   * ground set itself, `[0x520748]`, so after a code's level it is the code's
+   * set (0x41A756); no other row is written. */
+  states: CustomStates
   /** The generator's stream after the second hash (0x41A507). */
   seed: number
   /** The code the level was made from. */
@@ -68,6 +77,7 @@ export function launchFromCode(code: string, states: CustomStates): GeneratedLev
     map: GROUND_SET_MAPS[parameters.groundSet],
     parameters,
     pickUps: states[CustomRow.PickUps],
+    states: states.map((state, row) => (row === CustomRow.Theme ? parameters.groundSet : state)),
     seed,
     code
   }
@@ -87,6 +97,7 @@ export function launchFromCustom(states: CustomStates, random: FrontendRandom): 
     map: GROUND_SET_MAPS[parameters.groundSet],
     parameters,
     pickUps: states[CustomRow.PickUps],
+    states,
     seed: seedFromCode(code, SecondHash.AfterCustom),
     code
   }
@@ -108,6 +119,7 @@ export function launchFromStart(level: StartLevel, seed: number): GeneratedLevel
     map: GROUND_SET_MAPS[parameters.groundSet],
     parameters,
     pickUps: states[CustomRow.PickUps],
+    states,
     seed: seedFromCode(code, parameters.large),
     code
   }

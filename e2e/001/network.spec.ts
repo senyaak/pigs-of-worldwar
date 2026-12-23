@@ -17,7 +17,7 @@ import { expect, leaveBattle, test } from '../app'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { tap } from '../controller'
-import { choose, engineSound, goBack, labels, selection, voices } from '../menu'
+import { choose, engineSound, goBack, labels, selection, standing, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
@@ -354,6 +354,8 @@ test('#925: a generated level hosted here: BACK from the PLAYER screen is the it
     // exe: 0x42D83F..0x42D847 — record 28 whatever was picked.
     await expect.poll(focus).toBe('items')
     expect((await labels(page, 'levelSelect'))[await selection(page, 'levelSelect')]).toBe(item)
+    // exe: 0x42BB38 — SELECT is refused while the screen arrives.
+    await standing(page, 'levelSelect')
   }
   try {
     await toConnect(page)

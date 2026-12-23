@@ -116,7 +116,8 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   names the level**: the map, or for a generated one all it is made of
   ([generated-level.md](generated-level.md)). It brings the host's rows of
   CUSTOM LEVEL OPTIONS whatever the level is, and they are the joiner's own from
-  then on (0x42EC0D..0x42EC5C).
+  then on (0x42EC0D..0x42EC5C), but for THEME after a level from a code: on
+  every machine, the host's too, it is then the code's set (0x41A756).
 - `[exe]` **A newcomer appears unlit** within the second. **A leaver
   disappears** with no message. **The game lost** puts the player on
   MULTI-PLAYER, whose BACK is the MAIN MENU (0x42EE18).

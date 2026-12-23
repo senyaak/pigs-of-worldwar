@@ -1256,6 +1256,9 @@ function startSkirmish(skirmish: Skirmish, seed: number, channel: BattleChannel 
   skirmishBattle = true
   lastSkirmish = skirmish
   const { map, sides, deathMatch, generated } = skirmish
+  // The launch writes the THEME row, the code's set after RANDOM or CODE
+  // (0x41A756), on every machine of a network game too.
+  if (generated !== null) levelSelect.setCustom(generated.states)
   const roll = seeded(seed)
   generatedUp =
     generated === null

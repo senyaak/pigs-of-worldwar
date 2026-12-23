@@ -254,9 +254,9 @@ function built({ start, sides }: Started): unknown {
 
 test.describe('#925 R5 a generated level over the network', () => {
   /** Rows none of which stands where the cold start puts it: LOTS of land,
-   * MUDDY, LOTS of mines, LOW, LOTS of vehicles, MIRRORED, the third sky, LOTS
+   * CHALKY, LOTS of mines, LOW, LOTS of vehicles, MIRRORED, the third sky, LOTS
    * of pick-ups. */
-  const ROWS = [1, 3, 2, 0, 2, 1, 2, 2]
+  const ROWS = [1, 4, 2, 0, 2, 1, 2, 2]
   /** Past the signed half, as the remake's own seeds are. */
   const SEED = 0xfedcba98
 
@@ -272,9 +272,19 @@ test.describe('#925 R5 a generated level over the network', () => {
     expect(built(guest)).toStrictEqual(built(host))
   })
 
+  test('after a code\'s level the THEME row is the code\'s set on both machines, the other seven the host\'s', { tag: '@nodata' }, async () => {
+    const level = { source: LevelSource.Code, code: 'MUDLEVELCDX', states: ROWS }
+    const both = await started({ map: 'GENMUD', deathMatch: true, seed: SEED, level })
+    // exe: 0x41A756 — each machine's own launch writes the code's set into
+    // `[0x520748]`, THEME's state; the host's rows came with the block
+    // (0x42EC0D..0x42EC5C). MUDDY is 3, the host's row CHALKY 4.
+    const after = both.map(({ start }) => launchFromStart(start.level, start.seed)?.states)
+    expect(after).toEqual([[1, 3, 2, 0, 2, 1, 2, 2], [1, 3, 2, 0, 2, 1, 2, 2]])
+  })
+
   test('a custom level: the hills off the block\'s seed, the code the host\'s, and the same level byte for byte', { tag: '@nodata' }, async () => {
     const level = { source: LevelSource.Custom, code: 'ABCDEFGHIJK', states: ROWS }
-    const [host, guest] = await started({ map: 'GENMUD', deathMatch: false, seed: SEED, level })
+    const [host, guest] = await started({ map: 'GENCHALK', deathMatch: false, seed: SEED, level })
     // exe: frontend/custom-generated-level.md § The launch — the rows through
     // 0x41A7D0's tables: LOTS of land is water 5, LOW is height 3, LOTS of
     // mines and vehicles 10 each.
@@ -284,8 +294,8 @@ test.describe('#925 R5 a generated level over the network', () => {
     const hills = Math.trunc((Math.trunc((stream.below(10) + stream.below(10)) / 2) + 1) / 2)
     const launched = launchFromStart(level, SEED)
     expect(launched).toMatchObject({
-      map: 'GENMUD',
-      parameters: { groundSet: GroundSet.Mud, height: 3, water: 5, hills, mirrored: true, sky: 2, mines: 10, large: 10 },
+      map: 'GENCHALK',
+      parameters: { groundSet: GroundSet.Chalk, height: 3, water: 5, hills, mirrored: true, sky: 2, mines: 10, large: 10 },
       pickUps: 2,
       // exe: 0x41A878..0x41A89C — no fresh code in a network game: the host's
       // from its entry of CUSTOM LEVEL OPTIONS (0x42D2DC).
