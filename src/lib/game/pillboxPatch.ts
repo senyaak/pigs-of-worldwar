@@ -1,0 +1,32 @@
+// THE PILLBOX GUNNER'S AIM PATCH — off in the shipped game (lib/game/patches.ts,
+// `Patches['pillboxPitch']`; docs/facts/exe-fixes.md § A computer gunner in a
+// pillbox never fires at a target more than 45° below its barrel).
+//
+// The computer solves a pillbox's guns along the line from the barrel's hinge
+// to the target. The exe cuts that pitch at 0x200 for a pig in a building and
+// has no floor, while the barrel stops at −0x200 (0x440225..0x440251). Under
+// −0x205 the fire's pitch step never comes within 5 (0x448DBA): it answers aim
+// down on every step, the motor runs, and the turn ends on its clock
+// (`ai/mount-pitch.md` § When it is never met). The core builds that; this
+// patch is the floor.
+//
+// Pure: plain values in and out.
+
+import type { AiFacts } from './ai'
+import { barrelRange } from './buildings'
+import type { Patches } from './patches'
+
+/**
+ * **The pitch the fire is handed.** `[exe-fix]`
+ *
+ * With the patch on, a pitch under the floor of the barrel of the building the
+ * pig sits in is raised to it: −0x200 for a PILLBOX. The BIG_GUN's floor, 0,
+ * no lob goes under. With the patch off, on foot, in a vehicle or in a
+ * building with no barrel the pitch is handed on as it is.
+ */
+// exe-fix: ai/mount-pitch.md § The defect, for a fix, 0x440225
+export const pillboxPitch = (patches: Patches, inside: AiFacts['acting']['inside'], pitch: number): number => {
+  if (!patches.pillboxPitch || inside === null || inside.mount !== 'building') return pitch
+  const range = barrelRange(inside.kind)
+  return range === null ? pitch : Math.max(range[0], pitch)
+}

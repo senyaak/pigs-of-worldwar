@@ -18,7 +18,7 @@
 // Pure: the brain's world in, an answer out.
 
 import type { AiWorld, FieldPig } from './ai'
-import { exeBodyY } from './aiGround'
+import { bodyPoint, exeBodyY } from './aiGround'
 import { FlightMode, aimFlight, word } from './aimFlight'
 import type { ExePoint, FlightRow, FlyingShot, GunAim, LineWorld } from './aimFlight'
 import { sampleHeight } from './mapCells'
@@ -204,23 +204,21 @@ export function lineWorldFor(world: LineAsk, shooter: { id: FieldPig['id']; x: n
 }
 
 /**
- * **The computer's gun test from a place**: the acting pig with its soles at
- * `from` (our space, Y-down) firing `skill` at `target`, each at its body's
- * point, 160 over its feet in the exe's units (lib/game/aiGround.ts,
- * `exeBodyY`; the kind-1 arm hands the solver the pigs' body positions,
- * 0x4458B9..0x44592F, 0x445A61..0x445ADF). Null as `takesGunShot` is.
+ * **The computer's gun test**: `skill` fired from `start`, the aim's start
+ * words (lib/game/shotAim.ts, `shotStart`), at the body of a pig with its
+ * soles at `target` (0x445A61..0x445ADF). The shot is filed on the object grid
+ * where it is built, at the start (0x4323EE). Null as `takesGunShot` is.
  */
 export function gunLineClear(
   world: LineAsk & { acting: Pick<AiWorld['acting'], 'id'> },
   skill: number,
-  from: { x: number; y: number; z: number },
+  start: ExePoint,
   target: { x: number; y: number; z: number }
 ): boolean | null {
-  const body = (at: { x: number; y: number; z: number }): ExePoint => ({ x: at.x, y: exeBodyY(at.y), z: at.z })
   return takesGunShot(
     skill,
-    body(from),
-    body(target),
-    lineWorldFor(world, { id: world.acting.id, x: from.x, z: from.z })
+    start,
+    bodyPoint(target),
+    lineWorldFor(world, { id: world.acting.id, x: start.x, z: start.z })
   )
 }

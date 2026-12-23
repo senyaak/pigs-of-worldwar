@@ -155,10 +155,9 @@ import { leanBuilt, leans } from './hullLean'
 import { colliderBox } from './hullCollider'
 import { setDownGround, setDownInPlace } from './hullSetDown'
 import { cellsOf } from './mapCells'
-import { mountCentre } from './mountCentre'
+import { mountCentre, mountHinge } from './mountCentre'
 import { createFlyingMounts } from './flyingMounts'
 import { vehicleHealth } from './vehicles'
-import { barrelHinge, barrelOf } from './barrel'
 import { seatAtStart } from './startInside'
 import { createBattle } from './battle'
 import type { Battle } from './battle'
@@ -2085,9 +2084,7 @@ export function createEngine(parts: EngineParts): Engine {
    * none (lib/game/barrel.ts, `barrelHinge`) — the barrel cam's anchor. */
   const hingeOf = (pig: Pig): Point | null => {
     const housing = indoors.inside(pig)
-    if (housing === null) return null
-    const row = barrelOf(housing.mount, housing.kind)
-    return row === null ? null : barrelHinge(mountCentre(housing), housing.box.turn, row, housing.lean)
+    return housing === null ? null : mountHinge(housing)
   }
 
   const housingOf = (pig: Pig): PigShot['housing'] => {

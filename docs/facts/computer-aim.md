@@ -61,7 +61,9 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   ([computer-plan.md](computer-plan.md)). The brain tests once a plan, from
   where the walk left the pig (`lib/game/grunt.ts`). None of it is seen: the
   shot actually fired flies as `lib/game/bullets.ts` has it.
-- `[exe]` **The points are the pigs' bodies, 160 over their feet**, and a
+- `[exe]` **The points are the pigs' bodies, 160 over their feet** — inside a
+  building or a vehicle the first is its barrel's hinge
+  ([computer-plan.md](computer-plan.md) § A shot from a mount) — and a
   pig on the line is its box: 80 either side along x and along z, never
   turned, and 160 above and below the body (`Pig::Pig` resizes it to 160 ×
   320 × 160 at 0x466F19; `Pig::GetGroundY` puts the body 160 over the ground,
@@ -119,10 +121,11 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   throws the held aim anyway (0x445766..0x445797), but gives up 52 HEALING
   HANDS, aimed on the grenade's row, for the next (0x44576A..0x44577E;
   `ai/late-drop.md` § 52 HEALING HANDS through the aim). `lib/game/grunt.ts`.
-- `[gap]` **Where the throw starts and what it is aimed at** are the pig's
-  body and the target's: a mount's round from the barrel is
-  [#859](https://github.com/senyaak/pigs-of-worldwar/issues/859), a shot's
-  aim at the middle of the target's group
+- `[exe]` **The search starts where a gun's line does**: at the pig's body on
+  foot, at the barrel's hinge in a mount
+  ([computer-plan.md](computer-plan.md) § A shot from a mount).
+- `[gap]` **What the throw is aimed at** is the target's body: a shot's aim at
+  the middle of the target's group is
   [#905](https://github.com/senyaak/pigs-of-worldwar/issues/905). 33 MEDICINE
   BALL at a friend among enemies is aimed at that middle
   ([computer-plan.md](computer-plan.md) § Where the medicine ball is aimed).
@@ -168,10 +171,17 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
   ±8..±22 and ±8..±29.
 - `[exe]` A charge pushed past 0xFFF is 0xFFF, and so is one pushed below 0:
   the clamp compares unsigned (0x446EC9..0x446ED4).
-- `[exe]` The pitch of 28 MORTAR stays at 45° or above and a pig in a building
-  pitches no higher than 45° (0x446F2F, 0x446F48). The engine's own clamps
-  already hold both: the mortar's floor (`lib/game/aim.ts`, `FLOOR_LOB`) and a
-  pillbox barrel's ±512 (`lib/game/buildings.ts`, `barrelRange`).
+- `[exe]` The pitch of 28 MORTAR stays at 45° or above (0x446F48), which the
+  engine's own floor holds (`lib/game/aim.ts`, `FLOOR_LOB`). A pig in a
+  building has its pitch cut at 45° (0x446F2F;
+  [computer-plan.md](computer-plan.md) § A shot from a mount).
+- `[exe]` **An unaimed weapon, a gun, takes a smaller error**, the light
+  branch: 2 times in 3 (1 in 2 for a SCOUT) the pitch and the bearing are each
+  moved by half of `8 − tier`, truncated, up or down on a coin of its own; the
+  charge is not touched, and the third time there is no error
+  (0x447046..0x4470E0; `ai/aim-error.md`). `lib/game/aimError.ts`,
+  `lightPushes`. Built for a pig inside a building or a vehicle: one draw of
+  the brain's stream, or three. On foot it is the gap below.
 - The draws come from the brain's own stream, seeded off the battle's seed
   (`lib/game/ai.ts`, `roll`), never `Math.random`
   ([code-layout.md](code-layout.md)). The error is rolled once a turn for the
@@ -340,11 +350,14 @@ and with what is [../ai.md](../ai.md); how it walks to shoot is
 
 ## Not built
 
-- `[gap]` **The light branch.** An unaimed weapon takes a smaller error: 2
-  times in 3 (1 in 2 for a SCOUT) the pitch and the bearing are pushed by
-  half of `8 − tier` (0x447046..0x4470E7). Which unaimed deeds reach it is
-  the note's open point (`ai/aim-error.md` § Open, the light branch's
-  skills), so an unaimed shot carries no error here.
+- `[gap]` **The light branch on foot** (§ The pushes). The guns 6..18 a pig
+  fires on its feet take it too (`ai/aim-solver.md` § For an unaimed weapon);
+  here they carry no error. No issue owns it.
+- `[gap]` **A shot from a vehicle with no barrel.** The exe writes no start
+  for the aim there (0x49C56E) and its fire reads through the missing barrel
+  (0x43EB80; `weapons/heal-from-vehicle.md` § The computer's aim with 17 and
+  33, from a vehicle); here the aim starts at the pig's body (`shotStart` in
+  `lib/game/shotAim.ts`). No issue owns it.
 - `[gap]` **The second-press window** `[ai+0x488]`, which this routine also
   sets and whose one reader is 0x449EF6 (`ai/aim-error.md` § `[ai+0x488]`).
   Its ESTU arm reads `[ai+0xE4]`, whose writers are not read (§ Open).

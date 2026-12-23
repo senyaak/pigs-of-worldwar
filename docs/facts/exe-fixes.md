@@ -217,6 +217,29 @@ and a mistake in it stops it. The remake handles every defect the same way
   (0x448DBA) and presses at 45°. The values a fix works with: the floor 0x200
   (0x46A87C), the window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
 
+- **A computer gunner in a PILLBOX never fires at a target more than 45° below
+  its barrel.** The computer solves the pillbox's guns along the line from the
+  barrel's hinge, cuts the pitch at the barrel's ceiling 0x200 in three places
+  (0x446F2F, 0x4470E7, 0x4457BB) and at its floor nowhere, while the barrel
+  stops at −0x200 (0x440225..0x440239). Under −0x205 the fire's pitch step
+  never comes within its window of 5 (0x448DBA): it aims down on every step,
+  the barrel's motor runs, no round leaves, and the turn ends on its clock
+  (`ai/mount-pitch.md` § When it is never met; #859). Of the pillboxes a
+  computer pig starts in only SNAKE's has such a point, one, against its wall:
+  −0x208, which its PYROTECHNIC's push of 2 leaves 6 under the stop at best,
+  so he never fires there either. The code is written to fire the shot it
+  solved, and holds the ceiling; the missing floor is the mistake.
+
+  The core builds it as the exe has it: the brain's pitch in
+  `lib/game/grunt.ts` and the fire in `lib/game/fireStep.ts`, pinned by
+  `unit/computerPillbox.spec.ts`.
+
+  The patch is built, switched off: `pillboxPitch` in `lib/game/patches.ts`,
+  its code `lib/game/pillboxPatch.ts`. `[exe-fix]` The pitch is raised to the
+  barrel's floor −0x200, so the fire finds the barrel within 5 and presses at
+  45° down. The values a fix works with: the floor −0x200 (0x440225), the
+  window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
+
 - **A network machine that missed a flush plays stale records.** When a
   turn of this machine's ends, the flush sends what is held and puts both the
   count and the slot index back to 0, while the records' numbers run on
