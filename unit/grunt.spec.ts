@@ -122,6 +122,7 @@ const world = (over: {
   jet?: AiWorld['jet']
   hundredths?: number
   crates?: AiWorld['crates']
+  bursts?: AiWorld['bursts']
   wet?: AiWorld['wet']
   swimming?: boolean
   /** The acting pig's clip is a swim's, 5, 6 or 0x4A (0x470160): never unless a
@@ -258,6 +259,7 @@ const world = (over: {
   jet: over.jet ?? null,
   clock: over.hundredths ?? 0,
   crates: over.crates ?? [],
+  bursts: over.bursts ?? 0,
   pathField: { pigs: [], decoys: [], built: [], mines: [], loose: [] },
   mounts: (() => {
     const mounts = over.mounts ?? []
@@ -3338,6 +3340,23 @@ test('#656 R1: arriving at a crate re-thinks with no crate; a give-up after it l
   // holds the crates: the far crate is listed again, 200 × (25 − 2048 / 512)
   // = 4200 (ai/scorer-arms.md § Kind 0x40, 0x442F73), and heads the list.
   expect(pricedKinds(brain)[0]).toEqual([Kind.Crate, -1, 4200])
+})
+
+test('#754 R4: a crate or a drum gone up in its turn counts as one handed over', { tag: '@nodata' }, () => {
+  for (const [bursts, rung] of [
+    [0, 'walk-to-crate'],
+    [1, 'crate-there']
+  ] as const) {
+    const brain = createGruntBrain()
+    brain.decide(BEFORE_CRATE)
+    expect(brain.explain?.()?.rung).toBe('walk-to-crate')
+    // The walk to the near one refused, the far one is next. Both still lie there: what
+    // went up was a drum, which the list never holds.
+    brain.decide({ ...BEFORE_CRATE, previous: 'blocked', bursts })
+    // exe: 0x4653E1..0x465409 — the blast's own tail, for every kind: `[ai+0x4E0]` = 1;
+    // there without walking (0x4453DD, 0x44543B).
+    expect(brain.explain?.()?.rung).toBe(rung)
+  }
 })
 
 test('#656 R1: the re-think on arriving lists no crate, though one still lies within reach', { tag: '@nodata' }, () => {

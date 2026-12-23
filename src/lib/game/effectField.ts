@@ -44,6 +44,7 @@ import {
   hangingEffect,
   hitEffectOf,
   hoofEffect,
+  litEffect,
   makeInert,
   markerEffect,
   markerRingEffect,
@@ -64,6 +65,7 @@ import type { HoofSurface } from './hoofPuff'
 import type { HungArt, HungEffect, Seat } from './hungEffect'
 import { beginHurtPuff } from './hurtPuff'
 import type { PuffId } from './hurtPuff'
+import { throwFlash, throwSpark } from './litDrum'
 import { streamerCount, throwStreamer } from './streamers'
 import { MARKER_RINGS, beginRing } from './targetMarker'
 
@@ -145,6 +147,11 @@ export interface EffectField {
    * went, or a crate sent down first touched something: effect 6, five dark particles
    * (lib/game/darkPuff.ts). Stepped and waited on as a hoof's puff is. */
   dark(at: Point): void
+  /** …and a DRUM caught here: effect 0x13, its flash (lib/game/litDrum.ts). Stepped and
+   * waited on as a hoof's puff is. */
+  lit(at: Point): void
+  /** …and threw a spark here, effect 0x0A, off along `yaw`, 0..4095. */
+  spark(at: Point, yaw: number): void
   /** …and a TARGET was put down here, 34 HOMING MISSILE's or an air call's: effect 5 and
    * its five rings, each one's speed and tint rolled now, off the battle's stream
    * (lib/game/targetMarker.ts). Stepped and waited on as that is too. */
@@ -269,6 +276,8 @@ export function createEffectField(random: Random = Math.random, night = false): 
     hoof: (surface, at) => void make(() => hoofEffect(throwHoofPuff(surface, at, night, random), at)),
     puff: (id, at, drift) => void make(() => puffEffect(beginHurtPuff(id, at, drift), at)),
     dark: (at) => void make(() => darkEffect(at)),
+    lit: (at) => void make(() => litEffect(throwFlash(at), at)),
+    spark: (at, yaw) => void make(() => litEffect(throwSpark(at, yaw), at)),
     // The press hands the constructor whole words (0x493A84, 0x494038).
     marker(at) {
       const point = { x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) }

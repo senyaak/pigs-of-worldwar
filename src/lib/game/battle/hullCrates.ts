@@ -30,16 +30,8 @@ import { isDrum } from '../crateBlast'
 import type { Pig } from '../game'
 import { MAX_SLOTS } from '../inventory'
 import type { Obstacle } from '../obstacles'
-import type { Point } from '../pose'
 import { PickupModel } from '../shadow'
 import type { BattleCore } from './core'
-
-/** Where a pickup's centre is now, one coming down included. */
-const placeOf = ({ airDrops, scenery }: BattleCore, id: Obstacle['id']): Point | null => {
-  const at = scenery.at(id)
-  const descent = airDrops.live().find((one) => one.id === id)
-  return at === null || descent === undefined ? at : { ...at, y: descent.drop.y }
-}
 
 /** Whether the kit is too full for this kind of pickup, whatever is in it: asked of the
  * kind and the slots, before the hand-over (0x466851..0x466878). */
@@ -52,8 +44,6 @@ export const meetCrates = (core: BattleCore, hull: Building, met: readonly Obsta
   for (const id of met) {
     const model = scenery.pickupModel(id)
     if (model === null) continue
-    const at = placeOf(core, id)
-    if (at === null) throw new Error(`the pickup ${id} is on the map and stands nowhere`)
     scenery.touched(id)
     const descending = airDrops.touched(id)
     const acting = game.currentPig
@@ -66,8 +56,6 @@ export const meetCrates = (core: BattleCore, hull: Building, met: readonly Obsta
         continue
       }
     }
-    airDrops.taken(id)
-    scenery.burst(id)
-    core.blowCrate(model, at)
+    core.blowPickup(id)
   }
 }

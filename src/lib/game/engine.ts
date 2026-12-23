@@ -32,6 +32,9 @@ import { createAirDrops } from './airDrop'
 import type { AirDrops } from './airDrop'
 import { wreckAmbient } from './ambientWreck'
 import { crateWorldOf } from './crateWorld'
+import { createPickupDamage } from './pickupDamage'
+import { blowPickup } from './pickupBlow'
+import { propBoxAt } from './propBody'
 import { createWokenCrates } from './wokenCrates'
 import type { WokenCrates } from './wokenCrates'
 import { createAnim } from './anim'
@@ -77,7 +80,7 @@ import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
 import { crateTouching, lobBody, mineBox, pigBox } from './bodyTouch'
-import type { Canopies, CrateContact } from './bodyTouch'
+import type { Canopies, HurtCrates } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
@@ -541,6 +544,9 @@ export function createEngine(parts: EngineParts): Engine {
       crateCut: ({ at }) => effects.broke(at),
       // …and its first touch puffs (0x4663CD the ground's, 0x46661E a body's).
       crateThud: ({ at }) => effects.dark(at),
+      // A drum catches, and throws its sparks (lib/game/pickupDamage.ts).
+      drumLit: ({ at }) => effects.lit(at),
+      drumSparked: ({ at, yaw }) => effects.spark(at, yaw),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
@@ -561,6 +567,8 @@ export function createEngine(parts: EngineParts): Engine {
       // TakeDamage clears the burst flag (0x467BD6, lib/game/bullets.ts `cut`).
       hurt: ({ pig, amount }) => {
         shots.cut(pig)
+        // …and the damage adds up to the next wound pass (0x467B53).
+        reaction.took(pig, amount)
         // …and any damage above zero brings a mad pig to its senses within 25
         // frames (0x467BE1, lib/game/madness.ts).
         madness.hurt(pig, amount)
@@ -738,25 +746,70 @@ export function createEngine(parts: EngineParts): Engine {
    * canopy: the engine's for the same reason, the waits holding on it
    * (lib/game/wokenCrates.ts). What it runs into is built further down and only
    * asked inside a step. */
-  const wokenCrates = createWokenCrates(
-    crateWorldOf({
+  const crateWorld = crateWorldOf({
+    scenery,
+    airDrops,
+    // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
+    ground: {
+      height: setDownGround(cellsOf(query)),
+      normal: (x, z) => query.normal(x, z),
+      tileType: (x, z) => query.tileType(x, z)
+    },
+    isWater: (x, z) => query.isWater(x, z),
+    // The battle is built below, and nothing wakes before its first step.
+    pigs: () => battle.pigsNearPieces(),
+    everyone: pigs,
+    mounts: () => indoors.all(),
+    loose: () => woken.drawn(),
+    computer: (pig) => played(pig),
+    blow: (id) => blow(id),
+    rand: exeRand(random)
+  })
+  const wokenCrates = createWokenCrates(crateWorld, bus.emit)
+  /** One goes up, whatever set it off (lib/game/pickupBlow.ts). What its blast catches is
+   * built further down, and only asked inside a step. */
+  const blow = (id: MapObject['id']): void =>
+    blowPickup(id, {
       scenery,
       airDrops,
-      // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
-      ground: {
-        height: setDownGround(cellsOf(query)),
-        normal: (x, z) => query.normal(x, z),
-        tileType: (x, z) => query.tileType(x, z)
+      wokenCrates: () => wokenCrates,
+      bodyOf: crateWorld.bodyOf,
+      blast: (model, at) =>
+        blowCrate(
+          model,
+          at,
+          { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups, cloud: gas.loose },
+          bus.emit
+        )
+    })
+  /** What the crates and the drums have left, and the drums alight
+   * (lib/game/pickupDamage.ts). */
+  const pickupDamage = createPickupDamage(
+    {
+      model: scenery.pickupModel,
+      box(id) {
+        const body = crateWorld.bodyOf(id)
+        if (body === null) throw new Error(`the pickup ${id} is on the map and has no body`)
+        return propBoxAt(body.at, body.half)
       },
-      isWater: (x, z) => query.isWater(x, z),
-      // The battle is built below, and nothing wakes before its first step.
-      pigs: () => battle.pigsNearPieces(),
-      everyone: pigs,
-      mounts: () => indoors.all(),
-      loose: () => woken.drawn(),
-      computer: (pig) => played(pig),
+      asleep() {
+        const falling = new Set(airDrops.live().map((one) => one.id))
+        return scenery.lying().flatMap(({ id }) => (falling.has(id) ? [] : [id]))
+      },
+      touched: scenery.touched,
+      sinking: (id) => wokenCrates.live().some((one) => one.id === id && one.sinking > 0),
+      shift(id, to) {
+        if (wokenCrates.shift(id, to)) return
+        const body = scenery.bodyOf(id)
+        if (body === null) throw new Error(`the pickup ${id} is on the map and has no body`)
+        const at = { ...body.at, ...to }
+        scenery.place({ ...body, at })
+        bus.emit({ kind: 'crateStopped', id, at })
+      },
+      wake: wokenCrates.wake,
+      blow,
       rand: exeRand(random)
-    }),
+    },
     bus.emit
   )
 
@@ -911,7 +964,11 @@ export function createEngine(parts: EngineParts): Engine {
    * goes off inside a step, by which time they exist. */
   const wake = (pig: Pig): boolean => corpses.wake(pig)
   /** …and the crates it throws (lib/game/sweptPickups.ts). */
-  const pickups: BlastWorld['pickups'] = wokenCrates
+  const pickups: BlastWorld['pickups'] = {
+    swept: wokenCrates.swept,
+    push: wokenCrates.push,
+    struck: pickupDamage.struck
+  }
   /** …and to a breakable something has loosened: knocks it loose
    * (lib/game/wokenPieces.ts, `wake`), built below as the corpses are. */
   const loosen: BlastWorld['loosen'] = (id) => woken.wake(id)
@@ -1028,13 +1085,14 @@ export function createEngine(parts: EngineParts): Engine {
   /** The crates as a flying round meets them: a crate still coming down is
    * met where its descent has it, and told it was touched
    * (lib/game/bodyTouch.ts, `bodyMet`). */
-  const crates: CrateContact = {
+  const crates: HurtCrates = {
     touching: (body) => crateTouching(body, scenery.remaining(), (id) => descending(id) ?? 0),
     touched: (id) => {
       airDrops.touched(id)
       // The contact slot's head, for any toucher (0x46651C).
       scenery.touched(id)
-    }
+    },
+    hurt: pickupDamage.hit
   }
   /** A pig under a canopy as a projectile in flight meets it
    * (lib/game/bodyTouch.ts): the drop-in's, or a let-go jetpack pilot's. Both
@@ -1649,6 +1707,7 @@ export function createEngine(parts: EngineParts): Engine {
       buildings: () => new Set(indoors.all().flatMap((one) => (one.mount === 'building' ? [one.id] : []))),
       // The battle is built below, and nothing wakes before its first step.
       pigs: () => battle.pigsNearPieces(),
+      nudgePickups: pickupDamage.nudged,
       dropPig: (id) => battle.dropPig(id),
       awakeBodies: () => battle.awakeBodies(),
       rand: exeRand(random)
@@ -1748,13 +1807,8 @@ export function createEngine(parts: EngineParts): Engine {
     numbers,
     airDrops,
     wokenCrates,
-    blowCrate: (model, at) =>
-      blowCrate(
-        model,
-        at,
-        { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups, cloud: gas.loose },
-        bus.emit
-      ),
+    blowPickup: blow,
+    pickupDamage,
     dropIn,
     respawns,
     drowning,
@@ -1875,6 +1929,9 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/wokenCrates.ts).
     ambient.update(STEP_SECONDS)
     wokenCrates.update(STEP_SECONDS)
+    // …and what a blast took off each and the fuses of the drums alight, once the bodies
+    // have moved (lib/game/pickupDamage.ts).
+    pickupDamage.update(STEP_SECONDS)
     // …and the animals, a whole exe frame at a time (lib/game/animalFlock.ts).
     animals.update(STEP_SECONDS)
     // …and the camera on the bomb it follows, which takes its droplet or its

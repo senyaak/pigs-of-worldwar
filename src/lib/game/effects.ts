@@ -840,6 +840,8 @@ export interface Effect {
   puff: HurtPuff | null
   /** Effect 6's dark particles (lib/game/darkPuff.ts). */
   dark: Mote[]
+  /** A drum's flash as it catches, or a spark it throws (lib/game/litDrum.ts). */
+  lit: Mote[]
   /** One of a target marker's five rings (lib/game/targetMarker.ts); null on every other
    * effect. */
   marker: MarkerRing | null
@@ -874,6 +876,7 @@ const entry = (at: Effect['at'], carried: Partial<Effect>): Effect => ({
   hoof: null,
   puff: null,
   dark: [],
+  lit: [],
   marker: null,
   hung: null,
   number: null,
@@ -918,6 +921,10 @@ export const puffEffect = (puff: HurtPuff, at: Effect['at']): Effect => entry(at
  * with its particles (lib/game/darkPuff.ts). */
 export const darkEffect = (at: Effect['at']): Effect => entry(at, { fresh: true, dark: throwDarkPuff(at) })
 
+/** A LIT DRUM's flash or spark, ids 0x13 and 0x0A, which ends with its particles
+ * (lib/game/litDrum.ts). */
+export const litEffect = (lit: Mote[], at: Effect['at']): Effect => entry(at, { fresh: true, lit })
+
 /**
  * The TARGET MARKER, id 5. It shows nothing itself: its own particles are of type 1,
  * which the draw skips, and go out on its hundredth update as a row's does
@@ -953,6 +960,7 @@ const empty = (effect: Effect): boolean =>
   (effect.gas === null || gasPuffsSpent(effect.gas)) &&
   (effect.puff === null || hurtPuffSpent(effect.puff)) &&
   effect.dark.length === 0 &&
+  effect.lit.length === 0 &&
   (effect.marker === null || ringSpent(effect.marker)) &&
   (effect.number === null || numberSpent(effect.number)) &&
   (effect.hung === null || hungSpent(effect.hung))
@@ -975,12 +983,13 @@ const ending = (effect: Effect): boolean =>
  * Not the parent that only stands in the list, and not the last frame of a cloud, a
  * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
  * smoking one does for seconds, nor what hangs on a projectile, which is waited on
- * itself, nor the puff of a let-go, nor a target marker, nor a number, which has a wait of
- * its own (lib/game/damage.ts). The remake's own: what the exe waits on instead is #1189.
+ * itself, nor the puff of a let-go, nor a lit drum's, nor a target marker, nor a number,
+ * which has a wait of its own (lib/game/damage.ts). The remake's own: what the exe waits on
+ * instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
   if (effect.hoof !== null || effect.puff !== null || effect.hung !== null) return false
-  if (effect.dark.length > 0 || effect.marker !== null || effect.number !== null) return false
+  if (effect.dark.length > 0 || effect.lit.length > 0 || effect.marker !== null || effect.number !== null) return false
   if (effect.life === null) return !(effect.late && effect.rings.length === 0 && ending(effect))
   return (
     effect.pending.length > 0 || effect.waiting.length > 0 || effect.brewing.length > 0 || effect.fanning.length > 0
@@ -1147,6 +1156,7 @@ export function advanceEffect(effect: Effect, random: Random, raise: Raise): Eff
   if (effect.hoof !== null && effect.hoof.cloud !== null) advanceCloud(effect.hoof.cloud)
   if (effect.puff !== null) advanceHurtPuff(effect.puff, effect.frame, effect.at, random)
   effect.dark = advanceMotes(effect.dark, random)
+  effect.lit = advanceMotes(effect.lit, random)
   if (effect.marker !== null) advanceRing(effect.marker, effect.at, random)
   if (effect.hung !== null) advanceHung(effect.hung, random)
   if (effect.number !== null) advanceNumber(effect.number, effect.frame, random)

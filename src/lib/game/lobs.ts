@@ -33,7 +33,7 @@ import {
 import { WaterArm, contactSpeed, waterArm } from './waterContact'
 import { sinkFor } from './waterSink'
 import { LAUNCH_HOLD, lobBody, pigTouching, touchedPig, touchesPig } from './bodyTouch'
-import type { Canopies, CrateContact } from './bodyTouch'
+import type { Canopies, HurtCrates } from './bodyTouch'
 import { boxesMet, contactOn, middleBefore } from './boxesMet'
 import { laidBirth, stillsOnTouch } from './laidCharge'
 import { dropletBodies, dropletMeets, touchesDroplet } from './droplet'
@@ -140,7 +140,7 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
    * bounces off it, and a laid charge that comes down on one stops on top of
    * it (`stopOnBody`). Optional the way `gas` is: a bare spec whose lobs meet
    * no crate needs none. */
-  crates?: CrateContact
+  crates?: HurtCrates
   /** Told of every lob as it is made and of every laid thing as it comes down: what
    * hangs an effect on one and takes it off (lib/game/projectileEffects.ts). Optional
    * the way `gas` is. */

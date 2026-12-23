@@ -199,6 +199,8 @@ export interface Scenery {
    * and its command run as a collected one's is, both out of the pickup's own end
    * (0x464630). */
   burst(id: MapObject['id']): void
+  /** How many have gone up this battle. */
+  bursts(): number
   /** Which pickup on the map this is, or null for anything else, one off it included. */
   pickupModel(id: MapObject['id']): PickupModel | null
   /** Whether something is written in it for a pig to take: never a drum, and not the few
@@ -341,6 +343,8 @@ export function createScenery(
   }
   /** The ones no longer on the map: collected, sunk, gone up. */
   const gone = new Set<MapObject['id']>()
+  /** How many of those went up. */
+  let bursts = 0
   /** …and where the map put the ones that have moved, for the map whose crates
    * come back. */
   const homes = new Map<MapObject['id'], PickupBody>()
@@ -692,7 +696,9 @@ export function createScenery(
       touched(id)
     },
     lose,
+    bursts: () => bursts,
     burst(id) {
+      bursts++
       const fromY = places.get(id)?.y ?? 0
       const index = pickups.findIndex((one) => one.id === id)
       // On the map whose crates come back, one that went up does too.
