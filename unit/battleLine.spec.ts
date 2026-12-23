@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test'
 import { BATTLE_LINE_MOST, SHUT, battleLineShown, pageUp, typeBattleLine } from '../src/lib/game/network/battleLine'
 import type { BattleLine } from '../src/lib/game/network/battleLine'
 import type { Battle } from '../src/lib/game/battle'
-import { CHAT_LINE_Y, drawChatLine } from '../src/renderer/src/ui/hud/chatLine'
+import { drawChatLine } from '../src/renderer/src/ui/hud/chatLine'
 import type { Controller } from '../src/renderer/src/input/controller'
 import type { Font } from '../src/renderer/src/ui/font'
 import type { SkillMenu } from '../src/renderer/src/ui/skillMenu'
@@ -60,7 +60,7 @@ test.describe('R3 the line', () => {
     expect(typed(SHUT, 'hello\r\b')).toBe(SHUT)
   })
 
-  test('it is centred on the middle of the screen, the top of its letters at 240', { tag: '@nodata' }, () => {
+  test('it is centred on the point (320, 240), the top of its letters there', { tag: '@nodata' }, () => {
     const drawn: { text: string; x: number; y: number }[] = []
     const font: Font = {
       name: 'BIG',
@@ -70,9 +70,8 @@ test.describe('R3 the line', () => {
     }
     // exe: 0x45B838, 0x45B840 — the pen at (320, 240), alignment 4
     // (0x430E60): half the width, toward zero, to the left of it.
-    drawChatLine({} as CanvasRenderingContext2D, font, 'abc...x', 640)
+    drawChatLine({} as CanvasRenderingContext2D, font, 'abc...x')
     expect(drawn).toEqual([{ text: 'abc...x', x: 320 - 17, y: 240 }])
-    expect(CHAT_LINE_Y).toBe(240)
   })
 })
 

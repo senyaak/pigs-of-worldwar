@@ -104,7 +104,8 @@ export interface BriefingBar {
   cut(): void
   /** One frame of the slide and the scroll. */
   update(delta: number): void
-  /** Draw it, in the 640×480 units the screen is laid out in. */
+  /** Draw it on a picture `viewWidth` pixels wide: it hangs from the middle of the
+   * top edge at one size (0x45E55C..0x45E596). */
   draw(context: CanvasRenderingContext2D, viewWidth: number): void
   /** Whether a line is up or waiting — the tutorial script's cue to wait. */
   busy(): boolean

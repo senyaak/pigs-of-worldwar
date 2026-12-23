@@ -43,5 +43,3 @@ Code: `src/lib/game/heave.ts` (the rows and the arm). Specs:
   the last back through the same switch (0x473540..0x473576), so putting one away
   grunts and tires as well. No clip is played for it here; #1009 owns the
   put-away.
-- `[gap]` **The winners play one celebration each, once**
-  (`src/lib/game/battle/ending.ts`); the exe picks among thirteen for ever, #1367.

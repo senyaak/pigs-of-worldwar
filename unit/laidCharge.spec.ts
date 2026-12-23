@@ -32,6 +32,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
 import { NO_SHELLS } from './mineWorld'
+import { cratesOf, crateIn } from './roundWorld'
 
 /** The top of a pig's box over its feet (exe: movement/collision-box.md,
  * 0x466F19, 0x479860). */
@@ -255,12 +256,9 @@ test('R1: dropped onto a crate it rests on top of it, and the crate is told', { 
   const below = laidBirth(layer, 53)
   /** A crate 100 tall under the birth point. */
   const top = -100
-  const told: number[] = []
-  const crates: CrateContact = {
-    touching: (at) =>
-      Math.abs(at.x - below.x) < 64 && Math.abs(at.z - below.z) < 64 && at.y >= top && at.y <= 0 ? 7 : null,
-    touched: (id) => void told.push(id)
-  }
+  const { contact: crates, told } = cratesOf([
+    crateIn(7, { x: [below.x - 64, below.x + 64], y: [top, 0], z: [below.z - 64, below.z + 64] })
+  ])
   const { lobs } = field({ crates })
   const charge = lay(lobs, layer, TNT)
   for (let i = 0; i < 25 && !charge.resting; i++) frame(lobs)

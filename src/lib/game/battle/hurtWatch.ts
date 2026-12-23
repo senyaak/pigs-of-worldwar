@@ -5,6 +5,7 @@
 // the walk's).
 
 import type { Pig } from '../game'
+import { isDead } from '../health'
 import { cutHurtWatch, hurtWatchOver, watchDying, watchHurt } from '../hurtWatch'
 import type { HurtWatch } from '../hurtWatch'
 import type { BattleCore } from './core'
@@ -12,6 +13,7 @@ import { flyOn } from './flight'
 import { handOver } from './handover'
 import { beginSarge } from './sargeBeat'
 import { beginStillness } from './stillness'
+import { clockRunsOn } from './turnEnd'
 
 /**
  * The pass 0x497760. The walk finds the next pig that is dead and lying, the
@@ -44,7 +46,11 @@ export const turnEndPass = (core: BattleCore): void => {
 /**
  * Whether the watched pig lets its arm go on, this step. Mode 15's dying pig:
  * dead and gone, state 8 — or, in the score game, also back off the field
- * waiting (state 1) or flying (state 5) (0x49197C..0x4919B0). Mode 16's hurt
+ * waiting (state 1) or flying (state 5) (0x49197C..0x4919B0). Or on its feet
+ * again, when its own blast broke the building it was still listed in
+ * (lib/game/revival.ts): there the exe can wait for a state 8 that never comes
+ * (`objects/dead-pig-put-out.md` § The pass's own pig, and mode 15), a stall the
+ * remake leaves out (docs/facts/exe-fixes.md). Mode 16's hurt
  * pig: its line is done (0x491A5B), and the remake keeps no line for a pig
  * the pass finds (docs/facts/turns.md).
  */
@@ -55,7 +61,7 @@ const watchedDone = (core: BattleCore, watch: HurtWatch): boolean => {
     console.warn(`mode 15 watches pig ${watch.pig}, which is in no squad`)
     return true
   }
-  return pig.gone || (core.game.scoreGame !== null && offOrAloft(core, pig))
+  return pig.gone || !isDead(pig) || (core.game.scoreGame !== null && offOrAloft(core, pig))
 }
 
 const offOrAloft = (core: BattleCore, pig: Pig): boolean => core.game.waiting(pig) || core.tumbles.has(pig)
@@ -67,6 +73,7 @@ export const hurtWatchBeat = (core: BattleCore, delta: number): boolean => {
   const { attack, computerTurn, state } = core
   const watch = state.hurtWatch
   if (watch === null) return false
+  clockRunsOn(core, delta)
   // Nobody drives anything in modes 15 and 16.
   state.jumpRequested = false
   attack.swallow()

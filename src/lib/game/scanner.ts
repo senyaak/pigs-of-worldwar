@@ -103,7 +103,7 @@ export function easeScannerScale(live: number, wanted: number, seconds: number):
  * and the map is up from the first frame of a battle to the last.
  */
 export const SCANNER_SLIDE = [0, 0, 5, 10, 13, 15, 22, 30, 35, 40, 70, 90, 95, 100, 97, 95, 98, 100, 100, 100]
-/** How far below its place the map starts, in the 640×480 units the HUD is drawn in. */
+/** How far below its place the map starts, in pixels at every Display Mode. */
 export const SCANNER_SLIDE_FROM = 200
 
 /**

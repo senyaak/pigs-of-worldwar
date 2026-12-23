@@ -95,6 +95,7 @@ import type { ExeFault } from './exeFault'
 import { sampleHeight } from './mapCells'
 import { TARGETED } from './targeting'
 import type { TargetPoint } from './targetingArm'
+import { shotGoal } from './shotAim'
 import { solverBearing } from './shotLine'
 import { TurnBit, turnCoin } from './stepBack'
 import { asideOf, createWalkMemory, dealtBy, fallbackNow, thought as rethought } from './walkMemory'
@@ -161,7 +162,9 @@ const inTheWay = (
 }
 
 /** The pig a plan is about, or the error a plan without one is: every kind
- * this brain carries out but a crate names a pig. */
+ * this brain carries out but a crate names a pig. It is the pig as the think
+ * copied it: the exe's record holds the pig itself (`+8`), so an arm asks
+ * `bodyOf` of it for where it stands. */
 const pigOf = (entry: Entry): FieldPig => {
   if (entry.deed.target === null) throw new Error(`a kind-${entry.deed.kind} plan names no pig`)
   return entry.deed.target
@@ -1125,7 +1128,11 @@ export function createGruntBrain(): Brain {
         return say('target-view', { kind: 'target', skill: entry.deed.skill, point, fresh })
       }
 
-      const target = pigOf(entry)
+      // The target's body on this step, not the think's copy: the shot's arm
+      // reads it there (0x445A34..0x445ADF), and so do the late drop's
+      // (0x4455F9..0x4456A0), the blow's (0x444D16..0x444D66) and the
+      // charge's (0x4460EF..0x446165).
+      const target = bodyOf(pigOf(entry))
       const skill = entry.deed.skill
       const dx = target.x - me.x
       const dz = target.z - me.z
@@ -1140,13 +1147,11 @@ export function createGruntBrain(): Brain {
       const byHand = heal && skill === SKILL.HEALING_HANDS
 
       if (byHand && presses > 0) {
-        // A friend that died since is kept, its body read on (`bodyOf`).
-        const friend = bodyOf(target)
         const tossed = (): TurnBit => {
           if (coin === null) coin = turnCoin(world.roll())
           return coin
         }
-        const next = afterHeal({ mayAct: world.mayAct, me, friend, cells: world.cells(), coin: tossed })
+        const next = afterHeal({ mayAct: world.mayAct, me, friend: target, cells: world.cells(), coin: tossed })
         if (next.kind === 'stand') return say('heal-stand', { kind: 'watch' })
         if (next.kind === 'back') {
           return say('heal-step-back', {
@@ -1377,6 +1382,9 @@ export function createGruntBrain(): Brain {
 
       // What the remake's engine throws is a lob; the rest it shoots.
       const lobbed = lobOf(skill) !== null
+      // Where it is aimed: the target, or the point its record carries
+      // (lib/game/shotAim.ts), which only a lob's does.
+      const goal = shotGoal(entry.deed, target)
       // **What the throw search flies**: a lob its own row. 52 HEALING HANDS
       // from where the pig stands is aimed by the same search on the
       // grenade's row, its record's projectile id 412 (`ai/late-drop.md` § 52
@@ -1429,7 +1437,7 @@ export function createGruntBrain(): Brain {
       // (0x44576A..0x44577E), and the plan gives way to the next.
       if (searched !== null && (thrown === null || thrown.entry !== entry)) {
         const inBuilding = me.inside !== null && me.inside.mount === 'building'
-        const solved = lobFrom(world, searched, me, target, inBuilding)
+        const solved = lobFrom(world, searched, me, goal, inBuilding)
         if (solved === null) throw new Error(`skill ${searched} has no throw to solve`)
         thrown = { entry, solved }
         if (!solved.landed && !stand) return aimFailed('lob-no-landing')
@@ -1454,7 +1462,7 @@ export function createGruntBrain(): Brain {
                   skill,
                   rank: me.rank,
                   players: world.players,
-                  range: exeRange(me, target),
+                  range: exeRange(me, goal),
                   mapId: world.mapId
                 }),
                 world.roll

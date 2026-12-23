@@ -51,7 +51,8 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   6, which runs its destructor that update): `Mines.setOff`. The planted TNT
   goes off and leaves the droplet burning.
 - `[exe]` **It ends on any body that is neither a projectile nor an effect**:
-  the map's boxes and the crates (0x4384AD → 0x43853F). `dropletMeets`.
+  the map's boxes and the crates (0x4384AD → 0x43853F), out to its ball of 128
+  (0x432232, 0x404200). `dropletMeets`.
 - `[exe]` **Water douses it whatever its speed** (kinds 0x0C..0x17,
   `src/lib/game/waterContact.ts`), and a blast neither sets it off nor moves
   it ([shell-contacts.md](shell-contacts.md)).

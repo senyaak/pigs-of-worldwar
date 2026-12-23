@@ -67,6 +67,7 @@ function transport(): {
     channel: (own) => ({
       ids: IDS,
       own,
+      firstSound: { mode: 1, master: 8, sfx: 8, voices: 1 },
       say(said: Said) {
         if (cut.has(own)) return
         spoken.push({ from: own, said })

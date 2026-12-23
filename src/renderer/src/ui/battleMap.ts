@@ -81,7 +81,8 @@ export interface BattleMap {
   load(): Promise<void>
   /** Hand it the level's picture, or null to leave it blank. */
   ground(raster: MapRaster | null): Promise<void>
-  /** Draw one frame, in the dashboard's own 640×480 units. */
+  /** Draw one frame on a picture of this size in pixels: the map keeps its place
+   * off the left edge and the bottom (`scanner/chain.md`, 0x454597, 0x4545AC). */
   draw(context: CanvasRenderingContext2D, viewWidth: number, viewHeight: number, state: BattleMapState): void
   /** Back to the entrance — the next battle plays it again. */
   reset(): void

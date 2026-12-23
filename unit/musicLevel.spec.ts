@@ -49,7 +49,7 @@ test.beforeEach(() => {
     nextFrame = null
   }
   Object.assign(armySound, NEW_TEAM)
-  startBattleSound(false)
+  startBattleSound(null)
 })
 
 test.afterEach(() => {
@@ -58,7 +58,7 @@ test.afterEach(() => {
   delete page.cancelAnimationFrame
   nextFrame = null
   Object.assign(armySound, NEW_TEAM)
-  startBattleSound(false)
+  startBattleSound(null)
 })
 
 function menuFrames(count: number): void {
@@ -124,7 +124,7 @@ test('#879 R1 a press into a stop does it too, and the other rows do not', { tag
   const music = createFrontMusic(() => false)
   await arriveSounding(music, MusicStage.Record)
   Object.assign(armySound, NEW_TEAM)
-  startBattleSound(false)
+  startBattleSound(null)
   // exe: `callers 43C720` — MODE, SFX and VOICES set no level of the music's
   // (anim/cd-music.md § Every level set).
   step(VolumeRow.Mode, 1)
@@ -206,7 +206,7 @@ test('#879 R3 back from every battle the first piece is at full MASTER, whatever
   const music = createFrontMusic(() => false)
   music.arrive(MusicStage.Elsewhere)
   Object.assign(armySound, { ...NEW_TEAM, master: 3 })
-  startBattleSound(false)
+  startBattleSound(null)
   endBattleSound(null)
   // exe: 0x48491F, 0x43C657 — the debrief is still on the battle's engine, at
   // the army's MASTER: 100 × 30 / 100.

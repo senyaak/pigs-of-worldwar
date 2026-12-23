@@ -56,9 +56,9 @@ of each, and the order they are tried in. Whom it goes for is
 - `[exe]` **How a turn with no plan left ends**: the give-up's last step asks
   for 55 HIDE when the pig is of class 8, 9 or 10 (SCOUT, SNIPER, SPY) and on
   foot, and for 65 SKIP TURN for any other class or for those three inside a
-  building or a vehicle (0x44A0CE..0x44A118). With the skill in hand it
-  presses FIRE once more than 100 hundredths have passed since the last step
-  that asked, and `Pig::MayAct` agrees (0x44A11B..0x44A154; `ai/late-drop.md`
+  building or a vehicle (0x44A0CE..0x44A118). The request itself fires 55
+  (0x4906A7; [turns.md](turns.md)). With 65 in hand it presses FIRE once more
+  than 100 hundredths have passed since the last step that asked, and `Pig::MayAct` agrees (0x44A11B..0x44A154; `ai/late-drop.md`
   § An empty list; `ai/inside.md` § A failed plan, and the give-up, step 4).
   Every way out of plans ends there, the late drop's included. The three
   classes carry 55 unlimited in their own kits and in the family record 20
@@ -184,9 +184,31 @@ ORDERLY, MEDIC or SURGEON lists a heal.
 - `[exe]` **33 MEDICINE BALL**: −15 for every 512; −200 on the medic itself;
   1000 more for every pig of another side within 1536 of the friend and 1000
   less for every one of the computer's own, the medic counted — the shot's
-  side sense (0x447640(1), 0x442E99; possibly an exe defect,
+  side sense (0x447640(1), 0x442E99; an exe defect,
   [exe-fixes.md](exe-fixes.md)); +500 from a medic at half its ceiling or
   under.
+
+### Where the medicine ball is aimed
+
+The price's count writes the ball's point into the plan (`healPoint` in
+`lib/game/healPrice.ts`), and the shot's arm aims there
+(`lib/game/shotAim.ts`; `ai/shot-arm.md` § 33 MEDICINE BALL). Pinned by
+`unit/healPrice.spec.ts` and `unit/grunt.spec.ts` (#830).
+
+- `[exe]` **Alone, at the friend**: with no enemy nearer than 1536 of it, in
+  3-D, the plan carries no point (0x447744, 0x4478E0) and the ball is lobbed
+  at the friend's body (0x445A61..0x445ADF).
+- `[exe]` **Among enemies, at the middle of the friend and all of them**: the
+  mean of their x and z, whole numbers truncated (0x4478E0..0x447914), at the
+  friend's own height (0x445A00..0x445A57) — halfway for one enemy. A hidden
+  enemy, one inside a building or a vehicle and a corpse still lying count
+  too; the computer's own pigs do not. The point is the think's, the height
+  the friend's as the ball is aimed. The same exe defect as the price's; the
+  burst heals whoever it reaches, the enemies with the friend
+  (0x4778C6..0x477914, [heal.md](heal.md)).
+- `[exe]` **The late drop's ball is lobbed at the friend** whoever stands near
+  it: the price of kind 0x20000 counts nobody (0x443E32..0x443F5D), so its
+  plan carries no point (0x4455C3).
 
 ## The price of a crate
 

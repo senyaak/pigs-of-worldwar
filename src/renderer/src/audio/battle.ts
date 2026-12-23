@@ -257,6 +257,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * P_LAND1 is a different moment: `slammed` below.
    */
   land: { sound: 'I_PICKUP', volume: 40, pitch: 150, place: Place.Riding },
+  /** A crate's first touch since its drop, `I_PICKUP` at 30/100, at its point: any
+   * body's in the air (0x466649) or the ground's (0x4663F2). */
+  crateThud: { sound: 'I_PICKUP', volume: 30, pitch: 100, place: Place.Point },
   /**
    * THE IMPACT THAT HURTS. DECODED: fall damage's arm (0x4aa010) plays index
    * **0x47 = 71 P_LAND1** at volume **0x5A = 90** and pitch 100 (0x4aa089..

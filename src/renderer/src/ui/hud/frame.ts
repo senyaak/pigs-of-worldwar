@@ -1,5 +1,5 @@
 // What every part of the dashboard is drawn with: the dashboard's own pieces
-// (`HudCore`), and one frame's context, scale and narrowed art (`DashFrame`).
+// (`HudCore`), and one frame's context, size and narrowed art (`DashFrame`).
 
 import type { BattleMap } from '../battleMap'
 import type { BriefingBar } from '../briefingBar'
@@ -31,16 +31,15 @@ export interface HudCore {
 /** One frame: drawn once the dashboard's art has loaded, so none of it is null. */
 export interface DashFrame {
   context: CanvasRenderingContext2D
-  /** Screen pixels per authored unit (`AUTHORED_HEIGHT`). */
-  scale: number
-  /** The view's width in authored units. */
+  /** The picture's size in pixels, which every piece is anchored against. */
   viewWidth: number
+  viewHeight: number
   /** Seconds since the last frame, zero under a pause. */
   delta: number
   state: HudState
   art: SpriteSet
   font: Font
   heart: Sprite
-  /** A sprite at an authored position, scaled to the screen. */
+  /** A sprite at its own size, its corner on the nearest whole pixel. */
   blit: (sprite: Sprite, x: number, y: number) => void
 }
