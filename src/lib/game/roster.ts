@@ -115,6 +115,18 @@ export const standing = (pig: Pig): boolean => pig.fell < 0
  */
 export const getsUp = (pig: Pig, holes: number): boolean => !standing(pig) && pig.fell >= holes - RETURNING
 
+/**
+ * Whether `Team::EndOfMission` writes a slot's byte 2 by the order of death
+ * the SLOT keeps: with a slot empty (0x4509C2) its loop asks only that, −1 or
+ * `>= holes - RETURNING`, over all eight slots, and never whether the pig is
+ * down (0x4509DE..0x4509F5). So a pig that stands but fell in an earlier
+ * battle and has not fought since loses the loss page's mark
+ * (`debrief/edit-squad.md` § Byte `+0x00` = 1). The roster is the one the
+ * writeback left (`writeBack`).
+ */
+export const givenTwo = (pig: Pig, holes: number): boolean =>
+  holes > 0 && pig.deathOrder !== -1 && pig.deathOrder >= holes - RETURNING
+
 /** How many of the eight are still up (`team+0x01`, recounted at 0x450930). */
 export const standingCount = (squad: readonly Pig[]): number => squad.filter(standing).length
 
@@ -268,11 +280,12 @@ export function regroup(squad: Pig[], drafts: number, nation: Pig['origin'], wor
 
   // 0x450970: the last few to fall get up in their own slots with everything
   // they had and the 2 a returning pig is given (0x4509F5); everyone still
-  // down leaves the slot EMPTY. Nothing here writes to the squad it was
-  // handed — the pigs that carry on are copies. One that gets up keeps its
-  // `deathOrder`: the write is the slot's byte alone.
+  // down leaves the slot EMPTY. The same 2 takes the mark off a standing pig
+  // whose old order of death passes (`givenTwo`). Nothing here writes to the
+  // squad it was handed — the pigs that carry on are copies. One that gets up
+  // keeps its `deathOrder`: the write is the slot's byte alone.
   const slots: (Pig | null)[] = squad.map((pig, slot) => {
-    if (standing(pig)) return { ...pig }
+    if (standing(pig)) return { ...pig, lossMark: pig.lossMark && !givenTwo(pig, holes) }
     if (!getsUp(pig, holes)) return null
     returned.push(slot)
     return { ...pig, fell: -1, lossMark: false }
