@@ -51,18 +51,26 @@ const sees = (root: THREE.Object3D, eye: Eye, x: number, z: number): boolean => 
   return new THREE.Raycaster(from, new THREE.Vector3(0, -eye, 0)).intersectObject(root).length > 0
 }
 
-/** The ring's own bearings, sixteen a segment, none on a boundary. */
-const BEARINGS = Array.from({ length: RING_SEGMENTS * 16 }, (_, n) => ((n + 0.5) / (RING_SEGMENTS * 16)) * RING_SWEEP)
+/** How many bearings of the ring's own are looked along in a segment. */
+const A_SEGMENT = 16
 
-/** How much the eye sees lit, 0..1, `out` from the ring's point along each of its
- * bearings: past the point and out the other side below 0, as the ring's own radius is. */
-const litAt = (ring: Ring, eye: Eye, out: number): number => {
+/** Those bearings, none on a segment's boundary. */
+const BEARINGS = Array.from({ length: RING_SEGMENTS * A_SEGMENT }, (_, n) => n + 0.5)
+
+/** The bearings, in segments, the eye sees lit `out` from the ring's point along them:
+ * past the point and out the other side below 0, as the ring's own radius is. */
+const litBearings = (ring: Ring, eye: Eye, out: number): number[] => {
   const drawn = buildRing()
   shapeRing(drawn, ring)
   const root = rootOf(drawn.mesh)
-  const lit = BEARINGS.filter((angle) => sees(root, eye, AT.x + Math.cos(angle) * out, AT.z + Math.sin(angle) * out))
-  return lit.length / BEARINGS.length
+  return BEARINGS.filter((n) => {
+    const angle = (n / BEARINGS.length) * RING_SWEEP
+    return sees(root, eye, AT.x + Math.cos(angle) * out, AT.z + Math.sin(angle) * out)
+  }).map((n) => n / A_SEGMENT)
 }
+
+/** …and how much of the circle that is, 0..1. */
+const litAt = (ring: Ring, eye: Eye, out: number): number => litBearings(ring, eye, out).length / BEARINGS.length
 
 test('the rays know above from below: a floor is seen from over it alone', { tag: '@nodata' }, () => {
   // A square of game space whose front is turned up, game −y.
@@ -108,6 +116,10 @@ test('R2 (#1731): between the two each side shows a star of needles, one the oth
   expect(litAt(opening, Eye.Above, 60)).toBeCloseTo((144 / 240) * (36 / 60), 1)
   expect(litAt(opening, Eye.Above, 200)).toBeLessThan(0.05)
   expect(litAt(opening, Eye.Below, 200)).toBeGreaterThan(0.95)
+  // exe: 0x48A296..0x48A37D, a fan from the outer corner at the segment's start — so its
+  // point is there, and it leans back from it over the segment before, 0.36 of one at 60
+  // out, where a cut the other way would lean on over the one after.
+  for (const bearing of litBearings(opening, Eye.Above, 60)) expect(bearing % 1).toBeGreaterThan(0.6)
 
   const closing = swordsSecond(16)
   expect(closing).toMatchObject({ radius: 80, width: 320 })
