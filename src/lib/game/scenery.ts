@@ -30,6 +30,7 @@ import { filedBox, placedBody } from './propBox'
 import { NO_TURN, aboutY } from './quaternion'
 import type { Quat } from './quaternion'
 import { pickupModelOf } from './shadow'
+import type { PickupModel } from './shadow'
 import { MAX_SLOTS, amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
 import { heal } from './health'
@@ -194,6 +195,15 @@ export interface Scenery {
   /** …or it is gone, sunk out of sight in water (`[obj+0x31]` = 1, 0x464956;
    * `objects/pickup-height.md`): off the map with nothing handed over. */
   lose(id: MapObject['id']): void
+  /** …or it has gone UP (lib/game/crateBlast.ts): off the map with nothing handed over,
+   * and its command run as a collected one's is, both out of the pickup's own end
+   * (0x464630). */
+  burst(id: MapObject['id']): void
+  /** Which pickup on the map this is, or null for anything else, one off it included. */
+  pickupModel(id: MapObject['id']): PickupModel | null
+  /** Whether something is written in it for a pig to take: never a drum, and not the few
+   * crates the maps leave empty (lib/game/obstacles.ts, `isPickup`). */
+  holds(id: MapObject['id']): boolean
   /**
    * The id the next object the battle makes takes — past every record's, and
    * past every one made before it, crates and HIDE's decoys alike: the order
@@ -321,9 +331,16 @@ export function createScenery(
   /** Every pickup's body, the ones that hold nothing among them: those stand in the
    * collision world as boxes. */
   const bodies = new Map<MapObject['id'], PickupBody>()
+  /** …and which of them each is. */
+  const models = new Map<MapObject['id'], PickupModel>()
   for (const object of objects) {
-    if (pickupModelOf(object.name) !== null) bodies.set(object.id, { id: object.id, ...placedBody(object) })
+    const model = pickupModelOf(object.name)
+    if (model === null) continue
+    bodies.set(object.id, { id: object.id, ...placedBody(object) })
+    models.set(object.id, model)
   }
+  /** The ones no longer on the map: collected, sunk, gone up. */
+  const gone = new Set<MapObject['id']>()
   /** …and where the map put the ones that have moved, for the map whose crates
    * come back. */
   const homes = new Map<MapObject['id'], PickupBody>()
@@ -355,6 +372,9 @@ export function createScenery(
     const { half } = placedBody(record)
     const at = { ...centre, turn }
     bodies.set(record.id, { id: record.id, at, half })
+    const model = pickupModelOf(record.name)
+    if (model === null) throw new Error(`the battle made a pickup of ${record.name}`)
+    models.set(record.id, model)
     places.set(record.id, centre)
     pickups.push({ ...pickup, body: { ...pickup.body, ...filedBox(at, half) } })
     emit({ kind: 'crateMade', id: record.id, name: record.name, at: centre, turn })
@@ -426,6 +446,7 @@ export function createScenery(
   /** A pig has just walked this one out of `pickups`. */
   const takeOff = (index: number, pickup: Pickup): void => {
     pickups.splice(index, 1)
+    gone.add(pickup.id)
     aloft.delete(pickup.id)
     // It was something to push against a frame ago; leaving it in the
     // collision world would leave an invisible crate behind.
@@ -608,6 +629,17 @@ export function createScenery(
     return true
   }
 
+  /** Sunk or gone up: off the map, nothing handed over. */
+  const lose = (id: MapObject['id']): void => {
+    const index = pickups.findIndex((one) => one.id === id)
+    if (index >= 0) pickups.splice(index, 1)
+    gone.add(id)
+    aloft.delete(id)
+    bodies.delete(id)
+    obstacles.remove(id)
+    emit({ kind: 'taken', id })
+  }
+
   const remaining = (): Pickup[] => pickups.filter((one) => !script.absent(one.id) && !waits(one.id) && !aloft.has(one.id))
 
   return {
@@ -659,14 +691,17 @@ export function createScenery(
       obstacles.restore(id)
       touched(id)
     },
-    lose(id) {
-      aloft.delete(id)
-      bodies.delete(id)
-      obstacles.remove(id)
+    lose,
+    burst(id) {
+      const fromY = places.get(id)?.y ?? 0
       const index = pickups.findIndex((one) => one.id === id)
-      if (index >= 0) pickups.splice(index, 1)
-      emit({ kind: 'taken', id })
+      // On the map whose crates come back, one that went up does too.
+      if (index >= 0) takeOff(index, pickups[index])
+      else lose(id)
+      advance(id, fromY)
     },
+    pickupModel: (id) => (gone.has(id) ? null : (models.get(id) ?? null)),
+    holds: (id) => pickups.some((one) => one.id === id),
     advance,
     holding: () => turn.holding(),
     crateTurn() {
@@ -688,6 +723,7 @@ export function createScenery(
     at: (id) => places.get(id) ?? null,
     turnStarted() {
       for (const pickup of away.splice(0)) {
+        gone.delete(pickup.id)
         pickups.push(pickup)
         obstacles.restore(pickup.id)
         // Where the map put it, wherever a blast had thrown it.

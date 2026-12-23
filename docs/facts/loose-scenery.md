@@ -47,7 +47,9 @@ stands is [scenery-damage.md](scenery-damage.md).
   over its mass of 30 (0x40A2C8, 0x40A309; `lib/game/blast.ts`, `loosen`), and
   **the hull the acting pig drives** shoves it 64 a frame away from the hull's
   middle (0x48EB46..0x48EE0D; `lib/game/battle/pieceBump.ts`). A gas pushes
-  nothing. A piece as it was built only stops the hull.
+  nothing. A piece as it was built only stops the hull. **A dead pig's boots** go at
+  the drive's touch whatever state they are in, in their grey smoke and silently
+  (0x48EB87..0x48EB8F).
 - `[exe]` **A pig walking home throws any piece it walks into**, loosened or not:
   64 a frame at 45 degrees away from it, and a point, on every frame of the
   touch (0x4773BA..0x4773DA, 0x47740A, 0x47751F, 0x47752F; the same file).
@@ -110,6 +112,9 @@ stands is [scenery-damage.md](scenery-damage.md).
   and later for one still in the air. Only a target, a target's stand or the
   dummy, kinds 0x43..0x4B, prints a number then (0x48D9C2..0x48D9D4); a wall,
   floor, roof or stair prints none.
+- `[exe]` **A vehicle's touch is a contact too** (0x48EE12), the one that shoves the
+  piece among them, and one of a settling hull or a hull in the air (`scuffPieces` in
+  `lib/game/battle/pieceBump.ts`); a piece at rest pays nothing.
 - `[exe]` **A weak piece breaks before that.** A contact that leaves 0x7F or
   less breaks it (0x48DB23): a target, a stand or the dummy, of 1 point, at its
   first contact unless its record gives it more; DUGOUT, DUGOUT_S, PROP and

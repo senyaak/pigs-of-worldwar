@@ -92,6 +92,9 @@ export interface Target extends Piece {
    * boots (`bootsTarget`) — which keeps the box its kind is built with
    * (lib/game/breakableBox.ts); absent for a map's record. */
   built?: string
+  /** …and how it is turned, `Obstacle.turn`'s way; absent for a map's record, whose own
+   * says it. */
+  turn?: number
 }
 
 /** The boots' model name, row 29 of the name table (`damage/remains.md`,
@@ -105,7 +108,8 @@ export const BOOTS_MODEL = 'BOOTS'
  * with the health of their row of the table at 0x4D6D18, 200 points
  * (0x4D6D1C; `damage/remains.md` § Kind 0 only). `id` is the next one the
  * battle makes (lib/game/scenery.ts, `claimId`); `at` their body's point, the
- * box's centre (lib/game/corpses.ts, `bootsAt`).
+ * box's centre (lib/game/corpses.ts, `bootsAt`), and `turn` the way they lie, the
+ * pig's own (the constructor's angle, `(−0x400 − heading) & 0xFFF`).
  *
  * The constructor leaves them at rest like every breakable (`[obj+0x89]` = 1
  * at 0x48D09B, "the boots" named; `objects/breakable-wake.md` § Its writers),
@@ -119,7 +123,7 @@ export const BOOTS_MODEL = 'BOOTS'
  * hits alike, and from nothing else (0x48D2FE, `objects/breakable-box.md`;
  * 0x406A44, 0x40A11B, `movement/pairing.md` § The bits a body carries).
  */
-export function bootsTarget(id: Target['id'], at: Point): Target {
+export function bootsTarget(id: Target['id'], at: Point, turn: number): Target {
   const health = breakableHealth(BOOTS_MODEL)
   if (health === null) throw new Error('the breakable table has no BOOTS row')
   return {
@@ -137,7 +141,8 @@ export function bootsTarget(id: Target['id'], at: Point): Target {
     bodiless: isBodiless(BOOTS_MODEL),
     bladed: bladeStrikes(BOOTS_MODEL),
     box: null,
-    built: BOOTS_MODEL
+    built: BOOTS_MODEL,
+    turn
   }
 }
 
