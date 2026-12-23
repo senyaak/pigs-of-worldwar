@@ -28,8 +28,8 @@
   `ptp1` so ([weapons/homing-missile.md](weapons/homing-missile.md)); every other
   particle still wears the remake's soft blob (`three/effects.ts`,
   `buildPuffTexture`; senyaak/pigs-of-worldwar#910, #1262).
-- **A blast within 512 of dry ground leaves a scorch on it**, 20 across for each point
-  of its damage, held to 64..3584, at 29% for twenty seconds. `[exe]`
+- **A projectile that ends within 512 of dry ground leaves a scorch on it**, a gun's
+  round apart, with a blast or without one: 20 across for each point of its damage, held to 64..3584, at 29% for twenty seconds. `[exe]`
   (`effects/blast-scorch.md`, 0x4358E5, 0x44C0B0) — [scorches.md](scorches.md).
 - **An explosion is 140 sprites and 14 puffs, not six.** Row 0 — which both id 0x54
   and id 0x3e resolve to, so a blast and a crate coming apart are the same picture

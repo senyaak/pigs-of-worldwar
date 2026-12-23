@@ -1,4 +1,4 @@
-// PHASE 002 (domain) — THE SCORCH A BLAST LEAVES: how big, where, which ends leave
+// PHASE 002 (domain) — THE SCORCH A PROJECTILE LEAVES: how big, where, which ends leave
 // none, how long it lies, and the exe's two defects in it. Pure, no Electron.
 //
 // Every number is the exe's, read in `effects/blast-scorch.md` in the disasm repo:
@@ -25,6 +25,8 @@ import type { Point } from '../src/lib/game/pose'
 import { scorchOf } from '../src/lib/game/scorch'
 import { TerrainQuery } from '../src/lib/game/terrain'
 import { MineKind, blow } from '../src/lib/game/trippedMine'
+import { buildWaterMask } from '../src/lib/game/watermask'
+import type { TerrainArt } from '../src/lib/game/watermask'
 import { terrain, terrainBlocks } from './fixture'
 
 type Detonated = Extract<BattleEvent, { kind: 'detonated' }>
@@ -39,7 +41,7 @@ const scorchAt = (at: Point, query = FLAT, by: Pick<Detonated, 'projectile' | 'd
   scorchOf({ at, ...by }, query)
 
 const left = (mark: GroundMark | null): GroundMark => {
-  if (mark === null) throw new Error('the blast left no scorch')
+  if (mark === null) throw new Error('it left no scorch')
   return mark
 }
 
@@ -68,7 +70,7 @@ test('R1 twenty across for each whole point of damage, held to 64..3584', { tag:
   expect(side(200 * POINT)).toBe(3584)
 })
 
-test('R1 centred under the blast, 15 over the ground, whatever its height within 512', { tag: '@nodata' }, () => {
+test('R1 centred under where it ended, 15 over the ground, whatever its height within 512', { tag: '@nodata' }, () => {
   // exe: § The builder, 0x44C0CF — x0 = x − side/2; 0x44C260..0x44C273, each corner
   // on Map::SampleHeight plus 0xF, over the print's and the shadow's 5.
   const mark = left(scorchAt({ x: 1000, y: -400, z: -700 }))
@@ -185,7 +187,7 @@ test('R2 none from 512 up, and none 512 under', { tag: '@nodata' }, () => {
   expect(scorchAt({ x: 0, y: -512, z: 0 })).toBeNull()
   expect(scorchAt({ x: 0, y: 511, z: 0 })).not.toBeNull()
   expect(scorchAt({ x: 0, y: 512, z: 0 })).toBeNull()
-  // It is over the ground under it and not over the sea: a blast on a hill marks it.
+  // It is over the ground under it and not over the sea: an end on a hill marks it.
   const hill = terrain(() => 2000)
   expect(scorchAt({ x: 0, y: -2100, z: 0 }, hill)).not.toBeNull()
   expect(scorchAt({ x: 0, y: 0, z: 0 }, hill)).toBeNull()
@@ -203,18 +205,18 @@ test('R2 one wet point of the grid takes the whole of it, and the middle is not 
   expect(scorchAt(at, pond(1024, 0)), 'the next tile but one').not.toBeNull()
   // A puddle of 100 round its middle holds none of those points.
   const puddle = new TerrainQuery(terrainBlocks(() => 0, () => ({ type: TILE_WATER | 4 })), {
-    wet: (x, z) => Math.hypot(x - 256, z - 256) < 100,
     watery: (x, z) => Math.hypot(x - 256, z - 256) < 100
   })
   expect(scorchAt(at, puddle)).not.toBeNull()
-  // exe: `IsInWater` (0x4A6FA0) reads the water bit and the art, and no tile type.
+  // exe: `IsInWater` (0x4A6FA0) reads the water bit and the art, and no tile type;
+  // no shipped map has such a tile (`weapons/fire/water-arm-types.md`).
   expect(scorchAt(at, pond(512, 512, TILE_WATER | 1)), 'a wet tile of another type').toBeNull()
 })
 
 test('R2 a round the water puts out leaves none', { tag: '@nodata' }, () => {
   const sea = terrain(() => 0, () => ({ type: TILE_WATER | 4 }))
-  // exe: § Where Detonate makes one — the douse's quiet flag (0x4328C1), and its
-  // points are wet whatever became of it.
+  // exe: § Where Detonate makes one — the douse's quiet flag (0x4328C1), and it
+  // has sunk 800 under the ground there, past the 512 (0x435975).
   for (const skill of [14, 15, 17]) {
     const heard = roundEnds(skill, sea)
     expect(heard.some((event) => event.kind === 'shotLanded' && event.hit === 'water'), `skill ${skill}`).toBe(true)
@@ -274,7 +276,7 @@ test('R4 SUPER TNT\'s stops at its eighth point, a strip of its far sides missin
 test('R4 the strip it lacks is not asked about water either', { tag: '@nodata' }, () => {
   // Its last point along x is 2560 and its far edge 2792.
   const far = (from: number): TerrainQuery =>
-    new TerrainQuery(terrainBlocks(() => 0, () => ({ type: TILE_WATER | 4 })), { wet: (x) => x > from, watery: (x) => x > from })
+    new TerrainQuery(terrainBlocks(() => 0, () => ({ type: TILE_WATER | 4 })), { watery: (x) => x > from })
   expect(scorchAt({ x: 1000, y: 0, z: 1200 }, far(2560), SUPER_TNT)).not.toBeNull()
   expect(scorchAt({ x: 1000, y: 0, z: 1200 }, far(2559), SUPER_TNT)).toBeNull()
 })
@@ -286,6 +288,45 @@ test('R1 past the map\'s end a corner lies at the height the end has', { tag: '@
   const past = cornersOf(mark).filter((corner) => corner.x > 0x3dff)
   expect(past.length).toBeGreaterThan(0)
   for (const corner of past) expect(corner.y).toBeCloseTo(rising.height(0x3dff, corner.z) - 15, 6)
+})
+
+test('R2 past the map\'s end the bit is the far side\'s and the art the near edge\'s', { tag: '@nodata' }, () => {
+  const art = (palette: number[]): TerrainArt => ({
+    width: 1,
+    height: 1,
+    rgba: new Uint8Array(4),
+    palette: Uint16Array.from(palette),
+    indices: Uint8Array.from([0])
+  })
+  /** The 1000 LBS SHELL's, 488 past an end from 512 inside it, with water on the
+   * tiles `bit` says and wet art on those `wet` does. */
+  const shell = (x: number, z: number, bit: (x: number, z: number) => boolean, wet: (x: number, z: number) => boolean) => {
+    const blocks = terrainBlocks(() => 0, (tx, tz) => ({ type: bit(tx, tz) ? TILE_WATER | 4 : 0, texture: wet(tx, tz) ? 0 : 1 }))
+    const query = new TerrainQuery(blocks, buildWaterMask(blocks, [art([0x8000]), art([0x7fff])]))
+    return scorchAt({ x, y: 0, z }, query, { projectile: 9, damage: 100 * POINT })
+  }
+  const [low, high] = [-16384, 15872]
+  // exe: § Past the map's end — the bit through & 0x3F (0x4A6FC1, 0x4A6FC4); the art
+  // by dll 0x10010227..0x1001024D off the table 0x100025F8..0x10002614 fills. Each
+  // row: where, the far edge, the edge whose art answers.
+  const ends = [
+    { name: 'west', at: [-15872, 0], far: (x: number) => x === high, near: (x: number) => x === low },
+    { name: 'south', at: [0, -15872], far: (_x: number, z: number) => z === high, near: (_x: number, z: number) => z === low },
+    { name: 'north', at: [0, 15872], far: (_x: number, z: number) => z === low, near: (_x: number, z: number) => z === high },
+    // Past the east end the library's next tile is the west edge's, a row south.
+    { name: 'east', at: [15872, 0], far: (x: number) => x === low, near: (x: number) => x === low }
+  ] as const
+  for (const { name, at, far, near } of ends) {
+    const [x, z] = at
+    expect(shell(x, z, far, near), `${name}: both`).toBeNull()
+    expect(shell(x, z, far, (tx, tz) => !near(tx, tz)), `${name}: the art of the near edge dry`).not.toBeNull()
+    expect(shell(x, z, () => false, near), `${name}: no bit`).not.toBeNull()
+  }
+  // The row south: the points past the east end lie at z −1000..1000, the art asked
+  // at −1536..0 and the bit at −1024..512.
+  const row = (from: number) => (x: number, z: number) => x === low && z === from
+  expect(shell(15872, 0, row(-1024), row(-1536)), 'east: the row south').toBeNull()
+  expect(shell(15872, 0, row(-1024), row(-1024)), 'east: its own row').not.toBeNull()
 })
 
 // ——— R3 and R5 in a battle ———

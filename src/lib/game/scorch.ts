@@ -1,4 +1,4 @@
-// THE SCORCH A BLAST LEAVES — the ground mark 0x44B2B0, type 1
+// THE SCORCH A PROJECTILE LEAVES WHERE IT ENDS — the ground mark 0x44B2B0, type 1
 // (`effects/blast-scorch.md`; the mark itself is lib/game/groundMarks.ts).
 //
 // The tail of `Projectile::Detonate` lays it (0x4358E5..0x435A4E), after whatever
@@ -21,7 +21,7 @@ import type { TerrainQuery } from './terrain'
 
 type Detonated = Extract<BattleEvent, { kind: 'detonated' }>
 
-/** Entry 16 of `EXPLTIMS.MAD`, whatever the blast and whatever the hour
+/** Entry 16 of `EXPLTIMS.MAD`, whatever ended and whatever the hour
  * (0x44B30C; `[measured]` `effects/blast-scorch.py`). */
 export const SCORCH_IMAGE = 'pcfx013'
 
@@ -43,7 +43,7 @@ export const SCORCH_PER_POINT = 20
 export const SCORCH_LEAST = 64
 export const SCORCH_MOST = 3584
 
-/** How far from the ground under it a blast still marks it (0x435975): this far
+/** How far from the ground under it an end still marks it (0x435975): this far
  * and it does not. */
 export const SCORCH_REACH = 0x200
 

@@ -5,7 +5,7 @@
 // 0x44EBA0 (`library/shadow.md` § The cut at the tile edges, § The pieces on
 // the ground; lib/game/shadow.ts) and the builders of the ground marks
 // 0x44B2B0 (`effects/hoof-print.md` § Type 3, `effects/hull-splodge.md` § The
-// builder; lib/game/groundMarks.ts). A blast's scorch, which spans many tiles,
+// builder; lib/game/groundMarks.ts). A scorch, which spans many tiles,
 // is cut at every line it crosses (`effects/blast-scorch.md` § The builder). This
 // file is that arithmetic and nothing of what is painted on it;
 // `three/groundPieces.ts` is its mesh.

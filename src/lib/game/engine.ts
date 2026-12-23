@@ -498,7 +498,7 @@ export function createEngine(parts: EngineParts): Engine {
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
   /** …and what lies on the ground: the prints the hooves leave and the scorches
-   * of the blasts (lib/game/groundMarks.ts, lib/game/hoofprint.ts,
+   * of the projectiles (lib/game/groundMarks.ts, lib/game/hoofprint.ts,
    * lib/game/scorch.ts). */
   const groundMarks = createGroundMarks()
 

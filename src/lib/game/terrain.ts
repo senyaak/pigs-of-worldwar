@@ -61,10 +61,8 @@ export const WORLD_LIMIT = 12288
 
 /** The per-texel water verdict — see lib/game/watermask. */
 export interface WaterMask {
-  /** `IsInWater` (0x4a6fa0): the tile's water bit, then the art. */
-  wet(x: number, z: number): boolean
   /** `afIsPointWatery` alone (_d3d.dll 0x10010210): the art, whatever the
-   * tile's bit says. */
+   * tile's bit says, and up to a tile past the map's end the near edge's. */
   watery(x: number, z: number): boolean
 }
 
@@ -561,11 +559,12 @@ export class TerrainQuery {
 
   /**
    * `IsInWater` (0x4a6fa0) by itself: the tile's water bit and then the art,
-   * with no type asked, as a blast's scorch asks it (0x44C28D,
-   * `effects/blast-scorch.md`). It parts from `isWater` on the few wet tiles of
-   * another type, `[measured]` 14 on five shipped maps
-   * (`effects/blast-scorch-water.py`). A point off the map is
-   * asked on the tile the exe's index comes round to, the far edge's.
+   * with no type asked, as a scorch asks it (0x44C28D,
+   * `effects/blast-scorch.md`). On the shipped maps it never parts from
+   * `isWater`: the 14 tiles with the bit and another type wear dry art
+   * (`weapons/fire/water-arm-types.md`). A point off the map takes its bit from
+   * the tile the exe's index comes round to, the far edge's (0x4A6FC1), and its
+   * art from the near edge (`WaterMask.watery`).
    */
   inWater(x: number, z: number): boolean {
     const side = BLOCKS_PER_SIDE * TILES_PER_SIDE * TILE_STEP
@@ -573,7 +572,7 @@ export class TerrainQuery {
     const [wx, wz] = [round(x, this.minX), round(z, this.minZ)]
     const tile = this.tileAt(wx, wz)
     if (tile === null || (tile.type & TILE_WATER) === 0) return false
-    return this.waterMask === null ? true : this.waterMask.wet(wx, wz)
+    return this.waterMask === null ? true : this.waterMask.watery(x, z)
   }
 
   /**

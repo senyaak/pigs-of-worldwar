@@ -171,10 +171,10 @@ test('the water never bites on a water-flagged tile of another type, however wet
     const blocks = groundBlocks(type)
     const mask = buildWaterMask(blocks, TEXTURES)
     if (mask === null) throw new Error('the shore art is not all solid, so the mask is built')
-    // `IsInWater` alone (the bit and the texels, no type) calls these points wet.
-    expect(mask.wet(256, 1500), `type ${type & 0x1f}: IsInWater on the all-wet art`).toBe(true)
-    expect(mask.wet(100, 768), `type ${type & 0x1f}: IsInWater on the wet half`).toBe(true)
     const other = new TerrainQuery(blocks, mask)
+    // `IsInWater` alone (the bit and the texels, no type) calls these points wet.
+    expect(other.inWater(256, 1500), `type ${type & 0x1f}: IsInWater on the all-wet art`).toBe(true)
+    expect(other.inWater(100, 768), `type ${type & 0x1f}: IsInWater on the wet half`).toBe(true)
     expect(afterTick(other, 256, 1500), `type ${type & 0x1f}, all-wet art`).toBe(75)
     expect(afterTick(other, 100, 768), `type ${type & 0x1f}, the wet half`).toBe(75)
     expect(afterTick(other, 400, 768), `type ${type & 0x1f}, the dry half`).toBe(75)

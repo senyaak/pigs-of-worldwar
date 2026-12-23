@@ -1,9 +1,9 @@
-// PHASE 002 — A BLAST LEAVES A SCORCH, AND IT IS ON THE CANVAS.
+// PHASE 002 — A PROJECTILE'S END LEAVES A SCORCH, AND IT IS ON THE CANVAS.
 //
 // exe: effects/blast-scorch.md (disasm repo) — a round blot of near-black dither, 74 of
-// 255 strong, on the ground centred under the blast, 20 across for each point of its
+// 255 strong, on the ground centred under its end, 20 across for each point of its
 // damage: a grenade's is 600. If any point of its square is water there is none, and
-// SUPER TNT's stops short along +x and +z. Which blasts leave one, how big and how
+// SUPER TNT's stops short along +x and +z. Which ends leave one, how big and how
 // long are pinned in unit/scorch.spec.ts; here is what one comes to on the screen.
 //
 // A PAINT CHECK (docs/testing.md: a debug read is not a paint check): the clock is held,
@@ -278,7 +278,7 @@ test('a grenade leaves a faint round blot 600 across under it', async ({ app }) 
   const place = openPlace(groundOf('CAMP'), 700, 60)
   await openBattle(page)
   const [scorch, ...more] = await lobAt(page, place.x, place.z, 0)
-  expect(scorch, 'the blast left nothing').toBeDefined()
+  expect(scorch, 'it left nothing').toBeDefined()
   expect(more).toEqual([])
   // exe: § Kind by kind — thirty points of 20.
   expect(scorch.side).toBe(600)
@@ -324,7 +324,7 @@ test('SUPER TNT\'s blot is cut off along +x and +z', async ({ app }) => {
   await openBattle(page)
   await layAndLeave(page, SUPER_TNT, place, refuge)
   const [scorch] = await scorches(page)
-  expect(scorch, 'the blast left nothing').toBeDefined()
+  expect(scorch, 'it left nothing').toBeDefined()
   expect(scorch.side).toBe(3584)
   // exe: § The builder, "At most eight points a side" (0x44C122, 0x44C186) — short of
   // the far edge by the near one's place in its tile. World z is the game's -z

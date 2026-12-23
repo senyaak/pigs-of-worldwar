@@ -2,7 +2,7 @@
 // see-through, and fade out by the battle clock.
 //
 // The exe has one object for them, 0x44B2B0, in one list headed at `[0x51BCE0]`,
-// and three things lay one: a blast its scorch (type 1), a moving vehicle the
+// and three things lay one: a projectile's end its scorch (type 1), a moving vehicle the
 // splodges of its tracks (type 2) and a hoof its print (type 3)
 // (`effects/hoof-print.md` § The object). This file is what the three share —
 // the list, the life and the fade; what each one looks like and when it is laid

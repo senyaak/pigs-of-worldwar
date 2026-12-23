@@ -1284,8 +1284,8 @@ and a mistake in it stops it. The remake handles every defect the same way
   written.
 - **A scorch outlives its turn.** The same sum as the hoofprint's, on a mark of twenty
   seconds: its birth (0x44B2F2) plus its life less a clock (0x44B440) that
-  `Game::NextTurn` puts back to 0 (0x48F4E5). So a blast in a turn's last twenty
-  seconds, or in the wait after a shot that ends the turn, is marked on into the next,
+  `Game::NextTurn` puts back to 0 (0x48F4E5). So one laid in a turn's last twenty
+  seconds, or in the wait after a shot that ends the turn, lies on into the next,
   at full strength, until some turn's clock gets to its birth plus twenty seconds.
   Source: `effects/blast-scorch.md` § The draw; #846. Built as the exe has it:
   `nextTurn` in `lib/game/groundMarks.ts`, pinned by `unit/scorch.spec.ts` R5

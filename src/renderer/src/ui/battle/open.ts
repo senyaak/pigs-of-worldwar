@@ -400,7 +400,7 @@ const open = async (
 
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts),
   // the puff a target marker is made of, the prints the hooves leave
-  // (lib/game/hoofprint.ts) and the scorches of the blasts
+  // (lib/game/hoofprint.ts) and the scorches of the projectiles
   // (lib/game/scorch.ts), out of one archive (lib/game/explTims.ts). Failing
   // an image costs what wears it and nothing else.
   const explTims = await staged(LoadStage.Shadows, window.api.loadTims(EXPLTIMS_ARCHIVE))

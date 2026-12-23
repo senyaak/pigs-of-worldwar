@@ -147,9 +147,8 @@ const PROBES = [
 
 /**
  * Build the mask, or null when the map has nothing to answer with.
- * `wet(x, z)` answers for a world point as `IsInWater` (0x4a6fa0) does: the
- * tile's water bit, then the art, and no type — the swim's type test is
- * `TerrainQuery.isWater`'s. `watery(x, z)` is the art alone.
+ * `watery(x, z)` is the art alone: the tile's water bit in front of it is
+ * `TerrainQuery.inWater`'s, and the swim's type test `TerrainQuery.isWater`'s.
  */
 export function buildWaterMask(blocks: TerrainBlock[], textures: TerrainArt[]): WaterMask | null {
   const kinds = textures.map((art) => textureKind(art.palette))
@@ -166,11 +165,19 @@ export function buildWaterMask(blocks: TerrainBlock[], textures: TerrainArt[]): 
     const texY = Math.max(0, Math.min(art.height - 1, Math.floor(v * art.height)))
     return texelIsWater(art, texY * art.width + texX)
   }
+  // The library's own index (`effects/blast-scorch.md` § Past the map's end): cut
+  // toward zero (dll 0x10010227..0x1001024D), so a point under a tile past the low
+  // ends is still on the edge tile. Its table has a 65th row and column
+  // (0x100025F8..0x10002614): past the high z end the edge tile over again, past
+  // the high x end the low x edge's tile a row further down. A whole tile past an
+  // end or more is not read, and answers dry (senyaak/pigs-of-worldwar#1772).
   const cellAt = (x: number, z: number): { cell: Cell; row: number; col: number } | null => {
-    const row = Math.floor((z - minZ) / TILE_STEP)
-    const col = Math.floor((x - minX) / TILE_STEP)
-    const cell = cells[row]?.[col]
-    return cell ? { cell, row, col } : null
+    const row = Math.trunc((z - minZ) / TILE_STEP)
+    const col = Math.trunc((x - minX) / TILE_STEP)
+    if (row < 0 || col < 0 || row > SIDE || col > SIDE) return null
+    let [fromRow, fromCol] = [Math.min(row, SIDE - 1), col]
+    if (col === SIDE) [fromRow, fromCol] = fromRow === 0 ? [0, SIDE - 1] : [fromRow - 1, 0]
+    return { cell: cells[fromRow][fromCol], row, col }
   }
   const watery = (x: number, z: number): boolean => {
     const at = cellAt(x, z)
@@ -192,9 +199,5 @@ export function buildWaterMask(blocks: TerrainBlock[], textures: TerrainArt[]): 
     }
     return true
   }
-  const wet = (x: number, z: number): boolean => {
-    const at = cellAt(x, z)
-    return at !== null && at.cell.water && watery(x, z)
-  }
-  return { wet, watery }
+  return { watery }
 }
