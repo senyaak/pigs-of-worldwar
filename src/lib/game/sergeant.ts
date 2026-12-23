@@ -59,22 +59,61 @@ export const SARGE_SECTIONS = 22
  */
 export const SARGE_FLOOR = 0.125
 
-/**
- * What a turn did, counted the way the exe counts it: six death sites all
- * increment the same globals, and every one of them is cleared at the START of
- * a turn (0x48FD92) as well as at level init.
- *
- * `kills` is `[0x537F14]`, deaths on any side but the acting one; `losses` is
- * `[0x537F18]`, deaths on the acting side — and a pig that kills its own
- * counts for BOTH, because the comparison is `[dead+0x194] == [acting+0x194]`
- * and the other tally is stepped unconditionally after it.
- */
-export interface TurnTally {
-  kills: number
-  losses: number
+/** Deaths by side: those on any side but the acting one, and those on the acting
+ * side. The two are told apart by the pig whose turn it is when each is counted. */
+export interface SideDeaths {
+  foes: number
+  own: number
 }
 
-export const noTally = (): TurnTally => ({ kills: 0, losses: 0 })
+/**
+ * What the sergeant's end-of-turn remark is decided by, counted the way the exe
+ * counts it (`turns/sarge-multiplayer.md` § The five counters). One death is in one
+ * of the four counts: the sides are compared and one store is jumped over
+ * (0x467CFC..0x467D06, 0x4977CE..0x4977DF).
+ *
+ * **They are cleared at two moments, and not together:**
+ *
+ * - `sites` as a turn that is PLAYED begins, the frame after its card
+ *   (0x48FDB0, 0x48FDB6; lib/game/battle/turnPass.ts, `newTurnBeat`). A turn
+ *   missed has `[game+0x4F8]` lowered at the handover (0x48F90A) and a turn lost
+ *   never has it raised (0x48F837), so nothing clears them for either, however many
+ *   come in a row: a pig the poison kills as its turn comes is remarked on with
+ *   every site death since the last played turn began, each on the side it was
+ *   counted on then. Not under SELECT PIG, which has no missed turn: there the
+ *   counts are cleared before the pick (0x48FE61).
+ * - the turn-end pass's own, `found` and `wounded`, once the end-of-turn remark
+ *   has been asked for, said or not (0x497885..0x49789D;
+ *   lib/game/battle/sargeBeat.ts, `beginSarge`), and at that same beginning.
+ */
+export interface TurnTally {
+  /** Deaths at a DEATH SITE, `[0x537F14]` and `[0x537F18]`: a corpse in the water,
+   * which marks itself (0x46F5FD), and a body the dispatcher took at once — an
+   * overkill, one past the map's edge, a crush, no shore in reach (0x467CFE,
+   * 0x46D064, 0x46D88D, 0x473105). The pass never finds one of them. */
+  sites: SideDeaths
+  /** The corpses the turn-end pass found, `[0x537F08]` and `[0x537F0C]` (0x4977D2,
+   * 0x4977DF): pigs brought to nothing that ended on dry ground
+   * (`damage/dying-body.md`). */
+  found: SideDeaths
+  /** The foes it found alive, hurt and under twenty points, `[0x537F20]`
+   * (0x49784A). */
+  wounded: number
+}
+
+export const noTally = (): TurnTally => ({
+  sites: { foes: 0, own: 0 },
+  found: { foes: 0, own: 0 },
+  wounded: 0
+})
+
+/** Whether a foe died, at a site or found by the pass: what both arms ask
+ * (0x4983D1..0x4983E1, 0x4984C4..0x4984D4, 0x49855F..0x49856F). */
+export const foeDied = ({ sites, found }: TurnTally): boolean => sites.foes > 0 || found.foes > 0
+
+/** Whether one of the acting side's own died, either way: the one-player arm's
+ * question (0x498442..0x498452). */
+export const ownDied = ({ sites, found }: TurnTally): boolean => sites.own > 0 || found.own > 0
 
 /**
  * The exe's WIN OR LOSE VALUE (0x498620), which gates both lines — and it is
@@ -120,8 +159,8 @@ export function sargeAfterTurn(
   value: number,
   counters: Map<number, number>
 ): SargeLine | null {
-  const section = value === 1 && tally.kills > 0 ? SARGE_WON
-    : value === -1 && tally.losses > 0 ? SARGE_LOST
+  const section = value === 1 && foeDied(tally) ? SARGE_WON
+    : value === -1 && ownDied(tally) ? SARGE_LOST
     : null
   if (section === null) return null
   return take(section, counters)

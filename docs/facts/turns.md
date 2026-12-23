@@ -89,7 +89,8 @@
 
 - **The turn's end looks at each pig it left badly hurt.** Once everything has
   stopped, the game goes over the pigs, side by side and each side's in order:
-  every pig hurt since the last look sneezes or brushes itself off, and the
+  every pig hurt since the last look, by a blow, the poison or the water's bite
+  alike (0x467B53, 0x4700FF), sneezes or brushes itself off, and the
   walk stops on the first pig that is either dying — one a blow brought to
   nothing dies there — or was hurt and is now under twenty points, whichever
   comes first in that order. The camera stays on it for 2.98 s, or from
@@ -108,6 +109,7 @@
   `frontend/battle-input-bits.md` § The readers that take any key;
   `lib/game/reaction.ts` `settle`, `lib/game/hurtWatch.ts`,
   `lib/game/battle/hurtWatch.ts`; `unit/reaction.spec.ts`,
+  `unit/waterHurt.spec.ts`,
   `unit/hurtWatch.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
   `e2e/002/hurt-visit.spec.ts`, `e2e/002/death-at-turn-end.spec.ts`. Where
   the camera stands is [camera.md](camera.md). `[exe]`

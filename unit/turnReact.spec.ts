@@ -233,7 +233,7 @@ test('R2: the sergeant\'s remark puts kind 15 or 16 on the pig that took the tur
   // Ahead on health with a kill: the praise (lib/game/sergeant.ts, 0x4983CD).
   const praised = remarkBench(() => 0x4000 / 0x8000)
   praised.theirs[0].health = 10
-  praised.core.state.tally.kills = 1
+  praised.core.state.tally.found.foes = 1
   expect(beginSarge(praised.core)).toBe(true)
   // exe: anim/idle.md row 15 — even, clip 30 for three passes.
   expect(praised.anim.wornBy(praised.ours)).toMatchObject({ index: 30, passes: 3, once: false })
@@ -245,7 +245,7 @@ test('R2: the sergeant\'s remark puts kind 15 or 16 on the pig that took the tur
   const sorry = remarkBench(() => 0x4001 / 0x8000)
   sorry.mate.health = 10
   sorry.ours.health = 20
-  sorry.core.state.tally.losses = 1
+  sorry.core.state.tally.found.own = 1
   expect(beginSarge(sorry.core)).toBe(true)
   // exe: row 16 — odd, clip 33 for three passes.
   expect(sorry.anim.wornBy(sorry.ours)).toMatchObject({ index: 33, passes: 3 })
@@ -253,7 +253,7 @@ test('R2: the sergeant\'s remark puts kind 15 or 16 on the pig that took the tur
   // The pig that took the turn gone: its side's first on the field reacts.
   const gone = remarkBench(() => 0x4001 / 0x8000)
   gone.theirs[0].health = 10
-  gone.core.state.tally.kills = 1
+  gone.core.state.tally.found.foes = 1
   gone.ours.gone = true
   expect(beginSarge(gone.core)).toBe(true)
   // exe: 0x4978DC..0x4978EF and row 15 — odd, clip 0x36 for one pass.
