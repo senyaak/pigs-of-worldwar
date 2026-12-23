@@ -15,6 +15,7 @@
 
 import type { Point } from './pose'
 import type { Order } from './orders'
+import type { ExeFault } from './exeFault'
 import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
@@ -51,7 +52,8 @@ export type BattleEvent =
   /**
    * A skill ACTED: where the exe reaches `Pig::Shoot` (0x479F60) for it — a
    * mine or charge laid at its clip's key-frame, the jetpack's take-off, the
-   * healing hands landing, a pocket picked at the clip's end. The turn clock's
+   * healing hands landing, a pocket picked at the clip's end, a door's climb
+   * ending (60 or 61, a passenger EJECT put out included). The turn clock's
    * hold listens (lib/game/clockHold.ts); the skills that hold it to the end
    * of the turn whatever their shot does are not announced.
    */
@@ -797,6 +799,12 @@ export type BattleEvent =
       order: Order
       thought: Thought | null
     }
+  /**
+   * **THE PC EXE CRASHES HERE** (lib/game/exeFault.ts): the program ends, on
+   * this pig's turn, and the battle stands still from this step on. Said once.
+   * The app logs it and quits (renderer/src/ui/battle/exeFault.ts).
+   */
+  | { kind: 'exeFaulted'; pig: PigId; name: string; fault: ExeFault }
 
 /** What a module of the engine is handed: somewhere to say what happened. */
 export type Emit = (event: BattleEvent) => void

@@ -76,14 +76,15 @@ export function lobBody(shot: Lobbed, row: Lob): ProjectileBody {
 }
 
 /**
- * The pigs with a body for a round to meet: all but the ones out of the physics
- * (`Wrecks.sheltered`: inside a building or a vehicle, on the way in, or on a
- * jetpack's ride).
+ * The pigs with a body for a round or a gas cloud to meet: all but the ones out
+ * of the physics (`Wrecks.sheltered`: inside a building or a vehicle, on the way
+ * in, or on a jetpack's ride).
  *
  * `[exe]` such a pig's body carries bit 0 of `[body+0x44]`, and no sweep takes
- * it as a candidate (0x406A3F, `movement/pairing.md`): a gun's round and a
- * fire-rain droplet, which ask here, pass through it, so neither hurts, throws
- * or scorches it (`objects/inside-update.md`, `objects/climb-hit.md`).
+ * it as a candidate (0x406A3F, `movement/pairing.md`): a gun's round, a
+ * fire-rain droplet and a gas cloud, which ask here, pass through it, so none
+ * hurts, throws, scorches or gasses it (`objects/inside-update.md`,
+ * `objects/climb-hit.md`, `weapons/gas-inside.md`).
  * `buildings` is absent in a bare spec, which has nothing to be inside of.
  */
 export const bodied = (pigs: readonly Pig[], buildings: Pick<Wrecks, 'sheltered'> | undefined): readonly Pig[] =>

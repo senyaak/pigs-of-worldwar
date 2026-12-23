@@ -19,6 +19,12 @@
 // nothing of its own is spent: the cell's amount is the occupant count's to
 // change, never the spend's (0x46982B).
 //
+// **The climb ends in a shot, as every door's does**: the pig update calls
+// `Pig::Shoot` at the clip's end with the 60 the passenger was handed (0x46E3E9
+// → 0x47361D), and Shoot's head lets the turn clock go for whichever pig it runs
+// on (0x479FAF). So the clock EJECT's press stopped runs again once the
+// passenger is out (`turns/clock-hold.md` § The door button).
+//
 // The occupant list is appended at its tail (0x49A382..0x49A3A8), so it runs in
 // boarding order — and so does `Indoors.aboard`, which is what this asks.
 //
@@ -35,6 +41,7 @@
 // Pure rules plus the glides still running. Game space, Y-down.
 
 import type { Anim } from './anim'
+import { VEHICLE_DOOR } from './boardArm'
 import { INOUT_CLIP } from './buildings'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
@@ -87,7 +94,7 @@ export function ejectWho(aboard: readonly Pig['id'][], acting: Pig['id']): Pig['
 }
 
 export interface EjectParts {
-  indoors: Pick<Indoors, 'inside' | 'aboard' | 'leave' | 'doorScan' | 'all' | 'list' | 'settle'>
+  indoors: Pick<Indoors, 'inside' | 'aboard' | 'leave' | 'doorScan' | 'mount' | 'list' | 'settle'>
   /** Every pig on the map. */
   pigs: () => Pig[]
   query: TerrainQuery
@@ -133,8 +140,8 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
   const phantomIn = (pig: Pig, carrier: Building): boolean => {
     const named = indoors.doorScan(pig).vehicle
     if (named === null) return false
-    const mount = indoors.all().find((one) => one.id === named)
-    if (mount === undefined) throw new Error(`eject: pig ${pig.id} names vehicle ${named}, which is off the map`)
+    const mount = indoors.mount(named)
+    if (mount === null) throw new Error(`eject: pig ${pig.id} names vehicle ${named}, which is off the map`)
     const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
       y: pig.position.y,
       obstruction: parts.way(pig)
@@ -185,6 +192,9 @@ export function createEjects(parts: EjectParts, emit: Emit): Ejects {
         pig.position.z = loco.z
         if (glide.carry || anim.animating(pig)) continue
         glides.splice(i, 1)
+        // The clip's end is the shot of 60, before the toggle puts the pig out or
+        // in (0x47361D; 0x479FAF ahead of 0x47C8A6): the turn clock runs again.
+        emit({ kind: 'shot', pig: pig.id, skill: VEHICLE_DOOR })
         // A phantom's climb ends inside: the toggle's IN half seats it through
         // `[pig+0x170]` and lists nothing more (0x47CAB0).
         if (glide.into !== null) {

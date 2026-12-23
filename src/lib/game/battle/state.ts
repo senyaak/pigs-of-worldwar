@@ -16,6 +16,7 @@ import type { LocomotionState } from '../locomotion'
 import type { MissedTurn } from '../missedTurn'
 import type { MountClass } from '../mounts'
 import type { DoorSkill, Order } from '../orders'
+import type { PressCut } from '../pressCamera'
 import type { PressView } from '../pressView'
 import type { Selection } from '../selectPig'
 import { freshClockLatch, noPassTally } from '../sargeMultiplayer'
@@ -94,6 +95,9 @@ export interface BattleState {
    * (lib/game/brainPort.ts, `Decision`): false until the turn's first
    * decision. */
   lateDroppable: boolean
+  /** The exe has crashed on this step (lib/game/exeFault.ts): nothing of the
+   * battle is stepped again (lib/game/engine.ts). */
+  faulted: boolean
   /** Whether the opening drop was still running LAST step. The FIRST turn's
    * card goes up the frame this falls (`announceTurn`); every later one goes
    * up in `handOver`, or, on a turn an off-field pig comes in on, the frame
@@ -296,6 +300,15 @@ export interface BattleState {
    * hero or scout skill pressed, and the pig acting it out
    * (lib/game/pressView.ts). Null otherwise. */
   press: PressView | null
+  /** Where the end of a pause cut the press view's camera to, and it has stood
+   * since (lib/game/battle/cameraBack.ts). Null until one does, and again from
+   * the next weapon used; it outlives `press`, because 51 and
+   * 56 open their blast's camera from where the press view left it
+   * (lib/game/blastCamera.ts). */
+  pressCut: PressCut | null
+  /** How many pauses have given the camera back this battle
+   * (lib/game/battle/cameraBack.ts). */
+  cameraReturns: number
   /** When a pig walking home may next throw each pig it has met, by the pair and
    * on `clock` (lib/game/battle/homeThrow.ts). */
   homeTouches: Map<HomePair, BattleState['clock']>
@@ -326,6 +339,7 @@ export const createState = (
   mullSeconds: 0,
   lastOrder: null,
   lateDroppable: false,
+  faulted: false,
   wasDropping: true,
   arriving: false,
   aftermath: null,
@@ -371,6 +385,8 @@ export const createState = (
   speechOn: true,
   riding: false,
   press: null,
+  pressCut: null,
+  cameraReturns: 0,
   homeTouches: new Map(),
   clock: 0
 })

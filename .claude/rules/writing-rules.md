@@ -25,5 +25,7 @@ else.
 - A rule loads when it is needed. A rule about certain files gets `paths` in
   its front matter and loads when a session touches one. Only a rule for every
   conversation goes without, and it stays a few lines. A procedure run now and
-  then — a migration, a release, a pass over the code — is a skill in
-  `.claude/skills/<name>/SKILL.md`, whose description says when to use it.
+  then — a migration, a release, a pass over the code — is a skill, whose
+  description says when to use it: in `senyaak/claude-skills` when any project
+  could use it, in the project's `.claude/skills/<name>/SKILL.md` when only
+  that one can.
