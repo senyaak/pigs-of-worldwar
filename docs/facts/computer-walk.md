@@ -306,8 +306,9 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   walk nothing of the computer's any more.
 - `[exe]` The crate code sets `[ai+0x4E0]` for a computer's side when that
   side is handed a crate (0x4653F8, 0x4659F7; `ai/executor-arms.md` § The
-  arms). The brain sets its own the same way, from what it sees: on the
-  side's turn only the acting pig collects (`lib/game/battle/driving.ts`),
+  arms). The brain sets its own the same way, from what it sees: the exe
+  marks the side whose turn it is, whichever pig takes the crate
+  (0x4659E0..0x4659F7), one thrown through it too (`lib/game/battle/crateMeeting.ts`),
   and a crate or a drum that goes up in that turn sets it as well
   (0x4653E1..0x465409; [pickup-damage.md](pickup-damage.md)), so a crate gone
   since the brain's last decision, or a pickup gone up since it

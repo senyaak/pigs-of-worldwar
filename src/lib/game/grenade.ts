@@ -42,6 +42,7 @@ import type { Axes } from './projectileBody'
 import { birthPose } from './projectilePose'
 import { startSink } from './waterSink'
 import type { Sink } from './waterSink'
+import type { RefusedFuse } from './fallingMine'
 import type { Fan } from './bulletFan'
 import { PIG_CORNER_RADIUS } from './pigBox'
 import type { Obstacle } from './obstacles'
@@ -1144,6 +1145,18 @@ export const lobBounce = (row: Lob): Bounciness => ({
 export const lobSurface = (tileType: number): Bounciness =>
   TILE_MATERIALS[tileType & 0x1f] ?? GROUND_DEFAULT
 
+/** A lob's counts as one of its updates leaves them, seconds. */
+export type LobCounts = Pick<Lobbed, 'age' | 'fuse'>
+
+/** A doused lob's sink. The sink arm returns ahead of the timer and the state
+ * switch (0x435F8E..0x435FEA; `weapons/fire/water-douse.md` § While it sinks),
+ * so the exe's state and timer stand through it as the last update before the
+ * douse left them: `stood`, which is what is drawn over it
+ * (lib/game/projectileMark.ts). */
+export interface LobSink extends Sink {
+  stood: LobCounts
+}
+
 /** A grenade in the air, or rolling. Game space, Y-down; velocity a second. */
 export interface Lobbed {
   /** What names it outside the engine (lib/game/projectile.ts says why). Handed
@@ -1219,7 +1232,10 @@ export interface Lobbed {
    * this is set: it sinks. */
   doused: boolean
   /** Its sink, once water has doused it — null before (lib/game/waterSink.ts). */
-  sink: Sink | null
+  sink: LobSink | null
+  /** Its fuse once the plant pass has refused it in the air
+   * (lib/game/fallingMine.ts): a falling mine's alone, and only from then on. */
+  refused?: RefusedFuse
   /** The pig that threw or planted it — set beside `id` by `createLobs`, so
    * its blast's kills can be tallied against their attacker
    * (lib/game/events.ts, `killed`). A spec-built lob has none. */
@@ -1377,9 +1393,11 @@ export const WATER_DOUSE_EFFECT = 0x0e
  * sound at all). The douse STOPS it where it touched — 0x4A9EE0 zeroes the
  * body's velocity and its spin — and sets the sink going (0x437D3B), 32 a frame
  * for 25 frames, the first of them in the douse's own frame
- * (lib/game/waterSink.ts).
+ * (lib/game/waterSink.ts). `stood` is its counts as its last update left them,
+ * the douse's own frame not among them: the contact comes ahead of the update
+ * (0x4A8955, then 0x4A895A).
  */
-export function douseInWater(shot: Lobbed, level: number): void {
+export function douseInWater(shot: Lobbed, level: number, stood: LobCounts): void {
   shot.doused = true
   shot.resting = false
   shot.y = level
@@ -1388,7 +1406,7 @@ export function douseInWater(shot: Lobbed, level: number): void {
   shot.vz = 0
   shot.spin = { x: 0, y: 0, z: 0 }
   // …and the douse's own frame of the sink, from where it touched.
-  shot.sink = startSink(shot)
+  shot.sink = { ...startSink(shot), stood }
 }
 
 /**

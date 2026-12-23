@@ -284,6 +284,10 @@ export const exposeDebug = (core: SceneCore): void => {
       const shot = grenades.drop(DROPLET, { x, y: query.height(x, z) - SOW_HEIGHT, z }, 0, 0, 0)
       return shot === null ? null : shot.id
     },
+    letFall: (skill, x, z, up) => {
+      const shot = grenades.drop(skill, { x, y: query.height(x, z) - up, z }, 0, 0, 0)
+      return shot === null ? null : shot.id
+    },
     smoking: () =>
       game.players
         .flatMap((player) => player.pigs)

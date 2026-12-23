@@ -726,7 +726,7 @@ test('a taken crate gives one round, is back at the next turn, and gives another
   expect(amountOf(pig.carrying, SKILL.TNT)).toBe(CRATE_ROUNDS)
 
   // Back at the next turn's card, whoever's turn that is. It is a dummy's, so the
-  // pig standing in it takes nothing yet.
+  // pig standing in it has none of it until the hop at that turn's end.
   expect(turnsBegun(heard).at(-1)).toMatchObject({ player: 1 })
   expect(onTheGround(battle, crate)).toBe(true)
   expect(goneList(battle)).not.toContain(crate.id)
@@ -735,10 +735,11 @@ test('a taken crate gives one round, is back at the next turn, and gives another
   expect(heard.lastIndexOf(turnsBegun(heard).at(-1)!), 'ahead of the card').toBeGreaterThan(returned)
   expect(collections(heard)).toBe(1)
 
-  // Our next turn, and the pig is still in it: a second round.
+  // The dummy's turn ends, and the pig still in it hops out and has a second round
+  // (0x47DDBC, 0x4668AD; `turns/drop-and-shove.md`).
   stepUntil(battle, () => game.currentPlayer === game.players[0], 'the dummy passes')
   game.cutTurnStart()
-  stepUntil(battle, () => collections(heard) === 2, 'our own next turn')
+  stepUntil(battle, () => collections(heard) === 2, 'the second round')
   expect(amountOf(pig.carrying, SKILL.TNT)).toBe(2 * CRATE_ROUNDS)
 
   // Walked off, it is there for the taking and nothing is handed over from afar…

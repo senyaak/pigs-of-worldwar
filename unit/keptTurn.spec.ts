@@ -221,7 +221,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     holds: quietWalk().holds,
     corpses: { playing: () => 0, playingOut: () => false, live: () => 0, watching: () => null, mark: () => {}, takeSpin: () => 0 },
     numbers: { live: () => 0 },
-    airDrops: { falling: () => 0, watching: () => null },
+    airDrops: { falling: () => 0, live: () => [], watching: () => null },
     wokenCrates: { awake: () => 0, sinking: () => false },
     skipLadder: { used: () => {} },
     // What the control set's situation asks besides (lib/game/battle/view.ts):

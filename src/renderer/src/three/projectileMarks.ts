@@ -40,6 +40,12 @@ export const MARK_SCREEN_LINES = 480
  * lines: the extra −8.0 in the projected arm's y (dll 0x1000DE2C). */
 export const MARK_PEN_RISE = 8
 
+/** Drawn after everything else: every text record goes in sort bucket 1, whatever
+ * its depth, and the flush walks far to near (dll 0x10008F5F..0x10008F87,
+ * 0x10003BEF; the same note § The order), so no smoke or snow in front of a mark
+ * dims it. The depth test still hides it. */
+const MARK_ORDER: THREE.Object3D['renderOrder'] = Number.MAX_SAFE_INTEGER
+
 /**
  * A sprite's scale that draws `lines` of the 480-line screen, under a
  * projection whose y focal factor is `focal` (`projectionMatrix.elements[5]`).
@@ -146,6 +152,7 @@ export function createMarkArt(root: THREE.Object3D, letters: MarkLetters): MarkA
       toneMapped: false
     })
     const sprite = new THREE.Sprite(material)
+    sprite.renderOrder = MARK_ORDER
     // Its size is the camera's to say (`markScale`), and the camera drawing it
     // is not always the battle's own — a spec's lens is another. Set here, just
     // before its matrices are taken for this draw.

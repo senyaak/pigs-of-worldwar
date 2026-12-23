@@ -44,7 +44,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — the camera on a drop point's crate, what a made crate does not show yet
-- [projectile-mark-doused-lob.md](todo/projectile-mark-doused-lob.md) — a doused lob keeps its countdown, frozen, sinking with it for 24 steps
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the night ambience
 - [water-skip-disagreements.md](todo/water-skip-disagreements.md) — the jetpack's pack still asks the water gate without its rising arm
 

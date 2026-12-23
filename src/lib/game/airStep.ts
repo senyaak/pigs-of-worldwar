@@ -23,6 +23,7 @@
 // Pure, game space (Y-down), units a second.
 
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
+import type { Point } from './pose'
 
 /**
  * FALLING: the original's pull is a terminal velocity, not a constant. The world
@@ -92,6 +93,17 @@ export function beginFrame(flight: Moving): AirFrame {
   flight.vy = y.left
   flight.vz = z.left
   return { x: x.move, y: y.move, z: z.move, seconds: FRAME_SECONDS, under: 0, onto: false }
+}
+
+/** Where a flight, now at `at`, stood as its current frame began, and the speed it had
+ * there: what the exe answers a contact with, once a frame. The frame's line undone, and
+ * the drag taken off it. */
+export function frameStart(at: Point, frame: AirFrame): { at: Point; speed: number } {
+  const flown = FRAME_SECONDS - frame.seconds
+  return {
+    at: { x: at.x - frame.x * flown, y: at.y - frame.y * flown, z: at.z - frame.z * flown },
+    speed: Math.hypot(frame.x, frame.y, frame.z) / (1 - FRAME_SECONDS / DRAG_TAU)
+  }
 }
 
 /** Whether a stretch of seconds is spent. */

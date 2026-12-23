@@ -54,18 +54,38 @@
   (SMALL's widths, the note's script). The exe's horizontal units are the
   remake's. `markShift` in `three/projectileMarks.ts`;
   `unit/projectileMark.spec.ts`.
+- `[exe]` **It is drawn after everything else**, so no smoke, splash or snow in
+  front of it dims it: every text goes in sort bucket 1, whatever its depth, and
+  the flush walks the buckets far to near (dll 0x10008F5F..0x10008F87,
+  0x10003BEF..0x10003C24, the same note § The order). `MARK_ORDER` in
+  `three/projectileMarks.ts`; `e2e/002/doused-mark.spec.ts`.
 - `[exe]` **What stands in front hides it.** The mark is a flat quad at its
   anchor's depth, tested against the depth of the scene, so a wall or a pig
   between the camera and the anchor covers it pixel by pixel, and an anchor
   behind the camera draws nothing (dll 0x1000DDF2, the same note § The order).
   `e2e/002/projectile-mark.spec.ts` covers it with the pig that laid a charge.
-- `[gap]` **A doused lob keeps its figure, frozen, while it sinks.** The sink
-  is the update's first arm and returns before the timer and the state switch
-  (0x435F8E..0x435FF0), and the text test reads the state alone
-  (0x45E281..0x45E290): a lob doused in state 1 prints the figure it had at
-  the douse in each of the sink's first 24 steps, going down with the lob and
-  full white while the lob's model fades; at the 25th the state becomes 6 and
-  the figure is gone, at the 26th the lob. A lob doused in state 0 shows
-  nothing (`weapons/fire/water-douse.md` § While it sinks). The remake shows
-  no mark once doused (`lobMark` in `lib/game/projectileMark.ts`). The build:
-  [../../todo/projectile-mark-doused-lob.md](../../todo/projectile-mark-doused-lob.md).
+- `[exe]` **A doused projectile keeps its mark as it stood, and it sinks with
+  it.** The sink is the update's first arm and returns before the timer and the
+  state switch (0x435F8E..0x435FF0), and the text test reads the state alone
+  (0x45E281..0x45E290). So a lob doused in state 1 prints the figure of the
+  picture before the splash — fuse 153 at timer 60 is a 4 — and a MINE SHELL's
+  mine doused in state 3 its "!", never a number. One doused in state 0 has
+  nothing: a grenade in its first three frames, a mine whose first touch is
+  water by its 25th frame, which never clicks either. The douse's own picture is
+  the first of 24 with the mark, going down 32 a frame, full white; the 25th
+  step makes it state 6 and has none, the 26th deletes it (0x435FF0, 0x43614C).
+  `weapons/fire/water-douse.md` § While it sinks,
+  `weapons/mine-shell-child-doused.md`. `LobSink` in `lib/game/grenade.ts`,
+  `lobMark`; `unit/dousedMark.spec.ts`.
+- `[exe]` **Under open water it shows until the water's layer covers it**, white
+  and untinted: no ground is drawn there, and what hides it is the grid
+  ([../water.md](../water.md)), which its anchor passes on step 15 of the sink
+  for a mine and 16 for a grenade where the water lies 320 over the grid, 13 and
+  14 at 256, 17 and 18 at 384, and never in CAMP's raised channel. Over a step
+  or two near that it is cut, part shown and part covered. It comes of the depth
+  the grid writes; nothing is counted. `unit/dousedMark.spec.ts`,
+  `e2e/002/doused-mark.spec.ts`.
+- `[exe]` **A mine refused its tile as it falls has a countdown in place of its
+  "!"** (0x43759D), and the water stops that too
+  ([laid-charge.md](laid-charge.md)). `lib/game/fallingMine.ts`;
+  `unit/fallingMine.spec.ts`.

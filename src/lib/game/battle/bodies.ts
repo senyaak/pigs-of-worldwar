@@ -9,8 +9,11 @@ import type { HullOthers } from '../hullBody'
 import { colliderPose } from '../hullCollider'
 import { leans } from '../hullLean'
 import { builtHalfHeight, builtHalves } from '../breakableBox'
+import { STEP_DOWN } from '../movement'
+import { orientedOf } from '../obstacles'
 import type { Obstacle } from '../obstacles'
-import { pigMiddle } from '../pigBox'
+import { overlap } from '../orientedBox'
+import { pigBoxOn, pigMiddle } from '../pigBox'
 import { BOOTS_MODEL } from '../targets'
 import type { BattleCore } from './core'
 
@@ -68,6 +71,13 @@ export const cratesNow = (core: BattleCore): Obstacle[] =>
     const lift = descent === undefined ? 0 : descent.drop.y - descent.ground
     return { ...crate.body, top: crate.body.top + lift, bottom: crate.body.bottom + lift }
   })
+
+/** Whether a crate holds this pig up: its box 32 lower meets one, as the hold asks
+ * (0x47D9CD; lib/game/battle/dropAndShove.ts). */
+export const onCrate = (core: BattleCore, { position: { x, y, z } }: Pig): boolean => {
+  const lower = pigBoxOn({ x, y: y + STEP_DOWN, z })
+  return cratesNow(core).some((crate) => overlap(lower, orientedOf(crate)))
+}
 
 /** A dead pig's boots where they lie, each the box its kind is built with
  * (lib/game/breakableBox.ts), turned as the pig was. `[gap]` Only a hull meets it: a

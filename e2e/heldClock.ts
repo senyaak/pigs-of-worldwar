@@ -18,7 +18,7 @@ import { installHeldClock } from './heldClockPage'
 
 /** A stepped frame is one step of the engine, so a state read after each frame
  * is read on every step. */
-const FRAME_MS = STEP_SECONDS * 1000
+export const FRAME_MS = STEP_SECONDS * 1000
 
 /**
  * Stop the app's time where it stands, on a frame drawn at that time.

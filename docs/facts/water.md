@@ -83,6 +83,11 @@
   `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-douse.md § Step by
   step, 0x4A8955, 0x4A895A, 0x435FC5.
 
+- **What was over it goes down with it**, a figure or a "!" as it stood at the
+  splash, for 24 frames or until the water grid covers it
+  ([weapons/projectile-mark.md](weapons/projectile-mark.md)). `[exe]`
+  weapons/mine-shell-child-doused.md, 0x45E290, dll 0x10003892, 0x1000B39B.
+
 - **Every sinking frame holds the beat after the blow.** The sink raises the
   world's busy byte on each of its 25 frames, and both of the beat's waits stay
   while it is up, so the shot is not over, the world is still settling and the
