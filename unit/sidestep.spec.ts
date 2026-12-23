@@ -11,7 +11,7 @@ import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { WALL_CLIMB, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import { ANIM, SWIM_SINK, WALL_CLIMB, createLocomotion, stepAhead, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
@@ -19,7 +19,7 @@ import { Side, createStepMemory, raiseStepCount } from '../src/lib/game/sidestep
 import type { StepMemory } from '../src/lib/game/sidestep'
 import { WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
-import { TILE_MINE } from '../src/lib/formats/pmg'
+import { TILE_MINE, TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainTile } from '../src/lib/formats/pmg'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain, terrainBlocks } from './fixture'
@@ -228,6 +228,106 @@ test('R4: whatever else moves the pig ends the height it kept', { tag: '@nodata'
   s.x += 100
   updateLocomotion(s, slope, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
   expect(s.y).toBe(slope.height(s.x, s.z))
+})
+
+// ------------------------------------------------------------------ R4, at the water
+
+const WATER = { type: TILE_WATER | 4 }
+const wetWest = (x: number): Partial<TerrainTile> => (x < -512 ? WATER : {})
+const wetEast = (x: number): Partial<TerrainTile> => (x < -512 ? {} : WATER)
+const aheadShut = thing((_x, z) => z >= 100)
+
+test('R4: a pig a slide left 32 and more over the water does not swim', { tag: '@nodata' }, () => {
+  const shore = terrain((x) => x / 2, wetWest)
+  const s = createLocomotion(shore, -480, 90, NORTH)
+  walk(s, shore, aheadShut, 30)
+  expect(shore.isWater(s.x, s.z)).toBe(true)
+  expect(shore.height(s.x, s.z) - s.y).toBeGreaterThan(64)
+  // exe: 0x46AD7A, 0x46C39B — the swim asks for the feet down first.
+  expect(s.swimming).toBe(false)
+  expect(s.clip).toBe(ANIM.RUN)
+  // …so the step it asks for is the whole one, 0x46AE14, and not the water's 16.
+  const ahead = stepAhead(s, shore, aheadShut, 1, FRAME_SECONDS)
+  expect(ahead?.z).toBeCloseTo(s.z + 52, 6)
+  // …and a state made anew where it hangs has it there, no more in the water
+  // than before (0x479B9F..0x479BBB).
+  const again = createLocomotion(shore, s.x, s.z, NORTH, { y: s.y, obstruction: NO_OBSTACLES, steps: s.steps })
+  expect([again.y, again.swimming]).toEqual([s.y, false])
+})
+
+test('R4: a slide into the water ends in it, as deep as any swimmer', { tag: '@nodata' }, () => {
+  // Level, and falling so little that the feet stay down on the height it keeps.
+  for (const grade of [Infinity, 64]) {
+    const shore = terrain((x) => x / grade, wetWest)
+    const s = createLocomotion(shore, -480, 90, NORTH)
+    const foot = s.y
+    walk(s, shore, aheadShut, 10)
+    expect(s.x).toBeLessThan(-512)
+    // exe: 0x46B511, 0x479860 — it stands on the bed; the sink is the picture's
+    // own (`SWIM_SINK`), and goes with being in the water.
+    expect(s.swimming).toBe(true)
+    expect(s.y).toBe(shore.surface(s.x, s.z) + SWIM_SINK)
+    const again = createLocomotion(shore, s.x, s.z, NORTH, { y: s.y, obstruction: NO_OBSTACLES, steps: s.steps })
+    expect([again.y, again.swimming]).toEqual([s.y, true])
+    // …and the height kept is still the one it slid with (0x4793BC): back on the dry
+    // side it has it.
+    s.steps.side = Side.Right
+    walk(s, shore, aheadShut, 10)
+    expect(s.x).toBeGreaterThan(-512)
+    expect(s.y).toBe(foot)
+  }
+})
+
+test('R4: a slide out of the water leaves the sink in it', { tag: '@nodata' }, () => {
+  for (const grade of [Infinity, 64]) {
+    const shore = terrain((x) => x / grade, wetEast)
+    const s = createLocomotion(shore, -480, 90, NORTH)
+    const bed = shore.height(s.x, s.z)
+    walk(s, shore, aheadShut, 10)
+    expect(s.x).toBeLessThan(-512)
+    // exe: 0x4793BC, 0x479860 — the old height is the bed's.
+    expect(s.y).toBe(bed)
+    expect(s.swimming).toBe(false)
+  }
+})
+
+test('R4: in the water both probes are made from the bed: a low top is stepped onto', { tag: '@nodata' }, () => {
+  const sea = terrain(() => 0, () => WATER)
+  for (const [height, steps] of [
+    [32, true],
+    [64, true],
+    [100, true],
+    [WALL_CLIMB - 1, true],
+    [WALL_CLIMB, false],
+    [200, false]
+  ] as const) {
+    const s = createLocomotion(sea, 0, 940, NORTH)
+    walk(s, sea, new ObstacleField([slab(height)]))
+    // exe: 0x478F6C, 0x479053 — 128 over the height it has, the bed's.
+    expect(s.z > 940, `${height}: forward`).toBe(steps)
+    expect(s.x < 0, `${height}: round it`).toBe(!steps)
+    expect(s.y, `${height}`).toBeCloseTo(steps ? -height : SWIM_SINK, 9)
+    updateLocomotion(s, sea, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS, new ObstacleField([slab(height)]))
+    expect(s.swimming, `${height}`).toBe(!steps)
+  }
+  // exe: 0x47913A, 0x47927E — a side is probed at the height it has: what is all
+  // under the bed is in nobody's way.
+  const s = createLocomotion(sea, 0, 90, NORTH)
+  const buried: Obstruction = { ...NO_OBSTACLES, blocks: (x, z, footY) => z >= 100 || (x < -10 && footY > 0) }
+  walk(s, sea, buried)
+  expect(s.steps.side).toBe(Side.Left)
+  // exe: 0x478B80 — …and so is the step's own spot: a beam that a pig sunk 140 would
+  // pass under stops one on the bed.
+  const under = createLocomotion(sea, 0, 90, NORTH)
+  walk(under, sea, thing((_x, z) => z >= 100))
+  const beam: Obstruction = { ...NO_OBSTACLES, blocks: (_x, z, footY) => z >= 100 && footY < 100 }
+  const low = createLocomotion(sea, 0, 90, NORTH)
+  walk(low, sea, beam)
+  expect([low.x, low.z]).toEqual([under.x, under.z])
+  // exe: 0x46B52C — a top under the bed holds nobody up.
+  const over = createLocomotion(sea, 0, 1500, NORTH)
+  walk(over, sea, new ObstacleField([{ ...slab(64), y: -82 }]))
+  expect(over.y).toBe(SWIM_SINK)
 })
 
 // ------------------------------------------------- R5, the count that comes round

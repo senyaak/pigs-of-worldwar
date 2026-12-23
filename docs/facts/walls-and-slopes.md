@@ -85,6 +85,15 @@
   it on the ground (0x46B52C, 0x478EF1); 32 or more over it, that step is a fall
   (0x479B30, 0x47956F), and so is the end of the turn
   ([turns.md](turns.md), 0x47D9CD).
+- `[exe]` **At the water the height kept is the feet's on the bed**, where a swimmer
+  stands as a walker does (0x479860, 0x46B511; `water/notes.md` § The height a pig
+  swims at), and the step up and both sides are probed from it (0x478F6C, 0x47913A,
+  0x47927E): a swimmer gets onto a top less than 128 over the bed. A pig left 32 or
+  more over a wet tile does not swim, for the swim asks for the feet down first
+  (0x46AD7A, 0x46C39B): it runs at its full step. The remake's own sink
+  (`SWIM_SINK`) is put on only while the pig is in the water, and is no part of the
+  height it carries across the edge (`Kept.foot`, `lib/game/sidestep.ts`; the sink
+  itself is #793).
 - `[exe]` **One frame in 256 a pig that walks into an object stands.** Each pig
   counts its updates in a byte, walking or not (0x46CBED), and a try at the step up
   puts it to 0 (0x478F81). An object met with the byte come round to 0 stops the pig

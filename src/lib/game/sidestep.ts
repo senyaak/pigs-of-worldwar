@@ -63,7 +63,15 @@ export interface StepMemory {
    * null: it keeps that height until a plain step puts it down (0x4793BC). It
    * holds only while the pig is still there, so whatever else moves the pig ends it.
    */
-  keptAt: Point | null
+  keptAt: Kept | null
+}
+
+/** A height kept, and where: the point the pig is at, as the game has it. */
+interface Kept extends Point {
+  /** The height of its feet in the exe, which in the water is not `y`: the exe stands
+   * a swimmer on the bed (0x479860), and the remake sinks it under the surface
+   * (`restingY`, lib/game/locomotion.ts). */
+  foot: number
 }
 
 /** A byte's worth of updates. */
@@ -106,9 +114,10 @@ export const forgetSide = (memory: StepMemory): void => {
   memory.side = Side.None
 }
 
-/** Whether the pig is still where a slide or a refusal left it off the ground. */
-export const keepsHeight = ({ keptAt }: StepMemory, { x, y, z }: Point): boolean =>
-  keptAt !== null && keptAt.x === x && keptAt.y === y && keptAt.z === z
+/** The height the feet keep while the pig is still where a slide or a refusal left it
+ * off the ground (`Kept.foot`), or null when it keeps none. */
+export const keptFoot = ({ keptAt }: StepMemory, { x, y, z }: Point): number | null =>
+  keptAt !== null && keptAt.x === x && keptAt.y === y && keptAt.z === z ? keptAt.foot : null
 
 /** 0x44E620 at the battle's own precision: the x87 rounds the table's angle and each
  * product to 24 bits (0x4820A0), so along an axis a whole distance stays whole.
@@ -119,8 +128,8 @@ const alongInSingle = (distance: number, angle: number): { x: number; z: number 
   return { x: ftol(Math.fround(distance * Math.cos(at))), z: ftol(Math.fround(distance * Math.sin(at))) }
 }
 
-/** `distance` to one side of a pig facing `heading`. The pig's left is a quarter MORE in the exe's angle, which its left key
- * raises (0x492C46, 0x46AFA8). */
+/** `distance` to one side of a pig facing `heading`. The pig's left is a quarter MORE in
+ * the exe's angle, which its left key raises (0x492C46, 0x46AFA8). */
 const toSide = (heading: number, side: Side.Left | Side.Right, distance: number): { x: number; z: number } =>
   alongInSingle(distance, yawOfHeading(heading) + (side === Side.Left ? QUARTER : -QUARTER))
 

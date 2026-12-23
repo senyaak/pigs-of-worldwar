@@ -18,7 +18,6 @@ import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
 import type { SargeLine, SideCount } from '../sergeant'
 import { pickupCap } from '../skipLadder'
-import { keepsHeight } from '../sidestep'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { ArmsPose } from './armsPose'
@@ -336,10 +335,9 @@ const ladderAtTurnStart = (core: BattleCore): void => {
 export const footingAt = ({ query, scenery, indoors }: BattleCore, pig: Pig): LocomotionState => {
   const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
     y: pig.position.y,
-    obstruction: scenery.obstacles
+    obstruction: scenery.obstacles,
+    steps: pig.steps
   })
-  loco.steps = pig.steps
-  if (keepsHeight(pig.steps, pig.position)) loco.y = pig.position.y
   if (indoors.holdsBody(pig)) dryInside(loco)
   if (indoors.hanging(pig)) hangOn(loco, pig)
   return loco

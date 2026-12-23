@@ -53,7 +53,7 @@ import type { Point } from './pose'
 import { NO_STREAM, exeRand } from './random'
 import type { Rand, Random } from './random'
 import { GRUNT_WALK_GRANT } from './walkGrant'
-import { createStepMemory, forgetSide, keepsHeight, sidestep } from './sidestep'
+import { createStepMemory, forgetSide, keptFoot, sidestep } from './sidestep'
 import type { StepMemory } from './sidestep'
 import { halveSpin, spinTurn } from './spin'
 import type { Spin } from './spin'
@@ -678,6 +678,9 @@ export interface Footing {
   /** The feet, game Y-DOWN — the pig's own current height. */
   y: number
   obstruction: Obstruction
+  /** What it remembers of its steps, for a pig that may be off the ground on a height it
+   * keeps (lib/game/sidestep.ts): with none it is on something. */
+  steps?: StepMemory
 }
 
 /**
@@ -719,8 +722,12 @@ export function createLocomotion(
   // The frame-by-frame walk had the rule already (`ground` measures its step-up
   // from the feet and finds the deck within the envelope); it was only ever the
   // FIRST frame that had nothing to measure from.
-  const on = footingY(query, x, z, footing)
-  const y = on ?? restingY(query, x, z)
+  //
+  // …and one a slide beside a slope left off the ground is still at that height.
+  const steps = footing?.steps ?? createStepMemory()
+  const foot = footing === undefined ? null : keptFoot(steps, { x, y: footing.y, z })
+  const y =
+    foot === null ? (footingY(query, x, z, footing) ?? restingY(query, x, z)) : keptY(query, x, z, foot)
   return {
     x,
     z,
@@ -733,7 +740,7 @@ export function createLocomotion(
     // `[pig+0x388]`.
     wedgedFrames: 0,
     wedgeCarry: 0,
-    steps: createStepMemory(),
+    steps,
     jumpReadyIn: 0,
     thudQuiet: 0,
     windUp: 0,
@@ -748,7 +755,7 @@ export function createLocomotion(
     // …and a pig on a deck over water is not in the water, on the frame the
     // turn starts as much as on any other (`inWater`, and the whole of the bug
     // above is this question asked in a second place).
-    swimming: inWater(query, x, z, y),
+    swimming: foot === null ? inWater(query, x, z, y) : wades(query, x, z, foot),
     wounded: 0,
     walkGrant: GRUNT_WALK_GRANT,
     armed: false,
@@ -873,8 +880,19 @@ export const feetDownAt = (query: TerrainQuery, x: number, y: number, z: number)
 
 /** Whether a pig at `at` has its feet UP because a slide beside a slope left it 32 or
  * more over the ground (`StepMemory.keptAt`, lib/game/sidestep.ts). */
-export const heldOffGround = (query: TerrainQuery, steps: StepMemory, at: Point): boolean =>
-  keepsHeight(steps, at) && !feetDownAt(query, at.x, at.y, at.z)
+export const heldOffGround = (query: TerrainQuery, steps: StepMemory, at: Point): boolean => {
+  const foot = keptFoot(steps, at)
+  return foot !== null && !feetDownAt(query, at.x, foot, at.z)
+}
+
+/** Whether a pig that keeps its feet at `foot` is in the water: feet DOWN on a wet tile
+ * (0x46AD7A, 0x46C39B; `anim/standing-arm.md`). */
+const wades = (query: TerrainQuery, x: number, z: number, foot: number): boolean =>
+  query.isWater(x, z) && feetDownAt(query, x, foot, z)
+
+/** The game's height for it: floating like any swimmer in the water, at its own else. */
+const keptY = (query: TerrainQuery, x: number, z: number, foot: number): number =>
+  wades(query, x, z, foot) ? restingY(query, x, z) : foot
 
 /**
  * Whether a pig whose feet are at (x, y, z) is WEDGED: its own point in blocked
@@ -1441,7 +1459,7 @@ export function stepAhead(
   delta: number
 ): { x: number; z: number } | null {
   if (walk === 0 || state.windUp > 0 || state.airborne !== null) return null
-  const swimming = !standing(state, obstruction) && query.isWater(state.x, state.z)
+  const swimming = !feetUpAt(state, query, obstruction) && query.isWater(state.x, state.z)
   const dist = stepSpeed(state, swimming, walk) * delta * walk
   return { x: state.x + Math.sin(state.heading) * dist, z: state.z + Math.cos(state.heading) * dist }
 }
@@ -1487,19 +1505,20 @@ function ground(
   }
   state.commit = state.getUp > 0
 
-  /** The footing every reach is measured from — where the feet are NOW. */
-  const footY = state.y
-  /** …and whether that footing is a WALKWAY rather than the ground, which is
+  /** Whether the pig's footing is a WALKWAY rather than the ground, which is
    * what stops the tiles under a bridge counting against the pig. */
   const onWalkway = standing(state, obstruction)
+  /** …and whether the feet are UP, `[pig+0x382]` at 0. */
+  const feetUp = feetUpAt(state, query, obstruction)
   // A pig on a bridge is not in the water it crosses. ISLAND's spans are all
   // over water, and without this the pig swims along the deck — the swim clip,
   // the 16-a-frame cap and the waterline for a resting height, forty feet up.
-  const swimming = !onWalkway && query.isWater(state.x, state.z)
+  // Nor is one a slide left over it: the swim asks for the feet down (0x46AD7A).
+  const swimming = !feetUp && query.isWater(state.x, state.z)
   state.swimming = swimming
-  /** …and whether the feet are UP, `[pig+0x382]` at 0: on a walkway, or 32 and more
-   * over the ground where a slide beside a slope left them (`StepMemory.keptAt`). */
-  const feetUp = onWalkway || heldOffGround(query, state.steps, state)
+  /** The footing every reach is measured from — where the feet are NOW. A swimmer's are
+   * on the bed (0x479860, 0x46B511), not where the picture sinks it to. */
+  const footY = keptFoot(state.steps, state) ?? (swimming ? query.height(state.x, state.z) : state.y)
   const speed = stepSpeed(state, swimming, intent.walk)
   const forwardX = Math.sin(state.heading)
   const forwardZ = Math.cos(state.heading)
@@ -1620,7 +1639,9 @@ function ground(
         state.clipRate = scrambleRate(slotStep)
       }
     } else {
-      // The world's limit stops the whole step, and the side goes with it (0x478DCB).
+      // The step the world's limit stops takes the side with it (0x478DCB). The exe cuts
+      // x and z each to the limit, and stops only with neither left to move
+      // (0x478D40..0x478DC9); stopping the whole step is this engine's.
       forgetSide(state.steps)
     }
   } else {
@@ -1635,7 +1656,7 @@ function ground(
   // The feet go down where the step ended, unless a slide or a refused step left the
   // pig a height of its own, which only a plain step takes away (0x4793BC;
   // lib/game/sidestep.ts).
-  if (!keepsHeight(state.steps, state)) {
+  if (keptFoot(state.steps, state) === null) {
     state.steps.keptAt = null
     state.y = steppedY(query, obstruction, state.x, state.z, footY)
   }
@@ -1646,14 +1667,17 @@ function ground(
   if (state.getUp > 0) state.clip = ANIM.LAND
 }
 
-/** Where a step puts the feet: on the ground, or an object's top where one is close
- * enough under the pig to be stepped onto, the same envelope that decides whether the
- * object was a step or a wall in the first place. */
-function steppedY(query: TerrainQuery, obstruction: Obstruction, x: number, z: number, footY: number): number {
-  const ground = restingY(query, x, z)
+/** The object's top a step from `footY` puts the feet on, or null for the ground: one
+ * close enough under the pig to be stepped onto, the same envelope that decides whether
+ * the object was a step or a wall in the first place. */
+function steppedOnto(query: TerrainQuery, obstruction: Obstruction, x: number, z: number, footY: number): number | null {
   const on = obstruction.standOn(x, z, footY, WALL_CLIMB)
-  return on !== null && on < ground ? on : ground
+  return on !== null && on < query.height(x, z) ? on : null
 }
+
+/** Where a step puts the pig: on that top, or where it rests on the ground. */
+const steppedY = (query: TerrainQuery, obstruction: Obstruction, x: number, z: number, footY: number): number =>
+  steppedOnto(query, obstruction, x, z, footY) ?? restingY(query, x, z)
 
 /**
  * Whether an OBJECT is what the pig's feet are on, rather than the ground.
@@ -1665,6 +1689,11 @@ function steppedY(query: TerrainQuery, obstruction: Obstruction, x: number, z: n
 function standing(state: LocomotionState, obstruction: Obstruction): boolean {
   return standsOn(obstruction, state.x, state.y, state.z)
 }
+
+/** Whether the feet are UP, `[pig+0x382]` at 0: on an object, or 32 and more over the
+ * ground where a slide beside a slope left them (`StepMemory.keptAt`). */
+const feetUpAt = (state: LocomotionState, query: TerrainQuery, obstruction: Obstruction): boolean =>
+  standing(state, obstruction) || heldOffGround(query, state.steps, state)
 
 /** Whether feet at (x, y, z) stand on something of `obstruction`'s. */
 function standsOn(obstruction: Obstruction, x: number, y: number, z: number): boolean {
@@ -1726,7 +1755,7 @@ function stepMeets(
   x: number,
   z: number
 ): boolean {
-  return obstruction.blocks(x, z, footY, 0) && (feetUp || obstruction.blocks(x, z, restingY(query, x, z), 0))
+  return obstruction.blocks(x, z, footY, 0) && (feetUp || obstruction.blocks(x, z, query.height(x, z), 0))
 }
 
 /**
@@ -1767,7 +1796,13 @@ function roundObject(
     state.z += to.z
   }
   const { x, z } = state
-  steps.keptAt = steppedY(query, obstruction, x, z, footY) === footY ? null : { x, y: footY, z }
+  const under = steppedOnto(query, obstruction, x, z, footY) ?? query.height(x, z)
+  if (under === footY) {
+    steps.keptAt = null
+    return
+  }
+  state.y = keptY(query, x, z, footY)
+  steps.keptAt = { x, y: state.y, z, foot: footY }
 }
 
 /**
