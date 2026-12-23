@@ -107,7 +107,7 @@ test('the shot camera, the follow camera, the rifle cam, the barrel cam and the 
   // exe: plates-up.md § Which camera modes run the tail — modes 1, 2, 0x0E and
   // 0x11 call no writer of the flag; and mode 0x10 once a pause has cut it
   // returns before the tail (0x4A36C5, frontend/pause-camera.md).
-  for (const view of ['watch', 'strike', 'blast', 'scope', 'barrel', 'pressCut'] as const) {
+  for (const view of ['watch', 'strike', 'blast', 'scope', 'barrel', 'pressCut', 'rest'] as const) {
     const up = settled()
     const down = moving()
     let x = 0

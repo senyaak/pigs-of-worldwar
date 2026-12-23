@@ -2,6 +2,7 @@
 // the tour of the survivors, and who it may look at.
 
 import { advanceEndOfGame } from '../endOfGame'
+import type { Pig } from '../game'
 import { isDead } from '../health'
 import type { BattleCore } from './core'
 import { dressEnding } from './dress'
@@ -46,11 +47,29 @@ export const endingBeat = (core: BattleCore, delta: number): boolean => {
     state.leaveRequested = false
     // Everything still running runs on: the engine steps it after this call,
     // which is what lets the last crate finish coming down behind the tour.
-    if (advanceEndOfGame(state.ending, delta, watchable(core), leave) && !state.ended) {
+    const { watching } = state.ending
+    const over = advanceEndOfGame(state.ending, delta, watchable(core), leave)
+    if (state.ending.watching !== watching) lookAt(core, state.ending.watching)
+    if (over && !state.ended) {
       state.ended = true
       emit({ kind: 'missionEnded' })
     }
     return true
   }
   return false
+}
+
+/**
+ * The tour hands the camera on: the next survivor is camera mode 3's subject
+ * (0x490F70, 0x490F7F; lib/game/passCamera.ts). Until it first does, the
+ * ending's camera is not mode 3's: the last handover left it in mode 4
+ * (0x48FB51).
+ */
+const lookAt = (core: BattleCore, id: Pig['id']): void => {
+  const pig = core.everyone().find((one) => one.id === id)
+  if (pig === undefined) {
+    console.warn(`the tour is on pig ${id}, which is in no squad`)
+    return
+  }
+  core.state.visited = pig
 }

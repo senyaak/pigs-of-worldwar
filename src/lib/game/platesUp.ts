@@ -61,6 +61,7 @@ export type BattleView =
   | 'blast'
   | 'cut'
   | 'backOff'
+  | 'rest'
 
 /**
  * Which of the four each view is, by the exe's camera mode it stands for
@@ -82,6 +83,8 @@ const CAMERA_OF: Readonly<Record<BattleView, PlateCamera>> = {
   // the battle's start asks for with no cut (0x4969CD).
   cut: PlateCamera.Raises,
   backOff: PlateCamera.Follows,
+  // …and with nobody to look at, it leaves before it writes anything (0x4A19EE).
+  rest: PlateCamera.Holds,
   face: PlateCamera.Follows,
   // Mode 4, the weapon in hand, the guided missile among them.
   blade: PlateCamera.Follows,

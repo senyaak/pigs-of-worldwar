@@ -105,11 +105,12 @@ const speak = (core: BattleCore, said: SargeLine, praised: boolean): void => {
   const { game, anim, emit, state } = core
   const reacting = remarkPig(game.currentPig, game.currentPlayer.pigs, (pig) => game.waiting(pig))
   state.sarge = { floor: SARGE_FLOOR, reacting }
-  // The camera comes off the blow, or the pig the pass left it on, and back to
-  // the pig that made it — which is what `focus` would do at the handover
-  // anyway, only the remark happens first and wants to be watched.
+  // The camera comes off the blow, or the pig the pass left it on, and onto the
+  // pig that reacts, in mode 3 (0x497917, 0x497926; lib/game/passCamera.ts).
+  // With nobody to react it is on no pig at all, and stands where it stood
+  // (0x4A19EE; three/battle/passWatch.ts).
   state.aftermath = null
-  state.visited = null
+  state.visited = reacting
   if (reacting !== null) {
     // A model in its hand (`[pig+0x58]`, 0x472784): the pig's own, since the
     // hand was emptied at the top of the turn's end (lib/game/battle/turnEnd.ts).
@@ -126,7 +127,7 @@ const speak = (core: BattleCore, said: SargeLine, praised: boolean): void => {
 export const sargeBeat = (core: BattleCore, delta: number): boolean => {
   const { attack, state } = core
   // **THE SERGEANT'S REMARK.** The turn is over, nobody is driving, and the
-  // camera is back on the pig that took the shot while he says his piece.
+  // camera is on the pig that reacts while he says his piece.
   if (state.sarge) {
     clockRunsOn(core, delta)
     state.jumpRequested = false
