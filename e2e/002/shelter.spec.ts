@@ -124,6 +124,8 @@ const CLIMB_FRAMES = 54
 
 /** The clips of a jump: its crouch, the air, and getting up off the landing. */
 const HOPPING: ReadonlySet<number | null> = new Set([ANIM.JUMP_START, ANIM.JUMP_MIDDLE, ANIM.LAND])
+/** …and those of a pig coming down thrown. */
+const DOWN: ReadonlySet<number | null> = new Set([...HOPPING, ANIM.EJECTED])
 
 /** Step until the acting pig's drawn height has stood still for `ms`. */
 const heightAtRest = async (page: Page, what: string, ms: number, within: number): Promise<void> => {
@@ -475,8 +477,14 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // the clip first, then the drop onto the roof, and THEN look, him on his feet.
   // The question is where he is left, not where he passes through.
   await advanceUntil(page, 'the leap out to end', async () => (await pose(page)).clip !== INOUT_CLIP)
+  // exe: 0x47CB3E, 0x47D9CD, 0x47D9E6 → 0x470CF5 — nothing is within 32 under him up
+  // there, so he comes down in the thrown clip.
+  expect((await pose(page)).clip, 'he tumbles onto the roof').toBe(ANIM.EJECTED)
   await heightAtRest(page, 'him to stop moving', 300, 8000)
-  await advanceUntil(page, 'him on his feet', async () => !HOPPING.has((await pose(page)).clip))
+  await advanceUntil(page, 'him on his feet', async () => !DOWN.has((await pose(page)).clip))
+  // …and he is the player's again once the world has been still for a frame
+  // (0x47CB51 → 0x495420; 0x4952BC), and the engine's step before it reads the keys.
+  await advance(page, 2 * FRAME_SECONDS * 1000)
   const settled = await debugState(page)
   // …and he is UP: a whole shelter above the doorstep, not back on the ground
   // inside it. Y-DOWN, so up is the smaller number.
