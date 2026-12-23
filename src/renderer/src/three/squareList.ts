@@ -93,8 +93,8 @@ export function createSquareList(picture: () => DisplayMode): SquareList {
         one.sprite.material.depthWrite = cut
         at.setFromMatrixPosition(one.sprite.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
         const side = squareSide(one.sprite.scale.x, height, one.depth)
-        // The depth as the card has it, so that two squares in one step come to one number
-        // there, and the later one passes. Nothing of it: no area, and so no pixel.
+        // The depth as the card has it, so that two squares on one value of the
+        // exe's buffer come to one number there, and the later one passes. Nothing of it: no area, and so no pixel.
         if (side === 0) one.sprite.matrixWorld.scale(scale.setScalar(0))
         else lay(camera, one, side, Math.fround(Math.max(squareDepth(one.depth), nearest)))
       })

@@ -6,8 +6,8 @@
 // exe: effects/particle-sprite.md in the disasm repo — a square facing the screen at its
 // centre's one depth, a whole and even number of pixels a side (0x1000F1B4..0x1000F2BE),
 // each texel times the particle's colour, added whole (0x1000ECD3), no fog; the colour by
-// 0x489CD7..0x489D90. One hides, transparent texels and all, what stands a step of the
-// depth buffer behind it and is drawn after it (§ What hides it).
+// 0x489CD7..0x489D90. One hides, transparent texels and all, what is on a farther value
+// of the depth buffer and is drawn after it (§ What a square hides).
 //
 // The sum is right while a particle is young and dim ones are few: the card rounds each
 // one to a byte as it lays it.

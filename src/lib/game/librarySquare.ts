@@ -37,7 +37,10 @@ const DEPTH_LEVELS = 0xffff
 
 /** The depth the buffer has for a square whose centre is at `depth`: a whole number of its
  * steps, about 7.6 units each. The square has it from edge to edge (0x1000F405..0x1000F435),
- * is hidden where something nearer is drawn, and hides, image or no image, the squares a
- * step farther that are drawn after it (§ What hides it). */
+ * is hidden where something nearer is drawn, and hides, image or no image, the squares on a
+ * farther value of the buffer that are drawn after it (§ What a square hides). Two on one
+ * value both show, and two nearer to each other than a step may be on one or on two. The
+ * library adds nothing to the depth (0x1000F409..0x1000F428); that the device rounds to the
+ * nearest value is taken, not read. */
 export const squareDepth = (depth: number): number =>
   Math.round(depth * DEPTH_SCALE * DEPTH_LEVELS) / (DEPTH_SCALE * DEPTH_LEVELS)

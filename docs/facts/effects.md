@@ -36,8 +36,10 @@
   - **It has no fog on it** (§ No fog on it, 0x1000F40F). The ground and the models have.
   - **It stands at one depth, its centre's**, so what is nearer than the centre hides it,
     the ground included, pixel by pixel (§ What hides it, 0x1000F405..0x1000F435).
-  - **It hides, transparent texels and all, what is drawn after it and stands a step of
-    the 16-bit depth farther**, 7.63 units (§ What a square hides). They are drawn by
+  - **It hides, transparent texels and all, what is drawn after it and is on a farther
+    value of the 16-bit depth** (§ What a square hides). The values are 7.63 units apart,
+    so two squares nearer than that may be on one, and both show, or on two. That the
+    device rounds to the nearest is taken, not read. They are drawn by
     their bucket of the sort list, 8 units deep and a hundred nearer than they stand
     (0x10009193..0x100091A7), far to near, and in one bucket the last filed first
     (0x1000926A, 0x10009286). So everything nearer than 808 is in one bucket and goes by
@@ -223,7 +225,7 @@
   canvas, from under it: over a ring there is nothing of it to see (below).
   What the charges do is unchanged: damage, reach and force are their rows'
   (`lib/game/grenade.ts`).
-- **A mortar shell and an airburst go off as row 3: grey puffs, and no fire.**
+- **A mortar shell and an airburst go off as row 3: puffs, and no fireball.**
   `[exe]` The 28 MORTAR's shell bursts as effect 0x58 and the 31 and 32
   AIRBURSTS' as 0x5A (`weapons/cluster.md`, 0x4333DC, 0x433763), and both ids
   read parameter row 3 (`effects/rows.md`, § Row 3). Stages I, J, K and L only,
@@ -241,7 +243,7 @@
   mortar's three and the airburst's five are id 399, whose destructor 0x433249
   spawns effect 0x4A (pushed at 0x433295); its slot byte at 0x4896C9 gives the
   arm 0x488F8E, `push 6`, the bomblet's 0x47 arm (`effects/rows.md`, § Row 6).
-  Six grey puffs on frame 2 and six faintly warm (20,16,16) on frame 3, no
+  Six puffs in the burst's own grey on frame 2 and six faintly warm (20,16,16) on frame 3, no
   fireball. `SUB_SHELL_EFFECT` in `lib/game/effects.ts`;
   `unit/mortarBurst.spec.ts`.
 - **A dart's finish is row 17: one small pale-green ring and nothing else.**

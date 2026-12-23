@@ -144,6 +144,21 @@ test('#803 R2: far to near by the bucket, the one filed last first in it, each h
   for (const one of laid([{}, {}], false).sprites) expect(one.material.depthWrite).toBe(false)
 })
 
+test('#803 R2: two squares cut each other by the value their depths come to, not by how near they are', { tag: '@nodata' }, () => {
+  /** The depths a pair of squares stands at on the card, which keeps 32-bit floats here. */
+  const pair = (near: number, far: number): number[] =>
+    laid([{ z: -near }, { z: -far }]).sprites.map((one) => Math.fround(edges(one).depth))
+  // exe: § What a square hides, _d3d.dll 0x1000F409, 0x1000639B — depth × 2e-6 in 16 bits,
+  // LESSEQUAL. 131.5 steps of 7.63 is 1003.28: 1000 and 1003 are under it, 1002 and 1005
+  // on either side, each pair three units apart.
+  const [one, other] = pair(1000, 1003)
+  expect(other, 'two on one value both show').toBe(one)
+  const [nearer, farther] = pair(1002, 1005)
+  expect(farther, 'the farther is behind the nearer').toBeGreaterThan(nearer)
+  // A whole step apart is always two values.
+  for (let near = 500; near < 6000; near += 0.5) expect(squareDepth(near + 7.63)).toBeGreaterThan(squareDepth(near))
+})
+
 test('#803 R3: a square is added, texel times colour, with no fog and its transparent texels writing', { tag: '@nodata' }, () => {
   const [{ material }] = laid([{ colour: [0.5, 0.25, 0] }]).sprites
   // exe: § What it adds to the screen, _d3d.dll 0x1000ECD3..0x1000ED0E — ONE : ONE.
