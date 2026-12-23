@@ -17,6 +17,8 @@ import { GAME_DIR } from '../launch'
 import { loadTerrain } from '../../src/main/assets'
 import { buildQuery, STEP_SECONDS } from '../../src/lib/game/engine'
 import { createLocomotion, updateLocomotion } from '../../src/lib/game/locomotion'
+import { NO_OBSTACLES } from '../../src/lib/game/obstacles'
+import { DEFAULT_SEED, seeded } from '../../src/lib/game/random'
 import { THROWN_LIMIT, WORLD_LIMIT } from '../../src/lib/game/terrain'
 import type { TerrainQuery } from '../../src/lib/game/terrain'
 import { flingVelocity } from '../../src/lib/game/tumble'
@@ -51,12 +53,13 @@ const nodeOf = (page: Page, pig: number): Promise<{ x: number; y: number; z: num
  */
 const speedFor = (query: TerrainQuery, x: number, y: number, z: number): number => {
   for (let speed = 1000; speed < 60000; speed += 250) {
+    const random = seeded(DEFAULT_SEED)
     const state = createLocomotion(query, x, z, 0)
     state.heldAtLimit = false
     state.y = y
     state.airborne = { ...flingVelocity(speed, 0), bouncing: true, pushIn: null, hurled: true }
     for (let step = 0; step < 3000 && state.airborne !== null; step++) {
-      updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, STEP_SECONDS)
+      updateLocomotion(state, query, { walk: 0, turn: 0, jump: false }, STEP_SECONDS, NO_OBSTACLES, random)
     }
     const landedOut = state.z > WORLD_LIMIT + 300 && state.z < THROWN_LIMIT - 300
     if (state.airborne === null && landedOut && !query.isWater(state.x, state.z)) return speed

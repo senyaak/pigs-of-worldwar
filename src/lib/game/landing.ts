@@ -32,6 +32,8 @@ import type { Emit } from './events'
 import { exert } from './exertion'
 import type { Pig } from './game'
 import type { LocomotionState } from './locomotion'
+import type { Rand } from './random'
+import { ANGLE_UNITS, headingOfYaw } from './targeting'
 
 /** The dust starts past 75 (0x471052). */
 export const DUST_SPEED = fromExeSpeed(0x4b + 1)
@@ -53,22 +55,42 @@ export const LANDING_EXERTION = 0x3c
 export const thudVolume = (speed: number): number =>
   Math.min(0x3c, Math.floor((speed * FRAME_SECONDS) / 10))
 
+/** What a bounce comes off, for the kick. */
+export enum KickOff {
+  /** An object's top: the handler's first argument is 0 (0x471256). */
+  Object,
+  /** The landscape, the spot free. */
+  Free,
+  /** The landscape, the spot blocked (`Map::IsBlocked`, 0x4712A9). */
+  Blocked
+}
+
+const NO_KICK: Velocity = { x: 0, y: 0, z: 0 }
+
 /**
- * The bounce arm's kick, straight up, in units a second (0x471247..0x471305):
+ * The bounce arm's kick, a velocity in units a second (0x471247..0x471305):
  * `((arrival >> 3) * restitution) >> 12` exe units a frame, the arrival the
  * truncated one every rung asks and the restitution the PIG's own, in 4096ths,
  * before the touch changes it. It is added through the add primitive 0x4a9260,
  * on top of what the contact response left.
  *
- * None at or under 0xCC (0x471247), and none
- * off an object's top: the arm asks the handler's first argument, 0 from an
- * object (0x471256) — `landscape` false.
+ * None at or under 0xCC (0x471247), and none off an object's top (0x471256).
+ *
+ * Straight up off a free spot. Off a BLOCKED one it leans up to 15/4096 of a turn
+ * off the vertical, on a bearing of its own: two draws, the bearing first (0x4712B4)
+ * and the lean after it (0x4712BF), made before the speed is worked out, so a kick
+ * that comes to nothing has them too.
  */
-export function bounceKick(arrival: number, restitution: number, landscape: boolean): number {
+export function bounceKick(arrival: number, restitution: number, off: KickOff, rand: Rand): Velocity {
   const bounciness = Math.round(restitution * FIXED)
-  if (!landscape || bounciness <= RESTITUTION_MIN * FIXED) return 0
+  if (off === KickOff.Object || bounciness <= RESTITUTION_MIN * FIXED) return NO_KICK
+  const blocked = off === KickOff.Blocked
+  const heading = headingOfYaw(blocked ? rand() & 0xfff : 0)
+  const lean = ((blocked ? rand() & 0xf : 0) * 2 * Math.PI) / ANGLE_UNITS
   const exe = Math.trunc(arrival * FRAME_SECONDS)
-  return fromExeSpeed(((exe >> 3) * bounciness) >> 12)
+  const speed = fromExeSpeed(((exe >> 3) * bounciness) >> 12)
+  const level = Math.sin(lean) * speed
+  return { x: Math.sin(heading) * level, y: -Math.cos(lean) * speed, z: Math.cos(heading) * level }
 }
 
 /** The ladder's three rungs, for the contact `fly` recorded (`LocomotionState`). */

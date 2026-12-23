@@ -15,6 +15,7 @@ import type { DropState } from '../src/lib/game/parachute'
 import { PIG_HALF } from '../src/lib/game/pigBox'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { MapObject } from '../src/lib/formats/pog'
+import { UPRIGHT } from './airFixture'
 import { terrain } from './fixture'
 
 const STILL = { walk: 0, turn: 0, jump: false }
@@ -70,7 +71,7 @@ const thrown = ({ x, y, z }: Point, more: Partial<Airborne> = {}): Airborne => (
 })
 
 const step = (state: LocomotionState, query = FLAT, obstruction: Obstruction = NO_OBSTACLES): void =>
-  updateLocomotion(state, query, STILL, STEP_SECONDS, obstruction)
+  updateLocomotion(state, query, STILL, STEP_SECONDS, obstruction, UPRIGHT)
 
 /** Jump, and the most its feet rise over the ground it left, and how far on it is when
  * it comes down. */

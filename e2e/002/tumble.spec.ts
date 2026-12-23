@@ -28,6 +28,7 @@ import { catchesPig } from '../../src/lib/game/blastCatch'
 import { blastReach, lobOf } from '../../src/lib/game/grenade'
 import { fromExeSpeed } from '../../src/lib/game/ballistics'
 import { Game } from '../../src/lib/game/game'
+import { DEFAULT_SEED, seeded } from '../../src/lib/game/random'
 import type { Pig } from '../../src/lib/game/game'
 import { NO_BODY } from '../../src/lib/game/body'
 import { createBus } from '../../src/lib/game/events'
@@ -101,7 +102,8 @@ function fielded(apart: number): {
       // The battle's own seam: a flight's touch on a mine tile sets it off
       // (lib/game/mineContact.ts). The mines are built below.
       mines: { tread: (x, z, by) => mines.tread(x, z, by) },
-      training: true
+      training: true,
+      random: seeded(DEFAULT_SEED)
     },
     bus.emit
   )

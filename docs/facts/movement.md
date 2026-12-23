@@ -37,7 +37,7 @@
   (`lib/game/parachute.ts`). Not yet: a crate whose canopy is cut
   (`lib/game/airDrop.ts`). On a wall flat for ever a pig down at some 57 a frame or
   more would bounce without end by these numbers; the maps' walls slope or are too
-  small, but for a few spots (#937).
+  small for most pigs to stay on, but not for all (below, "No timer ends a flight").
 - `[CHECK — remake]` **Contact softening is not modelled.** The original lets a
   body penetrate and pushes it out by a decaying bias (0.2 → 0.02); a landing
   here pins to the ground height, so there is nothing to decay. `BOUNCE_CUTOFF`
@@ -72,7 +72,8 @@
   pair, so it is squared and the thing does not move (0x411CD2..0x411CEC,
   0x411662..0x41167C). The normal part comes back at `e` of itself and the
   friction takes `mu (1 + e) |vn|` off the slide, never more than all of it
-  (0x412070). On the landscape the bounce arm then adds its kick straight up,
+  (0x412070). On the landscape the bounce arm then adds its kick, straight up on a
+  free tile and leaning on a blocked one (below),
   `((arrival >> 3) * restitution) >> 12` of the pig's own restitution, none at
   or under 0xCC (0x471247..0x471305); an object's top gets none (0x471256). A
   flight starts at 0.25 / 0.65 and every contact steps the pig's own pair: off
@@ -95,9 +96,41 @@
   friction cap's defect included ([exe-fixes.md](exe-fixes.md)), is built
   (`respondPigToBody`) and nothing calls it yet: two pigs meeting in the air is
   #769.
-- `[gap]` **On a blocked tile the kick is tilted** up to 15/4096 of a turn off
-  the vertical on a random bearing, two draws of the battle's stream
-  (0x471247..0x471305); here it goes straight up. senyaak/pigs-of-worldwar#937.
+- `[exe]` **On a blocked tile the kick leans** up to 15/4096 of a turn off the
+  vertical, on a bearing of its own (0x471247..0x471305, `movement/landing.md`
+  § The bounce; `bounceKick` in `lib/game/landing.ts`). Two draws of the battle's
+  stream, the bearing (0x4712B4) and then the lean (0x4712BF), made even where the
+  kick then comes to nothing. None on a free tile, off an object, or at or under
+  0xCC, where there is no kick. A wall's throw on the landing frame has the same
+  kick, lean and all. Pinned by `unit/wallKick.spec.ts`.
+- `[exe]` **No timer ends a flight** (`movement/landing.md` § What ends the
+  bouncing). The flying arm has no count (0x46EA21..0x46EB22), its clip never runs
+  out, the rest rule passes a flying body over (`movement/flight-asleep.md`), and the
+  turn's wait has no clock and stands while a pig is up (0x495240..0x49533D,
+  0x415428). A pig comes to rest under 25 on a free tile or on an object's top,
+  whatever the tile under it, or in water; getting into a vehicle or a building, the
+  carrier's pick-up and leaving the map cut a flight off too. The acting pig, outside
+  mode 13, is put back at the line at ±12288 and stilled (0x46D56F..0x46D726;
+  `flightStep` in `lib/game/locomotion.ts`, [map-limit.md](map-limit.md)), so it
+  cannot bounce on out there; a blow on it starts mode 13 and lets it go.
+- `[exe]` **A wall tile keeps a bounce going.** It gives back at most 0.84 of the
+  speed into it, its 0.99 by the pig's own highest 0.85 (0x41564C..0x415669, 0xD99 at
+  0x477350), and the kick adds about a tenth of the arrival's whole speed. The slide
+  is kept nearly whole: friction there is 0.01 by the pig's own.
+- `[measured]` **A few flung pigs bounce on for minutes here.** By a throwaway run of
+  the remake's own `fly` over the shipped maps, pigs thrown up off their wall tiles
+  (#937): 9 of 130,000 from the tiles' corners were still up after ten minutes, and 37
+  of 150,000 from elsewhere, nearly all of them outside the line at ±12288, where
+  nobody held them. ONEWAY has a pit inside the line, at 4096, 5120.
+- `[gap]` **Open: whether the exe's own pig can go on without end.** Here a flying pig
+  touches the ground under its centre, in the exe with its box's corners, and that
+  contact decides it: senyaak/pigs-of-worldwar#798.
+- `[exe]` **A plain fall is FLYING after 25 frames off a run or an edge, and after
+  26 from a standing jump** (0x46E95D, `movement/jump.md`; `Airborne.counted` in
+  `lib/game/locomotion.ts`): the count past 25 is the push's own, and starts the
+  same frame apart. The ground is answered before the count (0x4A8955, 0x4A8982),
+  so a landing in that very frame is still a plain one. Pinned by
+  `unit/fallCount.spec.ts`.
 - `[exe]` **A plain jump or fall lands dead, with a ring, a sound and a scuff,
   at any speed** (`movement/landing.md` § A plain landing is another routine,
   `lib/game/landing.ts` `answerPlain`). It comes down through `Pig::Land`
