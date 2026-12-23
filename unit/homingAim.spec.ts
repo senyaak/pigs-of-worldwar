@@ -392,6 +392,7 @@ test.describe('R2 the presses in the fire ladder', () => {
     // the ordinary handler: the d-pad moves the cursor, FIRE places.
     const situation: Situation = {
       ending: false,
+      pregame: false,
       dropping: false,
       missing: false,
       watching: false,
@@ -422,6 +423,7 @@ test.describe('R2 the presses in the fire ladder', () => {
     after(aim, shooter, 20)
     const situation = (): Situation => ({
       ending: false,
+      pregame: false,
       dropping: false,
       missing: false,
       watching: false,

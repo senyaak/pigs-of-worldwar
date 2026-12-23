@@ -15,8 +15,8 @@
   7**, from 0.151072 to 0.121060: drawing a weapon whose record has a gauge
   raises the gauge and shrinks the map together (0x493CBD / 0x493CC9), and
   every writer that lowers the gauge grows it back with it (0x493D67 /
-  0x493D74, the shot, the turn's end); mode 7 — MAP VIEW, and the PAUSE,
-  which enters it — shrinks it on the way in (0x49FBF0 / 0x49FC16) and grows
+  0x493D74, the shot, the turn's end); mode 7 — MAP VIEW, the PAUSE and
+  a generated level's card, which enter it — shrinks it on the way in (0x49FBF0 / 0x49FC16) and grows
   it back on the way out unless the gauge is up (0x49F867). The drawn size
   ramps 0.0015 a picture toward the asked-for one and lands on it exactly:
   21 pictures, 0.84 s, from one size to the other, the widget sliding left

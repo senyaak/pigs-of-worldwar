@@ -11,7 +11,9 @@ fading in under it ([hud.md](hud.md)), and the MAP, because its size
 belongs to the camera rather than the world.
 
 **And a paused mission is NOT a still picture — the camera FLIES.** The exe
-hands it mode 7, the same MAP VIEW skill 63 enters, whose per-frame handler
+hands it mode 7, the same MAP VIEW skill 63 enters and a generated level's
+card stands under ([generated-level.md](generated-level.md) § The pregame
+card), whose per-frame handler
 advances a bearing six of 4096 EVERY frame and puts the camera at
 `x = 11000·cos θ`, `z = 11000·sin 2θ` — the sine's index doubled, so the path
 is a FIGURE-EIGHT about the world origin — at the height of the map's own

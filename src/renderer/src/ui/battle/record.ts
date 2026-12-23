@@ -11,8 +11,9 @@ import { sergeant } from './tutorial'
 
 /** The deaths and the end of the mission, off the bus. `putAway`
  * puts the battle away (./open.ts, `leave`); it is handed in, so that this
- * file loads without the screen. */
-export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void): void => {
+ * file loads without the screen; and so is `another`, which puts it away for a
+ * new level (./open.ts, `generateAnother`). */
+export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void, another: () => void): void => {
   const { state } = core
   /** The pig, when it is one of side 0's: the player's, in the campaign. */
   const ours = (id: PigId): Pig | undefined => state.game?.players[0]?.pigs.find((p) => p.id === id)
@@ -50,7 +51,9 @@ export const listenRecord = (core: UiCore, bus: BattleBus, putAway: () => void):
       // rest of that frame still draws the thing `leave` would have disposed.
       // A microtask runs as soon as the frame's stack is empty and before the
       // next one, which is exactly late enough.
-      missionEnded: () => queueMicrotask(putAway)
+      missionEnded: () => queueMicrotask(putAway),
+      // …and GENERATE ANOTHER's, from inside the frame's reading of the keys.
+      generateAnother: () => queueMicrotask(another)
     })
   )
 }

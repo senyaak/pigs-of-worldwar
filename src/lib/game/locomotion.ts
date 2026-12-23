@@ -415,9 +415,23 @@ export interface Airborne {
 }
 
 /** Set the velocity of a flight under way from outside it: the frame it was in is
- * over, and the next begins with this. */
+ * over, and the next begins with this. For a throw. A touch, which comes again every
+ * frame, is `knock`: the ground is asked at a frame's end, and a flight whose every
+ * frame is cut short never lands on it. */
 export function redirect(flight: Airborne, { vx, vy, vz }: Pick<Airborne, 'vx' | 'vy' | 'vz'>): void {
   Object.assign(flight, { vx, vy, vz, frame: undefined })
+}
+
+/** …and what a TOUCH leaves it with: the frame goes on to its end, the rest of its line
+ * turned by as much as the velocity is. */
+export function knock(flight: Airborne, { x, y, z }: Velocity): void {
+  const { frame } = flight
+  if (frame !== undefined) {
+    frame.x += x - flight.vx
+    frame.y += y - flight.vy
+    frame.z += z - flight.vz
+  }
+  Object.assign(flight, { vx: x, vy: y, vz: z })
 }
 
 export interface Intent {

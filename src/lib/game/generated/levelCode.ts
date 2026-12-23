@@ -126,9 +126,18 @@ const FRESH_DISCARDS = 0x31
 export function freshCode(rand: CrtRand): { code: string; nextSeed: number } {
   const nextSeed = rand.next()
   for (let i = 0; i < FRESH_DISCARDS; i++) rand.next()
+  return { code: anotherCode(() => rand.next()), nextSeed }
+}
+
+/**
+ * Eleven letters straight off a running `rand`, nothing seeded and nothing
+ * thrown away: the code GENERATE ANOTHER gives a coded level (0x450B60,
+ * `turns/pregame-card.md` § GENERATE ANOTHER).
+ */
+export function anotherCode(rand: () => number): string {
   let code = ''
-  for (let i = 0; i < CODE_LENGTH; i++) code += String.fromCharCode(rand.below(26) + 0x22 + 0x1f)
-  return { code, nextSeed }
+  for (let i = 0; i < CODE_LENGTH; i++) code += String.fromCharCode((rand() % 26) + 0x22 + 0x1f)
+  return code
 }
 
 /** The level a code names: 0x41A710's parameters, and the seed 0x41A507 leaves. */
