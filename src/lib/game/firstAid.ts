@@ -15,7 +15,7 @@
 //   CURING the poison at full health, the same gate the medicine ball carries
 //   (lib/game/blast.ts, `mend`).
 //
-// WHEN it lands is the exe's own shape, not a remake's choice. The press is
+// WHEN it lands is the exe's own shape, not a remake's choice. The use is
 // `Pig::Fire` and its ten-frame fuse, like every skill (`weapons/fire/
 // pig-fire-does-not-fire.md`); then `Pig::Attack` (0x469610) puts the
 // record's attack clip on — 81 — and spends the kit, since only 52 HEALING
@@ -70,9 +70,9 @@ export interface FirstAidWorld {
 }
 
 export interface FirstAid {
-  /** The fire key, with skill 53 in hand. False while one is already under
-   * way; otherwise the fuse is lit, and it never refuses — there is no
-   * target to miss. */
+  /** The kit used, straight out of the skill menu (lib/game/menuFired.ts).
+   * False while one is already under way; otherwise the fuse is lit, and it
+   * never refuses — there is no target to miss. */
   begin(pig: Pig): boolean
   /** Whether a use is under way — the fuse or the clip. The pig is committed
    * for the whole of it. */

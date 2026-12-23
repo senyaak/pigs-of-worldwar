@@ -122,7 +122,10 @@ the pitch percentages of nominal. The corpse's own noises are
   pig's 0x471777; a crate switched on under its canopy reaches the aeroplane
   alone (0x466010, 0x46606B), and the canopy hanging over it has no sound
   either (`anim/moment-sounds.md` § Three moments that play nothing). So
-  `crateSent` plays `BG_PLANE` at 70 and the next that is heard is its landing.
+  `crateSent` plays `BG_PLANE` at 70 and the next that is heard is its first
+  touch, 30 `I_PICKUP` at 30/100 at its point (`crateThud`; 0x4663F2 the ground's,
+  0x466649 any body's). One touched in the air lands without a sound
+  ([thrown-crate.md](thrown-crate.md) § How a dropped crate comes down).
   Spec `unit/silentMoments.spec.ts`.
 - `[exe]` **A swing that catches nothing makes its one whoosh.** 33 `I_SWMISS`
   at 100/100 is clip event 61's (0x474C89), ahead of the strike and whether or

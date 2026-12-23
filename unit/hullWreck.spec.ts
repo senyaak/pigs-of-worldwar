@@ -37,6 +37,7 @@ import { createEffectField } from '../src/lib/game/effectField'
 import { STREAMER_TRAIL } from '../src/lib/game/streamers'
 import { createWrecks, setOutSpot } from '../src/lib/game/wreck'
 import type { MapObject } from '../src/lib/formats/pog'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import { terrain } from './fixture'
 
 /** A grenade's own charge: thirty points at the core (lib/game/grenade.ts, row 19). */
@@ -177,7 +178,9 @@ const field = (name: string, field12 = 255, random: Random = seeded(7)) => {
       },
       hulls,
       // No ambient airship in this sky (lib/game/ambientAirships.ts).
-      ambient: { standing: () => [], blasted: () => {} }
+      ambient: { standing: () => [], blasted: () => {} },
+      revive: () => {},
+      patches: SHIPPED_PATCHES
     })
   } satisfies BlastWorld
   const centre = mountCentre(indoors.all()[0])

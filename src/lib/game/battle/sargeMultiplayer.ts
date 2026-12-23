@@ -16,6 +16,7 @@ import {
 import type { NationLines, NationRemark } from '../sargeMultiplayer'
 import type { SargeLine } from '../sergeant'
 import type { BattleCore } from './core'
+import { normalMode } from './normalMode'
 
 /** The acting side's two line bytes, made as the side is (0x498C97, 0x498CA4). */
 const linesOf = (core: BattleCore): NationLines => {
@@ -89,10 +90,12 @@ export const nationAfterTurn = (core: BattleCore, value: number): NationRemark |
 /**
  * The clock's line, once a step of play (normal mode 0x4915CF, the skill
  * menu 0x491745). Said aloud only with SPEECH on: off, the builder refuses
- * and the pool is stepped all the same (0x43B856).
+ * and the pool is stepped all the same (0x43B856). In no other mode: not over
+ * a gesture or the wait after it, whether the clock is held or not.
  */
 export const clockLine = (core: BattleCore): void => {
   const { game, state, attack, emit } = core
+  if (!state.skillMenu && !normalMode(core)) return
   const said = sargeClock(
     {
       players: game.playerCount,

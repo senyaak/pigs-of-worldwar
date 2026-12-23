@@ -13,6 +13,7 @@ import { test, expect } from '@playwright/test'
 import type { MapObject } from '../src/lib/formats/pog'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import { ActionPress } from '../src/lib/game/battle/actionKey'
+import type { BrainPort } from '../src/lib/game/brainPort'
 import { tickAt } from '../src/lib/game/clockTick'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
@@ -30,6 +31,7 @@ import type { ClockTick } from '../src/renderer/src/audio/clockTick'
 import { createEars } from '../src/renderer/src/audio/ears'
 import type { Ears } from '../src/renderer/src/audio/ears'
 import { loudness } from '../src/renderer/src/audio/placing'
+import { asksFor } from './askingBrain'
 import { terrain, terrainBlocks } from './fixture'
 import { tellingBank } from './listening'
 import type { Told } from './listening'
@@ -90,9 +92,10 @@ const scene = (
   seconds: number,
   {
     skill = null,
-    computer = false,
+    brain = null,
+    computer = brain !== null,
     mount = null
-  }: { skill?: number | null; computer?: boolean; mount?: string | null } = {}
+  }: { skill?: number | null; brain?: BrainPort | null; computer?: boolean; mount?: string | null } = {}
 ): Scene => {
   const game = new Game({
     players: [
@@ -125,7 +128,8 @@ const scene = (
     bus,
     onChanged: () => {},
     query: terrain(flat),
-    computer: () => computer
+    computer: () => computer,
+    ...(brain === null ? {} : { brain })
   })
   const loops: Heard[] = []
   const played: Scene['played'] = []
@@ -199,6 +203,14 @@ const fire = (one: Scene): void => {
   one.engine.battle.setFiring(true, true)
   one.step()
   one.engine.battle.setFiring(false, false)
+  one.step()
+}
+
+/** The skill taken out of the menu, which fires 53 and 55 (0x4935E3): the hand
+ * and the word for it, as the battle's input gives them (ui/battle.ts). */
+const choose = (one: Scene, skill: number): void => {
+  one.pig.holding = skill
+  one.engine.battle.announce({ kind: 'chose', skill })
   one.step()
 }
 
@@ -341,12 +353,10 @@ for (const [name, skill] of [
   ['55 HIDE', SKILL.HIDE]
 ] as const) {
   test(`${name} cuts the tick for one step, and it starts over and goes on to the next turn`, { tag: '@nodata' }, () => {
-    const one = scene(9, { skill })
+    const one = scene(6)
+    one.pig.carrying.push({ skill, amount: 2 })
     one.step()
-    one.until('the skill in hand', () => one.engine.battle.view().mayAct, 5)
-    one.engine.battle.setFiring(true, true)
-    one.step()
-    one.engine.battle.setFiring(false, false)
+    choose(one, skill)
     // exe: 0x4942A2..0x4942C9 — the fire routine stops it (record +0x1D = 1)…
     expect(one.loops.map((loop) => loop.stopped)).toEqual([true])
     let silent = 1
@@ -359,8 +369,9 @@ for (const [name, skill] of [
     expect(silent * STEP_SECONDS).toBeGreaterThan(0.03)
     expect(silent * STEP_SECONDS).toBeLessThan(0.07)
     expect(one.loops).toHaveLength(2)
-    // …which sounds on through the gesture and the wait after it, until
-    // `Game::NextTurn` (0x48F53F).
+    // …which sounds on through the gesture and the wait after it, at the pitch
+    // of a clock still running (0x49087E..0x4908A9), until `Game::NextTurn`
+    // (0x48F53F).
     let through = 0
     one.until('the next turn', () => {
       if (one.game.currentPig !== one.pig) return true
@@ -369,26 +380,24 @@ for (const [name, skill] of [
       return false
     })
     expect(through * STEP_SECONDS).toBeGreaterThan(1)
+    expect(one.loops[1].now.rate, 'under five seconds, and falling').toBeGreaterThan(1.05)
     expect(one.loops).toHaveLength(2)
     expect(one.loops[1].stopped).toBe(true)
   })
 }
 
 test('the computer\'s 55 HIDE starts the tick over on the step that cuts it', { tag: '@nodata' }, () => {
-  const one = scene(9, { skill: SKILL.HIDE, computer: true })
-  one.step()
-  one.until('the skill in hand', () => one.engine.battle.view().mayAct, 5)
-  one.engine.battle.setFiring(true, true)
-  one.step()
-  one.engine.battle.setFiring(false, false)
+  const one = scene(9, { brain: asksFor(SKILL.HIDE) })
+  one.until('55 asked for', () => one.pig.holding === SKILL.HIDE, 5)
   // exe: 0x4906A7 — the computer fires ahead of the step's own tick block, so
   // the stop and the new tick are the same step's.
   expect(one.loops.map((loop) => loop.stopped)).toEqual([true, false])
 })
 
 test('a blow on a pig in its MEDIC stops the tick for good: the turn is ending', { tag: '@nodata' }, () => {
-  const one = scene(9, { skill: SKILL.MEDIC })
-  fire(one)
+  const one = scene(9)
+  one.step()
+  choose(one, SKILL.MEDIC)
   one.until('the tick again', () => sounding(one).length === 1, 1)
   one.engine.battle.announce({
     kind: 'damaged',
@@ -405,8 +414,9 @@ test('a blow on a pig in its MEDIC stops the tick for good: the turn is ending',
 })
 
 test('a death in its MEDIC stops it too', { tag: '@nodata' }, () => {
-  const one = scene(9, { skill: SKILL.MEDIC })
-  fire(one)
+  const one = scene(9)
+  one.step()
+  choose(one, SKILL.MEDIC)
   one.until('the tick again', () => sounding(one).length === 1, 1)
   kill(one.pig, one.engine.battle.announce)
   // exe: turns/clock-hold.md — a death ends the turn through `Game::EndTurn`,

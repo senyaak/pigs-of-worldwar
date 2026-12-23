@@ -18,6 +18,7 @@ import type { Emit, PigId } from './events'
 import type { Anim } from './anim'
 import type { Game, Pig } from './game'
 import { maxHealthFor } from './health'
+import type { Indoors } from './indoors'
 import { outfit } from './kits'
 import { ANIM } from './locomotion'
 import type { Tumbles } from './tumble'
@@ -36,6 +37,8 @@ export interface DummyWorld {
   tumbles: Pick<Tumbles, 'has'>
   /** A fall poisoned is not carried back up (lib/game/poison.ts). */
   poison: { cure(pig: PigId): void }
+  /** One that died inside a mount stands on its place, not in there. */
+  indoors: Pick<Indoors, 'clear'>
 }
 
 export interface ProvingDummies {
@@ -51,7 +54,7 @@ export interface ProvingDummies {
 }
 
 export function createProvingDummies(world: DummyWorld, emit: Emit): ProvingDummies {
-  const { game, anim, tumbles, poison } = world
+  const { game, anim, tumbles, poison, indoors } = world
   /** Each dummy and where it stands, taken the moment the battle is built. */
   const places = game.players
     .filter((_, side) => isDummySide(side))
@@ -59,6 +62,7 @@ export function createProvingDummies(world: DummyWorld, emit: Emit): ProvingDumm
     .map((pig) => ({ pig, at: { ...pig.position }, heading: pig.heading }))
 
   const raise = (pig: Pig, at: Pig['position'], heading: number): void => {
+    indoors.clear(pig)
     pig.position = { ...at }
     pig.heading = heading
     pig.health = maxHealthFor(pig.record)

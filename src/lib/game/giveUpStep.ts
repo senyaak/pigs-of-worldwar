@@ -17,7 +17,9 @@
 //     the last step the hand did not hold it;
 //   - with it in hand nothing is answered until more than 100 hundredths have
 //     passed since the stamp and `Pig::MayAct` agrees (0x44A11B..0x44A138);
-//     then FIRE (0x44A13A..0x44A154).
+//     then FIRE (0x44A13A..0x44A154). That is 65's end alone: the request for
+//     55 fires it by itself (0x4906A7, lib/game/battle/menuFire.ts), and the
+//     turn is spent before the wait is over.
 //
 // Classes 8..10 hold 55 unlimited in their own kits and in their family's
 // record 20 (lib/game/kits.ts), so the HIDE asked for is one they carry. The

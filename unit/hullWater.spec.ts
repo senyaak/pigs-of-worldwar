@@ -40,6 +40,7 @@ import { seeded } from '../src/lib/game/random'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createWrecks } from '../src/lib/game/wreck'
 import type { MapObject } from '../src/lib/formats/pog'
+import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import { terrain } from './fixture'
 
 const AMLAUNCH = 0
@@ -137,7 +138,9 @@ function rig(
       setDown: () => {},
       hulls,
       // No ambient airship in this sky (lib/game/ambientAirships.ts).
-      ambient: { standing: () => [], blasted: () => {} }
+      ambient: { standing: () => [], blasted: () => {} },
+      revive: () => {},
+      patches: SHIPPED_PATCHES
     })
   } satisfies BlastWorld
   const points = (id: number): number => {
