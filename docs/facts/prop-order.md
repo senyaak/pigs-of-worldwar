@@ -27,9 +27,11 @@ faces go among each other is [wall-art.md](wall-art.md).
   (`library/coplanar-faces.md` § Depth), so two such faces come to one depth. So
   where two bridge sections, or a wall and a roof, overlap in one plane, the piece
   whose middle is nearer the eye covers the other, and the cover changes hands as
-  the camera goes from one side to the other. The two sails of a windmill, or its
-  shadow's, stand on one spot, so there the record that comes first in the file
-  shows, from everywhere, but through its see-through texels.
+  the camera goes from one side to the other. The two sails of a windmill, the
+  big one's `WIN_SH` and `WIN_SV` and the small one's `WIND2H` and `WIND2V`
+  ([turning-scenery.md](turning-scenery.md)), stand on one spot, so there the
+  record that comes first in the file shows, from everywhere, but through its
+  see-through texels.
 
 - `[measured]` **26 of the 61 maps have such a pair**, 65 pairs of records in all:
   `sharingAPlane` in `three/coplanar.ts` over every map's records, the corner
@@ -41,10 +43,12 @@ faces go among each other is [wall-art.md](wall-art.md).
   made and gives each its place before every view (`renderOrder`, the first key of
   `opaqueOrder` in `three/drawOrder.ts`). The order alone does not settle a shared
   plane here: this depth buffer is 24 bits deep and keeps each triangle's own
-  rounding, so a seam came out as a stipple of both faces (`[measured]` on
-  RUMBLE's bridge, records 14 and 43: with the order right, a third of the seam
-  still showed the farther section from one side and three quarters from the
-  other). So the later drawn of two records that
+  rounding, so with the order alone a seam comes out as a stipple of both faces
+  (`[measured]` on RUMBLE's bridge, records 14 and 43, by
+  `e2e/002/prop-order-paint.spec.ts` with `LIFT` in `three/planeLift.ts` at 0:
+  looked at from over record 14, 248 of 525 pixels show the nearer section, 29
+  the farther and the rest a mix; from over record 43, 264 of 492 show the
+  farther and none the nearer). So the later drawn of two records that
   share a plane is drawn a hair nearer, less than the original's step
   (`three/planeLift.ts`). Specs `unit/sortList.spec.ts`,
   `unit/coplanar.spec.ts`, `unit/planeLift.spec.ts` and, on the canvas,

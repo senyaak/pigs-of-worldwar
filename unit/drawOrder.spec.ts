@@ -65,7 +65,7 @@ test('R3 (#353) a fir is drawn before the smoke in front of it', { tag: '@nodata
   expect(order.indexOf(firLeaf)).toBeLessThan(order.indexOf(smoke))
 })
 
-test('R3 (#353) the records keep their fixed order, each one whole', { tag: '@nodata' }, () => {
+test('R3 (#353) the records are drawn in the order the sort list gives them, each one whole', { tag: '@nodata' }, () => {
   const leaf = textureMaterial(texture(true), false)
   const bark = textureMaterial(texture(false), false)
   const meshes = [1, 2].flatMap((id) => {
