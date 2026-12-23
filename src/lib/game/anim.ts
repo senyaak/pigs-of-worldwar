@@ -19,6 +19,7 @@
 // makes its mixer agree — `revision` is what tells it a clip was RESTARTED
 // rather than merely still running.
 
+import { FRAME_SECONDS } from './ballistics'
 import { clipSeconds, passesOver } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
@@ -42,13 +43,33 @@ export interface WornClip {
   /**
    * Seconds since it STARTED, and the reason this state is enough to pose a
    * pig with: the cursor was the mixer's, so the pose only existed once
-   * something drew it (lib/game/clipPose.ts).
+   * something drew it (lib/game/clipPose.ts). Under nought for a looping clip
+   * put on to run backwards (`drive`): the passes before its first frame
+   * (lib/game/clips.ts, `loopedAt`).
    */
   elapsed: number
   /** The passes, `from` up to but not `to`, whose key-frame rows stay silent:
    * the latest run of passes begun at a wrap that did not start the rows over
    * (`keepRows`). Passes count from 0. */
   silent: { from: number; to: number }
+  /** How `drive` runs it, or null for a clip that runs by itself. */
+  driven: Driven | null
+}
+
+/** A looping clip moved by hand, one of the exe's frames after another
+ * (`Anim.drive`). */
+export interface Driven {
+  /** It was put on to run BACKWARDS: the exe's rate byte `[pig+0x370]`, which
+   * the start writes and no later move does (0x471F0A). */
+  backwards: boolean
+  /** Seconds it has been driven, the frame that put it on included. */
+  run: number
+  /** The exe's moves of the cursor so far, one a frame, the last of them… */
+  moves: number
+  /** …to this many seconds from the start, as `elapsed` counts them… */
+  at: number
+  /** …at this rate. */
+  rate: number
 }
 
 /** The upper-body clip laid over the worn one — the weapon channel
@@ -60,7 +81,7 @@ export interface WornOverlay {
   phase: number
 }
 
-const NOTHING: WornClip = { index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1, silent: { from: 0, to: 0 } }
+const NOTHING: WornClip = { index: null, once: false, revision: 0, left: 0, elapsed: 0, passes: 1, silent: { from: 0, to: 0 }, driven: null }
 const NO_OVERLAY: WornOverlay = { index: -1, phase: 0 }
 
 export interface Anim {
@@ -83,6 +104,12 @@ export interface Anim {
    * `update` moves it that much — the exe's cursor that goes by the distance
    * walked (`movement/clips.md`, the Scramble). */
   pace(pig: Pig, rate: number): void
+  /** Wear a looping clip and move its cursor by `seconds` at `rate` times its
+   * own, under nought backwards; `update` leaves it alone from then on. The first
+   * of the exe's frames it is driven for only puts it on, from its last phase for a
+   * rate under nought (0x46C3C2..0x46C3E7), and the next ones move it
+   * (0x46C3F1..0x46C406). A stretch may end on a frame's end, never go past it. */
+  drive(pig: Pig, index: number, rate: number, seconds: number): void
   /** This frame a wrap of the pig's cursor does not start the clip's key-frame
    * rows over: the pass it begins, in the next `update`, fires none
    * (lib/game/keyFrames.ts). Every other wrap does (0x4735C0). */
@@ -118,7 +145,19 @@ export function createAnim(clips: ClipTiming[]): Anim {
     revision++
     const whole = once && index !== null ? clipSeconds(clips[index]) : 0
     const elapsed = (whole * fromPhase) / PHASE_UNITS
-    worn.set(pig, { index, once, revision, left: whole - elapsed, elapsed, passes, silent: { from: 0, to: 0 } })
+    worn.set(pig, { index, once, revision, left: whole - elapsed, elapsed, passes, silent: { from: 0, to: 0 }, driven: null })
+  }
+
+  const putDriven = (pig: Pig, index: number, rate: number): { one: WornClip; driven: Driven } => {
+    const now = worn.get(pig)
+    if (now && now.index === index && now.driven !== null) return { one: now, driven: now.driven }
+    revision++
+    // The cursor 0xFFF: a phase short of the start of the pass after.
+    const elapsed = rate < 0 ? -clipSeconds(clips[index]) / PHASE_UNITS : 0
+    const driven: Driven = { backwards: rate < 0, run: 0, moves: 0, at: elapsed, rate }
+    const one: WornClip = { index, once: false, revision, left: 0, elapsed, passes: 1, silent: { from: 0, to: 0 }, driven }
+    worn.set(pig, one)
+    return { one, driven }
   }
 
   return {
@@ -127,7 +166,7 @@ export function createAnim(clips: ClipTiming[]): Anim {
       // The same LOOPING clip is already on: nothing to do, and restarting it
       // would stutter. A committed one is cancelled even by its own index,
       // because asking is what resets the cursor.
-      if (now && now.index === index && !now.once) return
+      if (now && now.index === index && !now.once && now.driven === null) return
       start(pig, index, false)
     },
     replay(pig, index, passes) {
@@ -143,6 +182,17 @@ export function createAnim(clips: ClipTiming[]): Anim {
     pace(pig, rate) {
       paced.set(pig, rate)
     },
+    drive(pig, index, rate, seconds) {
+      const { one, driven } = putDriven(pig, index, rate)
+      // The nudges keep a sum of stretches from landing a hair short of a frame.
+      if (driven.run > FRAME_SECONDS - 1e-6) one.elapsed += rate * seconds
+      driven.run += seconds
+      const moves = Math.max(0, Math.floor(driven.run / FRAME_SECONDS + 1e-6) - 1)
+      if (moves === driven.moves) return
+      driven.moves = moves
+      driven.at = one.elapsed
+      driven.rate = rate
+    },
     keepRows(pig) {
       kept.add(pig)
     },
@@ -153,7 +203,7 @@ export function createAnim(clips: ClipTiming[]): Anim {
     animating: (pig) => (worn.get(pig)?.left ?? 0) > 0,
     update(delta) {
       for (const [pig, one] of worn) {
-        if (holding.has(pig)) continue
+        if (holding.has(pig) || one.driven !== null) continue
         const step = delta * (paced.get(pig) ?? 1)
         const pass = kept.has(pig) && one.index !== null ? passesOver(one.elapsed, clips[one.index]) : null
         one.elapsed += step

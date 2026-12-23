@@ -14,7 +14,7 @@
 
 import { poseTurns, rootAt } from '../../../lib/game/clipPose'
 import type { ClipFrames } from '../../../lib/game/clipPose'
-import { clipSeconds } from '../../../lib/game/clips'
+import { clipSeconds, loopedAt } from '../../../lib/game/clips'
 import { STEP_SECONDS } from '../../../lib/game/engine'
 import type { PigShot } from '../../../lib/game/snapshot'
 import type { Squad } from './squad'
@@ -38,13 +38,13 @@ export function createWear(squad: Squad, clips: ClipFrames[]): Wear {
         const soldier = squad.of(one.id)
         if (!soldier) continue
         const clip = framesOf(one.clip)
-        const seconds = Math.max(0, one.clipElapsed + ahead)
+        const seconds = one.clipElapsed + ahead
         const runs = clip ? clipSeconds(clip) : 0
         // A committed clip HOLDS its last frame — the exe's repeat count of one,
         // and the reason a get-up does not snap back to frame 0. A looping one
         // wraps (lib/game/bonePose.ts says the same thing for the pose the rules
         // measure).
-        const at = one.clipOnce || runs <= 0 ? seconds : seconds % runs
+        const at = one.clipOnce || runs <= 0 ? Math.max(0, seconds) : loopedAt(seconds, runs)
         soldier.pose(
           poseTurns({
             clip,

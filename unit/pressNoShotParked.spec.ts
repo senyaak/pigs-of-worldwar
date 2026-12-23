@@ -130,7 +130,9 @@ function rig(): Rig {
     emit: () => {},
     skipLadder: { used: () => {} },
     // No hull on the map (lib/game/battle/toss.ts).
-    indoors: { all: () => [] }
+    indoors: { all: () => [] },
+    // No burst under way.
+    shots: { busy: () => false, turning: () => 0 }
   }
   const core = new Proxy(real, {
     get: (target, key) => (Reflect.has(target, key) ? Reflect.get(target, key) : inert)

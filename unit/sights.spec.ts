@@ -132,3 +132,14 @@ test('letting the sights go puts the zoom back to none on the next frame, with n
   expect(sights.zoom()).toBe(0)
   expect(sights.magnify(), 'the focal is back at rest, nothing left to glide').toBe(1)
 })
+
+test('a kick moves the aim at once, and stops at the sights\' own stop', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/burst.md, 0x479CBD — ChangeAimAngle(16), whose stop is ±0x3FF
+  // (0x46A82F..0x46A846).
+  const sights = createSights()
+  sights.rearm(SKILL.RIFLE_BURST)
+  sights.kick(16, SKILL.RIFLE_BURST)
+  expect(sights.angle()).toBe(16)
+  for (let round = 0; round < 100; round++) sights.kick(16, SKILL.RIFLE_BURST)
+  expect(sights.angle()).toBe(1023)
+})
