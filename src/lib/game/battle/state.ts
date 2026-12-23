@@ -95,6 +95,9 @@ export interface BattleState {
    * (lib/game/brainPort.ts, `Decision`): false until the turn's first
    * decision. */
   lateDroppable: boolean
+  /** The exe has crashed on this step (lib/game/exeFault.ts): nothing of the
+   * battle is stepped again (lib/game/engine.ts). */
+  faulted: boolean
   /** Whether the opening drop was still running LAST step. The FIRST turn's
    * card goes up the frame this falls (`announceTurn`); every later one goes
    * up in `handOver`, or, on a turn an off-field pig comes in on, the frame
@@ -336,6 +339,7 @@ export const createState = (
   mullSeconds: 0,
   lastOrder: null,
   lateDroppable: false,
+  faulted: false,
   wasDropping: true,
   arriving: false,
   aftermath: null,

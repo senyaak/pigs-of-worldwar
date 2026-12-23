@@ -114,8 +114,12 @@
   clip's key-frame, the jetpack at its take-off (it runs through the ride),
   the healing hands when they land, the pickpocket at its clip's end. The two
   TNTs hold it until the pig has laid the charge and is handed back with its
-  four seconds. 62 EJECT PIG never reaches a shot, so it holds the clock to
-  the end of the turn. A blow on the acting pig stops it again (the turn is
+  four seconds. 62 EJECT PIG holds it until the passenger has climbed out: it
+  never reaches a shot itself, but it hands the passenger 60 VEHICLE INOUT
+  (0x46A45E), and that climb's end is a shot like any door's (0x46E3E9,
+  0x479FAF). The next passenger is the next press's, which holds it again. A
+  door used with the door button raises no hold, and its end lets go one that
+  something else raised. A blow on the acting pig stops it again (the turn is
   ending), and the clock running out during a ride the hold let go does not
   cut the ride: the turn ends once it is over. Mode by mode it holds in
   the start and end of the game, the lost turn, the start of a turn and the
@@ -124,7 +128,9 @@
   `turns/clock-hold.md`
   (0x48FECD, 0x493B50, 0x479FAF, 0x494607, 0x4944B0, 0x4900FF..0x4901D8);
   `turns/notes.md` § The per-SKILL wait; `weapons/fire/press-camera.md`;
-  `lib/game/clockHold.ts`, `lib/game/battle/turnEnd.ts`. `[exe]`
+  `lib/game/clockHold.ts`, `lib/game/battle/turnEnd.ts`,
+  `lib/game/battle/doors.ts`, `lib/game/ejectPig.ts`;
+  `unit/clockHold.spec.ts`, `unit/doorway.spec.ts`. `[exe]`
 
 - **The clock running out ends the turn at once, or after what the pig is
   doing.** It is once a turn: its sound plays then and not again

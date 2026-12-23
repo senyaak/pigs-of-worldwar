@@ -7,13 +7,15 @@
 // --fix it registers the fleet's missing hooks (an update run by an older
 // copy writes the new files but knows only its own hooks) and creates the
 // missing labels; everything else it only reports, since each is a decision of
-// the project's.
+// the project's. A project with the base profile is asked for the base's part:
+// nothing on GitHub, and only the project file's sections the rules cite.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const PROJECT_FILE = 'docs/fleet/project.md'
 export const TEMPLATE = '.claude/fleet/project-template.md'
+export const TEMPLATES = { fleet: TEMPLATE, base: '.claude/fleet/base-template.md' }
 
 // workflow.md § Priority: the order a worker takes items in, highest first.
 // An item with no priority label is medium.
@@ -72,10 +74,13 @@ function sections(text) {
 
 // What is wrong with a project file against the template: missing sections,
 // sections still holding the template's text, and the front matter.
-export function projectFileProblems(text, template) {
+export function projectFileProblems(text, template, profile = 'fleet') {
   const problems = []
   const meta = frontMatter(text)
-  if (!meta) problems.push('no front matter (owner, base, repos, kinds) at the top')
+  if (profile === 'base') {
+    if (!meta) problems.push('no front matter (base) at the top')
+    else if (!meta.base || meta.base.includes('<')) problems.push('front matter: base (the base branch) is missing')
+  } else if (!meta) problems.push('no front matter (owner, base, repos, kinds) at the top')
   else {
     for (const key of ['owner', 'base', 'repos', 'kinds']) {
       const v = meta[key]
@@ -97,7 +102,7 @@ export function projectFileProblems(text, template) {
 // Every check, as { ok, what, fix? } findings. `gh(args)` runs the GitHub CLI
 // and returns its stdout, or throws; it is passed in so tests need no network.
 // `registerHooks()` adds the fleet's hooks missing from the settings.
-export function diagnose(project, { gh, verifyProblems, registerHooks }) {
+export function diagnose(project, { gh, verifyProblems, registerHooks, profile = 'fleet' }) {
   const findings = []
   const ok = (what) => findings.push({ ok: true, what })
   const bad = (what, fix) => findings.push({ ok: false, what, fix })
@@ -106,16 +111,16 @@ export function diagnose(project, { gh, verifyProblems, registerHooks }) {
   const hookFix = registerHooks && (() => registerHooks())
   verify.length
     ? verify.forEach((p) => bad(p, p.endsWith(' is not registered') ? hookFix : undefined))
-    : ok('the copy matches its lock, and the guard and the version check are registered')
+    : ok('the copy matches its lock, and its hooks are registered')
 
   const file = join(project, PROJECT_FILE)
-  const template = join(project, TEMPLATE)
+  const template = join(project, TEMPLATES[profile])
   let meta = null
   if (!existsSync(file)) bad(`${PROJECT_FILE} is missing`)
   else {
     const text = readFileSync(file, 'utf8')
     meta = frontMatter(text)
-    const problems = existsSync(template) ? projectFileProblems(text, readFileSync(template, 'utf8')) : []
+    const problems = existsSync(template) ? projectFileProblems(text, readFileSync(template, 'utf8'), profile) : []
     problems.length ? problems.forEach((p) => bad(`${PROJECT_FILE}: ${p}`)) : ok(`${PROJECT_FILE} is filled in`)
   }
 
@@ -141,6 +146,15 @@ export function diagnose(project, { gh, verifyProblems, registerHooks }) {
   const linkScripts = Object.entries(scripts).filter(([, cmd]) => String(cmd).includes('links.mjs')).map(([name]) => name)
   const linked = ciText.includes('links.mjs') || linkScripts.some((name) => ciText.split(/\s+/).join(' ').includes(`npm run ${name}`))
   linked ? ok('CI checks the markdown links') : bad('no workflow checks the markdown links (`node .claude/fleet/links.mjs`, .claude/rules/docs.md)')
+
+  const specs = meta?.specs ?? 'docs/spec'
+  if (existsSync(join(project, specs))) {
+    const run = Object.entries(scripts).filter(([, cmd]) => String(cmd).includes('spec.mjs check')).map(([name]) => name)
+    const checked = ciText.includes('spec.mjs check') || run.some((name) => ciText.includes(`npm run ${name}`))
+    checked ? ok('CI checks the specs') : bad(`no workflow checks the specs under ${specs}/ (\`node .claude/fleet/spec.mjs check\`, .claude/rules/specs.md)`)
+  }
+
+  if (profile === 'base') return findings
 
   let login = null
   try {
@@ -191,9 +205,9 @@ export function diagnose(project, { gh, verifyProblems, registerHooks }) {
 
 // Print the findings, applying the fixable ones when asked. Returns the number
 // of problems left.
-export function doctor(project, { gh, verifyProblems, registerHooks, fix = false, log = console.log }) {
+export function doctor(project, { gh, verifyProblems, registerHooks, profile = 'fleet', fix = false, log = console.log }) {
   let left = 0
-  for (const f of diagnose(project, { gh, verifyProblems, registerHooks })) {
+  for (const f of diagnose(project, { gh, verifyProblems, registerHooks, profile })) {
     if (f.ok) {
       log(`  ok    ${f.what}`)
       continue

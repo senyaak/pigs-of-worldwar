@@ -253,6 +253,43 @@ and a mistake in it stops it. The remake handles every defect the same way
   takes the line from a sequence of its own, seeded from the battle's seed,
   so the shared one is left alone.
 
+- **The game closes when a computer pig thinks again with nobody to
+  target.** The turn's think tests its target before it reads it (0x4418C9);
+  the re-think 0x444740 does not. When it starts with the target 0 and the
+  picker finds nobody, its empty list reads the target's state through 0
+  (0x44477C). Nothing in the exe catches the fault, so the picture stops and
+  the program ends, with no menu and no message of the game's
+  (`ai/rethink-no-target.md`, `library/exception-filter.md` § What the player
+  sees; #822).
+
+  The re-thinks that can start with no target, each at the same place in the
+  brain (`lib/game/grunt.ts`):
+  - after a heal by hand (0x446C44, 0x446C54);
+  - in a PILLBOX just entered (0x445037, 0x445047);
+  - at a crate just reached (0x44544B, 0x445489);
+  - the give-up's way out of a mount with a slot of 19..34 left (0x44A023,
+    0x44A06F, 0x44A086);
+  - the give-up's last list, on the head of the enemy list (0x44A0AF,
+    0x44A0B5).
+
+  The one after laying a charge (0x44629D, 0x4462AD) takes the head too, but
+  of a list that holds the enemy the charge was for.
+
+  A corpse still lying counts as somebody; a pig in hiding or off the map
+  does not (0x44A7FB..0x44A82C). A think on no target never faults: the turn
+  is skipped (0x441914).
+
+  The core builds the defect: the brain answers `exeFault`
+  (`lib/game/exeFault.ts`), the battle says `exeFaulted` and stands still, and
+  the app writes one line with the address to its session log and quits
+  (`ui/battle/exeFault.ts`). Pinned by `unit/grunt.spec.ts`,
+  `unit/exeFault.spec.ts` and `e2e/002/exe-fault.spec.ts`. A network game has
+  no computer side, so it cannot come there.
+
+  `[exe-fix]` The patch `rethinkTarget` puts the think's test into the
+  re-think: with nobody to target the pig gives its turn up as on any other
+  empty list (0x4447CE), and presses SKIP TURN.
+
 ## Defects built as the exe has them
 
 - **After a battle the menus play at eight tenths of the player's levels.** The
@@ -429,8 +466,6 @@ and a mistake in it stops it. The remake handles every defect the same way
   the screen stands bare for 80 s. Source: `frontend/credits.md` § Still
   open; #101. Built as the exe has it: `CREDIT_ROWS` in
   `lib/game/credits.ts`.
-- **Possibly: 62 EJECT PIG leaves the turn clock stopped** for the rest of
-  the turn. Source: `turns/clock-hold.md` (#532).
 - **A late-drop computer never lays its hands on a friend.** The late drop
   lists 52 HEALING HANDS for a friend and aims it on the grenade's row
   (0x445724..0x445731), but the fire's pitch step (0x448D3D..0x448DD7) waits
