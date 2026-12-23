@@ -47,6 +47,13 @@ The terrain fixture lives at `unit/fixture.ts` — it is pure, and the two e2e
 specs that build a map to order import it from there. That direction is the
 only one allowed: `e2e/` may use what `unit/` has, never the reverse.
 
+**A unit spec stands on no other's leavings.** The whole suite runs in one
+worker, which keeps every module of `src/` from file to file, and a red test
+ends that worker: what comes after it starts on fresh modules. So a spec that
+reads a module's state sets it before each test, and passes alone as well as in
+the whole run. For the audio `unit/standInAudio.ts` has the ways: `openKnobs`
+before each test, and `sourcesInto` to count the sounds of one bus.
+
 ### …and one SUITE inside `unit/`: `unit/weapons/`
 
 The split above is still two. `unit/weapons/` is a third Playwright PROJECT,

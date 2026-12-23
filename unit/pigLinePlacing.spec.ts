@@ -15,7 +15,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { heard, sources, StandInGain, StandInMerger } from './standInAudio'
+import { heard, openKnobs, sources, StandInGain, StandInMerger } from './standInAudio'
 import type { StandInSource } from './standInAudio'
 import { createPigVoice, LINE_VOLUME, SHELTERED_TURN_VOLUME } from '../src/renderer/src/audio/pigVoice'
 import type { PigVoice } from '../src/renderer/src/audio/pigVoice'
@@ -83,10 +83,10 @@ const says = async (one: Field, pig: PigId, where: Point): Promise<StandInSource
   return newest()
 }
 
+test.beforeEach(openKnobs)
+
 test.afterEach(() => {
   delete (globalThis as unknown as { window?: unknown }).window
-  setMasterVolume(100)
-  setSfxVolume(100)
 })
 
 test('R1 a pig\'s line is quieter the farther the pig is from the camera', { tag: '@nodata' }, async () => {
