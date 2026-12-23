@@ -114,8 +114,28 @@ const pier = (fixed: boolean): MapObject =>
     fields: []
   }) as unknown as MapObject
 
+test('WHEN a jump lands THEN a pig held in a fixed piece is thrown off it, and from near its side swims ashore', { tag: '@nodata' }, () => {
+  // exe: turns/drop-and-shove.md. `Pig::Land` runs the drop and shove over every pig and
+  // asks no wait's flag (0x470B20); a pig in state 0 or 2 is not passed over
+  // (0x47D857..0x47D89B), and one more than 32 into a thing is sent off it, away from its
+  // middle, fixed or not (0x47DCB9..0x47DDBC).
+  const one = scene(INLAND, { objects: [pier(true)] })
+  const { engine } = one
+  const other = enemyOf(one)
+  other.pigClass = SPARED
+  // 56 from clear of the side it makes for.
+  other.position = { x: SHORE - 720, y: 0, z: 0 }
+  one.step(Math.round(10 / STEP_SECONDS))
+  expect(wet(one, other), 'held').toBe(true)
+  expect(other.position.x).toBeCloseTo(SHORE - 720, 5)
+  engine.battle.jump()
+  one.until(() => engine.battle.aloft(other), 'it is thrown')
+  one.until(() => !engine.battle.aloft(other) && !wet(one, other), 'it is ashore')
+  expect(isDead(other)).toBe(false)
+})
+
 for (const [what, fixed] of [
-  ['one the map fixes holds it, and the turn’s end, for good', true],
+  ['one the map fixes holds it, and the turn’s end, while no pig lands or gets out of anything', true],
   ['any other is knocked loose, and it swims on', false]
 ] as const) {
   test(`WHEN a pig the water spares is down in the water inside a piece of a bridge THEN ${what}`, { tag: '@nodata' }, () => {
@@ -131,7 +151,8 @@ for (const [what, fixed] of [
     // exe: terrain/boundary.md § How it walks. A step an object refuses ends the walk
     // (0x46B8CC..0x46B8DB) and the count sends it off again (0x47004A), with no count of
     // the tries; the thing it touches is woken and thrown (0x4773E0..0x47752F), but for a
-    // fixed one (0x4A97AE); and the wait counts nothing (0x495288..0x495329).
+    // fixed one (0x4A97AE); and the wait counts nothing (0x495288..0x495329). Its own
+    // drop and shove comes after the flag this pig keeps up (0x49530B).
     expect(wet(one, other)).toBe(fixed)
     expect(isDead(other)).toBe(false)
     if (!fixed) {
