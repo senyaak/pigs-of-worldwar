@@ -1,4 +1,5 @@
-// THE PAUSE'S OWN CAMERA (lib/game/mapView.ts).
+// THE CAMERA THAT FLIES OVER THE MAP: the pause's and the pregame card's
+// (lib/game/mapView.ts).
 
 import { unseen } from '../../../../lib/game/snapshot'
 import { FRAME_SECONDS } from '../../../../lib/game/ballistics'
@@ -16,8 +17,10 @@ import {
 import type { SceneCore } from './core'
 
 /**
- * THE PAUSE'S OWN CAMERA — the exe's mode 7, entered at 0x49205F and put
- * back on the way out.
+ * THE FLIGHT — the exe's camera mode 7. The pause enters it at 0x49205F and puts
+ * back what was on the way out; the pregame card stands under it from the
+ * battle's first frame (0x496C47; lib/game/pregameCard.ts), and a pause over the
+ * card goes on with the same flight.
  *
  * A paused mission is not a still picture in the original: the world stops
  * and the camera goes FLYING. The path is a figure-eight — `x = R·cos(θ)`,

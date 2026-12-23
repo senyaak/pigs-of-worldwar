@@ -1,5 +1,5 @@
 // PHASE 002 — THE MAP SHRINKS while the power gauge is up and while the pause's
-// map view is: a PAINT CHECK on the dashboard's canvas.
+// map view is, a generated level's card with it: a PAINT CHECK on the dashboard's canvas.
 //
 // The rule is pinned pure in `unit/scanner.spec.ts`; what this is for is the
 // wiring — the gauge and the pause reaching the drawer, and the drawer laying the
@@ -11,8 +11,9 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { chooseSkill, holding, tap } from '../controller'
-import { openBattle } from '../load'
+import { chooseSkill, holding, takeCard, tap } from '../controller'
+import { openBattle, openGenerated } from '../load'
+import { PregameItem } from '../../src/lib/game/pregameCard'
 import {
   SCANNER_CENTRE,
   SCANNER_REACH,
@@ -206,6 +207,18 @@ test('R2: the map shrinks while the pause flies the map view, and grows back whe
   // Closing it leaves mode 7, which grows the map back with no gauge up.
   // exe: frontend/pause-camera.md, 0x49F851..0x49F867.
   await tap(page, 'pause')
+  await expect.poll(() => size(page), { message: 'the map back at rest', timeout: 5000 }).toBe('rest')
+  expect(app.errors()).toEqual([])
+})
+
+test('#890 R2, R6: the map is small under a generated level\'s card, and grows back on PLAY THIS LEVEL', async ({ app }) => {
+  const { page } = app
+  test.setTimeout(90_000)
+  await openGenerated(page, 'ABCDEFGHIJK')
+  // The card opens in mode 7 too, and leaving it is what grows the map.
+  // exe: turns/pregame-card.md, 0x496C47; 0x49F7BC..0x49F86F.
+  await expect.poll(() => size(page), { message: 'the map small under the card', timeout: 15_000 }).toBe('small')
+  await takeCard(page, PregameItem.Play)
   await expect.poll(() => size(page), { message: 'the map back at rest', timeout: 5000 }).toBe('rest')
   expect(app.errors()).toEqual([])
 })

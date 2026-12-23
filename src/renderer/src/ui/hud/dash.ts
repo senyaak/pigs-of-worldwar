@@ -5,6 +5,7 @@ import { newAimDial } from '../../../../lib/game/aimDial'
 import type { AimDial } from '../../../../lib/game/aimDial'
 import type { Font } from '../font'
 import type { PaintableSprite, Sprite } from '../sprites'
+import type { CardFonts } from './pregameCard'
 import type { ScreenTriangle } from './sights'
 
 export interface DashState {
@@ -21,6 +22,8 @@ export interface DashState {
   /** …and the same letters painted BLACK, which is what the outline is drawn
    * with (`LAYOUT.plate.outline`). */
   plateOutline: Font | null
+  /** The pregame card's letters, by their grey (ui/hud/pregameCard.ts). */
+  cardFonts: CardFonts | null
   /** The clock's ten digit faces. */
   digits: Sprite[]
   /** The dial's two fans, `wedge1` and `wedge2`, painted each of the face's
@@ -54,6 +57,7 @@ export const createDashState = (): DashState => ({
   lineFont: null,
   plateFont: null,
   plateOutline: null,
+  cardFonts: null,
   digits: [],
   fans: { green: [], red: [] },
   dial: newAimDial(),

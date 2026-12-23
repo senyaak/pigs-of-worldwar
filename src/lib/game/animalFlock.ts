@@ -1,6 +1,6 @@
 // THE ANIMALS IN THE BATTLE — the two fish a map's FISH records make, with the
-// leap points the rest of them give, and the birds, bees and butterflies the
-// battle's start sends in; held for the battle and stepped a whole exe frame
+// leap points the rest of them give, and the birds, bees and butterflies START
+// OF GAME sends in (`start`); held for the battle and stepped a whole exe frame
 // at a time (lib/game/animals.ts is one of them).
 //
 // The exe's world step runs the physics first and the objects' updates after
@@ -67,6 +67,8 @@ export interface FlockWorld extends StartGround {
 }
 
 export interface AnimalFlock {
+  /** START OF GAME: the birds, bees and butterflies come. */
+  start(): void
   /** The battle is in a mode that lets a fish leap, this step. */
   leaping(): void
   /** Step them, a whole exe frame at a time. */
@@ -90,8 +92,6 @@ export function createAnimalFlock(world: FlockWorld, emit: Emit): AnimalFlock {
     points.push({ x: Math.trunc(record.x), z: Math.trunc(record.z), busy: false })
     if (animals.length < MAP_FISH) animals.push(makeAnimal(animals.length, KIND.FISH, record, record.yaw, rand))
   }
-  // …then `StartGame`'s (0x496A19..0x496BAF).
-  animals.push(...startAnimals(world, animals.length, rand))
 
   const claims = new Map<ThingKey, Animal['id']>()
   /** Time not yet stepped, against `FRAME_SECONDS`. */
@@ -133,6 +133,10 @@ export function createAnimalFlock(world: FlockWorld, emit: Emit): AnimalFlock {
   }
 
   return {
+    // `StartGame`'s (0x496A19..0x496BAF).
+    start() {
+      animals.push(...startAnimals(world, animals.length, rand))
+    },
     leaping() {
       leaping = true
     },

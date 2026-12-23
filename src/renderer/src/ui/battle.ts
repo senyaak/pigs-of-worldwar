@@ -120,6 +120,7 @@ export function initBattle(
   { mode, detail: level }: LaunchSettings,
   detail: DetailInForce,
   onLeave: UiCore['onLeave'],
+  onAnother: UiCore['onAnother'],
   fields: () => FieldStates
 ): BattleView {
   const canvasHost = byId<HTMLDivElement>('battle-canvas')
@@ -204,6 +205,7 @@ export function initBattle(
     battleEl,
     input,
     onLeave,
+    onAnother,
     mode,
     level,
     detail,
