@@ -25,6 +25,9 @@
   0x4125C0; `movement/box-inertia.md`), the rest by the box every projectile is
   born with. Without the turn and the inertia every skim but the first would
   take nothing off its travel.
+- `[gap]` A lob with a box, 59's FIRE BOMB for one, that comes off a pig in the air
+  (`src/lib/game/lobPig.ts`) still answers by the birth box:
+  senyaak/pigs-of-worldwar#1030.
 - `[exe]` **Under 150 in all at a contact it is doused** (0x437C8C): it sinks
   with no blast ([../water.md](../water.md)). Over flat water, fired level from
   200 up, a shot of 125 a frame goes out at its first touch, one of 156 after 5
