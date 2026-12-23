@@ -45,20 +45,58 @@
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep
-  0x4790d9..0x47956c (`movement/step.md`). The sidestep probes both right
-  angles at twice the step and scrapes 8 units a frame along whichever side is
-  clear. Nothing on that path reads the object's record type, its size, its
+  0x4790d9..0x47956c (`movement/step.md`). Nothing on that path reads the
+  object's record type, its size, its
   health or whether it stands alone; the one question put to what a probe hit
   is whether it is the landscape. So a pig walked into a training dummy
   scrapes to its corner and walks on, exactly as it does along a pillbox, and
   there is no wall-only rule that would stop it at a small box. The wedge
   counter has no part in it: it runs only while the pig stands on a tile that
-  is not walkable, so a box cannot start it. `sidestep()` in
-  `lib/game/locomotion.ts`; pinned in `unit/obstacles.spec.ts`, where a pig
+  is not walkable, so a box cannot start it. Pinned in
+  `unit/obstacles.spec.ts`, where a pig
   rounds the end of a box 256 thick and carries on. `[play]` saw the same
   thing in the remake and called it right: "это потому что постепенно сдвиг в
   бок идёт и обход цели — не проход насквозь." That corrects "passes through"
   to "goes round"; it does not say the original stops.
+- `[exe]` **It goes to its left first, and keeps to the side it took.** Both sides
+  are probed from where it stands, at the height it has, twice the step out,
+  square to the way it faces, walking backwards too (0x47911A..0x47912C). With no
+  side remembered it takes the left if that is clear, else the right; with one
+  remembered, that side or none (0x479383..0x4793A8). When the kept side closes
+  and the other is clear it stands pushing for 26 tries, about a second, and goes
+  the other way on the next (0x4794F8..0x47950C); with both blocked it stands for as
+  long as it pushes. A plain step, a step up or down, a fall and the world's limit
+  forget the side (0x46B535, 0x479649, 0x47967A, 0x478DCB); standing about and the
+  turn's end do not. The left is a quarter more in the exe's angle, which its left
+  key raises (0x492C46, 0x46AFA8): a pig facing +z goes to −x. For the acting pig in
+  its turn a side whose probe is past ±12288 is blocked (0x4791A9, 0x4792EC).
+  `movement/sidestep.md`; `lib/game/sidestep.ts`, spec `unit/sidestep.spec.ts`
+  (#941).
+- `[exe]` **The slide is 8 a frame, sideways only**, each axis cut to a whole number
+  (0x4793F4, 0x44E620): 5 and 5 on a diagonal, and 7 along three of the four axes,
+  where the exe's table falls a hair short of 1 (`along` in
+  `lib/game/targetView.ts`, in double precision; the note's 8 is for +x). The spot is
+  not probed and not held at the edge of the world (0x4794C4, 0x4794D1).
+- `[exe]` **A sliding pig keeps the height it had** (0x4793BC..0x4794E1), so beside a
+  wall on a slope it hovers over ground that falls away and sinks into ground that
+  rises, and stays so when it stops, turns or its turn ends. Its next plain step puts
+  it on the ground (0x46B52C, 0x478EF1); 32 or more over it, that step is a fall
+  (0x479B30, 0x47956F), and so is the end of the turn
+  ([turns.md](turns.md), 0x47D9CD).
+- `[exe]` **One frame in 256 a pig that walks into an object stands.** Each pig
+  counts its updates in a byte, walking or not (0x46CBED), and a try at the step up
+  puts it to 0 (0x478F81). An object met with the byte come round to 0 stops the pig
+  for that frame, with neither step up nor slide (0x478F02..0x478F4F), the side kept.
+  A pig that goes on pushing tries every frame and never stands for it, and a pig new
+  on the field has 1 there before its first step.
+- `[exe]` **A top exactly 128 over the feet is gone round, not stepped onto.** The step
+  up's first probe has its bottom at 128 (0x478F6C), and in the exe two boxes that only
+  touch are met: an edge that ends on the other's face counts
+  (0x4010F0..0x401114, 0x401227..0x401291; `movement/box-box.md`). 127 is stepped onto.
+  `tooTall` in `lib/game/obstacles.ts`, spec `unit/sidestep.spec.ts`.
+- `[gap]` The exe's pig stands on whole numbers, x and z cut before the slide is added
+  (0x4794C4); this one's position keeps its fractions, on the slide as in the walk. No
+  issue has it yet.
 
 - `[exe]` **A dead pig is in a walker's way only until its dying starts.** The
   walk's sweep takes its candidates off the map's grid and drops every body

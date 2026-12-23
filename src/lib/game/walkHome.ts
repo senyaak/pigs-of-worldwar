@@ -427,6 +427,7 @@ export function createWalkHome(world: {
     loco.z = pig.position.z
     const asked = world.asks(pig)
     const intent = withMadness(wanted, asked)
+    loco.steps = pig.steps
     loco.wounded = woundBand(pig.health)
     // Madness asks for a step only of a released pig (0x46D46B).
     loco.loose = asked !== null && asked.walk !== 0

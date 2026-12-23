@@ -15,11 +15,11 @@
 
 import { test, expect } from '@playwright/test'
 
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import { SIDESTEP } from '../src/lib/game/sidestep'
 import { walkSpeed } from '../src/lib/game/movement'
 import { GRUNT_WALK_GRANT } from '../src/lib/game/walkGrant'
 import {
-  SIDESTEP_SPEED,
   WALL_CLIMB,
   createLocomotion,
   updateLocomotion
@@ -146,16 +146,18 @@ test('a tall object refuses the step, and the pig scrapes along it', { tag: '@no
 })
 
 test('a low object is a step onto, not a wall', { tag: '@nodata' }, () => {
+  const LOW = WALL_CLIMB - 1
   const query = flat()
-  // A slab starting at z 1024, its top exactly at the step-up envelope.
+  // A slab starting at z 1024, its top one under the step-up envelope: at 128
+  // the first probe's bottom touches it (unit/sidestep.spec.ts).
   // The stored y is the box's CENTRE, so half the height sits under it.
   const field = new ObstacleField([
     record({
       name: 'M1S_SU03',
       x: 0,
-      y: WALL_CLIMB / 2,
+      y: LOW / 2,
       z: 2048,
-      box: { x: 4096, y: WALL_CLIMB, z: 2048 }
+      box: { x: 4096, y: LOW, z: 2048 }
     })
   ])
   const state = createLocomotion(query, 0, 0, NORTH)
@@ -166,7 +168,7 @@ test('a low object is a step onto, not a wall', { tag: '@nodata' }, () => {
   // so the feet are at MINUS the elevation.
   expect(state.z).toBeGreaterThan(1024)
   expect(state.z).toBeLessThan(3072)
-  expect(state.y).toBeCloseTo(-WALL_CLIMB, 3)
+  expect(state.y).toBeCloseTo(-LOW, 3)
 })
 
 test('an object over the pig’s head is walked under', { tag: '@nodata' }, () => {
@@ -208,7 +210,7 @@ test('a box is oriented, so its long side stops a pig its short side lets by', {
    */
   const walking = (distance: number): number => distance / WALK_SPEED
   /** The scrape it takes to round the turned box: 128 of box plus a pig. */
-  const AROUND = (128 + PIG_SIDE) / SIDESTEP_SPEED
+  const AROUND = (128 + PIG_SIDE) / fromExeSpeed(SIDESTEP)
   const stopsAt = (yaw: number, face: number): void => {
     // Long enough to walk to the face and be refused, and a quarter of the
     // scrape round the end on top — nowhere near long enough to round it.

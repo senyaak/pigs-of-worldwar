@@ -35,7 +35,7 @@ import type { AirFrame } from './airStep'
 import { FALL_SPEED_FACTOR, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
 import { groundWithin } from './nothingUnder'
 import { MODEL_SCALE } from './scale'
-import { WORLD_LIMIT, clampToWorld } from './terrain'
+import { WORLD_LIMIT } from './terrain'
 import { BODY_OVER_FEET } from './aiGround'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
@@ -49,9 +49,12 @@ import type { Obstruction, Roof } from './obstacles'
 import { MetKind, contactPair, respondToStill, touched } from './pigContact'
 import { pigOnGround } from './pigGround'
 import type { PigOnGround } from './pigGround'
+import type { Point } from './pose'
 import { NO_STREAM, exeRand } from './random'
 import type { Rand, Random } from './random'
 import { GRUNT_WALK_GRANT } from './walkGrant'
+import { createStepMemory, forgetSide, keepsHeight, sidestep } from './sidestep'
+import type { StepMemory } from './sidestep'
 import { halveSpin, spinTurn } from './spin'
 import type { Spin } from './spin'
 import type { WalkGrant } from './walkGrant'
@@ -257,8 +260,6 @@ export const AIR_LOW_HOLD = -14968
 export const AIR_HIGH = 0x7ffe
 /** …32734, the float 0x46FFBC00 (0x46D682). */
 export const AIR_HIGH_HOLD = 32734
-/** The sidestep's scrape along an object: 8 units a logic frame (0x4790d9). */
-export const SIDESTEP_SPEED = fromExeSpeed(8)
 
 /**
  * MCAP clip indices — and WHICH the exe plays where, taken from every call
@@ -472,9 +473,12 @@ export interface LocomotionState extends WedgeCount {
    */
   spin: Spin
   airborne: Airborne | null
-  /** Which side the last sidestep took (the original's m_cLastSideStepMove),
-   * so a pig scraping along an object does not dither. 0 = no preference. */
-  sidestep: number
+  /**
+   * What the pig remembers of its steps into objects (lib/game/sidestep.ts): the
+   * PIG's own (`Pig.steps`), handed in by whoever steps it, for it outlasts a turn.
+   * A state nobody hands one starts with a new pig's.
+   */
+  steps: StepMemory
   /** Seconds before the pig may jump again (exe: 15 frames of recharge). */
   jumpReadyIn: number
   /** Seconds before a landing may be heard or raise dust again: the exe's
@@ -729,7 +733,7 @@ export function createLocomotion(
     // `[pig+0x388]`.
     wedgedFrames: 0,
     wedgeCarry: 0,
-    sidestep: 0,
+    steps: createStepMemory(),
     jumpReadyIn: 0,
     thudQuiet: 0,
     windUp: 0,
@@ -781,6 +785,7 @@ export const copyLocomotion = (state: LocomotionState): LocomotionState => ({
     ? { ...state.airborne, frame: state.airborne.frame ? { ...state.airborne.frame } : undefined }
     : null,
   bounciness: { ...state.bounciness },
+  steps: { ...state.steps },
   impact: state.impact ? { ...state.impact } : null,
   topImpact: state.topImpact ? { ...state.topImpact } : null
 })
@@ -865,6 +870,11 @@ export function updateLocomotion(
  * game Y-down, so how far they are above it is the ground's height less theirs. */
 export const feetDownAt = (query: TerrainQuery, x: number, y: number, z: number): boolean =>
   query.height(x, z) - y < FEET_DOWN
+
+/** Whether a pig at `at` has its feet UP because a slide beside a slope left it 32 or
+ * more over the ground (`StepMemory.keptAt`, lib/game/sidestep.ts). */
+export const heldOffGround = (query: TerrainQuery, steps: StepMemory, at: Point): boolean =>
+  keepsHeight(steps, at) && !feetDownAt(query, at.x, at.y, at.z)
 
 /**
  * Whether a pig whose feet are at (x, y, z) is WEDGED: its own point in blocked
@@ -1487,6 +1497,9 @@ function ground(
   // the 16-a-frame cap and the waterline for a resting height, forty feet up.
   const swimming = !onWalkway && query.isWater(state.x, state.z)
   state.swimming = swimming
+  /** …and whether the feet are UP, `[pig+0x382]` at 0: on a walkway, or 32 and more
+   * over the ground where a slide beside a slope left them (`StepMemory.keptAt`). */
+  const feetUp = onWalkway || heldOffGround(query, state.steps, state)
   const speed = stepSpeed(state, swimming, intent.walk)
   const forwardX = Math.sin(state.heading)
   const forwardZ = Math.cos(state.heading)
@@ -1526,7 +1539,7 @@ function ground(
   }
 
   // `Pig::Walk` decides before the step is taken, from where the pig is now.
-  const wallSlot = intent.walk !== 0 && !swimming && inWallSlot(state, query, obstruction, onWalkway, intent.walk)
+  const wallSlot = intent.walk !== 0 && !swimming && inWallSlot(state, query, obstruction, feetUp, intent.walk)
   // The step the slot holds: capped at 4, and 0 backward — and a zero step
   // raises no bit and moves nothing (0x46ae14), so a pig backing into the slot
   // stands, as if nothing drove it.
@@ -1555,6 +1568,8 @@ function ground(
     // The slot's step is what `UpdateMovement` hands `TryMove` (0x46b26b), unscaled.
     const dist = wallSlot ? fromExeSpeed(slotStep) * delta : speed * delta * intent.walk
     const move = step(state.x, state.z, state.heading, dist, state.heldAtLimit)
+    // Whether the step meets an object at all, low or tall.
+    const met = move.outcome === 'moved' && stepMeets(query, obstruction, feetUp, footY, move.x, move.z)
     // **The walk's one fall is walking OFF an object**: `TryMove` returning 2
     // (0x4795B2), which a pig standing on something reaches with its feet up.
     // The box moved to the candidate and put 32 lower meets nothing — no ground
@@ -1563,11 +1578,13 @@ function ground(
     // below reads level all the way, so without this the pig snapped 650 units
     // down into the water without ever leaving its feet.
     const falling =
-      onWalkway &&
+      feetUp &&
       move.outcome === 'moved' &&
+      !met &&
       !holds(move.x, move.z) &&
       !groundWithin((x, z) => query.height(x, z), move.x, move.z, footY)
     if (falling) {
+      forgetSide(state.steps)
       state.x = move.x
       state.z = move.z
       state.airborne = {
@@ -1582,12 +1599,13 @@ function ground(
       return
     }
     if (move.outcome === 'moved') {
-      if (objectInTheWay(query, obstruction, footY, move.x, move.z)) {
-        sidestep(state, query, obstruction, footY, dist, delta)
+      if (met && !stepsUp(state.steps, obstruction, footY, move.x, move.z)) {
+        roundObject(state, query, obstruction, footY, dist, delta)
       } else {
         state.x = move.x
         state.z = move.z
-        state.sidestep = 0
+        forgetSide(state.steps)
+        state.steps.keptAt = null
       }
       state.clip = swimming
         ? ANIM.SWIM
@@ -1601,6 +1619,9 @@ function ground(
         state.clip = ANIM.SCRAMBLE
         state.clipRate = scrambleRate(slotStep)
       }
+    } else {
+      // The world's limit stops the whole step, and the side goes with it (0x478DCB).
+      forgetSide(state.steps)
     }
   } else {
     // A CRIPPLED pig stands in the wounded stance — the idle picker's test 8
@@ -1611,17 +1632,26 @@ function ground(
     const stand = (state.wounded === 2 || state.winded) && !state.armed ? ANIM.WOUNDED : ANIM.IDLE
     state.clip = swimming ? ANIM.SWIM : intent.turn !== 0 ? ANIM.TURN : stand
   }
-  // The ground, or an object's top where one is close enough under the pig
-  // to be stepped onto — the same envelope that decides whether the object
-  // was a step or a wall in the first place.
-  state.y = restingY(query, state.x, state.z)
-  const on = obstruction.standOn(state.x, state.z, footY, WALL_CLIMB)
-  if (on !== null && on < state.y) state.y = on
+  // …unless a slide or a refused step left it at a height of its own, which only a
+  // plain step takes away (0x4793BC; lib/game/sidestep.ts).
+  if (!keepsHeight(state.steps, state)) {
+    state.steps.keptAt = null
+    state.y = steppedY(query, obstruction, state.x, state.z, footY)
+  }
 
   // The get-up outlasts whatever standing about would have picked — and it
   // only ever gets this far because nothing is driving the pig, which is the
   // one case where the original's picker asks for no clip at all.
   if (state.getUp > 0) state.clip = ANIM.LAND
+}
+
+/** Where a step puts the feet: on the ground, or an object's top where one is close
+ * enough under the pig to be stepped onto, the same envelope that decides whether the
+ * object was a step or a wall in the first place. */
+function steppedY(query: TerrainQuery, obstruction: Obstruction, x: number, z: number, footY: number): number {
+  const ground = restingY(query, x, z)
+  const on = obstruction.standOn(x, z, footY, WALL_CLIMB)
+  return on !== null && on < ground ? on : ground
 }
 
 /**
@@ -1646,7 +1676,8 @@ function standsOn(obstruction: Obstruction, x: number, y: number, z: number): bo
  * end (0x46abfd..0x46acf3, `movement/walls.md`), all of it asked before the
  * step is taken:
  *
- * - the feet are down (`[pig+0x382]`, 0x46abfd), which a deck holds them off;
+ * - the feet are down (`[pig+0x382]`, 0x46abfd), which a deck or a height kept
+ *   beside a slope holds them off;
  * - the spot one request away — the request as asked, after the clamp at -32
  *   (0x46aa1a), so behind a pig backing — is clear of everything but the
  *   landscape (`0x44e620(request, heading)` at 0x46ab37; 0x478b80, 0x46ac0e);
@@ -1662,10 +1693,10 @@ function inWallSlot(
   state: LocomotionState,
   query: TerrainQuery,
   obstruction: Obstruction,
-  onWalkway: boolean,
+  feetUp: boolean,
   walk: number
 ): boolean {
-  if (walk === 0 || onWalkway || query.walkable(state.x, state.z)) return false
+  if (walk === 0 || feetUp || query.walkable(state.x, state.z)) return false
   const request = Math.max(walk * WALK_REQUEST, -WALK_BACK_REQUEST)
   const x = state.x + Math.sin(state.heading) * request
   const z = state.z + Math.cos(state.heading) * request
@@ -1675,36 +1706,43 @@ function inWallSlot(
 }
 
 /**
- * Does an OBJECT stand in the way of a step ending at (x, z)? The one thing
- * besides the edge of the world that refuses a step: the ground never does, a
- * wall tile included, because hitting the landscape alone IS the successful
- * walk (0x478C4C..0x478C61, 0x478E7C..0x478E8E; `movement/step.md`). A low box
- * is a step onto, a tall one is a wall, and a raised one is walked under.
+ * Does a step ending at (x, z) meet an OBJECT, low or tall? The one thing besides
+ * the edge of the world that can refuse a step: the ground never does, a wall tile
+ * included, because hitting the landscape alone IS the successful walk
+ * (0x478C4C..0x478C61, 0x478E7C..0x478E8E; `movement/step.md`). A raised object is
+ * walked under.
  *
- * The envelope is measured from where the step ENDS, not from where the pig
- * is standing now — but never from lower than its own feet, or a pig on a
- * walkway would be measured against the ditch under it. Walking UP a bank
- * toward something level with the crest, the two differ by the slope times
- * the pig's own radius, and on CAMP's first bridge that was 65 units against
- * an envelope of 64: the abutment at the end of the bank read as a wall by
- * ONE unit and the pig stopped dead in front of it.
+ * With the feet down it takes two sweeps to say yes: the walk's own probe, the box
+ * on the ground where the step ends (0x478B80), and `TryMove`'s, the box at the
+ * height the pig has now (0x478E73). With the feet up the second is the only one
+ * (0x479B30).
  */
-function objectInTheWay(
+function stepMeets(
   query: TerrainQuery,
   obstruction: Obstruction,
+  feetUp: boolean,
   footY: number,
   x: number,
   z: number
 ): boolean {
-  return obstruction.blocks(x, z, Math.min(footY, query.height(x, z)), WALL_CLIMB)
+  return obstruction.blocks(x, z, footY, 0) && (feetUp || obstruction.blocks(x, z, restingY(query, x, z), 0))
 }
 
 /**
- * The answer to an object in the way, straight from `TryMove` step 5 (0x4790d9):
- * probe both right angles at twice the step, scrape 8 units a frame along
- * whichever is clear, and remember the side so the pig does not dither.
+ * Does the pig step UP onto the object its step to (x, z) meets? The first probe,
+ * 128 over the feet it has, has to be clear (0x478F6C, 0x479053). It is not asked
+ * at all, and the pig stands, on the one frame in 256 the count has come round to 0
+ * (0x478F02); asked, it starts the count over (0x478F81).
  */
-function sidestep(
+function stepsUp(steps: StepMemory, obstruction: Obstruction, footY: number, x: number, z: number): boolean {
+  if (steps.cameRound) return false
+  steps.sinceStepUp = 0
+  return !obstruction.blocks(x, z, footY, WALL_CLIMB)
+}
+
+/** A pig in front of an object it does not step up onto: the sidestep, or it stands
+ * where it is, on its height either way (lib/game/sidestep.ts). */
+function roundObject(
   state: LocomotionState,
   query: TerrainQuery,
   obstruction: Obstruction,
@@ -1712,22 +1750,23 @@ function sidestep(
   dist: number,
   delta: number
 ): void {
-  const sides = state.sidestep !== 0 ? [state.sidestep, -state.sidestep] : [1, -1]
-  for (const side of sides) {
-    const angle = state.heading + (side * Math.PI) / 2
-    const reach = 2 * Math.abs(dist)
-    const probeX = state.x + Math.sin(angle) * reach
-    const probeZ = state.z + Math.cos(angle) * reach
-    if (objectInTheWay(query, obstruction, footY, probeX, probeZ)) continue
-    const scrape = SIDESTEP_SPEED * delta
-    const x = state.x + Math.sin(angle) * scrape
-    const z = state.z + Math.cos(angle) * scrape
-    const to = state.heldAtLimit ? clampToWorld(x, z) : { x, z }
-    state.x = to.x
-    state.z = to.z
-    state.sidestep = side
-    return
+  const { steps } = state
+  // A side's probe past the edge of the world is refused, for the pig the line holds
+  // alone (0x4791A9, 0x4792EC).
+  const inTheWorld = (at: number): boolean => !state.heldAtLimit || Math.abs(at) <= WORLD_LIMIT
+  const to = steps.cameRound
+    ? null
+    : sidestep(steps, state.heading, (dist * FRAME_SECONDS) / delta, delta, (offset) => {
+        const x = state.x + offset.x
+        const z = state.z + offset.z
+        return inTheWorld(x) && inTheWorld(z) && !obstruction.blocks(x, z, footY, 0)
+      })
+  if (to !== null) {
+    state.x += to.x
+    state.z += to.z
   }
+  const { x, z } = state
+  steps.keptAt = steppedY(query, obstruction, x, z, footY) === footY ? null : { x, y: footY, z }
 }
 
 /**

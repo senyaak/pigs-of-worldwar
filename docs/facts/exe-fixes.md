@@ -1402,3 +1402,25 @@ and a mistake in it stops it. The remake handles every defect the same way
   the rustle were meant for the plants, which is a guess. Source: `objects/prop-thud.md`; #813. Built as
   the exe has it: `rustles` in `lib/game/pieceThud.ts`, pinned by
   `unit/pieceThud.spec.ts` ([loose-scenery.md](loose-scenery.md)). No patch is written.
+- **A pig keeps pushing at a corner with the way out clear.** The sidestep
+  remembers its side and tries no other while it does (0x479383..0x4793A8). When that
+  side closes, into an inner corner, the pig stands with the other side clear until 26
+  tries have been refused (0x4794F8..0x47950C), about a second. Source:
+  `movement/sidestep.md` § Which way, § Refused; #941. Built as the exe has it:
+  `sideToTake` and `refuse` in `lib/game/sidestep.ts`, pinned by
+  `unit/sidestep.spec.ts` R3 ([walls-and-slopes.md](walls-and-slopes.md)). A patch
+  would take the clear side on the first refusal. None is written.
+- **A pig sliding along a wall on a slope leaves the ground.** The sidestep moves x and
+  z and never asks for the ground's height (0x4793BC..0x4794E1), where every other step
+  does. So the pig hovers or sinks by what the ground falls or rises under its slide,
+  until its next plain step. Source: `movement/sidestep.md` § How far; #941. Built as
+  the exe has it: `keptAt` in `lib/game/sidestep.ts`, read by `lib/game/locomotion.ts`,
+  pinned by `unit/sidestep.spec.ts` R4. A patch would put the pig on `GetGroundY` there,
+  as the plain step does (0x478EF1). None is written.
+- **Once in 256 frames a pig walking into an object stands for one.** The step up is
+  left out while its frame counter is 0 (0x478F02), and the counter is a byte that every
+  update raises (0x46CBED), so it comes round to 0 by itself 10.24 seconds after the
+  last try, and again every 10.24 after that. Source: `movement/sidestep.md` § When it
+  is tried; #941. Built as the exe has it: `raiseStepCount` in `lib/game/sidestep.ts`,
+  pinned by `unit/sidestep.spec.ts` R5. A patch would hold the counter at 255. None is
+  written.

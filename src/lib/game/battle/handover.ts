@@ -18,6 +18,7 @@ import { isDummySide } from '../provingDummies'
 import { sargeAtTurnStart, sargeHint } from '../sergeant'
 import type { SargeLine, SideCount } from '../sergeant'
 import { pickupCap } from '../skipLadder'
+import { keepsHeight } from '../sidestep'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { ArmsPose } from './armsPose'
@@ -329,13 +330,16 @@ const ladderAtTurnStart = (core: BattleCore): void => {
  *
  * A pig inside a mount that stands on water is out of it
  * (lib/game/battle/swimmer.ts). One hanging where it climbed to an airship has
- * no footing: it is where it hangs (`hangOn`).
+ * no footing: it is where it hangs (`hangOn`). One a slide beside a slope left off the
+ * ground is still at that height (lib/game/sidestep.ts).
  */
 export const footingAt = ({ query, scenery, indoors }: BattleCore, pig: Pig): LocomotionState => {
   const loco = createLocomotion(query, pig.position.x, pig.position.z, pig.heading, {
     y: pig.position.y,
     obstruction: scenery.obstacles
   })
+  loco.steps = pig.steps
+  if (keepsHeight(pig.steps, pig.position)) loco.y = pig.position.y
   if (indoors.holdsBody(pig)) dryInside(loco)
   if (indoors.hanging(pig)) hangOn(loco, pig)
   return loco

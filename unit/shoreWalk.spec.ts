@@ -30,6 +30,7 @@ import type { Order } from '../src/lib/game/orders'
 import { SKILL } from '../src/lib/game/skills'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createWalkHome } from '../src/lib/game/walkHome'
+import { createStepMemory } from '../src/lib/game/sidestep'
 import type { Bone } from '../src/lib/formats/hir'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -65,6 +66,7 @@ const pigAt = (x: number, z: number): Pig =>
     heading: Math.PI / 2,
     pigClass: 0,
     record: 0,
+    steps: createStepMemory(),
     gone: false,
     drop: null
   }) as unknown as Pig
