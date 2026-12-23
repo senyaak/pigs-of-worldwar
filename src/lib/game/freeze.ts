@@ -60,7 +60,7 @@ export interface Freeze {
   thaw(pig: PigId): void
   /**
    * The per-turn pass has reached this pig — at the handover into a missed
-   * turn, or the top of an ordinary one. The pass's freeze arm clears the bit
+   * turn, or in an ordinary one once its card is over. The pass's freeze arm clears the bit
    * on its first go (0x4703D2..0x470403); a pig that was never frozen is left
    * as it was.
    */

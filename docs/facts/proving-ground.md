@@ -91,9 +91,10 @@
   turns", 2026-11-02. On this map a machine side's turn card is read out as for
   any computer side, and the pig then takes SKIP TURN in hand and fires it, the
   ordinary pass. The brain is not asked. Only the choice to pass is the owner's:
-  a dummy is still thrown, hurt and killed, and poison still bites at the top of
-  its own turn (0x4703A0, `weapons/gas.md`). `lib/game/battle/machine.ts`,
-  `isProvingGround` in `lib/game/provingGround.ts`.
+  a dummy is still thrown, hurt and killed, and poison still bites in its own
+  turn, once its card is over ([turns.md](turns.md)).
+  `lib/game/battle/machine.ts`, `isProvingGround` in
+  `lib/game/provingGround.ts`; `e2e/000/proving-ground-headless.spec.ts`.
 
 - `[play]` **Each signpost wears the icon of the crate beside it**: "A signpost
   by each crate showing the skill's icon", 2026-11-02. The icon is the same
