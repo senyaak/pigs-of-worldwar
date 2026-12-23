@@ -208,8 +208,8 @@ export interface DebugParts {
    * or trail and without it (three/effects.ts). */
   paintJets: (types: readonly number[]) => void
   /** …and each puff of a burst as last drawn: WORLD space, with its stage's
-   * authored colour and its age (e2e/002/mortar-burst.spec.ts). */
-  puffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+   * authored colour, its age and drawn width (e2e/002/mortar-burst.spec.ts). */
+  puffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Show only the burst puffs of the listed authored colours as the last draw
    * laid them, and hide every other effect: in a pause, the same frozen world with
    * those puffs and with no effect at all (e2e/002/burst-colour.spec.ts). */

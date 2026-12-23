@@ -17,7 +17,6 @@
 
 import type { CloudStage } from './cloud'
 import type { BurstStage, HitEffect, RingStage } from './effects'
-import type { MoteKind } from './motes'
 import type { JetStage } from './smokeJets'
 
 export enum StageLetter {
@@ -103,18 +102,16 @@ export const RINGS: Readonly<Record<RingLetter, Omit<RingStage, 'at' | 'lift'>>>
   [H]: { radius: 92, growth: 545, drift: 97, width: 200, spread: 0, step: 0, colour: [3, 6, 8] }
 }
 
-/** What a burst's puffs do, and how brightly: only I's are not black, and those are gone
- * within the parent's own update. A K's or an L's colour is read there too, and drawn at no
- * brightness is never seen, so it is not carried. */
-export interface BurstMinusOne extends Pick<BurstStage, 'up' | 'out' | 'jitter' | 'gravity' | 'step'> {
-  brightness: MoteKind['brightness']
-}
+/** What a burst's puffs do, how big and how brightly: only I's are not black, and those are
+ * gone within the parent's own update. A K's or an L's colour is read there too, and drawn
+ * at no brightness is never seen, so it is not carried. */
+export type BurstMinusOne = Omit<BurstStage, 'at' | 'count' | 'colour'>
 
 export const BURSTS: Readonly<Record<BurstLetter, BurstMinusOne>> = {
   // The setter takes the jitter as a byte, 520 as 8 (0x486B90), and the pass the gravity as
   // a signed one, 194, 218 and 128 as −62, −38 and −128 (0x48A743).
-  [I]: { up: 0, out: 990, jitter: 8, gravity: -62, step: 114, brightness: 110 },
-  [J]: { up: 1160, out: 490, jitter: 230, gravity: -38, step: 97, brightness: 0 },
-  [K]: { up: 0, out: 0, jitter: 0, gravity: -128, step: 17, brightness: 0 },
-  [L]: { up: 1000, out: 0, jitter: 0, gravity: 0, step: 100, brightness: 0 }
+  [I]: { up: 0, out: 990, jitter: 8, gravity: -62, step: 114, size: 115, growth: 92, brightness: 110 },
+  [J]: { up: 1160, out: 490, jitter: 230, gravity: -38, step: 97, size: 100, growth: 0, brightness: 0 },
+  [K]: { up: 0, out: 0, jitter: 0, gravity: -128, step: 17, size: 0, growth: 0, brightness: 0 },
+  [L]: { up: 1000, out: 0, jitter: 0, gravity: 0, step: 100, size: 0, growth: 0, brightness: 0 }
 }

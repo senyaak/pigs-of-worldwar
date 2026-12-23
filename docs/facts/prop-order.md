@@ -54,6 +54,7 @@ faces go among each other is [wall-art.md](wall-art.md).
   `unit/coplanar.spec.ts`, `unit/planeLift.spec.ts` and, on the canvas,
   `e2e/002/prop-order-paint.spec.ts`.
 
-- `[gap]` The other models (a mine, a round, an airship, a pig), the sprites and
-  the particles are not on this list yet:
+- `[gap]` The other models (a mine, a round, an airship, a pig) and the sprites are
+  not on this list yet, and an effect's particles have the library's order among
+  themselves alone, after every model ([effects.md](effects.md)):
   [#1133](https://github.com/senyaak/pigs-of-worldwar/issues/1133).

@@ -10,7 +10,7 @@
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
-import { PARTICLE_DEAD, particleWidth } from './particleDraw'
+import { PARTICLE_DEAD, particleWidthOn } from './particleDraw'
 import type { Random } from './random'
 import { wrapped } from './wrapped'
 
@@ -119,6 +119,6 @@ export const moteSpent = (one: Pick<Mote, 'age'>): boolean => one.age >= MOTE_DE
  * 0x1C). */
 export const moteSize = (one: Mote): number => one.kind.size * 10 + Math.trunc((one.kind.growth * one.age) / 10)
 
-/** How wide one is drawn, world units, edge to edge: the draw's law
- * (lib/game/particleDraw.ts) on its size. */
-export const moteWidth = (one: Mote): number => particleWidth(moteSize(one))
+/** How wide one is drawn on a screen `height` pixels tall, world units, edge to edge: the
+ * draw's law (lib/game/particleDraw.ts) on its size. */
+export const moteWidth = (one: Mote, height: number): number => particleWidthOn(moteSize(one), height)

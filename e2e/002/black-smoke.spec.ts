@@ -10,8 +10,9 @@
 // frame, through the blast.
 //
 // Each frame the battle is frozen and the same look, from a fixed eye, is drawn with
-// the fireball and without it: frozen, the two differ by the fireball and nothing
-// else, the blast's grey puffs being in both. The freezing starts only once the fireball is up, never across the press
+// the fireball and without it, the blast's other effects off both: a record in front of a
+// grey puff cuts it, as the exe's does (effects/particle-sprite.md § What a square hides).
+// So frozen, the two differ by the fireball and nothing else. The freezing starts only once the fireball is up, never across the press
 // that sets the grenade off: a pause holds the spoken line and lets go of
 // every held and latched key (ui/battle/pause.ts), so a freeze every frame from
 // before the press could take the press with it (docs/testing.md, "A freeze is
@@ -45,7 +46,7 @@ interface Frame {
   blackShown: number
   atByte: number
   /** Sprites of either whose pixel lost light on any channel, past ROUNDING: where,
-   * with and without. A square under a grey puff can come out one level down. */
+   * with and without. */
   darkened: string[]
   /** Black sprites at the byte on the cloud's last frame, each in a look of its own
    * (`OVER`); null on every other frame. */
@@ -66,7 +67,7 @@ const ROUNDING = 1
 
 /** Black sprites that must stand alone at that byte on the cloud's best frame, and on
  * its last, looked at one by one. Many share their pixel with a neighbour, have fallen
- * under the ground or stand behind a grey puff. */
+ * under the ground or stand behind another. */
 const BYTE_FLOOR = 5
 
 /** The look at one sprite of the last frame: from above, so that it stands over the
@@ -179,6 +180,8 @@ const watchTheBlast = (page: Page): Promise<void> =>
             shown.push({ red: isRed(sprite.colour), pixel: [x, y] })
           }
           const spots = shown.map((one) => one.pixel)
+          debug.paintPuffs([])
+          debug.paintFireball(true)
           const lit = debug.pixelsFrom(eye, at, spots)
           debug.paintFireball(false)
           const bare = debug.pixelsFrom(eye, at, spots)

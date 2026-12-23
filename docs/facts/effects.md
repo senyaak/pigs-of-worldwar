@@ -9,25 +9,57 @@
   bazooka's jet, 50 of 255, is (50,50,50) on the screen, and row 0's black cloud
   adds (25,18,0). Three.js takes a bare colour as linear and encodes it to sRGB on the
   way out, which drew those as (124,124,124) and a mid brown
-  (senyaak/pigs-of-worldwar#251). So the colour is set as sRGB
-  (`three/byteColour.ts`), as the sky's haze is, for the rings, the fireball and
-  its smoke, the jets, the burst puffs, the streamers, the hoof puffs, the fuse, the
-  hurt smoke and the breath, the jetpack's smoke and the trails 0x14..0x17. Whatever
-  wears `ptp0` or `ptp1` goes in bare instead, into a shader that encodes nothing
-  (below); textures that declare sRGB (terrain, models, sky, faces, weather) were
-  already right.
+  (senyaak/pigs-of-worldwar#251). So a ring's colour is set as sRGB
+  (`three/byteColour.ts`), as the sky's haze is, and every particle and cloud record
+  goes in bare instead, into a shader that encodes nothing (below); textures that
+  declare sRGB (terrain, models, sky, faces, weather) were already right.
   `e2e/002/bazooka-jets.spec.ts` and `e2e/002/black-smoke.spec.ts` read the bytes
   on the canvas.
-- **A particle's own art is added texel times colour, byte by byte.** `[exe]` The
-  library multiplies the image's texel by the particle's colour with no gamma and
-  adds the product whole, ONE : ONE (`effects/particle-sprite.md` § What it adds to
-  the screen); the square stands upright, takes the image half a texel inside its
-  edges (dll 0x1000EED2..0x1000EF39) and is never fogged (§ No fog on it).
-  `three/puffSprite.ts` is that material: both numbers go in bare and three.js's
-  sRGB encoding is taken out of the shader, since it multiplies in linear light.
-  `lib/game/explTims.ts` names the archive and its images, `three/puffPool.ts` lays
-  the sprites. An image that cannot be read costs the particles that wear it, and is
-  reported.
+- `[exe]` **Every particle and every cloud record is one kind of square**, handed to
+  the library by the same call with the same flags, 0x5A (`effects/particle-sprite.md`,
+  0x489DA4; `effects/cloud.md`, 0x48A092). A ring and a damage number go other ways. So
+  they all have the same laws:
+  - **Its size is over the depth alone.** The library divides it by nothing else, while
+    a position goes through the focal length too, which is the screen's height; so in the
+    world it is the size over that height, and a taller screen draws every particle
+    smaller in the world and as many pixels across (§ The size; 0x489D01..0x489D16,
+    `_d3d.dll` 0x1000F1B4). A magnified view shows it no bigger. The battle's picture is
+    one of the launcher's modes and the page scales it to the window, so the height and
+    the pixel are the picture's, whatever the window or the display's pixel ratio
+    ([launcher.md](launcher.md)).
+  - **It is a whole and even number of pixels**, cut twice, about a whole pixel, and
+    under two there is none of it (0x1000F1B4..0x1000F2BE): a fuse's specks are gone
+    from about 2750 units off, and a fireball's last frame from about 2625.
+  - **It is added, texel times colour, byte by byte**, ONE : ONE, with no gamma (§ What
+    it adds to the screen, 0x1000ECD3..0x1000ED0E), upright and half a texel inside the
+    image's edges (0x1000EED2..0x1000EF39). It darkens nothing.
+  - **It has no fog on it** (§ No fog on it, 0x1000F40F). The ground and the models have.
+  - **It stands at one depth, its centre's**, so what is nearer than the centre hides it,
+    the ground included, pixel by pixel (§ What hides it, 0x1000F405..0x1000F435).
+  - **It hides, transparent texels and all, what is drawn after it and stands a step of
+    the 16-bit depth farther**, 7.63 units (§ What a square hides). They are drawn by
+    their bucket of the sort list, 8 units deep and a hundred nearer than they stand
+    (0x10009193..0x100091A7), far to near, and in one bucket the last filed first
+    (0x1000926A, 0x10009286). So everything nearer than 808 is in one bucket and goes by
+    the filing alone: near the eye a square can cut the one behind it, and the three
+    particles of a jet's or a streamer's head flicker as they shiver.
+
+  `lib/game/librarySquare.ts` has the size, the bucket and the depth,
+  `three/squareList.ts` lays every sprite by them before each view,
+  `three/squareMaterial.ts` is the material, three.js's sRGB encoding taken out of its
+  shader since it multiplies in linear light, and `three/squarePool.ts` keeps the sprites
+  (`three/puffPool.ts` for particles, `three/cloudPool.ts` for records).
+  `lib/game/explTims.ts` names the archive of the images. One that cannot be read costs
+  the particles that wear it, and is reported. `unit/librarySquare.spec.ts`; on the
+  canvas `e2e/002/effect-squares.spec.ts` and the paint checks of each effect.
+- `[gap]` **What else a square hides, and what hides it, is three.js's order and depth.**
+  Every square is drawn after all the models, where the exe draws one that stands over
+  800 nearer than a square after it, and so cuts what of that model is behind the square:
+  [#1133](https://github.com/senyaak/pigs-of-worldwar/issues/1133). Against the ground and
+  the models the depth is 24 bits and not 16
+  ([#1665](https://github.com/senyaak/pigs-of-worldwar/issues/1665)). And while a prop is
+  faded out of the camera's way, which the exe does not do, no square hides anything, or
+  it would cut a hole in the prop (`three/battle.ts`).
 - `[exe]` **Which particle wears which puff.** `ptp1`, a neutral grey that takes the
   particle's tint: the target marker (0x486D1A;
   [weapons/homing-missile.md](weapons/homing-missile.md)), a chimney's smoke (0x487191;
@@ -41,17 +73,13 @@
   `e2e/puffLight.ts` works out from the image what each puff adds, and the paint checks
   of the marker, the droplet, the flame trail, the gas, the coloured puffs and the drum
   hold the canvas to it.
-- `[gap]` **The other particles wear the remake's soft blob** (`three/effects.ts`,
-  `buildPuffTexture`) and are laid over the picture, where the exe adds them (0x489D9D):
-  a burst's puffs, the smoke jets, the streamers, a hurt pig's smoke and breath, the
-  jetpack's and the trails 0x14..0x17
-  ([#1568](https://github.com/senyaak/pigs-of-worldwar/issues/1568) their art,
-  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803) their blend).
-- `[gap]` **The fire-rain flame, the flame throwers' trail and the target marker are as
-  wide as on a 480-line screen on every screen**, where the exe divides by the screen's
-  own height, and no particle's square writes its depth, as the exe's does
-  (`effects/particle-sprite.md` § The size, § What hides it):
-  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803).
+- `[gap]` **The other particles wear the remake's soft blob** (`three/softBlob.ts`), a
+  round grey fade: a burst's puffs, the smoke jets, the streamers, a hurt pig's smoke and
+  breath, the jetpack's and the trails 0x14..0x17
+  ([#1568](https://github.com/senyaak/pigs-of-worldwar/issues/1568)). It is as bright in the
+  middle as `ptp1`, 0.68 of the particle's colour, and gives as much light over its square.
+  Those whose setter names `ptp0`, as the I and J bursts' does (`effects/burst.md`), come
+  out grey and brighter where the exe's are a dark orange.
 - **A projectile that ends within 512 of dry ground leaves a scorch on it**, a gun's
   round apart, with a blast or without one: 20 across for each point of its damage, held to 64..3584, at 29% for twenty seconds. `[exe]`
   (`effects/blast-scorch.md`, 0x4358E5, 0x44C0B0) — [scorches.md](scorches.md).
@@ -81,10 +109,8 @@
   A record keeps its own place from there on, so one thrown up while the charge falls
   is left above it.
   `[exe]` Each record is a flat quad with no map (`effects/cloud.md`, 0x489FED),
-  5500/480 world units wide, about 11: the library divides the size by the
-  depth and nothing else, while a position also goes through the focal length, 480
-  in the battle's 640x480 (`library/notes.md`, § The SIZE unit, `_d3d.dll`
-  0x1000F1B4). So they are specks, and what reads as a flame is ten of them. The
+  5500 of size, so 5500/480 world units wide at 640x480, about 11 (above;
+  `library/notes.md`, § The SIZE unit). So they are specks, and what reads as a flame is ten of them. The
   flame's size and flight are drawn in world units with no `MODEL_SCALE`: the exe's
   pig is this one, five box units at half size
   ([space-and-scale.md](space-and-scale.md), `PIG_HEIGHT`), so a rise of 64 is a
@@ -96,20 +122,19 @@
   - a record is a square facing the screen, in one colour from edge to edge, with no
     image and no soft rim (0x489FED);
   - it is added to the picture, whatever its colour (0x489FF5; ONE : ONE, `_d3d.dll`
-    0x1000ECC8..0x1000ED0E), and no fog is on it (`effects/particle-sprite.md` § No fog
-    on it, 0x1000F40F). So row 0's near-black cloud adds (25,18,0) and darkens
+    0x1000ECC8..0x1000ED0E). So row 0's near-black cloud adds (25,18,0) and darkens
     nothing: one record is a faint pale square, and where many lie over one another,
     as in a blast's first frames, they are bright yellow to white. The dark smoke play
     asked for is a wish for after rc1 ([../wishes.md](../wishes.md));
   - it is drawn whole while its cloud's age is under 100, and is gone at once there
     (0x489FB5).
 
-  Three's material for it is `three/flatSquare.ts`, the layout `three/cloudSprite.ts`;
+  The rest is every square's, above. The layout is `three/cloudSprite.ts`;
   `unit/cloudSprite.spec.ts`, and on the canvas `e2e/002/black-smoke.spec.ts` and
   `e2e/002/hoof-puff.spec.ts`.
 - **A blast's fireball is specks.** `[exe]` Every cloud record is drawn at
-  `cloudWidth`, the fuse's reading above: row 0's are 21 units across at birth and 11
-  at the end, against a pig of 320 (`library/notes.md`, § The SIZE unit;
+  `cloudWidth`, the fuse's reading above: at 640x480 row 0's are 21 units across at birth
+  and 11 at the end, against a pig of 320 (`library/notes.md`, § The SIZE unit;
   `effects/cloud.md`, 0x489FA0), so seventy red records are no ball. A record is drawn
   as far from the blast as it has flown, world units with no scale
   ([space-and-scale.md](space-and-scale.md); `unit/cloudSprite.spec.ts`).
@@ -125,8 +150,8 @@
   STREAMER (`effects/streamers.md`, made at 0x48C49C): the spawner retires its
   Init's head (0x48c50f) and lays three particles of its own, and the child's
   update arm lays the trail (0x48A9D8). A head particle is drawn `size × 125`
-  world units across, 375 or 500 against a pig of 320 (0x489D01, in the size unit
-  above), in the setter's grey 0x4210, whatever the row's colour: the draw reads
+  world units across at 640x480, 375 or 500 against a pig of 320 (0x489D01, in the size
+  unit above), in the setter's grey 0x4210, whatever the row's colour: the draw reads
   the particle's own colour word and tests no bit of it (0x48c62b, 0x489CFA). Its
   channels are `c × 16 × (100 − age) / 256`, 100 of 255 at birth and fading to
   nothing (0x489CD7..0x489D90), and each frame it is nudged by −10..+9 on
@@ -141,9 +166,7 @@
   `lib/game/particleDraw.ts` is the draw's law, `three/jetSprite.ts` lays a
   particle out, `unit/smokeJets.spec.ts` holds the head and the trail to the exe
   for rows 1 and 16, and `e2e/002/bazooka-jets.spec.ts` reads the five heads and
-  their trails on the canvas. Two choices are the remake's own: a jet is laid over
-  the map like every particle in the soft blob, so the exe's fade to black goes onto the
-  opacity; and how far a jet has flown sideways is halved by the model scale
+  their trails on the canvas. `[gap]` How far a jet has flown sideways is halved by the model scale
   (`JET_FLIGHT`), on the reason the ring's and the fireball's halving had, which
   does not hold ([space-and-scale.md](space-and-scale.md)); drawing it 1:1 is
   [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005). The child's flag `[+0xD1]` is read by nothing (below). The shells' and
@@ -174,13 +197,16 @@
   spawner 0x48C160 hard-codes the 0x4210 grey (0x48c35d) (`effects/burst.md`).
   Row 16's K particles are (5,5,5), row 15's (13,13,6) and row 9's (11,7,15)
   (`effects/rows.md`; `effects/melee-and-breaking.md`). Each `BurstStage` carries
-  its colour, every particle it lets go keeps it, and `puffColour` in
-  `lib/game/effects.ts` paints it through the flat law `cloudChannel`
-  (`c * 400 >> 6`), the law and the puff's size being the remake's
-  (`three/effects.ts`, `drape`): row 16's K comes to 31 of 255 where the I grey is
-  100. `unit/missileBursts.spec.ts` holds 0x48's and 0x49's K to (5,5,5), and
-  `e2e/002/burst-colour.spec.ts` reads the cattle prod's stack on the canvas in
-  (68,43,93).
+  its colour, and its size, growth and brightness out of the same row, the last three
+  parameters of either spawner (0x48C350..0x48C3B6, 0x48CA75..0x48CAF5), and every
+  particle it lets go is drawn by the setter's law, as any other
+  (`lib/game/particleDraw.ts`, `three/moteSprite.ts`): a grenade's first four are 1500
+  across at birth at 640x480 and fade from a grey of 62.
+  `unit/missileBursts.spec.ts` holds 0x48's and 0x49's to row 16, and
+  `e2e/002/burst-colour.spec.ts` reads the cattle prod's stack on the canvas in row 9's
+  (11,7,15). `[gap]` How far a puff has drifted is halved
+  (`three/effects.ts`, `PUFF_DRIFT`):
+  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
 - **TNT and the SUPER TNT go off as row 15: a dim cloud under three rising rings,
   no red.** `[exe]` Rows 53 and 52 share the destructor arm 0x4340c6, which spawns
   effect 0x59 where a grenade's spawns 0x54 (`weapons/mines.md`), and 0x59 is the
@@ -531,8 +557,6 @@
   then three draws a particle a frame, the one it is retired in too
   (0x48A6D6..0x48A735), `three/hurtSmokeArt.ts` draws it through
   `three/moteSprite.ts`, and `e2e/002/hurt-smoke.spec.ts` reads it on the canvas.
-  A puff is laid over the map like every particle in the
-  soft blob, so the exe's fade to black goes onto the opacity.
 - `[exe]` **A fire-rain droplet's touch smokes a pig too.** The contact arm
   for kinds 0x15 and 0x16 raises the word to 125 (0x477E05..0x477E13,
   `weapons/fire/contact-toss.md`). Kind 0x15 is the droplet
@@ -549,9 +573,7 @@
   axis, no gravity, and an age step of `rand() % 20 + 8` each: so a puff is
   first drawn 112 to 400 across, tinted a grey of 100 to 126, and in 3 to 12 frames
   swells past a thousand while it fades to nothing, about a dozen alive at once.
-  It is ADDED (flags 0x5A, 0x489D9D), so it brightens what is behind it, and it is
-  drawn that way, the fade on the colour and none on the opacity
-  (`three/particleLook.ts`, `particleGlow`). In flight the puffs string out along
+  It is ADDED (flags 0x5A, 0x489D9D), so it brightens what is behind it. In flight the puffs string out along
   the path; lying, they heap on the spot. When the fuse ends or the droplet
   touches a pig no more are laid and the last ones live out, twelve frames at
   most (0x48A5FB, 0x48A607); on water the douse arm finishes the flame with all

@@ -10,7 +10,8 @@
 // missile's (5,5,5) in unit/missileBursts.spec.ts; a debug read says what the view
 // thinks and the canvas says what was laid down (docs/testing.md), so here a dummy
 // on the proving ground takes the prod, the battle is frozen on the first frame its
-// puffs are up, and the canvas is read with those puffs and with no effect at all.
+// puffs are up, and the light on the canvas is held to the fifteen puffs' own, texel times
+// colour (e2e/puffLight.ts).
 
 import { existsSync } from 'node:fs'
 
@@ -18,9 +19,11 @@ import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { beginTurn, holding, swapMap, tap, warp, weaponOut } from '../controller'
 import { openBattle } from '../load'
-import { cloudChannel } from '../../src/lib/game/cloud'
+import { picture } from '../picture'
+import { drawnColour, shareOffTheArt } from '../puffLight'
 import { hitEffectOf } from '../../src/lib/game/effects'
 import { DUMMIES_AT } from '../../src/lib/game/provingGround'
+import { softBlob } from '../../src/renderer/src/three/softBlob'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -31,95 +34,55 @@ const CATTLE_PROD = 5
  * (e2e/000/proving-bench-blades.spec.ts, `ARMS_LENGTH`). */
 const ARMS_LENGTH = 180
 
-/** The square of spots read about the stack, in pixels each way, and how far
- * apart. */
-const SPREAD = 120
-const STEP = 12
+/** Every other pixel is read where the puffs should add this much to a channel. */
+const PIXEL_STEP = 2
+const LEAST = 8
+/** A channel may be off by this many of 255, fifteen puffs each rounded to a byte by the
+ * card, and this share of them by more: where the dummy or the ground hides a puff. In the
+ * one grey the blue would be off by a third. */
+const WITHIN = 6
+const SHARE = 0.1
 
-/** A spot shows the row's colour when every channel is this near the colour the
- * puff is painted (`puffColour`): fifteen puffs stacked lay it down solid in the
- * middle of the stack, and the one grey (100,100,100) is 57 off on green. */
-const NEAR = 12
-
-/** Spots that must show it: the dummy and the swinger stand in the stack. */
-const FLOOR = 6
-
-/** What the frozen frame showed. */
-interface Frame {
-  /** Puffs of the row's colour up, as the view has them. */
-  puffs: number
-  /** Spots read, and each one's pixel with those puffs and with no effect. */
-  lit: Rgb[]
-  bare: Rgb[]
+interface Spot {
+  x: number
+  y: number
+  z: number
 }
 
-/** Start watching in the page for the first frame with the prod's puffs up —
- * polling from the test would miss it — freeze it, read the canvas and let it go. */
-const watchThePuffs = (page: Page, colour: Rgb): Promise<void> =>
-  page.evaluate(
-    ({ colour, spread, step }) => {
-      const { pow } = window
-      if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
-      const { debug, battle } = pow
-      type Frame = { puffs: number; lit: [number, number, number][]; bare: [number, number, number][] }
-      const ours = (): { x: number; y: number; z: number }[] =>
-        debug.puffs().filter((one) => one.colour.every((c, k) => c === colour[k]))
-      const w = window as unknown as { __puffs?: Promise<Frame> }
-      w.__puffs = new Promise<Frame>((resolve, reject) => {
-        const deadline = performance.now() + 20_000
-        const sample = (): void => {
-          if (performance.now() >= deadline) {
-            reject(new Error("the prod landed no puff of row 9's colour"))
-            return
-          }
-          if (ours().length === 0) {
-            requestAnimationFrame(sample)
-            return
-          }
-          battle.pause(true)
-          debug.paintEffects(true)
-          const puffs = ours()
-          // World space, Y up: from above the stack and a little behind the swing,
-          // near enough that no map's haze has started.
-          const at = {
-            x: puffs.reduce((s, one) => s + one.x, 0) / puffs.length,
-            y: puffs.reduce((s, one) => s + one.y, 0) / puffs.length,
-            z: puffs.reduce((s, one) => s + one.z, 0) / puffs.length
-          }
-          const eye = { x: at.x, y: at.y + 500, z: at.z + 200 }
-          const { view, projection, width, height } = debug.lensFrom(eye, at)
-          const through = (m: number[], v: number[]): number[] =>
-            [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
-          const clip = through(projection, through(view, [at.x, at.y, at.z, 1]))
-          const middle = [
-            Math.floor(((clip[0] / clip[3] + 1) / 2) * width),
-            Math.floor(((1 - clip[1] / clip[3]) / 2) * height)
-          ]
-          const spots: [number, number][] = []
-          for (let dy = -spread; dy <= spread; dy += step) {
-            for (let dx = -spread; dx <= spread; dx += step) {
-              const x = middle[0] + dx
-              const y = middle[1] + dy
-              if (x >= 0 && y >= 0 && x < width && y < height) spots.push([x, y])
-            }
-          }
-          debug.paintPuffs([colour])
-          const lit = debug.pixelsFrom(eye, at, spots)
-          debug.paintPuffs([])
-          const bare = debug.pixelsFrom(eye, at, spots)
-          debug.paintEffects(true)
-          battle.pause(false)
-          resolve({ puffs: puffs.length, lit, bare })
-        }
-        requestAnimationFrame(sample)
-      })
-    },
-    { colour, spread: SPREAD, step: STEP }
-  )
+/** The puffs of the row's colour up in the frozen frame, world space, as the view has them. */
+type Puff = Spot & { age: number; width: number }
 
-const puffFrame = (page: Page): Promise<Frame> =>
+/** Start watching in the page for the first frame with the prod's puffs up —
+ * polling from the test would miss it — and freeze it. */
+const watchThePuffs = (page: Page, colour: Rgb): Promise<void> =>
+  page.evaluate((colour) => {
+    const { pow } = window
+    if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
+    const { debug, battle } = pow
+    type Puff = { x: number; y: number; z: number; age: number; width: number }
+    const ours = (): Puff[] => debug.puffs().filter((one) => one.colour.every((c, k) => c === colour[k]))
+    const w = window as unknown as { __puffs?: Promise<Puff[]> }
+    w.__puffs = new Promise<Puff[]>((resolve, reject) => {
+      const deadline = performance.now() + 20_000
+      const sample = (): void => {
+        if (performance.now() >= deadline) {
+          reject(new Error("the prod landed no puff of row 9's colour"))
+          return
+        }
+        if (ours().length === 0) {
+          requestAnimationFrame(sample)
+          return
+        }
+        battle.pause(true)
+        resolve(ours())
+      }
+      requestAnimationFrame(sample)
+    })
+  }, colour)
+
+const puffFrame = (page: Page): Promise<Puff[]> =>
   page.evaluate(() => {
-    const w = window as unknown as { __puffs?: Promise<Frame> }
+    const w = window as unknown as { __puffs?: Promise<Puff[]> }
     if (!w.__puffs) throw new Error('nobody is watching for the puffs')
     return w.__puffs
   })
@@ -146,10 +109,8 @@ test("#411 R1: a cattle prod's burst is drawn in row 9's colour, not the one gre
   const hit = hitEffectOf(CATTLE_PROD)
   if (hit === null) throw new Error('the cattle prod throws no effect')
   const colour: Rgb = [11, 7, 15]
-  expect(hit.bursts).toEqual([{ at: 1, count: 15, colour, out: 0, up: 0, jitter: 50, gravity: 0, step: 6 }])
-  // What the puff is painted, through its law (`puffColour`): (68,43,93).
-  const painted: Rgb = [cloudChannel(colour[0]), cloudChannel(colour[1]), cloudChannel(colour[2])]
-  expect(painted).toEqual([68, 43, 93])
+  const brightness = 15
+  expect(hit.bursts).toEqual([{ at: 1, count: 15, colour, out: 0, up: 0, jitter: 50, gravity: 0, step: 6, size: 3, growth: -3, brightness }])
 
   // The nearest dummy (lib/game/provingGround.ts), the swinger at arm's length
   // behind it, facing it: heading 0 is game +z.
@@ -159,24 +120,21 @@ test("#411 R1: a cattle prod's burst is drawn in row 9's colour, not the one gre
   await weaponOut(page)
   await watchThePuffs(page, colour)
   await tap(page, 'fire')
-  const frame = await puffFrame(page)
+  const up = await puffFrame(page)
+  expect(up, "the prod's fifteen puffs are up").toHaveLength(15)
 
-  const shows = frame.lit.map(
-    (pixel, i) =>
-      pixel.every((c, k) => Math.abs(c - painted[k]) <= NEAR) &&
-      frame.bare[i].some((c, k) => Math.abs(c - painted[k]) > NEAR)
-  )
-  const count = shows.filter(Boolean).length
-  const record = frame.lit
-    .map((pixel, i) => (shows[i] ? `${pixel.join(',')}/${frame.bare[i].join(',')}` : ''))
-    .filter((one) => one !== '')
-    .slice(0, 12)
-  console.log(`prod puffs ${frame.puffs}; spots in row 9's colour ${count} of ${frame.lit.length} | ${record.join(' ')}`)
-
-  expect(frame.puffs, "the prod's fifteen puffs are up").toBe(15)
-  // The stack is on the canvas in the row's (11,7,15), painted (68,43,93) — where
-  // it was the one grey, (100,100,100), whatever the row.
-  expect(count, `spots that turned row 9's colour: ${record.join(' ')}`).toBeGreaterThanOrEqual(FLOOR)
+  // From above the stack and a little behind the swing. World space, Y up.
+  const mean = (of: (one: Spot) => number): number => up.reduce((sum, one) => sum + of(one), 0) / up.length
+  const at = { x: mean((one) => one.x), y: mean((one) => one.y), z: mean((one) => one.z) }
+  const eye = { x: at.x, y: at.y + 900, z: at.z + 360 }
+  await picture(page, eye, at, 'prod.png')
+  // Each is row 9's (11,7,15) at its brightness and age (exe: 0x489CD7..0x489D90), added
+  // (0x489D9D), where it was the one grey whatever the row.
+  const art = softBlob()
+  const puffs = up.map((one) => ({ ...one, art, colour: drawnColour(colour, brightness, one.age) }))
+  const worn = await shareOffTheArt(page, 'paintEffects', puffs, { eye, at }, { step: PIXEL_STEP, least: LEAST, within: WITHIN })
+  console.log(`the prod's puffs: ${worn.said}`)
+  expect(worn.share, `not row 9's colour, added: ${worn.said}`).toBeLessThanOrEqual(SHARE)
 
   expect(app.errors()).toEqual([])
 })

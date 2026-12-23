@@ -245,7 +245,7 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   The launches are rolled off the battle's stream, as the exe rolls them inside
   the dispatcher. `lib/game/streamers.ts` throws and steps them, announced by
   the corpse as `streamersThrown` (`lib/game/corpses.ts`), and
-  `three/effects.ts` draws each particle as every one in the soft blob is drawn
+  `three/effects.ts` draws each particle as every one is drawn
   (`three/moteSprite.ts`, `moteSprite`). Specs `unit/streamers.spec.ts`,
   `e2e/002/swamp-streamers.spec.ts` (the canvas).
 

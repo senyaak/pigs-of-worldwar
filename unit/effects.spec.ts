@@ -167,7 +167,7 @@ test("the prod's burst is row 9's K, and it shivers on the strike point", { tag:
   // up 0, out 0, jitter 50, gravity 0, step 6, colour (11,7,15); the order of the
   // twelve is effects/burst.md's for 0x48C860.
   expect(hitEffectOf(5)!.bursts).toEqual([
-    { at: 1, count: 15, colour: [11, 7, 15], out: 0, up: 0, jitter: 50, gravity: 0, step: 6 }
+    { at: 1, count: 15, colour: [11, 7, 15], out: 0, up: 0, jitter: 50, gravity: 0, step: 6, size: 3, growth: -3, brightness: 15 }
   ])
   // Nothing else of the four melee rows has a burst (the same note: "alone of the four").
   for (const skill of [1, 2, 3, 4]) expect(hitEffectOf(skill)!.bursts ?? []).toHaveLength(0)

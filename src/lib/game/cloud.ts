@@ -69,19 +69,15 @@ export const cloudSize = (cloud: Pick<CloudRecords, 'age' | 'size'>): number =>
   (200 - cloud.age) * cloud.size * 12.5
 
 /**
- * The battle's focal length, unzoomed, on both axes. The library multiplies a
- * position by it and divides by the depth, and divides a cloud's size by the depth
- * alone (`library/notes.md`, § The SIZE unit: `_d3d.dll` 0x1000F1B4, 0x100076B1;
- * the battle's 640x480, 0x44E0FE). So a world length is this many of the size's.
+ * How wide a cloud's sprite is in the world, edge to edge, on a screen `height` pixels
+ * tall: the quad is centred on the record and the size is its whole width
+ * (`library/notes.md`, 0x1000F292). The library multiplies a position by the focal
+ * length, which is that height, and divides by the depth, and divides a size by the
+ * depth alone (§ The SIZE unit: `_d3d.dll` 0x1000F1B4, 0x100076B1). So a world length
+ * is this many of the size's, and a taller screen draws the same record smaller.
  */
-export const SPRITE_FOCAL = 480
-
-/**
- * How wide a cloud's sprite is in the world, edge to edge: the quad is centred on
- * the record and the size is its whole width (`library/notes.md`, 0x1000F292).
- */
-export const cloudWidth = (cloud: Pick<CloudRecords, 'age' | 'size'>): number =>
-  cloudSize(cloud) / SPRITE_FOCAL
+export const cloudWidth = (cloud: Pick<CloudRecords, 'age' | 'size'>, height: number): number =>
+  cloudSize(cloud) / height
 
 /**
  * A colour component as the draw packs it: `c * 400 >> 6`, so 0..31 becomes

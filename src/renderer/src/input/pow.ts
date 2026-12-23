@@ -161,8 +161,8 @@ export interface DebugHooks {
    * the rest, and nothing else (three/effects.ts). */
   paintJets(types: readonly number[]): void
   /** …and each puff of a burst as last drawn: WORLD space, with its stage's
-   * authored colour and its age (three/effects.ts). */
-  puffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+   * authored colour, its age and drawn width (three/effects.ts). */
+  puffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Show only the burst puffs of the listed authored colours as last laid out,
    * and hide every other effect (three/effects.ts). */
   paintPuffs(colours: readonly [number, number, number][]): void

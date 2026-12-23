@@ -7,8 +7,6 @@
 // the smoke jets (lib/game/smokeJets.ts) and the jetpack's exhaust and puff
 // (lib/game/packSmoke.ts) alike. Pure.
 
-import { SPRITE_FOCAL } from './cloud'
-
 /** The age a particle dies at (0x48A783), and the hundred its fade runs over. */
 export const PARTICLE_DEAD = 100
 
@@ -21,10 +19,6 @@ export const PARTICLE_DEAD = 100
  * § The SIZE unit). A taller screen draws the same particle smaller in the world.
  */
 export const particleWidthOn = (size: number, height: number): number => (size * 6000) / height
-
-/** …and at the battle's 640x480, whatever the screen: 12.5 world units for each
- * of the law's. */
-export const particleWidth = (size: number): number => particleWidthOn(size, SPRITE_FOCAL)
 
 /**
  * A colour channel as the draw makes it, 0..255: `c × a10 × (100 − age) / 256`

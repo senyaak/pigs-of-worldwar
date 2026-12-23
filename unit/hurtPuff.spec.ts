@@ -88,7 +88,7 @@ test('R1 each rises 2, 6, 12, 20, 30, 42 and is retired on its seventh update', 
 
 test('R1 it swells from nothing to 225 across and fades from grey 50 to 5', { tag: '@nodata' }, () => {
   const one = { ...beginHurtPuff(PuffId.Hurt, AT, NO_DRIFT).slots[0] }
-  const widths = [0, 15, 30, 45, 60, 75, 90].map((age) => moteWidth({ ...one, age }))
+  const widths = [0, 15, 30, 45, 60, 75, 90].map((age) => moteWidth({ ...one, age }, 480))
   // exe: effects/hurt-smoke.md, 0x489CCB..0x489D16 — `(a1·10 + a2·age/10) × 6000`
   // over the focal 480: 0, 37.5, 75 … 225 world units, edge to edge.
   expect(widths).toEqual([0, 37.5, 75, 112.5, 150, 187.5, 225])

@@ -219,9 +219,9 @@ export const exposeDebug = (core: SceneCore): void => {
       }),
     paintJets: (types) => effectArt.paintJets(types),
     puffs: () =>
-      effectArt.puffs().map(({ at, colour, age }) => {
+      effectArt.puffs().map(({ at, colour, age, width }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
-        return { x, y, z, colour, age }
+        return { x, y, z, colour, age, width }
       }),
     paintPuffs: (colours) => effectArt.paintPuffs(colours),
     paintStreamers: (live) => effectArt.paintStreamers(live),

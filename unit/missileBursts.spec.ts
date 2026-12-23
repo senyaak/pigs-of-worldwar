@@ -13,11 +13,12 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { GUIDED_EFFECT_ID, HOMING_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { createEffectField } from '../src/lib/game/effectField'
-import { cloudChannel } from '../src/lib/game/cloud'
-import { GUIDED_EFFECT, HOMING_EFFECT, puffColour } from '../src/lib/game/effects'
+import { GUIDED_EFFECT, HOMING_EFFECT } from '../src/lib/game/effects'
 import type { HitEffect } from '../src/lib/game/effects'
 import { JET_HEAD_TYPE, JET_PUFFS } from '../src/lib/game/smokeJets'
 import { streamerMotes } from '../src/lib/game/streamers'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
+import type { MoteSprite } from '../src/renderer/src/three/moteSprite'
 import { carried, loneEffect } from './loneEffect'
 import type { Carried, LoneEffect } from './loneEffect'
 
@@ -52,8 +53,8 @@ for (const row of ROW_16) {
     // hard-coded grey 0x4210 (effects/burst.md). K: when 8, 6, up 30, out 10,
     // jitter 35, gravity 4, step 2, colour 5,5,5 out of the row.
     expect(row.effect.bursts).toEqual([
-      { at: 3, count: 6, colour: [16, 16, 16], out: 20, up: 20, jitter: 45, gravity: 18, step: 11 },
-      { at: 9, count: 6, colour: [5, 5, 5], out: 10, up: 30, jitter: 35, gravity: 4, step: 2 }
+      { at: 3, count: 6, colour: [16, 16, 16], out: 20, up: 20, jitter: 45, gravity: 18, step: 11, size: 13, growth: 13, brightness: 15 },
+      { at: 9, count: 6, colour: [5, 5, 5], out: 10, up: 30, jitter: 35, gravity: 4, step: 2, size: 6, growth: 23, brightness: 12 }
     ])
     // A, E and C are authored with their enable bytes at 0, and B, F, G, H, J, L
     // are empty (effects/rows.md, § Row 16): no fireball and no ring.
@@ -87,12 +88,22 @@ for (const row of ROW_16) {
     const colours = effect.smoke.map((one) => one.kind.colour.join(','))
     expect(colours.filter((one) => one === '5,5,5'), 'K puffs in row 16\'s (5,5,5)').toHaveLength(6)
     expect(colours.filter((one) => one === '16,16,16'), "I puffs in 0x48C160's grey").toHaveLength(6)
-    // Each is painted its own colour, through the puff's law (`cloudChannel`): K's
-    // five comes to 31 of 255, where it was the one grey of sixteen, 100, for all.
-    const painted = effect.smoke.map((one) => puffColour(one).map((c) => Math.round(c * 255)).join(','))
-    expect(painted.filter((one) => one === `${cloudChannel(5)},${cloudChannel(5)},${cloudChannel(5)}`)).toHaveLength(6)
-    expect(painted.filter((one) => one === '100,100,100')).toHaveLength(6)
-    expect(cloudChannel(5)).toBe(31)
+    // exe: effects/rows.md, § Row 16 — I at size 13, growth 13, brightness 15, and K at 6,
+    // 23 and 12 (0x48c350..0x48c3b6, 0x48caa6..0x48caf7); effects/particle-sprite.md,
+    // 0x489CD7..0x489D90 — `c × trunc(brightness · (100 − age) / 16) / 16`. K's have had
+    // one update, 2 on: 5 × trunc(12 × 98 / 16) / 16 = 22, at 6·10 + trunc(23 × 2 / 10) = 64 of
+    // the size law, 12.5 units each at 640x480. I's have had seven of 11: 16 × trunc(15 × 23 / 16)
+    // / 16 = 21, at 13·10 + trunc(13 × 77 / 10) = 230.
+    const shown = (colour: string): MoteSprite[] =>
+      effect.smoke.filter((one) => one.kind.colour.join(',') === colour).map((one) => moteSprite(one, 480))
+    for (const one of shown('5,5,5')) {
+      expect(one.colour).toEqual([22 / 255, 22 / 255, 22 / 255])
+      expect(one.width).toBe(800)
+    }
+    for (const one of shown('16,16,16')) {
+      expect(one.colour).toEqual([21 / 255, 21 / 255, 21 / 255])
+      expect(one.width).toBe(2875)
+    }
   })
 
   test(`${row.name}: the field draws 0x${row.id.toString(16)} with row 16, not the grenade's`, { tag: '@nodata' }, () => {

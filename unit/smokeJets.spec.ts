@@ -94,8 +94,8 @@ test("row 1's four live stages are the table's, to the number", { tag: '@nodata'
   // step 3, `when` 2, in 0x48C160's own 0x4210 grey (effects/burst.md); K: 10
   // particles, up 10, out 10, jitter 35, gravity 0, step 3, (16,16,16), `when` 0.
   expect(BAZOOKA_EFFECT.bursts).toEqual([
-    { at: 3, count: 4, colour: [16, 16, 16], out: 10, up: 10, jitter: 45, gravity: 0, step: 3 },
-    { at: 1, count: 10, colour: [16, 16, 16], out: 10, up: 10, jitter: 35, gravity: 0, step: 3 }
+    { at: 3, count: 4, colour: [16, 16, 16], out: 10, up: 10, jitter: 45, gravity: 0, step: 3, size: 13, growth: 13, brightness: 15 },
+    { at: 1, count: 10, colour: [16, 16, 16], out: 10, up: 10, jitter: 35, gravity: 0, step: 3, size: 8, growth: 16, brightness: 16 }
   ])
   // No ring: F, G and H are off in row 1.
   expect(BAZOOKA_EFFECT.rings).toEqual([])
@@ -303,29 +303,29 @@ test('a jet is drawn the exe size: a grey head, a trail in the row colour', { ta
   frames(effect, 3, () => 0.5)
   const one = heads(effect)[0]
   // exe: 0x489D01..0x489D16 — `(a1·10 + a2·age/10) × 6000`, a2 = 0 for a head
-  // (0x48c649); library/notes.md, § The SIZE unit — a 480th of a world unit. So 375
+  // (0x48c649); library/notes.md, § The SIZE unit — at 640x480 a 480th of a world unit. So 375
   // and 500 units across, round a pig of 320.
-  expect(moteWidth({ ...one, kind: { ...one.kind, size: 3 } })).toBe(375)
-  expect(moteWidth({ ...one, kind: { ...one.kind, size: 4 } })).toBe(500)
+  expect(moteWidth({ ...one, kind: { ...one.kind, size: 3 } }, 480)).toBe(375)
+  expect(moteWidth({ ...one, kind: { ...one.kind, size: 4 } }, 480)).toBe(500)
   // exe: 0x489CD7..0x489D90 — each five-bit channel × (a10 × (100 − age) >> 4) / 16:
   // the head's 0x4210 at a10 = 0x10 (0x48c62b) is 100 of 255 at birth, and the
   // trail's (8,8,8) at type 0x1E's brightness 12 (setter 0x487043) is 37.
   expect(particleChannel(16, 0x10, 0)).toBe(100)
   expect(particleChannel(8, 12, 0)).toBe(37)
 
-  const shown = jetSprite(one, effect.at)
+  const shown = jetSprite(one, 480, effect)
   expect(shown.width).toBe(500)
-  shown.colour.forEach((channel) => expect(channel).toBeCloseTo(100 / 255, 9))
-  // The fade goes onto the opacity, linear over the hundred ticks.
-  expect(shown.opacity).toBeCloseTo(0.98, 9)
+  // …at age 2, 98 of them, and the trail's puff below, at 7: 12 × 93 / 16 is 69, and
+  // 8 × 69 / 16 is 34.
+  expect(shown.colour).toEqual([98 / 255, 98 / 255, 98 / 255])
   // How far it has flown sideways is halved, the remake's own (three/jetSprite.ts,
   // JET_FLIGHT); its height is drawn as it is.
   expect(shown.x).toBeCloseTo(1000 + (one.x - 1000) * JET_FLIGHT, 9)
   expect(shown.z).toBeCloseTo(3000 + (one.z - 3000) * JET_FLIGHT, 9)
   expect(shown.y).toBe(one.y)
 
-  const puff = jetSprite(trail(effect)[0], effect.at)
-  puff.colour.forEach((channel) => expect(channel).toBeCloseTo(37 / 255, 9))
+  const puff = jetSprite(trail(effect)[0], 480, effect)
+  expect(puff.colour).toEqual([34 / 255, 34 / 255, 34 / 255])
   // exe: effects/streamers.md, § The particles — type 0x1E starts at size 4 and
   // grows by 4: 40 in the size law, so 500 across; at age 7, 42, so 525.
   expect(puff.width).toBe(525)

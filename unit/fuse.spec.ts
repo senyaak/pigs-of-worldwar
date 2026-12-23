@@ -184,9 +184,10 @@ test('it never times out, and it does not outlive the charge', { tag: '@nodata' 
   // exe: effects/cloud.md, 0x489FA0 — (200 − age) · 4 · 12.5, at the pinned age.
   expect(cloudSize(fuse)).toBe(5500)
   // exe: library/notes.md, § The SIZE unit, _d3d.dll 0x1000F1B4 — the size over the
-  // depth alone, a position's focal length 480 (0x100076B1, the 640x480 of 0x44E0FE),
-  // and the quad's whole width (0x1000F292).
-  expect(cloudWidth(fuse)).toBeCloseTo(5500 / 480, 5)
+  // depth alone, a position's focal length the screen's height (0x100076B1, 0x44E0FE), and
+  // the quad's whole width (0x1000F292).
+  expect(cloudWidth(fuse, 480)).toBeCloseTo(5500 / 480, 5)
+  expect(cloudWidth(fuse, 768)).toBeCloseTo(5500 / 768, 5)
   // exe: effects/fuse.md, § The frame, 0x48A607 — parks the effect when the parent
   // has gone, and the arm is gated on that (0x48A9A4), so the step's +5 runs on: 95
   // still draws (effects/cloud.md, the draw's gate under 100) and 100 does not.

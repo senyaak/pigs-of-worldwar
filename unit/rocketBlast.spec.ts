@@ -204,9 +204,9 @@ test('R1: the burst is drawn as row 13, to the number', { tag: '@nodata' }, () =
   // row; L: 3, jitter 15, step 10, colour 16,16,16 out of the row.
   const still = { at: 1, out: 0, up: 0, gravity: 0 }
   expect(ROCKET_EFFECT.bursts).toEqual([
-    { ...still, count: 6, colour: [16, 16, 16], jitter: 25, step: 5 },
-    { ...still, count: 4, colour: [12, 9, 0], jitter: 30, step: 7 },
-    { ...still, count: 3, colour: [16, 16, 16], jitter: 15, step: 10 }
+    { ...still, count: 6, colour: [16, 16, 16], jitter: 25, step: 5, size: 4, growth: 10, brightness: 13 },
+    { ...still, count: 4, colour: [12, 9, 0], jitter: 30, step: 7, size: 7, growth: -4, brightness: 20 },
+    { ...still, count: 3, colour: [16, 16, 16], jitter: 15, step: 10, size: 5, growth: -4, brightness: 16 }
   ])
 })
 

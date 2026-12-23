@@ -16,7 +16,7 @@ import { liveMotes, particleArray } from '../src/lib/game/particleSlots'
 import type { Point } from '../src/lib/game/pose'
 import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
-import { gasSprite } from '../src/renderer/src/three/gasSprite'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
 
 /** ROAD's, half its box over the record's middle. */
 const AT: Point = { x: 10112, y: -3822, z: 8896 }
@@ -162,7 +162,7 @@ test.describe('#928 R2: how a puff flies', () => {
     const [r, g, b] = CHIMNEY_PUFF.colour
     expect((r << 10) | (g << 5) | b).toBe(0x294a)
     const drawn = (age: number) =>
-      gasSprite({ ...AT, dx: 0, dy: 0, dz: 0, age, kind: CHIMNEY_PUFF }, 480)
+      moteSprite({ ...AT, dx: 0, dy: 0, dz: 0, age, kind: CHIMNEY_PUFF }, 480)
     // exe: effects/particle-sprite.md § The size — 12.5 · (10 + 4·age/10) at 640x480
     // (0x489CCB..0x489D16), the tenth cut.
     expect(drawn(0).width).toBeCloseTo(125, 6)

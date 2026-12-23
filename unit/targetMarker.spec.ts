@@ -23,7 +23,7 @@ import {
   ringOffset
 } from '../src/lib/game/targetMarker'
 import type { MarkerRing } from '../src/lib/game/targetMarker'
-import { moteGlow } from '../src/renderer/src/three/moteSprite'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
 
 /** A stream that hands out `values` in turn, then 0 for ever. */
 const scripted = (...values: number[]): Random => {
@@ -131,15 +131,14 @@ test.describe('R1 the marker', () => {
   test('drawn added, dim and fading, about 500 across', { tag: '@nodata' }, () => {
     const [ring] = placeMarker(POINT, scripted(roll(0, 40), roll(0, 5), roll(4, 5), roll(0, 5)))
     const [one] = ring.slots
-    const born = moteGlow(one)
+    const born = moteSprite(one, 480)
     // exe: effects/marker.md § How it is drawn — size (4·10 + 0)·6000, about
     // 500 world units edge to edge; each channel c·16·(100 − age)/256, so 2..6
     // starts at 12..37; added (flags 0x5A, 0x489D9D), the fade on the colour.
     expect(born.width).toBe(500)
     expect(born.colour.map((c) => Math.round(c * 255))).toEqual([12, 37, 12])
-    expect(born.opacity).toBe(1)
     one.age = 50
-    expect(moteGlow(one).colour.map((c) => Math.round(c * 255))).toEqual([6, 18, 6])
+    expect(moteSprite(one, 480).colour.map((c) => Math.round(c * 255))).toEqual([6, 18, 6])
   })
 
   test('gone after four seconds, on its hundredth frame, and the 5 that made it with it', { tag: '@nodata' }, () => {

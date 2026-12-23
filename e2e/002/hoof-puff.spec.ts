@@ -23,7 +23,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 import { parsePmg } from '../../src/lib/formats/pmg'
-import { cloudWidth } from '../../src/lib/game/cloud'
+import { cloudSize } from '../../src/lib/game/cloud'
 import { HOOF_PUFF_CLOUD, HOOF_PUFF_COLOURS, HOOF_PUFF_STEP } from '../../src/lib/game/hoofPuff'
 import { PIG_HEIGHT } from '../../src/lib/game/obstacles'
 import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
@@ -133,10 +133,11 @@ interface Look {
   corners: Pixel[]
 }
 
-/** Where the walking pig's held sand puff is on the canvas, from one side. */
-const lookAtThePuff = (page: Page, colour: Rgb, side: [number, number], width: number): Promise<Look> =>
+/** Where the walking pig's held sand puff is on the canvas, from one side, its records of
+ * `size` in the library's figure. */
+const lookAtThePuff = (page: Page, colour: Rgb, side: [number, number], size: number): Promise<Look> =>
   page.evaluate(
-    ({ colour, side, up, reach, wide, corner }) => {
+    ({ colour, side, up, reach, size, corner }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
@@ -168,14 +169,14 @@ const lookAtThePuff = (page: Page, colour: Rgb, side: [number, number], width: n
         const x = ((clip[0] / clip[3] + 1) / 2) * width
         const y = ((1 - clip[1] / clip[3]) / 2) * height
         put(spots, x, y)
-        // The square faces the screen, so its corners are off its centre by its own
-        // width there: the projection's second row over the depth, in pixels.
-        const out = (corner * wide * projection[5] * (height / 2)) / clip[3]
+        // The square is its size over the depth, in pixels (exe: library/notes.md § The
+        // SIZE unit, _d3d.dll 0x1000F1B4).
+        const out = (corner * size) / clip[3]
         for (const [right, down] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) put(corners, x + right * out, y + down * out)
       }
       return { eye, at, spots, corners }
     },
-    { colour, side, up: EYE_UP, reach: OWN_PUFF, wide: width, corner: CORNER }
+    { colour, side, up: EYE_UP, reach: OWN_PUFF, size, corner: CORNER }
   )
 
 /** The same look over the same held world, drawn with the puffs and without,
@@ -262,10 +263,10 @@ test('a walk over sand kicks up brown dust at the hooves', async ({ app }) => {
   })
   const age = await ownPuffAge(page, SAND_PUFF)
   if (age === null) throw new Error('the held puff has gone')
-  const width = cloudWidth({ age, size: HOOF_PUFF_CLOUD.size })
+  const size = cloudSize({ age, size: HOOF_PUFF_CLOUD.size })
   let best: { look: Look; shown: number; corners: number } | null = null
   for (const side of SIDES) {
-    const look = await lookAtThePuff(page, SAND_PUFF, side, width)
+    const look = await lookAtThePuff(page, SAND_PUFF, side, size)
     const shot = await withAndWithout(page, look.eye, look.at, [...look.spots, ...look.corners])
     const dust = shot.lit.map((pixel, i) => dusty(pixel, shot.bare[i]))
     const shown = dust.slice(0, look.spots.length).filter((one) => one).length

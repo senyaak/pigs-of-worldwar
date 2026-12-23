@@ -6,19 +6,11 @@
 // material that wears it.
 //
 // `[measured]` #1520: the shadow, the model and the puff were every look the first
-// frames of CAMP, TRENCH and a GENERATE level were still short of. The hoofs' puffs
-// were among the puffs then; they wear a cloud's flat square since #1558, a shader
-// of its own. The shadow, the model and the square are made by the makers of the
-// real ones, so a change of theirs is a change here. The puff is not: its material
-// is a copy of the one each art of a puff writes out for itself (three/effects.ts,
-// hurtSmokeArt.ts, trailArt.ts, packSmokeArt.ts), and only the texture is shared. A
-// puff in the original's own art has a shader of its own, which three/puffPool.ts stands.
-// A change there that makes another shader, the fog or the encoding, is made here too,
-// or the first frame compiles it again.
+// frames of CAMP, TRENCH and a GENERATE level were still short of. The shadow and the
+// model are made by the makers of the real ones, so a change of theirs is a change here.
+// The puffs, and the cloud's squares, stand their own (three/squarePool.ts).
 
 import * as THREE from 'three'
-import { buildPuffTexture } from './effects'
-import { buildFlatSquare } from './flatSquare'
 import { groundMaterial, groundMesh, groundTexture } from './groundPieces'
 import { textureMaterial } from './modelMesh'
 
@@ -35,15 +27,8 @@ export function standLaterLooks(root: THREE.Object3D): LaterLooks {
   // An unlit model with see-through texels: a map without one on its field has
   // it in its birds (three/animalArt.ts).
   const model = new THREE.Mesh(new THREE.BoxGeometry(), textureMaterial(TEXEL, false))
-  // A puff: the smoke's and the trails' alike.
-  const puff = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: buildPuffTexture(), transparent: true, depthWrite: false })
-  )
 
-  // A cloud's record: a hoof's puff, a blast, a fuse.
-  const record = new THREE.Sprite(buildFlatSquare())
-
-  const looks = [square, model, puff, record]
+  const looks = [square, model]
   for (const look of looks) {
     look.visible = false
     root.add(look)
@@ -52,9 +37,8 @@ export function standLaterLooks(root: THREE.Object3D): LaterLooks {
     dispose() {
       for (const look of looks) {
         root.remove(look)
-        // A sprite's geometry is three's own, shared by them all.
-        if (look instanceof THREE.Mesh) look.geometry.dispose()
-        const worn = look.material as THREE.MeshBasicMaterial | THREE.SpriteMaterial
+        look.geometry.dispose()
+        const worn = look.material as THREE.MeshBasicMaterial
         if (worn.map !== null) worn.map.dispose()
         worn.dispose()
       }

@@ -94,6 +94,8 @@ import { buildFog } from './fog'
 import { buildSky } from './sky'
 import { advanceSkyFade, createSkyFadeClock } from './skyFade'
 import { orderEachView } from './sortList'
+import { createSquareList } from './squareList'
+import type { SquareParts } from './squarePool'
 import { fieldSquad } from './squad'
 import type { SoldierArt } from './squad'
 import { dressGround, layGround } from './terrain'
@@ -382,7 +384,18 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   // the training map the dummies and the gate.
   const props = made.keep(buildMapProps(assets.objects, assets.props))
   root.add(props.group)
-  made.keep(orderEachView(host.scene, props.order))
+  /** What every sprite of an effect is laid by (three/squareList.ts), and how the arts of
+   * them are made. */
+  const squares = createSquareList(() => host.canvas)
+  const effectParts: SquareParts = { root, squares }
+  // A prop faded out of the camera's way is drawn after the squares, so one that hid what
+  // is behind it would cut a hole in the prop (three/props.ts): none does while one is.
+  made.keep(
+    orderEachView(host.scene, (camera) => {
+      props.order(camera)
+      squares.lay(camera, props.faded() === 0)
+    })
+  )
   // What could stand between the camera and the pig (`battle/seeThrough.ts`).
   const blockers = buildBlockers(assets)
 
@@ -413,9 +426,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     return y - query.surface(x, z) > 100
   })
   /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
-  const targetMarkerArt = made.keep(createTargetMarkerArt(root, assets.ptp1))
+  const targetMarkerArt = made.keep(createTargetMarkerArt(effectParts, assets.ptp1))
   /** …and the smoke of a chimney (three/chimneySmokeArt.ts). */
-  const chimneySmokeArt = made.keep(createChimneySmokeArt(root, () => host.canvas.height, assets.ptp1))
+  const chimneySmokeArt = made.keep(createChimneySmokeArt(effectParts, assets.ptp1))
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
@@ -506,21 +519,21 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const weapons = made.keep(createHeldWeapons(HAND, colours))
   /** The bands, puffs and sprites that show what the engine's effect field is
    * running (three/effects.ts). */
-  const effectArt = made.keep(createEffectArt(root, () => host.canvas.height, assets.ptp1))
+  const effectArt = made.keep(createEffectArt(effectParts, assets.ptp1))
   /** …and the sprites that show the hooves' puffs (three/hoofPuffs.ts). */
-  const hoofPuffArt = made.keep(createHoofPuffArt(root))
+  const hoofPuffArt = made.keep(createHoofPuffArt(effectParts))
   /** …and those that show the pigs' grey ones (three/hurtSmokeArt.ts). */
-  const hurtSmokeArt = made.keep(createHurtSmokeArt(root))
+  const hurtSmokeArt = made.keep(createHurtSmokeArt(effectParts))
   /** …and those that show the coloured (three/colouredPuffArt.ts). */
-  const colouredPuffArt = made.keep(createColouredPuffArt(root, () => host.canvas.height, assets))
+  const colouredPuffArt = made.keep(createColouredPuffArt(effectParts, assets))
   /** …and those that show what hangs on the projectiles: the trails
    * (three/trailArt.ts), the charges' fuses (three/fuse.ts), the fire-rain
    * droplets' flames (three/dropletFlames.ts) and the jetpack's exhaust, with
    * every effect 6 (three/packSmokeArt.ts). */
-  const trailArt = made.keep(createTrailArt(root, assets.ptp0))
-  const packSmokeArt = made.keep(createPackSmokeArt(root))
-  const fuseArt = made.keep(createFuseArt(root))
-  const dropletFlameArt = made.keep(createDropletFlameArt(root, assets.ptp0))
+  const trailArt = made.keep(createTrailArt(effectParts, assets.ptp0))
+  const packSmokeArt = made.keep(createPackSmokeArt(effectParts))
+  const fuseArt = made.keep(createFuseArt(effectParts))
+  const dropletFlameArt = made.keep(createDropletFlameArt(effectParts, assets.ptp0))
   /** The field of view the camera had before anything magnified it. */
   const openFov = FIELD_OF_VIEW
   /** The spheres that show the bullets (three/shots.ts). */

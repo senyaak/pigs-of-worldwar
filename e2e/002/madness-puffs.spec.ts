@@ -132,12 +132,15 @@ const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> 
               }
             }
           }
+          // …nor the arrow over the pig, which stands before a fart from up there.
           debug.paintPigs(false)
+          debug.paintMarks(false)
           debug.paintColouredPuffs(true)
           const lit = debug.pixelsFrom(eye, at, spots)
           debug.paintColouredPuffs(false)
           const bare = debug.pixelsFrom(eye, at, spots)
           debug.paintColouredPuffs(true)
+          debug.paintMarks(true)
           debug.paintPigs(true)
           resolve({ all: debug.colouredPuffs(), eye, at, puffs: frozen.map(({ age, width: wide }) => ({ age, width: wide })), height, lit, bare })
         }

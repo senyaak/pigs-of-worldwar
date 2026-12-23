@@ -19,7 +19,7 @@ import { GasCloud } from '../src/lib/game/gasCloud'
 import type { Mote } from '../src/lib/game/motes'
 import { liveMotes } from '../src/lib/game/particleSlots'
 import { seeded } from '../src/lib/game/random'
-import { gasSprite } from '../src/renderer/src/three/gasSprite'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { loneEffect } from './loneEffect'
 import type { LoneEffect } from './loneEffect'
 
@@ -103,14 +103,14 @@ test("R3 R4 a puff's width and colour at every age the note tabulates", { tag: '
   CLOUDS.forEach((kind, n) => {
     const cloud = loneEffect(kind, AT)
     const [first] = puffs(cloud)
-    const shown = new Map<number, ReturnType<typeof gasSprite>>()
+    const shown = new Map<number, ReturnType<typeof moteSprite>>()
     const ages: number[] = []
-    shown.set(first.age, gasSprite(first, 480))
+    shown.set(first.age, moteSprite(first, 480))
     while (puffs(cloud).includes(first)) {
       cloud.step(STILL)
       if (!puffs(cloud).includes(first)) break
       ages.push(first.age)
-      shown.set(first.age, gasSprite(first, 480))
+      shown.set(first.age, moteSprite(first, 480))
     }
     // exe: § How a puff moves — drawn at 8, 16, … 96, TWELVE pictures (0x4870DD).
     expect(ages).toEqual([8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96])
@@ -119,8 +119,6 @@ test("R3 R4 a puff's width and colour at every age the note tabulates", { tag: '
       if (one === undefined) throw new Error(`no puff drawn at age ${age}`)
       expect(one.width, `age ${age}`).toBe(width)
       expect(one.colour.map((c) => Math.round(c * 255)), `age ${age}`).toEqual(colours[n])
-      // exe: flags 0x5A (0x489D9D): added, so the fade is the colour's alone.
-      expect(one.opacity).toBe(1)
     }
   })
 })
@@ -130,9 +128,9 @@ test('R3 on a taller screen a puff is smaller in the world, by 480 over its heig
   // (0x1000F1B4..0x1000F1CB): "At 800x600 it is 480/600 of that, and at 1024x768
   // 480/768 of it".
   const [born] = puffs(loneEffect(GAS_EFFECT, AT))
-  expect(gasSprite(born, 480).width).toBe(500)
-  expect(gasSprite(born, 600).width).toBeCloseTo(400, 9)
-  expect(gasSprite(born, 768).width).toBeCloseTo(312.5, 9)
+  expect(moteSprite(born, 480).width).toBe(500)
+  expect(moteSprite(born, 600).width).toBeCloseTo(400, 9)
+  expect(moteSprite(born, 768).width).toBeCloseTo(312.5, 9)
 })
 
 test('R4 a cloud is drawn in 30 pictures and gone in its 31st step', { tag: '@nodata' }, () => {
@@ -144,7 +142,7 @@ test('R4 a cloud is drawn in 30 pictures and gone in its 31st step', { tag: '@no
   while (!cloud.over()) {
     cloud.step(STILL)
     alive.push(puffs(cloud).length)
-    green.push(puffs(cloud).reduce((sum, one) => sum + Math.round(gasSprite(one, 480).colour[1] * 255), 0))
+    green.push(puffs(cloud).reduce((sum, one) => sum + Math.round(moteSprite(one, 480).colour[1] * 255), 0))
   }
   expect(alive).toEqual([
     ...[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],

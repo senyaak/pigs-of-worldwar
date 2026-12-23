@@ -1,19 +1,17 @@
 // How ONE particle of a smoke jet is laid out on screen, its head's or its
-// trail's: where it stands, how wide it is, its colour and how solid it is
+// trail's: where it stands, how wide it is and its colour
 // (lib/game/smokeJets.ts has the jets themselves).
 //
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers;
-// `three/effects.ts` puts what this returns on a sprite and nothing else.
+// a puff pool puts what this returns on a square and nothing else (three/puffPool.ts).
 //
 // Game space (Y-down), under the battle's converted root.
 
 import type { Mote } from '../../../lib/game/motes'
+import type { Point } from '../../../lib/game/pose'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
-
-/** A point in game space, Y-down. */
-type Spot = { x: number; y: number; z: number }
 
 /**
  * How far a jet has flown sideways is drawn at the model scale, and that halving is
@@ -26,13 +24,13 @@ type Spot = { x: number; y: number; z: number }
 export const JET_FLIGHT = MODEL_SCALE
 
 /**
- * Lay one particle out, as every one in the soft blob is (`three/moteSprite.ts`): the
- * exe's width, and its colour carried into the remake's blend. How far it stands
+ * Lay one particle of an effect at `at` out, as every setter particle is
+ * (`three/moteSprite.ts`), on a screen `height` pixels tall. How far it stands
  * off the effect sideways rides `JET_FLIGHT`, the head's and the trail's alike,
  * so the trail stays behind the head it was laid behind.
  */
-export function jetSprite(one: Mote, at: Spot): MoteSprite {
-  const shown = moteSprite(one)
+export function jetSprite(one: Mote, height: number, { at }: { at: Point }): MoteSprite {
+  const shown = moteSprite(one, height)
   return {
     ...shown,
     x: at.x + (shown.x - at.x) * JET_FLIGHT,

@@ -16,9 +16,9 @@
 // pause holds the spoken line and lets go of every held key
 // (ui/battle/pause.ts) — docs/testing.md, "A freeze is not free" (#528). The pixels read
 // are those under the centre of each child's first head particle and under its
-// trail puffs (`pow.debug.streamers`, the nodes as drawn). A head turns to the
-// streamers' neutral GREY whatever was under it, and the heads stand apart: several
-// streamers, not one blot.
+// trail puffs (`pow.debug.streamers`, the nodes as drawn). Under a head the picture is the
+// bare one with the streamers' own light added, texel times colour (e2e/puffLight.ts), and
+// the heads stand apart: several streamers, not one blot.
 
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -29,6 +29,9 @@ import { GAME_DIR, PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { beginTurn, warp } from '../controller'
 import { openBattle } from '../load'
+import { drawnColour, lightAt, litBy, squaresOf } from '../puffLight'
+import type { Lens, Rgb } from '../puffLight'
+import { softBlob } from '../../src/renderer/src/three/softBlob'
 
 type Page = import('@playwright/test').Page
 
@@ -44,12 +47,19 @@ const TRAIL = 0x1e
  * 0x486CCD), while they are still rising and near the body. */
 const LAST_AGE = 24
 
-/** A streamer's pixel: changed from the bare draw by at least this much, summed
- * over the channels. A head's is also NEUTRAL — no channel more than this off
- * another — because its colour is 0x4210, 16 on all three (unit/streamers.spec.ts),
- * laid over whatever is under it. */
+/** exe: effects/streamers.md § The particles — both are the 0x4210 grey, 16 a channel, the
+ * head at brightness 16 and the trail at 12 (setters 0x486CCD, 0x487043). */
+const GREY: Rgb = [16, 16, 16]
+const BRIGHTNESS: Record<number, number> = { [HEAD]: 16, [TRAIL]: 12 }
+
+/** What both wear until #1568. */
+const ART = softBlob()
+
+/** A streamer's pixel: changed from the bare draw by at least this much, summed over the
+ * channels, and each channel this near the bare one with the particles' light added: a
+ * rounding of the card's a particle. */
 const DRAWN = 30
-const NEUTRAL = 12
+const WITHIN = 6
 
 /** How many heads must show at once: more than one streamer, not one blot. */
 const SEVERAL = 2
@@ -57,24 +67,41 @@ const SEVERAL = 2
 /** Two heads' pixels at least this far apart. */
 const APART = 8
 
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
+/** One of the streamers' particles, in the order of the engine's list. */
+interface Particle extends Spot {
+  child: number
+  type: number
+  age: number
+  width: number
+}
+
+/** The pixel under a particle, drawn with the streamers and without. */
+interface Read {
+  spot: [number, number]
+  lit: Rgb
+  bare: Rgb
+}
+
 /** One frozen frame of the streamers. */
 interface Frame {
   /** The heads' age (every head is the same age). */
   age: number
-  /** How many children are up. */
-  children: number
-  /** Children whose head is in the picture, and how many of them show grey. */
-  shown: number
-  grey: number
-  /** Whether every grey head's pixel is APART from every other's. */
-  apart: boolean
-  /** Trail puffs in the picture, and how many of them changed the pixel. */
-  puffsShown: number
-  puffsDrawn: number
-  /** Each shown head's pixel, drawn with the streamers and without. */
-  pixels: string[]
-  /** Each child's first head particle, WORLD space (Y up). */
-  leads: [number, number, number][]
+  particles: Particle[]
+  /** Under each child's first head particle in the picture, and under each trail puff. */
+  heads: Read[]
+  puffs: Read[]
+}
+
+/** What the view made of them, frame by frame, all through one lens. */
+interface Watched {
+  lens: Lens
+  frames: Frame[]
 }
 
 /** The tiles round a bog's middle that are counted: seven by seven. */
@@ -118,26 +145,25 @@ const actingId = (page: Page): Promise<number> =>
  * every frame read once their first LAST_AGE ticks are over. */
 const watchTheStreamers = (page: Page): Promise<void> =>
   page.evaluate(
-    ({ head, trail, lastAge, drawn, neutral, apartPx }) => {
+    ({ head, trail, lastAge }) => {
       const { pow } = window
       if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
       const { debug, battle } = pow
       type Spot = { x: number; y: number; z: number }
-      type Frame = {
-        age: number
-        children: number
-        shown: number
-        grey: number
-        apart: boolean
-        puffsShown: number
-        puffsDrawn: number
-        pixels: string[]
-        leads: [number, number, number][]
-      }
-      const w = window as unknown as { __streamers?: Promise<Frame[]> }
-      w.__streamers = new Promise<Frame[]>((resolve, reject) => {
+      type Rgb = [number, number, number]
+      type Read = { spot: [number, number]; lit: Rgb; bare: Rgb }
+      type Particle = Spot & { child: number; type: number; age: number; width: number }
+      type Frame = { age: number; particles: Particle[]; heads: Read[]; puffs: Read[] }
+      type Lens = { view: number[]; projection: number[]; width: number; height: number }
+      type Watched = { lens: Lens; frames: Frame[] }
+      const w = window as unknown as { __streamers?: Promise<Watched> }
+      w.__streamers = new Promise<Watched>((resolve, reject) => {
         const frames: Frame[] = []
         let look: { eye: Spot; at: Spot } | null = null
+        const watched = (): Watched => {
+          if (look === null) throw new Error('no frame of the streamers was read')
+          return { lens: debug.lensFrom(look.eye, look.at), frames }
+        }
         let last = -1
         const deadline = performance.now() + 60_000
         const sample = (): void => {
@@ -148,7 +174,7 @@ const watchTheStreamers = (page: Page): Promise<void> =>
           // No freeze until the heads are up (the header says why): what the
           // last frame drew is read as it stands.
           if (!debug.streamers().some((one) => one.type === head)) {
-            if (frames.length > 0) resolve(frames)
+            if (frames.length > 0) resolve(watched())
             else requestAnimationFrame(sample)
             return
           }
@@ -157,7 +183,7 @@ const watchTheStreamers = (page: Page): Promise<void> =>
           const heads = particles.filter((one) => one.type === head)
           if (heads.length === 0) {
             battle.pause(false)
-            if (frames.length > 0) resolve(frames)
+            if (frames.length > 0) resolve(watched())
             else requestAnimationFrame(sample)
             return
           }
@@ -170,10 +196,9 @@ const watchTheStreamers = (page: Page): Promise<void> =>
           last = age
           if (age > lastAge) {
             battle.pause(false)
-            resolve(frames)
+            resolve(watched())
             return
           }
-          const children = new Set(particles.map((one) => one.child)).size
           // Each child's first head particle: particle 0, the one its trail follows.
           const leads = [...new Set(heads.map((one) => one.child))].map((child) => {
             const lead = heads.find((one) => one.child === child)
@@ -210,41 +235,48 @@ const watchTheStreamers = (page: Page): Promise<void> =>
           debug.paintStreamers(true)
           battle.pause(false)
 
-          const change = (i: number): number =>
-            Math.abs(lit[i][0] - bare[i][0]) + Math.abs(lit[i][1] - bare[i][1]) + Math.abs(lit[i][2] - bare[i][2])
-          const greySpots: [number, number][] = []
-          headSpots.forEach((spot, i) => {
-            const [r, g, b] = lit[i]
-            if (change(i) >= drawn && Math.max(r, g, b) - Math.min(r, g, b) <= neutral) greySpots.push(spot)
-          })
-          const apart = greySpots.every(([x, y], i) =>
-            greySpots.every(([u, v], k) => k === i || Math.hypot(x - u, y - v) >= apartPx)
-          )
+          const reads = spots.map((spot, i) => ({ spot, lit: lit[i], bare: bare[i] }))
           frames.push({
             age,
-            children,
-            shown: headSpots.length,
-            grey: greySpots.length,
-            apart,
-            puffsShown: puffSpots.length,
-            puffsDrawn: puffSpots.filter((_, i) => change(headSpots.length + i) >= drawn).length,
-            pixels: headSpots.map((spot, i) => `${spot.join(',')}:${lit[i].join(',')}/${bare[i].join(',')}`),
-            leads: leads.map((one): [number, number, number] => [one.x, one.y, one.z])
+            particles,
+            heads: reads.slice(0, headSpots.length),
+            puffs: reads.slice(headSpots.length)
           })
           requestAnimationFrame(sample)
         }
         requestAnimationFrame(sample)
       })
     },
-    { head: HEAD, trail: TRAIL, lastAge: LAST_AGE, drawn: DRAWN, neutral: NEUTRAL, apartPx: APART }
+    { head: HEAD, trail: TRAIL, lastAge: LAST_AGE }
   )
 
-const streamerFrames = (page: Page): Promise<Frame[]> =>
+const streamerFrames = (page: Page): Promise<Watched> =>
   page.evaluate(() => {
-    const w = window as unknown as { __streamers?: Promise<Frame[]> }
+    const w = window as unknown as { __streamers?: Promise<Watched> }
     if (!w.__streamers) throw new Error('nobody is watching for the streamers')
     return w.__streamers
   })
+
+/** Of these pixels, the ones that show the streamers' own light added, and what each read
+ * was, for the record. */
+const shownAsLight = (frame: Frame, lens: Lens, reads: readonly Read[]): { spots: [number, number][]; said: string } => {
+  const squares = squaresOf(
+    frame.particles.map((one) => ({ ...one, art: ART, colour: drawnColour(GREY, BRIGHTNESS[one.type], one.age) })),
+    lens
+  )
+  const read = reads.map(({ spot, lit, bare }) => {
+    const light = lightAt(squares, spot) ?? [0, 0, 0]
+    const gain = lit.reduce((sum, c, k) => sum + c - bare[k], 0)
+    return { spot, light, ok: gain >= DRAWN && litBy(light, lit, bare, WITHIN), lit, bare }
+  })
+  return {
+    spots: read.filter(({ ok }) => ok).map(({ spot }) => spot),
+    said: read.map(({ spot, light, ok, lit, bare }) => `${spot}: ${bare} + ${light} -> ${lit}${ok ? '' : ' NO'}`).join(' | ')
+  }
+}
+
+const apart = (spots: readonly [number, number][]): boolean =>
+  spots.every(([x, y], i) => spots.every(([u, v], k) => k === i || Math.hypot(x - u, y - v) >= APART))
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -274,37 +306,42 @@ test('a pig that dies in the swamp throws three to seven grey streamers', async 
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
     pow.debug.fell(pig)
   }, id)
-  const frames = await streamerFrames(page)
+  const { lens, frames } = await streamerFrames(page)
 
-  console.log('age | children | heads shown/grey | apart | puffs shown/drawn')
   const ground = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'ARTGUN.PMG'))))
-  for (const one of frames) {
-    // World space is the game's turned over X: its y is the game's −y and its z the game's −z.
-    console.log(
-      `  heads over the ground: ${one.leads.map(([x, y, z]) => Math.round(y + ground.surface(x, -z))).join(' ')}`
-    )
-    console.log(
-      `${one.age} | ${one.children} | ${one.shown}/${one.grey} | ${one.apart} | ${one.puffsShown}/${one.puffsDrawn} | ${one.pixels.join(' ')}`
-    )
+  const seen = frames.map((one) => ({
+    ...one,
+    children: new Set(one.particles.map(({ child }) => child)).size,
+    head: shownAsLight(one, lens, one.heads),
+    puff: shownAsLight(one, lens, one.puffs)
+  }))
+  for (const one of seen) {
+    const over = one.particles
+      .filter(({ type }) => type === HEAD)
+      // World space is the game's turned over X: its y is the game's −y and its z the game's −z.
+      .map(({ x, y, z }) => Math.round(y + ground.surface(x, -z)))
+    console.log(`age ${one.age}, ${one.children} children, the heads ${over} over the ground`)
+    console.log(`  heads ${one.head.said}`)
+    console.log(`  puffs ${one.puff.spots.length} of ${one.puffs.length}`)
   }
   expect(frames.length, 'no frame of the streamers was read').toBeGreaterThan(0)
 
   // Three to seven children, every frame.
-  for (const one of frames) {
+  for (const one of seen) {
     expect(one.children).toBeGreaterThanOrEqual(FEWEST)
     expect(one.children).toBeLessThanOrEqual(MOST)
   }
-  // Several heads, each its own grey spot, on at least one frame. Not every one:
+  // Several heads, each its own spot of added grey, on at least one frame. Not every one:
   // a head thrown toward the hills round the bog goes into them and is hidden
   // there (the log's "over the ground"), since nothing stops a head at the ground
   // (exe: effects/streamers.md, 0x48A6AB..0x48A7B6 has no ground test).
-  const spread = frames.filter((one) => one.grey >= SEVERAL && one.apart)
-  expect(spread.length, `no frame showed ${SEVERAL} heads grey and apart: ${JSON.stringify(frames)}`).toBeGreaterThan(0)
-  console.log(`first spread frame: age ${spread[0].age}, ${spread.length} spread frames of ${frames.length}`)
+  const spread = seen.filter((one) => one.head.spots.length >= SEVERAL && apart(one.head.spots))
+  console.log(`${spread.length} spread frames of ${frames.length}`)
+  expect(spread.length, `no frame showed ${SEVERAL} heads added and apart`).toBeGreaterThan(0)
   // …and the trail is drawn behind them.
   expect(
-    frames.some((one) => one.puffsDrawn > 0),
-    `no trail puff changed its pixel: ${JSON.stringify(frames)}`
+    seen.some((one) => one.puff.spots.length > 0),
+    'no trail puff added its light'
   ).toBe(true)
 
   // …and the burnt body leaves NO BOOTS: kind 2 jumps over the block that makes

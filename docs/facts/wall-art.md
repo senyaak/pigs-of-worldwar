@@ -114,8 +114,8 @@ every shipped map's `.POG`, `.MAD` and `.mtd`. The paint check is
   three's opaque pass, the see-through ones blended there, the props after
   every other model; within one model its see-through faces after its opaque
   ones (`opaqueOrder` in `three/drawOrder.ts`, on the battle's renderer,
-  `three/scene.ts`). What is blended and writes no depth — the effects' puffs,
-  rings and trails — is drawn after all of it, in three's transparent pass, so it lands over a fir
+  `three/scene.ts`). What is added to the picture — the effects' squares
+  ([effects.md](effects.md)) and rings — is drawn after all of it, in three's transparent pass, so it lands over a fir
   in front of which it stands, as in the original. (The water grid is drawn
   before all of it, as the exe's is: [water.md](water.md).) Where the two orders
   part: the original draws a nearer model's soft edge over a farther puff

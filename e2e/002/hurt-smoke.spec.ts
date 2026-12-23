@@ -249,12 +249,11 @@ const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promis
     { eye, at, spots }
   )
 
-/** Whether the puff is what moved a pixel: the two draws differ by the puffs
- * alone, so a pixel that moved this far moved under one. Its shade is the
- * particle law's (unit/hurtPuff.spec.ts) carried into the remake's blend
- * (three/particleLook.ts), as the jetpack's exhaust is (e2e/002/jetpack-art.spec.ts). */
+/** Whether a pixel shows the puff: the two draws differ by the puffs alone, and a puff
+ * adds light and takes none (exe: effects/hurt-smoke.md, the flags 0x5A at 0x489D9D).
+ * Its shade is the particle law's (unit/hurtPuff.spec.ts). */
 const smoky = (lit: Rgb, bare: Rgb): boolean =>
-  Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED
+  lit.every((c, i) => c >= bare[i]) && lit.reduce((sum, c, i) => sum + c - bare[i], 0) >= MOVED
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
   page.evaluate((wanted) => {

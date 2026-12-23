@@ -1,5 +1,5 @@
 // PHASE 002 (domain) — how a cloud's record is laid out on screen: its width and its
-// colour (three/cloudSprite.ts), and the square it is drawn as (three/flatSquare.ts).
+// colour (three/cloudSprite.ts), and the square it is drawn as (three/squareMaterial.ts).
 // No Electron: the squares are built and not drawn.
 
 import { test, expect } from '@playwright/test'
@@ -11,8 +11,8 @@ import { CLOUD_DEAD } from '../src/lib/game/cloud'
 import { createEffectField } from '../src/lib/game/effectField'
 import { BLAST_EFFECT } from '../src/lib/game/effects'
 import { cloudSprite } from '../src/renderer/src/three/cloudSprite'
-import { buildFlatSquare } from '../src/renderer/src/three/flatSquare'
 import { createHoofPuffArt } from '../src/renderer/src/three/hoofPuffs'
+import { createSquareList } from '../src/renderer/src/three/squareList'
 import { loneEffect } from './loneEffect'
 
 /** A seeded stream, so the spread is the same every run. */
@@ -26,7 +26,7 @@ const seeded = (): (() => number) => {
 
 const AT = { x: 1000, y: -200, z: 3000 }
 
-test('a fireball sprite is the exe width, a 480th of its size figure', { tag: '@nodata' }, () => {
+test("a fireball sprite is the exe width, its size figure over the screen's height", { tag: '@nodata' }, () => {
   const random = seeded()
   const effect = loneEffect(BLAST_EFFECT, AT)
   const seen = new Set<number>()
@@ -36,16 +36,19 @@ test('a fireball sprite is the exe width, a 480th of its size figure', { tag: '@
       // exe: effects/cloud.md, 0x489FA0 — `(200 − age) × [+0x7e] × 12.5` is the
       // quad's whole width, both w and h; library/notes.md, § The SIZE unit,
       // _d3d.dll 0x1000F1B4 — divided by the depth alone, so over the battle's
-      // focal length of 480 (640x480, 0x44E0FE) in world units. Row 0's [+0x7e]
+      // focal length, the screen's height (0x44E0FE), in world units. Row 0's [+0x7e]
       // is 4 on both clouds (effects/rows.md).
       expect(cloud.size).toBe(4)
       for (const blob of cloud.blobs) {
-        expect(cloudSprite(cloud, blob).width).toBeCloseTo(((200 - cloud.age) * 4 * 12.5) / 480, 9)
+        for (const height of [480, 600, 768]) {
+          const { width } = cloudSprite(cloud, blob, cloud.colour, height)
+          expect(width).toBeCloseTo(((200 - cloud.age) * 4 * 12.5) / height, 9)
+        }
       }
       seen.add(cloud.age)
     }
   }
-  // Both ends of the life were drawn: born at 21 units across (10000 / 480) and
+  // Both ends of the life were drawn: at 640x480, born at 21 units across (10000 / 480) and
   // gone at 11 (5250 / 480), against a pig of 320 (library/notes.md, § The SIZE
   // unit: "a fireball's 10000 down to 5250 is 21 down to 11").
   // The flash is first drawn as it was made (effects/child-first-update.md).
@@ -66,7 +69,7 @@ test("a fireball's record is drawn where it has flown, not half as far", { tag: 
       // they are (0x489FA0): world units, with no scale between. The exe's pig is
       // this one, 320 at half size in both worlds (docs/facts/space-and-scale.md,
       // 0x45de90, 0x45e443), so the remake draws the record where it stands.
-      const shown = cloudSprite(cloud, blob)
+      const shown = cloudSprite(cloud, blob, cloud.colour, 480)
       expect([shown.x, shown.y, shown.z]).toEqual([blob.x, blob.y, blob.z])
       flown = Math.max(flown, Math.hypot(blob.x - AT.x, blob.y - AT.y, blob.z - AT.z))
     }
@@ -83,13 +86,13 @@ const sandSquares = (updates: number): THREE.Sprite[] => {
   field.hoof(7, AT)
   for (let n = 0; n < updates; n++) field.update(FRAME_SECONDS)
   const root = new THREE.Group()
-  createHoofPuffArt(root).draw(field.all())
+  createHoofPuffArt({ root, squares: createSquareList(() => ({ width: 640, height: 480 })) }).draw(field.all())
   return root.children.filter((one) => one instanceof THREE.Sprite).filter((one) => one.visible)
 }
 
-/** A square's colour in the byte it lands on the canvas as (three/byteColour.ts). */
+/** A square's colour in the byte it lands on the canvas as (three/squareMaterial.ts). */
 const byteOf = (square: THREE.Sprite): number[] => {
-  const { r, g, b } = square.material.color.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace)
+  const { r, g, b } = square.material.color
   return [r, g, b].map((c) => Math.round(c * 255))
 }
 
@@ -111,12 +114,11 @@ test('R1 (#1558): a record is a square of one colour, with no image and no fog o
 })
 
 test('R2 (#1558): a record is added to the picture whole, however dark its colour', { tag: '@nodata' }, () => {
-  for (const square of [...sandSquares(1), new THREE.Sprite(buildFlatSquare())]) {
+  for (const square of sandSquares(1)) {
     // exe: effects/cloud.md, 0x489FF5 — the flags 0x5A for every record, whatever its
-    // colour; library/notes.md, _d3d.dll 0x1000ECC8..0x1000ED2F — ONE : ONE. Three's
-    // additive is SRC_ALPHA : ONE, which is that at an opacity of 1.
-    expect(square.material.blending).toBe(THREE.AdditiveBlending)
-    expect(square.material.opacity).toBe(1)
+    // colour; library/notes.md, _d3d.dll 0x1000ECC8..0x1000ED2F — ONE : ONE.
+    expect(square.material.blending).toBe(THREE.CustomBlending)
+    expect([square.material.blendSrc, square.material.blendDst]).toEqual([THREE.OneFactor, THREE.OneFactor])
   }
   // …and the blast's near-black cloud is (25,18,0) of light.
   const random = seeded()
@@ -124,7 +126,7 @@ test('R2 (#1558): a record is added to the picture whole, however dark its colou
   for (let frame = 0; frame < 2; frame++) effect.step(random)
   const [, black] = effect.clouds
   // exe: effects/cloud.md, 0x48A03E..0x48A086 — `c × 400 >> 6`: 4 → 25, 3 → 18.
-  expect(cloudSprite(black, black.blobs[0]).colour.map((c) => Math.round(c * 255))).toEqual([25, 18, 0])
+  expect(cloudSprite(black, black.blobs[0], black.colour, 480).colour.map((c) => Math.round(c * 255))).toEqual([25, 18, 0])
 })
 
 test('R3 (#1558): a cloud is drawn whole to its last step and is gone at age 100', { tag: '@nodata' }, () => {
@@ -140,7 +142,7 @@ test('R3 (#1558): a cloud is drawn whole to its last step and is gone at age 100
     // the colour takes nothing off for it: (16,0,0) is 100 of red at every age. What
     // is laid out is a place, a width and a colour, and nothing that thins them.
     const { x, y, z } = red.blobs[0]
-    expect(cloudSprite(red, red.blobs[0])).toEqual({
+    expect(cloudSprite(red, red.blobs[0], red.colour, 480)).toEqual({
       x,
       y,
       z,
@@ -152,6 +154,6 @@ test('R3 (#1558): a cloud is drawn whole to its last step and is gone at age 100
   expect(reds.at(-1)).toBe(95)
   // The hoof's puff steps by twenty (exe: effects/hoof-puff.md, 0x48946F): whole at
   // 80, and no square at all a step later.
-  expect(sandSquares(4).map((one) => one.material.opacity)).toEqual(Array.from({ length: 20 }, () => 1))
+  expect(sandSquares(4).map(byteOf)).toEqual(Array.from({ length: 20 }, () => [43, 31, 0]))
   expect(sandSquares(5)).toHaveLength(0)
 })
