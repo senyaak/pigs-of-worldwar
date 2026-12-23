@@ -10,6 +10,8 @@
 //   match (0x42B1FD, 0x42B253; cleared first on every run, 0x42B202). START
 //   MISSION then goes to record 44 instead of the launch, and the flag wins
 //   over PLAY TRAINING MISSION? (0x42C10E..0x42C12A).
+// - **The same match gives the team 99 promotion points**, a plain store over
+//   whatever it had, on every run (0x42B24D; lib/game/squadEntry.ts has when).
 // - **26 rows, the campaign's own maps in its own order**, each printed as the
 //   map's RAW name — `MAP_NAMES[CAMPAIGN[i]]`, the tables at 0x4D17F0 and
 //   0x4D1990 (0x429280..0x4292AE); the count is written at 0x427DE1.
@@ -73,6 +75,16 @@ export interface CheatRow {
  */
 export function isNaughtyPigs(team: SaveGame['name'], naughtyPigs: SaveGame['name']): boolean {
   return naughtyPigs !== '' && team === naughtyPigs
+}
+
+/** The promotion points a NAUGHTY PIGS team is given (0x42B24D). */
+export const NAUGHTY_POINTS = 99
+
+/** The compare's write on a match: the points are 99, however many they were.
+ * Any other team comes back as it was, the same object. */
+export function naughtyPoints(save: SaveGame, naughtyPigs: SaveGame['name']): SaveGame {
+  if (!isNaughtyPigs(save.name, naughtyPigs) || save.tokens === NAUGHTY_POINTS) return save
+  return { ...save, tokens: NAUGHTY_POINTS }
 }
 
 /** Keep a cursor on the list: 0..25, the selection routine's two clamps

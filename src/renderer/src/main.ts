@@ -73,7 +73,9 @@ import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
 import { paperAfterWin, paperFor } from '../../lib/game/newspaper'
 import { filmsAfterWin } from '../../lib/game/films'
 import type { Film } from '../../lib/game/filmNames'
-import { lapEntry, MARDY_SARGE } from '../../lib/game/campaignLap'
+import { MARDY_SARGE } from '../../lib/game/campaignLap'
+import { enterSquad, SquadEntry } from '../../lib/game/squadEntry'
+import type { NaughtyFlag, SquadWords } from '../../lib/game/squadEntry'
 import { isComplete, newGame, nextMap, TrainingAnswer } from '../../lib/game/save'
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
@@ -100,7 +102,7 @@ import { nations } from '../../lib/game/teams'
 import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
 import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
-import { LARD_TEAM_TEXT, MARDY_PIGS_TEXT, lardNameText, mardyCampaign, mardySide } from '../../lib/game/mardyPigs'
+import { LARD_TEAM_TEXT, MARDY_PIGS_TEXT, lardNameText, mardySide } from '../../lib/game/mardyPigs'
 import type { LardWords } from '../../lib/game/mardyPigs'
 import {
   CAMPAIGN_SIDES,
@@ -382,12 +384,20 @@ let frontendVisit = FrontendVisit.Cold
  * them the next time it stands up (`playerScreen.award`). */
 let pendingAward = 0
 
-/** The squad screen, standing on whatever the campaign now says. */
-function toSquad(way = Way.Forward): void {
-  // The squad's entry runs the team-name compare (0x42CEAD → 0x42B1F0): a team
-  // named MARDY PIGS becomes Team Lard first (0x42B268..0x42B2C4,
-  // lib/game/mardyPigs.ts), and the screen stands on the team that leaves.
-  campaign.amend((before) => mardyCampaign(before, lardWords(), Math.random, new Date().toISOString()))
+/** The level select's flag, `[0x51AB9C]`, as the squad's last entry left it
+ * (lib/game/squadEntry.ts). */
+let naughtyFlag: NaughtyFlag = false
+
+/** The squad screen, standing on whatever the campaign now says once `entry`
+ * has run what it runs on the team's name (lib/game/squadEntry.ts). */
+function toSquad(way = Way.Forward, entry = SquadEntry.Navigated): void {
+  let sergeant = false
+  campaign.amend((before) => {
+    const entered = enterSquad(before, naughtyFlag, entry, squadWords(), Math.random, new Date().toISOString())
+    naughtyFlag = entered.naughty
+    sergeant = entered.sergeant
+    return entered.save
+  })
   const save = campaign.current()
   if (!save) {
     show('menu')
@@ -411,26 +421,17 @@ function toSquad(way = Way.Forward): void {
     pendingAward = 0
   }
   void playerScreen.load()
+  // Once the squad is up, as mode 1 calls it after record 12 (0x426FDE, 0x427097).
+  if (sergeant && speechIsOn()) sarge().play(MARDY_SARGE.section, MARDY_SARGE.line)
 }
 
 /**
  * The front end in mode 1, after a battle of one player or the PRYING PIGS
- * show (0x426F9A..0x4270FB): its lap tests take a team that has gone round to
- * MARDY PIGS, Team Lard, with the sergeant's line, or name it PRYING PIGS
- * (lib/game/campaignLap.ts) — then the squad, whose entry compares that name
- * (`toSquad`). The line starts once the squad is up, as the arm calls it after
- * record 12 (0x426FDE, 0x427097).
+ * show (0x426F9A..0x4270FB): the squad's entry, whose lap tests take a team
+ * that has gone round to MARDY PIGS, Team Lard, with the sergeant's line, or
+ * name it PRYING PIGS (lib/game/campaignLap.ts).
  */
-function toSquadAfterBattle(): void {
-  let sergeant = false
-  campaign.amend((before) => {
-    const entry = lapEntry(before, { mardy: feText(MARDY_PIGS_TEXT), prying: feText(PRYING_PIGS_TEXT) })
-    sergeant = entry.sergeant
-    return entry.save === before ? null : entry.save
-  })
-  toSquad()
-  if (sergeant && speechIsOn()) sarge().play(MARDY_SARGE.section, MARDY_SARGE.line)
-}
+const toSquadAfterBattle = (): void => toSquad(Way.Forward, SquadEntry.AfterBattle)
 
 /** The front end in mode 2 after the campaign's stop: the team and side counts
  * are 0 (0x450A63..0x450A6A), so arm 2 builds no side and opens MULTI-PLAYER
@@ -1073,11 +1074,12 @@ const teamScreen = initTeamScreen(detail, {
 
 /** Which pig RENAME is about, or null while the name entry is the team's. */
 let renaming: number | null = null
-/** The rename's name entry closing back onto the squad it stands over. */
-const closeRename = (): void => {
+/** The rename's name entry closing back onto the squad it stands over: the
+ * name accepted (0x42B190), or given up. */
+const closeRename = (entry: SquadEntry.PigNamed | SquadEntry.OverlayClosed): void => {
   renaming = null
   renameClosing = true
-  toSquad(Way.Unlinked)
+  toSquad(Way.Unlinked, entry)
 }
 
 // The one kind-0 machine names both: the TEAM on the way into a campaign, and
@@ -1105,7 +1107,7 @@ const nameScreen = initNameScreen({
     if (renaming !== null) {
       const slot = renaming
       campaign.amend((save) => renamePig(save, slot, name))
-      closeRename()
+      closeRename(SquadEntry.PigNamed)
       return
     }
     if (chosenBegun) {
@@ -1123,7 +1125,7 @@ const nameScreen = initNameScreen({
         ? closeSideNaming()
         : renaming === null
           ? goBack()
-          : closeRename(),
+          : closeRename(SquadEntry.OverlayClosed),
   // Over the squad or a side's screen it closes, as every overlay does
   // (0x47ED39..0x47ED54); the team's own and the level code's go to the main
   // menu.
@@ -1131,7 +1133,7 @@ const nameScreen = initNameScreen({
     codeEntry = null
     if (sideNaming !== null) closeSideNaming()
     else if (renaming === null) toMainMenu()
-    else closeRename()
+    else closeRename(SquadEntry.OverlayClosed)
   }
 })
 
@@ -1153,8 +1155,9 @@ const playerScreen = initPlayerScreen({
     // A team named NAUGHTY PIGS gets the level select instead, PLAY TRAINING
     // MISSION? included: the name compare on entering the squad raises the
     // flag (0x42B1F0, 0x42B253) and START MISSION's arm tests it after the
-    // position, so the flag wins (0x42C10E..0x42C12A). The name cannot change
-    // while the squad stands, so the save's name is the flag.
+    // position, so the flag wins (0x42C10E..0x42C12A). The save's name
+    // stands for the flag, which outlives it on one entry: a team just gone
+    // round to MARDY PIGS (docs/facts/menu.md).
     const goes = startMissionGoes(save, isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT)))
     if (goes === StartGoes.Cheat) openRecord('cheat')
     else if (goes === StartGoes.AskTraining) openRecord('ask')
@@ -1206,7 +1209,7 @@ const playerScreen = initPlayerScreen({
     const save = campaign.current()
     if (!save) return false
     return promotionHint.ask({
-      naughty: isNaughtyPigs(save.name, feText(NAUGHTY_PIGS_TEXT)),
+      naughty: naughtyFlag,
       careerChosen: save.careerChosen,
       points,
       award,
@@ -1298,6 +1301,13 @@ const lardWords = (): LardWords => ({
   mardy: feText(MARDY_PIGS_TEXT),
   team: feText(LARD_TEAM_TEXT),
   nameOf: (row) => feText(lardNameText(row))
+})
+/** What the squad's entry compares the team's name with and names it
+ * (lib/game/squadEntry.ts). */
+const squadWords = (): SquadWords => ({
+  ...lardWords(),
+  naughty: feText(NAUGHTY_PIGS_TEXT),
+  prying: feText(PRYING_PIGS_TEXT)
 })
 const TEXTS_READ = 226
 

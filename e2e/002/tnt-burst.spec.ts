@@ -11,6 +11,9 @@
 //
 // Frozen, nothing else moves, and the same look drawn with the effects and without
 // them differs by the effects and nothing else (e2e/002/landing-dust.spec.ts). The
+// ring is read from under it, the one side of it that is drawn (exe: effects/ring.md
+// § Only one side of it is drawn, _d3d.dll 0x10006404), with the map out of the
+// picture, and from over it, where it shows nothing; the fireball from over it. The
 // ring is read against the burst's own SMOKE instead, drawn alone: that smoke stands
 // in the ring's middle, and the remake lays it over the map where the exe adds it
 // (effects/particle-sprite.md, § What it adds to the screen; #803), so against a bare
@@ -53,7 +56,7 @@ const TNT = 37
  * of the charge's 2048 reach (e2e/000/proving-bench-mines.spec.ts, `CLEAR_OF_TNT`). */
 const CLEAR_OF_TNT = 3000
 
-/** The ring is LIGHT, added to whatever is under it (three/effects.ts), so a few
+/** The ring is LIGHT, added to whatever is under it (three/ringMesh.ts), so a few
  * levels on every channel is the band (e2e/002/landing-dust.spec.ts). */
 const MEANS_LIT = 5
 
@@ -108,11 +111,17 @@ const freezeOnTheRing = (page: Page, colour: Rgb): Promise<void> =>
     colour
   )
 
-/** Where the frozen ring and the fireball are on the canvas, from above and to one
- * side of the ring. */
-const lookAtTheBurst = (page: Page, colour: Rgb): Promise<BurstLook> =>
+/** How far off the ring's plane the eye stands, +y up. */
+enum Height {
+  Over = 400,
+  Under = -400
+}
+
+/** Where the frozen ring and the fireball are on the canvas, from over the ring or
+ * under it and to one side. */
+const lookAtTheBurst = (page: Page, colour: Rgb, up: Height): Promise<BurstLook> =>
   page.evaluate(
-    (colour) => {
+    ({ colour, up }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
@@ -122,7 +131,7 @@ const lookAtTheBurst = (page: Page, colour: Rgb): Promise<BurstLook> =>
       // World space, as the camera stands in it: the battle's root is a half turn
       // about x, so y and z negate (docs/facts/space-and-scale.md).
       const at = { x: ring.x, y: -ring.y, z: -ring.z }
-      const eye = { x: at.x - 400, y: at.y + 400, z: at.z }
+      const eye = { x: at.x - 400, y: at.y + up, z: at.z }
       const { view, projection, width, height } = debug.lensFrom(eye, at)
       const through = (m: number[], v: number[]): number[] =>
         [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
@@ -134,7 +143,7 @@ const lookAtTheBurst = (page: Page, colour: Rgb): Promise<BurstLook> =>
         if (x < 0 || y < 0 || x >= width || y >= height) return null
         return [x, y]
       }
-      // The band's vertices, three/effects.ts `shape`: game space, in the XZ plane
+      // The band's vertices, three/ringMesh.ts `shapeRing`: game space, in the XZ plane
       // at the ring's own (lifted) y, the radius in world units as the exe has it.
       const middle = ring.radius - ring.width / 2
       const band = Array.from({ length: 64 }, (_, step) => {
@@ -155,7 +164,7 @@ const lookAtTheBurst = (page: Page, colour: Rgb): Promise<BurstLook> =>
         redSprites: sprites.filter((one) => one.colour[0] === 16 && one.colour[1] === 0).length
       }
     },
-    colour
+    { colour, up }
   )
 
 /** The same look over the same frozen world, drawn with all the effects and without
@@ -173,7 +182,8 @@ const withAndWithoutFire = (page: Page, look: BurstLook): Promise<{ lit: Rgb[]; 
     return { lit, bare }
   }, look)
 
-/** …and with all of them and with the burst puffs of these colours alone. */
+/** …and with all of them and with the burst puffs of these colours alone, the map —
+ * ground, water and sky — out of both. */
 const withAllAndSmoke = (
   page: Page,
   look: BurstLook,
@@ -185,11 +195,13 @@ const withAllAndSmoke = (
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
+      debug.paintMap(false)
       debug.paintEffects(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintPuffs(smoke)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
+      debug.paintMap(true)
       return { lit, bare }
     },
     { eye: look.eye, at: look.at, spots, smoke }
@@ -236,16 +248,24 @@ test('TNT goes off with a warm ring over the charge, and no red fireball', async
   const colour: Rgb = [15, 13, 7]
   expect(TNT_EFFECT.rings.map((one) => one.colour)).toEqual([colour, colour, colour])
   await freezeOnTheRing(page, colour)
-  const look = await lookAtTheBurst(page, colour)
-  expect(look.colour).toEqual(colour)
+  const look = await lookAtTheBurst(page, colour, Height.Over)
+  const under = await lookAtTheBurst(page, colour, Height.Under)
+  expect(under.colour).toEqual(colour)
 
   // The ring is on the canvas: a grenade's row 0 has none to draw.
   const { bursts } = TNT_EFFECT
   if (bursts === undefined) throw new Error('row 15 throws no smoke')
-  const band = await withAllAndSmoke(page, look, look.band, bursts.map((one) => one.colour))
+  const smoke = bursts.map((one) => one.colour)
+  const band = await withAllAndSmoke(page, under, under.band, smoke)
   const gains = band.lit.map((pixel, index) => pixel.map((c, k) => c - band.bare[index][k]))
   const lit = gains.filter((one) => one.every((channel) => channel >= MEANS_LIT))
   expect(lit.length, `the ring's band is not on the canvas: ${JSON.stringify(gains)}`).toBeGreaterThanOrEqual(BAND_FLOOR)
+
+  // exe: effects/ring.md § Only one side of it is drawn — from over it there is none.
+  // The cloud's red and green are there, and it has no blue to add.
+  const above = await withAllAndSmoke(page, look, look.band, smoke)
+  const seen = above.lit.filter((pixel, index) => pixel.every((c, k) => c - above.bare[index][k] >= MEANS_LIT))
+  expect(seen.length, 'the ring from above').toBe(0)
 
   // …and its fireball is not the grenade's red, in the view or in the picture.
   expect(look.fire.length, 'the cloud is in the picture').toBeGreaterThan(0)

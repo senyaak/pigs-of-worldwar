@@ -45,8 +45,9 @@ export interface JetStage {
   roll: number
 }
 
-/** A full turn of the fan, in the raw count: the accumulator steps a whole 0x648
- * a jet and is divided by the count (0x48c698, 0x48c525). */
+/** What the fan is dealt out of, in the raw count: the accumulator steps a whole 0x648
+ * a jet and is divided by the count (0x48c698, 0x48c525). A whole turn is 1638.4 and the
+ * loop stops below the count (0x48C697..0x48C6A8), so the last space is the widest. */
 const TURN = 0x648
 
 /** Head particles per jet: the inner loop runs `edi` 0, 0x28, 0x50 (0x48c682). */

@@ -1,5 +1,6 @@
 // PHASE 001 — CHEAT LEVEL SELECT, record 44 (ui/cheatLevelSelect.ts): what
-// START MISSION opens for a team named NAUGHTY PIGS, and for no other name.
+// START MISSION opens for a team named NAUGHTY PIGS, and for no other name; and
+// the name's 99 promotion points on the squad's board (#892).
 // The list's rules are pinned in unit/cheatLevelSelect.spec.ts; this drives
 // the screen the way a player reaches it, reads its words off the canvas, and
 // follows SELECT into the mission chain and the save.
@@ -12,7 +13,22 @@ import { PHASE_ENV, SAVE_DIR } from '../launch'
 import { expect, leaveBattle, test } from '../app'
 import { passLoadingPig } from '../loadingPig'
 import { tap } from '../controller'
-import { FIRST_ARMY, TEST_TEAM, choose, labels, nameTeam, nudge, saveArmy, selection } from '../menu'
+import {
+  FIRST_ARMY,
+  TEST_TEAM,
+  choose,
+  goBack,
+  labels,
+  leaveSquad,
+  lightRow,
+  nameTeam,
+  nudge,
+  openSaveArmy,
+  raiseCampaign,
+  saveArmy,
+  selection,
+  squadStands
+} from '../menu'
 import { parse } from '../../src/lib/game/save'
 
 test.beforeAll(() => {
@@ -228,5 +244,111 @@ test('the mouse works the list: the wheel scrolls it, a click plays the item', a
   await page.mouse.move(0, 0)
   expect(await positionAfter(page)).toBe(2)
 
+  expect(app.errors()).toEqual([])
+})
+
+/** The points on the squad's board, once it stands. */
+async function points(page: Page): Promise<string> {
+  await expect(page.locator('#player')).toBeVisible()
+  await squadStands(page)
+  return page.evaluate(() => {
+    const pow = (window as unknown as { pow?: { playerScreen?: { board(): string[] } } }).pow
+    if (!pow?.playerScreen) throw new Error('window.pow.playerScreen is missing')
+    return pow.playerScreen.board()[0]
+  })
+}
+
+const overlay = (page: Page, which: 'pigMenu' | 'careerPath'): Promise<boolean> =>
+  page.evaluate((name) => {
+    const hooks = (window as unknown as { pow?: Record<string, { open(): boolean } | undefined> }).pow?.[name]
+    if (!hooks) throw new Error(`window.pow.${name} is missing`)
+    return hooks.open()
+  }, which)
+
+/** The menu of pig `slot` up over the squad. */
+async function openPig(page: Page, slot: number): Promise<void> {
+  await lightRow(page, slot, 'playerScreen')
+  await tap(page, 'menuSelect')
+  await expect.poll(() => overlay(page, 'pigMenu')).toBe(true)
+}
+
+/** GRUNT `slot` onto its first career, for one point. */
+async function promote(page: Page, slot: number): Promise<void> {
+  await openPig(page, slot)
+  await tap(page, 'menuSelect')
+  await expect.poll(() => overlay(page, 'careerPath')).toBe(true)
+  await tap(page, 'menuSelect')
+  await expect.poll(() => overlay(page, 'careerPath')).toBe(false)
+}
+
+/** RENAME on pig `slot`: its name entry up. */
+async function openRename(page: Page, slot: number): Promise<void> {
+  await openPig(page, slot)
+  await lightRow(page, 2, 'pigMenu')
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#name')).toBeVisible()
+}
+
+test('#892 NAUGHTY PIGS stands on 99 points at every navigation to the squad', async ({ app }) => {
+  // Seven ways back to the squad, a screen of slides each.
+  test.setTimeout(90_000)
+  const { page } = app
+  const picture = (name: string): Promise<Buffer> =>
+    page.locator('#player-screen').screenshot({ path: test.info().outputPath(`${name}.png`) })
+  // exe: 0x42CEAD -> 0x42B24D — the squad's enter action, here after the new
+  // team's name (0x42B19F).
+  await raiseCampaign(page, NAUGHTY)
+  expect(await points(page)).toBe('99')
+  await picture('new-team')
+
+  // exe: 0x42DBAA — CAREER PATH closing onto the squad compares nothing.
+  await promote(page, 0)
+  expect(await points(page)).toBe('98')
+  await picture('promoted')
+
+  // exe: 0x42DBB2 — the back routine onto the squad runs its enter action:
+  // from the list START MISSION opened, from SAVE ARMY, from REALLY QUIT?'s NO.
+  await lightRow(page, 8, 'playerScreen')
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#cheat')).toBeVisible()
+  await goBack(page, 'cheatLevelSelect')
+  expect(await points(page), 'back from the list').toBe('99')
+  await picture('back')
+
+  await promote(page, 1)
+  expect(await points(page)).toBe('98')
+  await openSaveArmy(page)
+  await goBack(page, 'saveScreen')
+  expect(await points(page), 'back from SAVE ARMY').toBe('99')
+
+  await promote(page, 2)
+  expect(await points(page)).toBe('98')
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#reallyquit')).toBeVisible()
+  await choose(page, 'NO', 'reallyQuit')
+  expect(await points(page), 'NO on REALLY QUIT?').toBe('99')
+
+  // exe: 0x42B190 — a pig's name accepted compares the team's; given up, it is
+  // an overlay closing.
+  await promote(page, 3)
+  await openRename(page, 3)
+  await goBack(page, 'nameScreen')
+  expect(await points(page), 'RENAME given up').toBe('98')
+  await openRename(page, 3)
+  await nameTeam(page, 'HAM')
+  expect(await points(page), 'RENAME accepted').toBe('99')
+
+  // exe: 0x42C41B, 0x42C420 — SAVE writes the team as it stands and then goes
+  // to the squad; LOAD goes there too.
+  await promote(page, 4)
+  await saveArmy(page, 0)
+  expect(parse(fs.readFileSync(path.join(SAVE_DIR, 'savearmy0.json'), 'utf-8'))?.tokens).toBe(98)
+  expect(await points(page), 'after SAVE').toBe('99')
+  await leaveSquad(page)
+  await choose(page, 'ONE PLAYER')
+  await choose(page, 'LOAD GAME', 'onePlayer')
+  await expect(page.locator('#load')).toBeVisible()
+  await choose(page, NAUGHTY, 'loadScreen')
+  expect(await points(page), 'after LOAD').toBe('99')
   expect(app.errors()).toEqual([])
 })
