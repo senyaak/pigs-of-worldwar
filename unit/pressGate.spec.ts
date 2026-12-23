@@ -183,7 +183,16 @@ test('R1 WHEN the pig stands in water THEN FIRE does nothing', { tag: '@nodata' 
   // Type 4 under the water bit: a ford.
   const one = scene({ tile: { type: TILE_WATER | 4 } })
   one.step(5)
-  // A pig in the water holds no weapon; SKIP TURN is what it can press.
+  // A weapon it holds (exe: 0x469090's callers, no water test)…
+  give(one.pig.carrying, SKILL.RIFLE, 9)
+  one.pig.holding = SKILL.RIFLE
+  one.step(5)
+  one.press()
+  expect(shooting(one)).toBe(false)
+  one.release()
+  expect(aimMoved(one), 'nor do the aim keys').toBe(0)
+  expect(one.pig.holding).toBe(SKILL.RIFLE)
+  // …and SKIP TURN.
   one.pig.holding = SKILL.SKIP_TURN
   one.step()
   one.press()

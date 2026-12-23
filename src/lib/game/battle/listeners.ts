@@ -257,6 +257,9 @@ export const listen = (core: BattleCore): void => {
       dying: ({ pig, wet, unwatched }) => {
         const dead = everyone().find((one) => one.id === pig)
         if (!dead) return
+        // Whatever it held is gone as its clip starts: the model out of the hand
+        // (0x46F711), and the acting pig's skill put away (0x46F72D → 0x4944F0).
+        dead.holding = null
         // A corpse's dying starts when it is marked, `[pig+0x233]`: on dry
         // ground by the turn-end pass, which has counted it, in the water by the
         // corpse itself, which no pass finds and which steps the death sites'

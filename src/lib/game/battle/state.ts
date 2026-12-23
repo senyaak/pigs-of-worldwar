@@ -28,6 +28,7 @@ import type { Target } from '../targets'
 import type { TerrainQuery } from '../terrain'
 import type { WalkAway } from '../walkAway'
 import type { ActionPress } from './actionKey'
+import { ArmsPose } from './armsPose'
 import { noTurnTick } from './clockTick'
 import type { TurnTick } from './clockTick'
 
@@ -258,6 +259,9 @@ export interface BattleState {
   weaponUses: number
   /** Seconds left of the getting-it-out clip. */
   readying: number
+  /** Whether the water has the aim pose off the acting pig's arms
+   * (lib/game/battle/armsPose.ts). */
+  armsPose: ArmsPose
   /** The acting pig's frame-by-frame state. Reset whenever the acting pig
    * changes or is warped. */
   loco: LocomotionState
@@ -396,6 +400,7 @@ export const createState = (
   handRow: TURN_ROW,
   weaponUses: 0,
   readying: 0,
+  armsPose: ArmsPose.Up,
   loco: createLocomotion(query, 0, 0, 0),
   tally: noTally(),
   sargeLines: new Map<number, number>(),
