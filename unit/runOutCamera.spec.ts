@@ -24,7 +24,6 @@ import { HandRow } from '../src/lib/game/handRow'
 import { kill } from '../src/lib/game/health'
 import type { TargetPose } from '../src/lib/game/homingAim'
 import type { Point } from '../src/lib/game/pose'
-import { fromExeY } from '../src/lib/game/terrain'
 import { SKILL } from '../src/lib/game/skills'
 import type { BattleSnapshot } from '../src/lib/game/snapshot'
 import { terrain, terrainBlocks } from './fixture'
@@ -175,7 +174,7 @@ for (const [name, skill, half] of [
     // this engine's quarter turn.
     expect(one.now().charge).toEqual({
       lob: charge.id,
-      at: { x: charge.x, y: -fromExeY(half), z: charge.z },
+      at: { x: charge.x, y: -half, z: charge.z },
       heading: Math.PI / 2
     })
     // exe: 0x494456 — `EndTurn` finds the charge and not the pig, and leaves the

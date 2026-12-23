@@ -181,7 +181,7 @@ test('R1 R2 (#550) CAMP\'s pond and channel show the grid through the ground; it
   }
 
   // exe: water/drawing.md § The grid on the shipped maps — the channel is a
-  // hole too, the grid 2560 under it in the exe's doubled space.
+  // hole too, the grid far under it.
   const channel = await read(page, CHANNEL)
   test.info().annotations.push({ type: 'channel', description: `tile ${CHANNEL.col},${CHANNEL.row}: ${changed(channel)} of ${total} pixels change with the grid` })
   expect(changed(channel), 'the channel shows the grid').toBeGreaterThanOrEqual(total * THROUGH)

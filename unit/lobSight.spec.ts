@@ -22,7 +22,6 @@ import { createLobs } from '../src/lib/game/lobs'
 import type { Lobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
 import { ObstacleField } from '../src/lib/game/obstacles'
-import { fromExeY } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { terrain } from './fixture'
 import { NO_SHELLS } from './mineWorld'
@@ -33,7 +32,7 @@ const Z = 100
 
 /**
  * A pig high over the flat ground where a grenade is put down — its centre 150
- * across and 600 of the exe's units up, so both of the grenade's sight lines
+ * across and 600 up, so both of the grenade's sight lines
  * to it pass through the grenade's own ball, which lies over its place
  * (lib/game/lobFlight.ts, `lobCentre`) — and the lobs, whose blasts' sight
  * world asks the lobs themselves.
@@ -45,7 +44,7 @@ function field(): { lobs: Lobs; heard: BattleEvent[] } {
   }
   const game = new Game({
     players: [{ name: 'Tommy', pigNames: ['Nobby'] }],
-    spawns: [{ x: 0, z: Z + 150, y: -fromExeY(600) + 80, body: { footOffset: 80 } }]
+    spawns: [{ x: 0, z: Z + 150, y: -600 + 80, body: { footOffset: 80 } }]
   })
   const pig = game.currentPig
   const query = terrain(() => 0)

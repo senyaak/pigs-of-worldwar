@@ -3,6 +3,8 @@ owner: senyaak
 base: master
 repos: [senyaak/pigs-of-worldwar, senyaak/pigs-disasm]
 kinds: [read, build, test, bug]
+models: opus
+queued: [playwright test --project=e2e => npm run e2e:locked -- <specs>, playwright test e2e/* => npm run e2e:locked -- <specs>, npm run test:e2e => npm run e2e:locked -- <specs>, npm run test:all => npm run e2e:locked -- <specs>]
 ---
 
 # This project's fleet
@@ -58,6 +60,10 @@ Two facts shape everything below:
 | `test` — specs only | `developer` | `senyaak/pigs-of-worldwar` |
 | `bug` — a reported misbehaviour, diagnosed before it is fixed | `developer` | `senyaak/pigs-of-worldwar` |
 
+**There is no `spec` kind here until rc1**, so no architect: the exe is the
+spec, and its notes in the disasm repo say how each mechanism works. The planner
+writes an issue's requirements from them.
+
 Issue titles are `[<area>] <what>` — `[weapons] 31 AIRBURST`, `[read] who
 sends the ambient airship`. In an issue, "what the user sees" is what the
 PLAYER sees.
@@ -111,6 +117,10 @@ modding, then rc2's patches). Until then, in fleet work:
 - Where the exe contradicts a `[play]` ruling, the exe wins: the build follows
   it and the `[play]` line is replaced by the reading. A screenshot or a
   memory may be of another platform, such as the PS1; the PC exe is the spec.
+- **What the owner asked for is never lost.** A PR that removes or switches
+  off such a thing adds its line to [../wishes.md](../wishes.md), the list of
+  mods for after rc1. A new wish the exe has nothing for is a line there too,
+  not an rc1 issue.
 - "Follow the exe or keep ours?" is never a question: follow the exe.
 - Scope is the exe's too. What the exe does is built the way it does it, and
   what it does not do is not built. A remake departure already on master — a
@@ -163,6 +173,17 @@ The files under `docs/todo/play/` are the owner's to walk; they are never
 issues.
 
 ## Order of work
+
+**Only rc1, until it is cut** (the owner, 22 Dec 2026: "right now we have only 1
+task: FINISH rc1"). This goes before every other rule on what to take:
+
+- An issue is filed as `ready` and taken only when it brings the game closer to
+  the exe: something the exe does and the remake does not, or does differently.
+- Speed, refactors, splitting docs or modules, tidier or stricter tests, test
+  tooling, checks and guards wait. Such an issue carries `after-rc1` and never
+  `ready`.
+- A red test is rc1 work when it may show a defect of the game. One that is red
+  because of the test itself is `after-rc1`.
 
 The owner's order, until the owner changes it:
 
@@ -278,6 +299,15 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
   before every run, so `e2e/000/foundation.spec.ts` is not put in front of
   other specs: it runs when the app's start, the welcome screen or the archive
   list changed.
+- **Each spec runs once to be seen red and once green at the end**, by the
+  developer and again by the reviewer: no `--repeat-each`, no rerun "to be sure",
+  no wider set of neighbouring specs, unless the issue is about a test that fails
+  now and then. The reviewer's breaks (`.claude/agents/reviewer.md` § Check 4) of
+  several requirements that one e2e file guards go into one red run, each seen in
+  its own test.
+- **`e2e/002/load-blocks.spec.ts` runs only when a change adds to or changes a
+  battle's load**, once, at its own three loads a map. A longer series
+  (`POW_LOADS`) is only for an issue that asks for a measurement.
 - **The unit suite never runs beside an e2e run in the same slot**:
   `e2e/scratch.ts` clears `_tmp/saves` and `_tmp/profile` at the start and
   end of every Playwright run, so a unit run beside it fails on the profile.
@@ -355,7 +385,8 @@ makes `pow-fleet-<n>` and `pigs-disasm-fleet-<n>` in the game folder beside
 the main checkouts, detached at `origin/master`, with `node_modules`, and
 rewrites each slot's `.claude/settings.local.json`: the game folder as a
 working directory (the disasm worktree, the exe and the e2e lock are in it),
-a broad Bash allow list, and `FLEET_SLOT` for the guard. Safe to run again;
+a broad Bash allow list, `FLEET_SLOT` for the guard, and the limit of the
+session's context. Safe to run again;
 a slot that already exists is left alone. A slot brought to the base
 (`.claude/fleet/workflow.md` § Start from the base) runs `npm ci` in the code
 worktree when the move changed `package-lock.json`.
@@ -375,7 +406,7 @@ ends by naming the slots the install is left for, and exits with 1. A slot that
 already exists is left alone here too: run the line in it by hand. A machine
 where the plugin is installed at user scope has it in every clone already.
 
-**Six slots.** Slots 1–3 are for readers and developers, 4 and 5 for the two
+**Eight slots.** Slots 1–3, 7 and 8 are for readers and developers, 4 and 5 for the two
 reviewers, 6 for the one merger, so it stays out of the owner's checkout and
 the guard holds it to the fleet's rules. The planner needs no slot and runs in
 the main checkout. A worker session is opened in its slot's code worktree; a

@@ -6,8 +6,7 @@
 // streamers.md, § The particles, step 3: after `x += dx, y += dy` a y under −5000
 // (0xEC78, a signed compare) sets the age to 100 (0x48A75A..0x48A762); `jge` at
 // 0x48A760, so a y of exactly −5000 lives on. The exe's y is up; the remake's game
-// space is Y-down and a height goes through `fromExeY`, so the floor is a game y
-// past fromExeY(5000).
+// space is Y-down, so the floor is a game y past 5000.
 //
 // The smoke jets step through lib/game/streamers.ts, whose floor is held by
 // unit/smokeJets.spec.ts ("the floor at exe y −5000 retires a jet's head…") and
@@ -20,10 +19,9 @@ import { advanceEffect, beginEffect } from '../src/lib/game/effects'
 import type { BurstStage, HitEffect } from '../src/lib/game/effects'
 import { MOTE_DEAD, advanceMotes, moteSpent, stepMote } from '../src/lib/game/motes'
 import type { Mote, MoteKind } from '../src/lib/game/motes'
-import { fromExeY } from '../src/lib/game/terrain'
 
 /** exe: 0x48A75A — `cmp word [y], 0xEC78`, −5000, the exe's y up-positive. */
-const FLOOR = fromExeY(5000)
+const FLOOR = 5000
 
 /** No jitter, so the pass draws nothing (effects/particle-setter.md, a4 zero
  * clears flag bit 0) and no gravity: the mote moves on its velocity alone. A
@@ -56,13 +54,12 @@ test('R1: a mote that falls under exe y −5000 is retired that step, young as i
   expect(motes[0].age).toBe(MOTE_DEAD)
 })
 
-test('R1: a mote on exactly exe y −5000 lives; half an exe unit past it does not', { tag: '@nodata' }, () => {
-  // exe: 0x48A760 — `jge`: a y of −5000 is not under the floor. In game space an
-  // exe unit is fromExeY(1), so exe −5001 is FLOOR + fromExeY(1).
+test('R1: a mote on exactly exe y −5000 lives; one unit past it does not', { tag: '@nodata' }, () => {
+  // exe: 0x48A760 — `jge`: a y of −5000 is not under the floor, −5001 is.
   const on = falling(1, 1)
   expect(advanceMotes([on], noDraw)).toEqual([on])
   expect(on.y).toBe(FLOOR)
-  const past = falling(1, 1 + fromExeY(1))
+  const past = falling(1, 2)
   expect(advanceMotes([past], noDraw)).toEqual([])
 })
 

@@ -42,6 +42,7 @@ import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { SIDE_PIG_MENU, initPigMenu } from './pigMenu'
 import { reportFailure } from '../failures/report'
+import { walkRecord } from './settled'
 import { drawParticles, loadParticles, spawnSteam, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { SQUAD_STEAM } from './particles/steam'
@@ -355,8 +356,9 @@ export function initSideScreen(handlers: {
     })
     arrows.tick()
     menu.tick()
+    // The lamps and the arrows are the light's, which input asks for.
+    walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone' || menu.state() === 'leaving')
     tickParticles({
-      settled: driveOn.phase() !== 'leaving' && driveOn.phase() !== 'gone' && menu.state() !== 'leaving',
       kind: menu.state() !== 'closed' ? FrontendKind.PigMenu : FrontendKind.Player,
       teams: sides.length
     })

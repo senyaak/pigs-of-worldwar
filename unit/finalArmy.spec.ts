@@ -35,7 +35,6 @@ import { seeded } from '../src/lib/game/random'
 import { pigBlips } from '../src/lib/game/scanner'
 import { SKILL } from '../src/lib/game/skills'
 import { spawnTeams } from '../src/lib/game/spawns'
-import { fromExeY } from '../src/lib/game/terrain'
 import { walkGrantFor } from '../src/lib/game/walkGrant'
 import { turnMusic } from '../src/renderer/src/audio/music'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -225,7 +224,7 @@ test('R2 all five come in at once when the enemy\'s second turn starts, each fro
   )
   // exe: 0x467820 — 0xA00, 2560, above the spot.
   for (const ace of aces) {
-    expect(restingY(ground, ace.position.x, ace.position.z) - ace.position.y).toBeCloseTo(fromExeY(0xa00))
+    expect(restingY(ground, ace.position.x, ace.position.z) - ace.position.y).toBeCloseTo(0xa00)
   }
   expect(engine.dropIn.running()).toBe(true)
   // …and the turn is IZZY's still: NextTurn picks its pig (0x48F8C6) before it
@@ -299,7 +298,8 @@ test('the battle map colours each ACE by its own uniform', { tag: '@nodata' }, (
     handOver()
     land()
   }
-  const colours = pigBlips([game.players[1]], -1, 0, (pig) => game.waiting(pig), SHIPPED_PATCHES).map((blip) => blip.colour.join())
+  const scene = { away: (pig: Pig) => game.waiting(pig), inside: () => false, targeting: false }
+  const colours = pigBlips([game.players[1]], -1, 0, scene, SHIPPED_PATCHES).map((blip) => blip.colour.join())
   // exe: scanner/blips.md, 0x440C13 — `[pig+0x1E4]` picks the colour, so five
   // uniforms are five colours.
   expect(new Set(colours.slice(1)).size).toBe(5)

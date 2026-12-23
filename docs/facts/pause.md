@@ -21,6 +21,14 @@ changing every 126 frames or when the flight comes within 4408 units of it.
 `paused` predicate BESIDE `running`: the first says the world has stopped, the
 second says what to do instead of nothing.
 
+`[exe]` **The end of the pause gives the camera back with a CUT**, by CONTINUE
+or the pause button (0x49219E, 0x491F61; `frontend/pause-camera.md`): the press
+view to a place of its own, where it then stands still, and the camera on a
+dying pig to its place over the body once more. What each does, and the modes
+whose cut is not built, is [camera.md](camera.md)'s. `pauseClosed` on the
+battle, `lib/game/battle/cameraBack.ts`. It touches the camera's state alone,
+and a network battle, whose button stops nothing, never comes to it.
+
 **Switching subject with a still camera is the VICTORY camera, not this one**
 (`lib/game/endOfGame.ts`, one survivor every two seconds). That mistake was
 built once, off a note that had read only the subject half of mode 7 — and on

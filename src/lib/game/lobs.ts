@@ -68,7 +68,6 @@ import type { Random } from './random'
 import type { Pig } from './game'
 import type { Target } from './targets'
 import type { Obstruction } from './obstacles'
-import { fromExeY } from './terrain'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
@@ -416,7 +415,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // 0x432862..0x4328A8) — a grenade's sphere 63 over its place, a laid
     // charge's box half its height over its underside — never on the ground
     // under it.
-    const centre = burstPoint(bodyCentre(shot, row.kind))
+    const body = bodyCentre(shot, row.kind)
+    const centre = burstPoint(body)
     if (row.heals) {
       mend(
         centre,
@@ -448,10 +448,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // right thing just by pushing them in order. Each is born its own `rise` above the
     // burst so none is inside the one before it (Y-down: higher is smaller),
     // flies at its row's charge on its own row, and credits the same thrower.
+    // They are born off the burst's own point, its centre made whole, like the
+    // blast (`weapons/cluster.md` § The height step goes up; each coordinate
+    // through 0x4AE390, the mine shell's at 0x434A0A..0x434A2D).
     const shards = shardsOf(row, shot.heading)
     if (shards) {
       const made: Lobbed[] = []
-      const at = { x: shot.x, y: shot.y, z: shot.z }
+      const at = { x: shot.x + centre.x - body.x, y: shot.y + centre.y - body.y, z: shot.z + centre.z - body.z }
       for (const shard of shards) {
         const child = lob(
           shard.skill,
@@ -777,7 +780,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (!('box' in body)) throw new Error(`lobs: a contact round of kind ${row.kind} has no box`)
     const met = groundBox(body.box, groundUnder, true)
     if (met === null) return 'none'
-    shot.y -= fromExeY(met.lift)
+    shot.y -= met.lift
     tread(shot)
     if (world.query.isWater(shot.x, shot.z)) return intoWater(shot, row, met)
     return 'burst'

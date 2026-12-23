@@ -30,7 +30,6 @@ import { advanceMotes } from './motes'
 import type { Mote, MoteKind } from './motes'
 import type { Point } from './pose'
 import type { Random } from './random'
-import { fromExeY } from './terrain'
 
 /** Effect 5's children: its particle count, five, and the loop over it that
  * makes one effect 4 a particle (0x488539..0x48856A). */
@@ -118,7 +117,7 @@ const tint = (random: Random): [number, number, number] => {
 /** Effect 4's Init: the speed, the tint, then the forty particles. */
 function beginRing(random: Random): MarkerRing {
   // Up-positive in the exe, so the sign turns on the way into game space.
-  const dy = -fromExeY(launch(random))
+  const dy = -launch(random)
   const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
   const motes: Mote[] = []
   for (let i = 0; i < RING_PUFFS; i++) {
@@ -145,7 +144,7 @@ export function advanceMarker(marker: TargetMarker, random: Random): void {
   for (const ring of marker.rings) {
     const first = ring.motes[0]
     if (first !== undefined && first.y > 0) {
-      const dy = -fromExeY(launch(random))
+      const dy = -launch(random)
       const kind: MoteKind = { ...MARKER_PUFF, colour: tint(random) }
       for (const one of ring.motes) {
         one.dy = dy

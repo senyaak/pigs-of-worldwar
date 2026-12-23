@@ -68,7 +68,7 @@ export interface DroppedPig {
   /** The tile's centre: `(col − 32)·512 + 256`, the same of z (0x453E68..0x453E77). */
   x: number
   z: number
-  /** The body's height there, `Map::SampleHeight` + 160 in the exe's doubled units (0x453E85). */
+  /** The body's height there, `Map::SampleHeight` + 160, up-positive (0x453E85). */
   standing: number
   /**
    * The turn `Pig::Turn` is handed (0x453EF0), 0..4094: the yaw becomes

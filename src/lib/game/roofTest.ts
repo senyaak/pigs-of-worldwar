@@ -14,7 +14,6 @@
 
 import type { FieldPig } from './ai'
 import { exeBodyY } from './aiGround'
-import { toExeY } from './terrain'
 
 /** An object's place and size as the roof test reads them. */
 export interface Footprint {
@@ -42,7 +41,7 @@ const SLACK = 100
  * coordinate a whole word and the sums the exe's 32-bit ones.
  */
 export function standsOnTop(target: FieldPig, object: Footprint): boolean {
-  if (word(exeBodyY(target.y)) < word(-toExeY(object.y))) return false
+  if (word(exeBodyY(target.y)) < word(-object.y)) return false
   const dx = word(target.x) - word(object.x)
   const dz = word(target.z) - word(object.z)
   const r = Math.trunc(object.radius) & 0xffff

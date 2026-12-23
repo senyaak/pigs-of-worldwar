@@ -12,9 +12,9 @@ import { test, expect } from '@playwright/test'
 import { createGruntBrain, SIDE_STEP, FRIEND_CLEARANCE } from '../src/lib/game/grunt'
 import { lobFrom } from '../src/lib/game/lobSolver'
 import { PILLBOX } from '../src/lib/game/targetPick'
+import { RETHINK_NO_TARGET } from '../src/lib/game/exeFault'
 import { Kind } from '../src/lib/game/lister'
 import { rowDamage } from '../src/lib/game/shotPrice'
-import { fromExeY } from '../src/lib/game/terrain'
 import { BLAST_CORE } from '../src/lib/game/grenade'
 import type { AiWorld, FieldPig, MountFact, Seen } from '../src/lib/game/ai'
 import type { Order } from '../src/lib/game/orders'
@@ -782,16 +782,16 @@ test('a friend BEYOND the foe is not in the way', { tag: '@nodata' }, () => {
 
 test('higher ground raises the barrel: the fire’s pitch is the straight line up to the foe', { tag: '@nodata' }, () => {
   const brain = createGruntBrain()
-  // The foe's soles are 500 ABOVE (Y-DOWN: smaller y), 2400 out — where no
+  // The foe's soles are 500 ABOVE (Y-DOWN: smaller y), 2550 out — where no
   // frame end of the aim's test flight lands on the near side of his box,
   // 80 along the line (unit/gunLine.spec.ts); at a quarter of the range one
   // does and the shot is declined.
-  const uphill = world({ holding: SKILL.RIFLE, foes: [foe({ y: -500, z: 2400 })] })
+  const uphill = world({ holding: SKILL.RIFLE, foes: [foe({ y: -500, z: 2550 })] })
   const order = afterWalk(brain, uphill)
   if (order.kind !== 'shoot') throw new Error(`no fire: ${order.kind}`)
   // exe: ai/aim-solver.md § The straight branch, 0x4157E9..0x4157F3 — the
   // pitch of the straight line to the target, in aim units.
-  expect(order.aim.pitch).toBe(Math.round((Math.atan2(500, 2400) / (2 * Math.PI)) * AIM_UNITS))
+  expect(order.aim.pitch).toBe(Math.round((Math.atan2(500, 2550) / (2 * Math.PI)) * AIM_UNITS))
   // exe: 0x446D3D — the aim step's preset full charge; a gun is unaimed.
   expect(order.aim).toMatchObject({ charge: GAUGE_FULL, aimed: false, mount: null })
 })
@@ -2680,7 +2680,7 @@ const FLIER = {
 }
 
 /** Soles that put the pig's body at an exe height (lib/game/aiGround.ts). */
-const jetSoles = (height: number): number => (160 - height) / 2
+const jetSoles = (height: number): number => 160 - height
 
 test('#440: the think prices the jetpack with its spot, and it is the plan', { tag: '@nodata' }, () => {
   // exe: ai/scorer-kind-2000.md § Case 2, 0x443CC1..0x443DA3 — an empty
@@ -3343,20 +3343,39 @@ test('#1336 R1: a SURGEON whose hurt friend it cannot heal thinks again every st
   })
 })
 
-test('#1336 R2: a heal’s re-think with nobody left to target ends the turn', { tag: '@nodata' }, () => {
+/** The exe's fault as the brain answers it (lib/game/exeFault.ts). */
+const FAULTS: Order = { kind: 'exeFault', fault: RETHINK_NO_TARGET }
+
+/** The null test the exe leaves out, put in (`Patches['rethinkTarget']`). */
+const TARGET_PATCH: Patches = { ...WALK_PATCH, rethinkTarget: true }
+
+test('#822 R1: a heal’s re-think with nobody left to target ends the program', { tag: '@nodata' }, () => {
   // exe: ai/rethink-no-target.md § The ways in — the heal by hand with no
   // enemy on the field: 1536 off the friend the arm takes the enemy list's
   // head, 0 (0x446C44), and re-thinks on it (0x446C54), which takes the
   // reset's fresh arm (0x4444AA → 0x4444B8) and the lister's picker
   // (0x441A70). The friend healed, the picker finds nobody: the exe reads
-  // through 0 there and faults (0x44477C, #822); the brain ends the turn.
+  // the state of the target 0 (0x44477C) and the program ends
+  // (library/exception-filter.md § What the player sees).
   const scene = { ...MEDIC_HANDS, ...NOBODY_MAP }
   const brain = healedBy(NOBODY_MAP)
   const healed = { ...scene, friends: [{ x: 0, y: 0, z: 1000, health: 80 }], holding: SKILL.HEALING_HANDS }
-  expect(brain.decide(world({ ...healed, at: { x: 0, z: 1000 - 0x600 } }))).toEqual({ kind: 'watch' })
+  const far = { x: 0, z: 1000 - 0x600 }
+  expect(brain.decide(world({ ...healed, at: far }))).toEqual(FAULTS)
   expect(brain.explain?.()?.rung).toBe('heal-rethink')
-  // The turn is spent: the give-up's last step, 65 SKIP TURN asked for.
-  expect(brain.decide(world({ ...healed, holding: null, at: { x: 0, z: 1000 - 0x600 } }))).toEqual({
+  expect(RETHINK_NO_TARGET.address).toBe(0x44477c)
+  // The program has ended there: an answer that the seat never read is said
+  // again, and only the next turn starts clean.
+  expect(brain.decide(world({ ...healed, holding: null, at: far }))).toEqual(FAULTS)
+  brain.reset()
+  expect(brain.decide(world({ ...healed, holding: null, at: far }))).toEqual({ kind: 'hold', skill: SKILL.SKIP_TURN })
+
+  // exe-fix: the think's own test (0x4418C9 → 0x441914..0x441929) put into the
+  // re-think — with the patch on, nothing that step and then 65 SKIP TURN.
+  const patched = healedBy({ ...NOBODY_MAP, patches: TARGET_PATCH })
+  expect(patched.decide(world({ ...healed, at: far, patches: TARGET_PATCH }))).toEqual({ kind: 'watch' })
+  expect(patched.explain?.()?.rung).toBe('heal-rethink')
+  expect(patched.decide(world({ ...healed, holding: null, at: far, patches: TARGET_PATCH }))).toEqual({
     kind: 'hold',
     skill: SKILL.SKIP_TURN
   })
@@ -3364,7 +3383,82 @@ test('#1336 R2: a heal’s re-think with nobody left to target ends the turn', {
   // re-think with 0x2053 heals it (`ai/rethink-no-target.md` § What the
   // player sees).
   const again = healedBy(NOBODY_MAP)
-  again.decide(world({ ...scene, at: { x: 0, z: 1000 - 0x600 }, holding: SKILL.HEALING_HANDS }))
+  expect(again.decide(world({ ...scene, at: far, holding: SKILL.HEALING_HANDS }))).toEqual({ kind: 'watch' })
   expect(again.explain?.()?.rung).toBe('heal-rethink')
   expect(again.explain?.()?.candidates.map((one) => one.kind)).toContain(Kind.Heal)
+})
+
+test('#822 R1: the heal’s re-think does not end the program while the picker finds anybody', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-no-target.md § The picker finds nobody — the enemy test
+  // passes over states 8 and 1 and the hidden alone (0x44A7FB..0x44A82C), so
+  // one come out of hiding is found, and so is a corpse still lying (state 6
+  // or 7; ai/dying-target.md).
+  const scene = { ...MEDIC_HANDS, ...NOBODY_MAP, friends: [{ x: 0, y: 0, z: 1000, health: 80 }], holding: SKILL.HEALING_HANDS }
+  for (const [who, health] of [['one come out of hiding', 50], ['a corpse still lying', 0]] as const) {
+    const brain = healedBy(NOBODY_MAP)
+    const order = brain.decide(world({ ...scene, at: { x: 0, z: 1000 - 0x600 }, foes: [foe({ z: 5000, health })] }))
+    expect(brain.explain?.()?.rung, who).toBe('heal-rethink')
+    expect(order, who).toEqual({ kind: 'watch' })
+  }
+})
+
+test('#822 R1: a medic that gets into a PILLBOX with nobody to target ends the program there, in a BIG_GUN not', { tag: '@nodata' }, () => {
+  // exe: ai/executor-arms.md § The arms, 0x445029..0x445047 — in a PILLBOX the
+  // arm takes the enemy list's head before its re-think, 0 when the list is
+  // empty (0x445037, 0x449490), and the fresh picker takes the head too for a
+  // pig in a PILLBOX, its hurt friend passed over (0x448F95..0x448FAD). In a
+  // BIG_GUN the re-think keeps the friend it had.
+  const hurt = { rank: 12, carrying: [], foes: [], friends: [{ x: 0, y: 0, z: 1000, health: 10 }], friendCeiling: 80 }
+  for (const [kind, ends] of [[PILLBOX, true], [1, false]] as const) {
+    const gun = bigGun({ kind })
+    const brain = createGruntBrain()
+    expect(brain.decide(world({ ...hurt, mounts: [gun], doors: { building: 50, vehicle: null } })), `kind ${kind}`).toEqual({
+      kind: 'door',
+      skill: 61
+    })
+    const inside = { id: 50, mount: 'building' as const, kind, magazine: [...gun.magazine] }
+    const seated = world({ ...hurt, mounts: [{ ...gun, aboard: 1, holder: 0 }], inside })
+    expect(brain.decide(seated), `kind ${kind}`).toEqual(ends ? FAULTS : { kind: 'watch' })
+    expect(brain.explain?.()?.rung, `kind ${kind}`).toBe('board-rethink')
+  }
+})
+
+test('#822 R1: at a crate with every enemy gone from sight the re-think ends the program', { tag: '@nodata' }, () => {
+  // exe: ai/rethink-no-target.md § The ways in — the crate's arm runs the
+  // picker itself (0x44544B) and re-thinks with no test between
+  // (0x445481..0x445489). Whether it finds nobody is the rank's: a SNIPER walks
+  // the pigs as they now are (0x4496FC..0x449724), a GRUNT takes the head of
+  // the list the turn began with (0x44958F), whoever has hidden since.
+  for (const [rank, ends] of [[9, true], [0, false]] as const) {
+    const ranked = (scene: AiWorld): AiWorld => ({
+      ...scene,
+      acting: { ...scene.acting, rank },
+      field: scene.field.map((pig) => (pig.id === scene.acting.id ? { ...pig, rank } : { ...pig, hidden: scene === AFTER_CRATE }))
+    })
+    const brain = createGruntBrain()
+    brain.decide(ranked(BEFORE_CRATE))
+    expect(brain.explain?.()?.rung, `class ${rank}`).toBe('walk-to-crate')
+    expect(brain.decide(ranked(AFTER_CRATE)), `class ${rank}`).toEqual(ends ? FAULTS : { kind: 'watch' })
+    expect(brain.explain?.()?.rung, `class ${rank}`).toBe('crate-there')
+  }
+})
+
+test('#822 R1: a give-up with its list spent ends the program only when nobody is left in sight', { tag: '@nodata' }, () => {
+  // Two foes down one blocked line, a loaded PILLBOX, a GRENADE in the pig's own
+  // kit. exe: ai/rethink-no-target.md § The ways in, the give-up — the list
+  // spent it stores 0 (0x44A023) and re-thinks on it with 0x100 to get out
+  // (0x44A067..0x44A06F). The list built again still holds the pig it gave up,
+  // if that one still passes the test, and then there is no fault.
+  const seat = {
+    inside: { id: 9, mount: 'building' as const, kind: PILLBOX, magazine: [{ skill: 45, amount: 3 }] },
+    carrying: [{ skill: SKILL.GRENADE, amount: 3 }],
+    solids: [ON_THE_LINE]
+  }
+  const foes = [foe({ z: 3000 }), foe({ z: 3500 })]
+  for (const [later, ends] of [[[], true], [foes, false]] as const) {
+    const brain = createGruntBrain()
+    expect(brain.decide(world({ ...seat, foes }))).toEqual({ kind: 'watch' })
+    expect(brain.decide(world({ ...seat, foes: [...later] })), `${later.length} in sight`).toEqual(ends ? FAULTS : { kind: 'watch' })
+    expect(brain.explain?.()?.rung).toBe('gun-no-line')
+  }
 })

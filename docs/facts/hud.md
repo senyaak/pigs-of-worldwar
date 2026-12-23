@@ -28,8 +28,8 @@
   and the 0.3 s fade were `[play]`'s dials and are gone. MAP VIEW, which the
   pause flies, and the targeting view hold them up whatever the camera does;
   the camera that stands and turns after a bullet, a thrown body or a strike, the
-  follow camera after a blast, the rifle cam and the barrel cam leave them as they
-  were; the turn's end's cut to a pig not dying holds them up and the cut to a
+  follow camera after a blast, the rifle cam, the barrel cam and the press view a
+  pause has cut (0x4A36C5) leave them as they were; the turn's end's cut to a pig not dying holds them up and the cut to a
   dying one touches nothing. Which view of the remake's is which of the exe's
   modes is one table, `CAMERA_OF` in `lib/game/platesUp.ts`;
   `unit/platesUp.spec.ts`, `e2e/002/plates.spec.ts`.
@@ -38,8 +38,8 @@
     step, after its camera has moved, and a stalled pass draws one
     (`scale/frame-rate.md`). It is not counted in the battle's steps, which a
     pause stops and the camera's flight does not.
-  - **Unmoved is less than one of the exe's units**: a world unit along an axis
-    (the height in the exe's doubled scale), a 4096th of a turn in yaw or pitch.
+  - **Unmoved is less than one of the exe's units**: a world unit along an axis, a
+    4096th of a turn in yaw or pitch.
     The exe compares whole numbers, so nothing smaller is a move of its camera;
     the remake's eases run on under that after the exe's has stopped. The pose is
     the drawn one, so a blast's shake is a move, as it is in the exe.

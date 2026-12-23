@@ -80,7 +80,7 @@ import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming, homingBody } from './homing'
-import { UNTURNED, bodyOf, exeBox, flightAxes } from './projectileBody'
+import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
 import type { Homing } from './homing'
 import { homingShot } from './homingShot'
@@ -1035,7 +1035,7 @@ export function createEngine(parts: EngineParts): Engine {
    * goes off (lib/game/cowerBox.ts). */
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
-  const gas = createGas({ pigs, training, poison, freeze, madness }, bus.emit)
+  const gas = createGas({ pigs, buildings, training, poison, freeze, madness }, bus.emit)
   /** The crates as a flying round meets them: a crate still coming down is
    * met where its descent has it, and told it was touched
    * (lib/game/bodyTouch.ts, `bodyMet`). */
@@ -1101,7 +1101,8 @@ export function createEngine(parts: EngineParts): Engine {
     aloft: (pig) => battle.aloft(pig),
     motion: (pig) => battle.motion(pig),
     walkingHome: (pig) => walkHome.walking(pig),
-    inside: (pig) => indoors.inside(pig) !== null
+    inside: (pig) => indoors.inside(pig) !== null,
+    pressCut: () => battle.view().pressCut
   })
   /** …and SUICIDE, which is a blast rather than a projectile and so is built
    * with the blast's own world (lib/game/suicide.ts). */
@@ -1541,14 +1542,14 @@ export function createEngine(parts: EngineParts): Engine {
    * remake's. */
   const outOfPhysics = objects
     .filter((one) => isBodiless(one.name) && one.shape === SHAPE_BOX && one.box.y > 0)
-    .map((one) => ({ box: exeBox(orientedOf(boxOf(one))) }))
+    .map((one) => ({ box: orientedOf(boxOf(one)) }))
   const scopeWorld: ScopeWorld = {
     network: parts.networkGame ?? false,
     ground: cellsOf(query),
     bodies: () => [
-      ...obstacles.live().map((box) => ({ box: exeBox(orientedOf(box)) })),
+      ...obstacles.live().map((box) => ({ box: orientedOf(box) })),
       ...outOfPhysics,
-      ...scenery.remaining().map((crate) => ({ box: exeBox(orientedOf(crate.body)) })),
+      ...scenery.remaining().map((crate) => ({ box: orientedOf(crate.body) })),
       ...pigs()
         .filter((pig) => !pig.gone)
         .map((pig) => ({ box: pigBox(pig) })),
@@ -1663,6 +1664,9 @@ export function createEngine(parts: EngineParts): Engine {
    * the lists below to decide what the turn is still waiting on — and then
    * everything running burns down by the same amount. */
   const step = (): void => {
+    // The exe has crashed: the picture stays on the frame it was making
+    // (`library/exception-filter.md` § What the player sees).
+    if (battle.faulted()) return
     groundMarks.advance(STEP_SECONDS)
     battle.update(STEP_SECONDS)
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
@@ -1889,6 +1893,7 @@ export function createEngine(parts: EngineParts): Engine {
     alpha: () => carry / STEP_SECONDS,
     snapshot() {
       const view = battle.view()
+      const chargeCut = chargeCamera.cut()
       return {
         step: stepped,
         turn: game.turn,
@@ -1918,6 +1923,7 @@ export function createEngine(parts: EngineParts): Engine {
         clock: view.clock,
         swinging: swings.running(),
         pressing: view.pressing,
+        pressCut: view.pressCut === null ? null : { eye: { ...view.pressCut.eye }, look: { ...view.pressCut.look } },
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: battle.situation().dropping,
         bullets: shots.live().map(flightOf),
@@ -1933,6 +1939,7 @@ export function createEngine(parts: EngineParts): Engine {
         animals: animals.view(),
         strike: strikeShot(strikeCamera.view()),
         charge: chargeCamera.view(),
+        chargeCut: chargeCut === null ? null : { eye: { ...chargeCut.eye }, look: { ...chargeCut.look } },
         blast: blastCamera.pose(),
         crates: [
           ...airDrops.live().map((one): DescentShot => ({ id: one.id, y: one.drop.y })),

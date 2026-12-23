@@ -296,6 +296,7 @@ export function initVolumeControl(canvas: HTMLCanvasElement): VolumeControl {
     },
     phase: () => phase,
     up: () => phase !== 'closed',
+    leaving: () => phase === 'leaving',
     handle(action: Action) {
       if (phase === 'closed' || phase === 'leaving') return
       if (action === 'menuUp') press(VolumeVerb.Up)

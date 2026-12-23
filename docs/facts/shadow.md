@@ -10,14 +10,14 @@
   `three/shadowArt.ts`, `three/battle/shadows.ts`. `[exe]`
 - **Its side is two thirds of the caller's size, less 10 for every 512 of
   height, never under half the size plus 10.** `r = size/3 − trunc(h/512·5)`,
-  at least `trunc(size/4 + 5)`, `h` the thing's height over the terrain in the
-  exe's own heights (twice ours, `toExeY`). A pig's size is 195, the corner
+  at least `trunc(size/4 + 5)`, `h` the thing's height over the terrain. A pig's
+  size is 195, the corner
   radius of its box of 160 × 320 × 160, 195.96, made whole: 130 across on the
   ground, 106 from 1229 up. A
   projectile passes twice its collider's radius, and its centre's height
   (0x45E34D; `weapons/fire/grenade-centre.md` § The shadow): a lob's is its
-  collider's own lift over the place the engine keeps, 63 for a grenade,
-  undoubled (`lobCentreOver`; `unit/shadowCasts.spec.ts`) — 84 under a grenade
+  collider's own lift over the place the engine keeps, 63 for a grenade
+  (`lobCentreOver`; `unit/shadowCasts.spec.ts`) — 84 under a grenade
   lying or bobbing on the ground, 26 under a dart, 72 under a laid mine; a
   pickup a third of its box's corner radius — 40 under a skill crate, 36 under health, 52 under the medal, 58 under a drum.
   `library/shadow.md` § The size, 0x44EBA6..0x44EC47; the collider of every
@@ -25,7 +25,7 @@
   0x432211. `[exe]`
 - **It lies on the terrain under the thing's x, z, and bends with it.** Cut
   once per axis at the tile line it crosses, every corner of every piece on the
-  ground under that corner, 5 up (`fromExeY(5)` here); never on a bridge deck, a
+  ground under that corner, 5 up; never on a bridge deck, a
   roof or a hull. § The cut at the tile edges, § The pieces on the ground,
   0x44EC4D..0x44EF44. `[exe]`
 - **A quarter opaque, after the ground, among everything else by distance.**

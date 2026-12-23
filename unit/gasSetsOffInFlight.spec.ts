@@ -37,7 +37,6 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createPoison } from '../src/lib/game/poison'
 import type { Point } from '../src/lib/game/pose'
 import { SKILL } from '../src/lib/game/skills'
-import { toExeY } from '../src/lib/game/terrain'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
 
@@ -302,10 +301,9 @@ test('#585 R1 flying into the cloud after its first moment sets nothing off', { 
     const rig = launch(one)
     rig.frame()
     const was = flying(rig)
-    // A cloud ahead on its path, just out of reach now, in the exe's space
-    // (heights doubled, `toExeY`); it flies into the sphere over the next
-    // frames.
-    const step = Math.hypot(was.vx, toExeY(was.vy), was.vz)
+    // A cloud ahead on its path, just out of reach now; it flies into the
+    // sphere over the next frames.
+    const step = Math.hypot(was.vx, was.vy, was.vz)
     const ahead = (CLOUD_RADIUS + PACK_AHEAD + 1 + step) / step
     const at = { x: was.x + was.vx * ahead, y: was.y + was.vy * ahead, z: was.z + was.vz * ahead }
     one.gas.pop(canister(SKILL.POISON_GAS, at))
@@ -317,7 +315,7 @@ test('#585 R1 flying into the cloud after its first moment sets nothing off', { 
       rig.frame()
       one.seam.deliver()
       const now = flying(rig)
-      nearest = Math.min(nearest, Math.hypot(now.x - at.x, toExeY(now.y - at.y), now.z - at.z))
+      nearest = Math.min(nearest, Math.hypot(now.x - at.x, now.y - at.y, now.z - at.z))
     }
     expect(nearest, name).toBeLessThan(CLOUD_RADIUS)
     // exe: weapons/projectile-contacts.md § Meeting a blast — the effect

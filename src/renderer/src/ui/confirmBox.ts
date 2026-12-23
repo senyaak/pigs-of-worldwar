@@ -45,6 +45,7 @@ import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import { reportFailure } from '../failures/report'
+import { walkRecord } from './settled'
 import { drawParticles, tickParticles } from './particles/list'
 import { FrontendKind } from './particles/kinds'
 import { ItemKind, itemBoxes } from './itemBox'
@@ -303,6 +304,7 @@ export function initConfirmBox(
 
   /** One frontend tick — springs, walks, the fade, and the leave's gates. */
   const advance = (): void => {
+    walkRecord(phase === 'leaving')
     if (phase === 'leaving') {
       // The words hide FIRST and nothing else moves until they have
       // (0x425A50); then the furniture parks — the band on its short plate,
@@ -470,7 +472,7 @@ export function initConfirmBox(
     // own update and paints it over itself (ui/particles/list.ts).
     for (let i = 0; i < due; i++) {
       advance()
-      tickParticles({ settled: phase !== 'leaving', kind: FrontendKind.Confirm })
+      tickParticles({ kind: FrontendKind.Confirm })
     }
     draw()
     const context = canvas.getContext('2d')

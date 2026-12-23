@@ -118,11 +118,11 @@ test('R3 (#678): a grenade’s disc is sized by its centre’s height, 84 across
   // …and still at the top of the bob it lies in, its centre 70 up.
   expect(2 * lob(-7)).toBe(84)
   // exe: 0x44EC0F — d is the height by 5/512 made whole, so it is 1 from 103
-  // up: a place 25 up is 50 of the exe's heights and the centre 113, the disc
-  // 82 across. Sized by the place, 50 up, it would still be 84.
-  expect(2 * lob(-25)).toBe(82)
+  // up: a place 50 up has the centre at 113, the disc 82 across. Sized by the
+  // place, 50 up, it would still be 84.
+  expect(2 * lob(-50)).toBe(82)
   // …and its floor is 74 (0x44EBA6..0x44EC47), a quarter of 128 and 5 a side.
-  expect(2 * lob(-300)).toBe(74)
+  expect(2 * lob(-600)).toBe(74)
 })
 
 test('a projectile sinking in water lays none', { tag: '@nodata' }, () => {

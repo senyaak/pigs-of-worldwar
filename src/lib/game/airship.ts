@@ -27,14 +27,11 @@
 // (`along` and `bearingOf`). x and z are the exe's own (lib/formats/pog.ts
 // says why the map is not mirrored); y is game space, Y-down.
 //
-// **Its heights are the exe's object units, whole.** The remake keeps the
-// ground at the PMG's own height where the exe doubles it (lib/game/terrain.ts,
-// `HEIGHT_SCALE`), and a height against the ground normally goes through
-// `fromExeY`. Not here: the airship's art reaches 1017 under its centre and its
-// box 1024 (`objects/vehicle-art.md`, `HULL_SHAPES`), both in object units the
-// remake draws whole, and 0x800 halved would hang that hull 7 units over the
-// highest ground. So the 2048 over the ceiling, the climbs and the drop under
-// the hull are taken as they are, in the units of the thing they move.
+// Its heights are the exe's as they stand, like every other
+// (docs/facts/space-and-scale.md): the 2048 over the ceiling, the climbs and
+// the drop under the hull. The art reaches 1017 under its centre and its box
+// 1024 (`objects/vehicle-art.md`, `HULL_SHAPES`), so the hull clears the
+// highest ground by a thousand.
 //
 // Pure: one exe frame (`FRAME_SECONDS`) per `stepAirship`.
 

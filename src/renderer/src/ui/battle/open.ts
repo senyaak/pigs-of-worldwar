@@ -70,6 +70,7 @@ import type { BattleLink } from '../network/battleLink'
 import type { BattleChannel } from '../network/session'
 import { paint, updateHud, updateTileText } from './paint'
 import { isRunning } from './pause'
+import { listenExeFault } from './exeFault'
 import { listenRecord } from './record'
 import { listenTelemetry } from './telemetry'
 import { listenMenu } from './menu'
@@ -520,6 +521,13 @@ const open = async (
   listenTutorial(core, bus)
   listenMenu(core, bus)
   listenTelemetry(core, bus)
+  listenExeFault(bus, name, {
+    log: (line) => {
+      console.log(line)
+      window.api.logTelemetry(line)
+    },
+    quit: () => void window.api.quit()
+  })
   const made = createMade()
   load.made.undo(made.release)
   const scene = await buildBattle({

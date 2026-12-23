@@ -15,7 +15,6 @@ import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { amountOf } from '../src/lib/game/inventory'
 import { HELD_LIFT } from '../src/lib/game/crateTurn'
-import { fromExeY } from '../src/lib/game/terrain'
 import { createScenery } from '../src/lib/game/scenery'
 import { createScript } from '../src/lib/game/script'
 import { dropOf, tileCentre } from '../src/lib/game/scriptDrop'
@@ -180,9 +179,8 @@ test('the made crate waits hidden for the crate turn, comes down from 2560 over 
 
   // R2: exe: 0x4661A0 — the crate turn switches it on (0x466010) and clears
   // the byte (0x4661DF): it is sent down under its canopy from where the hold
-  // put it, 0xA00 = 2560 over its place (0x46450D..0x464559), a height out
-  // of the exe and so halved like every other (`fromExeY`).
-  expect(HELD_LIFT).toBe(fromExeY(0xa00))
+  // put it, 0xA00 = 2560 over its place (0x46450D..0x464559).
+  expect(HELD_LIFT).toBe(0xa00)
   expect(scenery.crateTurn()).toEqual([made.id])
   expect(sent).toEqual([{ id: made.id, fromY: made.at.y, lift: HELD_LIFT }])
   expect(scenery.holding()).toBe(false)

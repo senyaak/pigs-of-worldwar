@@ -52,7 +52,6 @@ import type { Obstruction } from './obstacles'
 import type { Point } from './pose'
 import { PHASE_UNITS } from './melee'
 import { mountCentre } from './mountCentre'
-import { fromExeY } from './terrain'
 
 /** Where clip 7's own event 68 sits — the phase the pig leaves the ground. */
 export const DOOR_FROM = 1950
@@ -75,12 +74,11 @@ export const EXIT_LIMIT = 0x3000
 /** …and is brought back to this (0x469D22, 0x469D79). */
 export const EXIT_EDGE = 0x2ff6
 
-/** How far `0x479690` raises the pig between tries (0x47975F), in the exe's
- * doubled heights. */
-const CLEAR_STEP = fromExeY(0x80)
+/** How far `0x479690` raises the pig between tries (0x47975F). */
+const CLEAR_STEP = 0x80
 /** How near the ground a pig leaving a vehicle is stood on it when the clip ends
- * (0x47C94D), in the exe's doubled heights. */
-const GROUND_SNAP = fromExeY(0x20)
+ * (0x47C94D). */
+const GROUND_SNAP = 0x20
 
 /** The step the door is adding this frame, and how much of the clip is left. */
 export interface Carry {
