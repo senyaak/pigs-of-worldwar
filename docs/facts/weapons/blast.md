@@ -98,8 +98,7 @@
   0x46D18F; the mortar 0x47ADB9, the bazooka 0x47AE75, the airbursts 0x47AF31, the
   grenade family 0x47B1CD), and after it a round coming back down meets its thrower
   like any pig (`weapons/missiles.md`, 0x47AFED). The round's own first contact ends
-  the hold early (0x43828C); the remake leaves that out, since a contact round that
-  touches anything but water has burst by then.
+  the hold early (0x43828C), a skip off water too ([lob-pig.md](lob-pig.md)).
 - `[exe]` **A body hidden from the burst twice over is neither hurt nor thrown.** Before
   the sweep queues a body's contact it casts two lines to the body's centre, from the
   burst and from 128 above it; both cut, the body is passed over

@@ -26,13 +26,13 @@
 //
 // Game space (Y-down) throughout.
 
-import { fromExeFrames } from './ballistics'
 import { boxesMet, touchesObstacle } from './boxesMet'
 import type { Obstacle, Obstruction } from './obstacles'
 import { armed } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
 import { chargeCentre, stillsOnTouch } from './laidCharge'
+import { throwerHeld } from './launchHold'
 import { lobCentre } from './lobFlight'
 import type { Oriented } from './orientedBox'
 import type { Pickup } from './pickups'
@@ -92,23 +92,6 @@ export const bodied = (pigs: readonly Pig[], buildings: Pick<Wrecks, 'sheltered'
   buildings === undefined ? pigs : pigs.filter((pig) => !buildings.sheltered(pig))
 
 /**
- * The THROWER's launch hold, in the engine's frames.
- *
- * Every fire arm writes 0x0A to the firer's `[pig+0x1A2]` and sets bit 0 of
- * its body's `[+0x44]` — its body out of the world — and Update drains the
- * count at 0x46D18F; 0x476CE0 puts the body back
- * (`weapons/fire/blast-third-pass-phantom-sphere.md`). Read in the arms of the
- * mortar (0x47ADB9), the bazooka (0x47AE75), the two airbursts (0x47AF31) and
- * the grenade family (0x47B1CD). So a round cannot touch its own thrower for
- * ten frames, and after them it can (`weapons/missiles.md`, 0x47AFED).
- *
- * The round's own first contact puts the body back early (0x43828C); a contact
- * round that touches anything but water has burst by then, and an early skip
- * off water is not carried over.
- */
-export const LAUNCH_HOLD = 10
-
-/**
  * The pig this contact round is touching now, or null.
  *
  * A pig that is `gone` has left only its boots and is no body; a dead one is a
@@ -116,7 +99,7 @@ export const LAUNCH_HOLD = 10
  */
 export function touchedPig(shot: Lobbed, row: Lob, pigs: readonly Pig[]): Pig | null {
   if (!row.contact || !armed(shot, row)) return null
-  return pigTouching(lobBody(shot, row), shot.owner, shot.age < fromExeFrames(LAUNCH_HOLD), pigs)
+  return pigTouching(lobBody(shot, row), shot.owner, throwerHeld(shot), pigs)
 }
 
 /**
@@ -134,8 +117,9 @@ export function touchedPig(shot: Lobbed, row: Lob, pigs: readonly Pig[]): Pig | 
 export interface Canopies {
   /** A projectile in flight touches this pig: its canopy is gone, and it falls
    * on as a thrown pig. Called ahead of anything else the touch does. Nothing
-   * for a pig with no canopy over it, so each canopy is lost once. */
-  touched(pig: Pig): void
+   * for a pig with no canopy over it, so each canopy is lost once. True when
+   * this touch took one. */
+  touched(pig: Pig): boolean
 }
 
 /** Whether a round's `body` touches this pig: `pigTouching` for one of them. */

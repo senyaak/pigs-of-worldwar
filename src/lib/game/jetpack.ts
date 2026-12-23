@@ -288,8 +288,9 @@ export interface Jetpack {
    * touch. */
   rides(pig: Pig): boolean
   /** A projectile in flight has touched this pig (lib/game/bodyTouch.ts,
-   * `Canopies`): a let-go pilot's canopy is lost. Nothing for anyone else. */
-  touched(pig: Pig): void
+   * `Canopies`): a let-go pilot's canopy is lost, and true. Nothing for anyone
+   * else. */
+  touched(pig: Pig): boolean
   /** Whether the jetpack has this pig — on the pack, or under its canopy. */
   holds(pig: Pig): boolean
   /** Whether anything of it is still going: a pack in the air, a pilot on a
@@ -688,7 +689,9 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
     },
     rides: (pig) => pack !== null && pack.pilot === pig,
     touched(pig) {
-      if (canopy !== null && canopy.pig === pig) comeDown(pig, loseCanopy(canopy.drop))
+      if (canopy === null || canopy.pig !== pig) return false
+      comeDown(pig, loseCanopy(canopy.drop))
+      return true
     },
     holds: (pig) => (pack !== null && pack.pilot === pig) || (canopy !== null && canopy.pig === pig),
     live: () => pack !== null || canopy !== null,

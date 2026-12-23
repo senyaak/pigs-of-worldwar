@@ -39,7 +39,7 @@ import { groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { boxContact } from './boxContact'
 import { groundBox } from './boxGround'
-import { dragSpin, surfaceImpulse, takeImpulse } from './contactResponse'
+import { dragSpin, product, surfaceImpulse, takeImpulse } from './contactResponse'
 import type { Inertia } from './contactResponse'
 import { stepFree } from './freeBody'
 import type { FlightBody, FlightGround } from './hullFlight'
@@ -174,11 +174,6 @@ interface Met {
   /** The pair of the two multiplied. */
   pair: Bounciness
 }
-
-const product = (one: Bounciness, other: Bounciness): Bounciness => ({
-  friction: one.friction * other.friction,
-  restitution: one.restitution * other.restitution
-})
 
 /** Where the sweep leaves the body among `bodies`, and what it meets there
  * (lib/game/sweepWalk.ts). */

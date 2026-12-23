@@ -51,6 +51,7 @@ import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
 import { runIntoPigs, stepIntoWalkers } from './battle/homeThrow'
+import { pigMetByLob } from './battle/lobbedPig'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
 import { meetPigs } from './battle/pigMeeting'
 import { runIntoPieces } from './battle/pieceBump'
@@ -106,6 +107,7 @@ import type { Hulls } from './hullDamage'
 import type { HullWater } from './hullWater'
 import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
+import type { PigBody } from './lobPig'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import type { Mines } from './mines'
@@ -622,6 +624,8 @@ export interface Battle {
    * dropped (lib/game/battle/loosePigs.ts). */
   pigsNearPieces(): PigNear[]
   dropPig(id: Pig['id']): void
+  /** A pig's body as a thrown lob meets it (lib/game/battle/lobbedPig.ts). */
+  pigMetByLob(pig: Pig, lostCanopy: boolean): PigBody | null
   /** How many bodies are awake now (lib/game/battle/awake.ts). */
   awakeBodies(): number
   /** The velocity this pig is moving at — its flight's, either kind, or none on
@@ -919,6 +923,7 @@ export function createBattle(parts: BattleParts): Battle {
     still: (pig) => still(core, pig),
     meetPigs: (flyer, flight) => meetPigs(core, flyer, flight),
     pigsNearPieces: () => pigsNearPieces(core),
+    pigMetByLob: (pig, lostCanopy) => pigMetByLob(core, pig, lostCanopy),
     dropPig: (id) => dropPig(core, id),
     awakeBodies: () => awakeCount(core),
     motion: (pig) => motionOf(core, pig),

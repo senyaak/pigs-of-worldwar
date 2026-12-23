@@ -16,8 +16,8 @@
 //   same switch, 0x437F10 → 0x437F4B → 0x43804B; `weapons/fire/water-skip.md`),
 //   and any object but a pig: the object handler leaves a pig's body for
 //   0x438462 before the switch (0x4382D6), and a blast's phantom for 0x4383E6
-//   (`weapons/projectile-contacts.md`). The remake's grenade passes through a
-//   pig, so nothing here asks.
+//   (`weapons/projectile-contacts.md`), so a bounce off a pig is silent
+//   (lib/game/lobs.ts, `settle`).
 //
 // Pure: a lob, its row, an emit.
 
