@@ -22,7 +22,7 @@ import { createBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
-import { createLocomotion } from '../src/lib/game/locomotion'
+import { createLocomotion, restingY } from '../src/lib/game/locomotion'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -134,12 +134,18 @@ for (const { kind, pigClass } of [
 
 test('WHEN a carrier picks a pig up out of the water THEN the water does not bite it on its climb', { tag: '@nodata' }, () => {
   const { engine, wet, dry, step } = scene('CARRY', 0, 'dry')
-  // The dry pig at the wheel, and the wet one on the hull's way.
+  // The dry pig at the wheel, and the other put into the water on the hull's way as it
+  // sets off: after six frames in it a pig swims off by itself (0x47004A,
+  // unit/swimAshore.spec.ts).
+  wet.position = { x: -9000, y: 0, z: -9000 }
+  step(3)
   engine.indoors.seat(dry, engine.indoors.all()[0], createLocomotion(engine.query, dry.position.x, dry.position.z, 0))
   engine.battle.setIntent(1, 0, true)
+  wet.position = { x: SPOT.x, y: restingY(engine.query, SPOT.x, SPOT.z), z: SPOT.z }
   const climbing = (): boolean => engine.indoors.aboard(MOUNT).includes(wet.id)
   for (let k = 0; k < 10 / STEP_SECONDS && !climbing(); k++) step(STEP_SECONDS)
   expect(climbing(), 'picked up').toBe(true)
+  expect(engine.query.isWater(wet.position.x, wet.position.z), 'out of the water').toBe(true)
   // exe: objects/climb-hit.md, 0x46FE18 -> 0x470149 — the chum's clip is an attack
   // as the driver's own is (0x4782B0..0x4782BD).
   const caught = wet.health

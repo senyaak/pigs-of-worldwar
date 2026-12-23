@@ -944,8 +944,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       aftermath: () => parts.aftermath(),
       /** True while the turn is ENDING: the exe's mode 13, the wait for
        * everything to stop, or 14, the same after a dying. Nobody can drive,
-       * the clock is stopped and `swimming` is how many pigs are still making
-       * for the shore (lib/game/walkAway.ts). */
+       * the clock is stopped and `swimming` is how many pigs are still in the
+       * water (lib/game/walkAway.ts). */
       walkAway: () => parts.walkAway(),
       hurtWatch: () => parts.hurtWatch(),
       sergeant: () => parts.sergeant(),

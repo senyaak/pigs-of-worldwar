@@ -203,6 +203,32 @@
   exe has none; a swimming pig standing on the bed is
   [#793](https://github.com/senyaak/pigs-of-worldwar/issues/793).
 
+- `[exe]` **A pig in the water makes for the nearest shore by itself, whoever's turn
+  it is.** After more than five frames in it (0x47004A) and not while mad (0x470053), any
+  pig but the acting one is sent, in every mode, by `Pig::MakeForShore` 0x472DD0; the
+  acting pig only in mode 13, at its turn's end (0x47005C..0x470075). A class the water
+  spares goes too: the class is asked after (0x470087). It walks there as a pig walks home
+  from past the line, the search, the way and the end of it the same
+  ([map-limit.md](map-limit.md)), and with no dry tile in reach it dies on the spot, in the
+  middle of anybody's turn ([remains.md](remains.md)). Every wait for a still world, the one
+  after a blow included, holds for it from its first frame in the water, a mad one that
+  stays in included (0x47000D, 0x495288). `water/notes.md` § Out of the water;
+  `lib/game/walkHome.ts`; `unit/swimAshore.spec.ts`, `unit/walkHome.spec.ts`,
+  `e2e/002/swim-ashore.spec.ts`.
+- `[exe]` **That wait has no limit of its own; what holds it has.** A pig comes ashore,
+  drowns, or dies for want of a shore. A mad one's timer runs in the wait as anywhere
+  else (0x46D214..0x46D23D): 250 frames from the end of the canister, or 25 for a pig
+  the water has bitten, from the bite or, when that came first, from the canister's end;
+  and then it is sent. A pig less than 64 inside an object's near side swims out through it
+  ([map-limit.md](map-limit.md)). Deeper in, it knocks the object loose; but not
+  one the map fixes, nor a building, and there a pig the water spares stays until another
+  pig's plain landing or way out of a mount shoves it clear (0x47D800): the exe's defect
+  ([exe-fixes.md](exe-fixes.md)). `lib/game/walkHome.ts`, `lib/game/battle/pieceBump.ts`,
+  `lib/game/battle/dropAndShove.ts`, `lib/game/madness.ts`; `unit/swimHold.spec.ts`.
+- `[gap]` The splash is itself the first of those frames in the exe (0x47031C), and here
+  the count starts on the frame after: the swim and every step of the bite's ramp come one
+  frame, 40 ms, late.
+
 - `[exe]` **A pig standing in the water fires nothing and opens no skill menu.**
   `Pig::MayAct` refuses every press while the pig's frames in water,
   `[pig+0x384]`, are above 0 (`weapons/fire/may-act.md`, 0x467A88, asked by
