@@ -165,6 +165,7 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
       tumbling: () => false,
       still: () => {},
       roll: () => 0,
+      seatedAt: () => null,
       sideOf: () => 1,
       poisoned: () => false,
       sweep: () => {},
@@ -199,6 +200,7 @@ const swimFor = (query: TerrainQuery): Death => {
       query,
       soaked: () => 1,
       outside: () => false,
+      riding: () => false,
       wear: (_pig, clip) => void death.clips.push(clip),
       emit: death.core.emit
     },

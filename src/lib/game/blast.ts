@@ -77,7 +77,7 @@ export interface Charge {
   /**
    * Nobody's weapon went off and the turn goes on through it, so the battle opens no
    * wait on it or on what it breaks (`blasted.unwatched`): a crate a vehicle drove into
-   * (lib/game/crateBlast.ts).
+   * (lib/game/crateBlast.ts), a pig drowned in a mount (lib/game/corpses.ts).
    */
   unwatched?: true
 }

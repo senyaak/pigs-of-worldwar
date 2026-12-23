@@ -226,7 +226,7 @@ const rig = (
   const run = (where: { acting?: Pig; walkAway?: boolean }): void => {
     const { acting, walkAway = false } = where
     for (; taken < Math.round(asked); taken++) {
-      if (water) drowning.update(STEP_SECONDS, { acting: acting ?? null, walkAway, aloft: () => false })
+      if (water) drowning.update(STEP_SECONDS, { acting: acting ?? null, walkAway, aloft: () => false, attacking: () => false, riding: () => false })
       home.update(STEP_SECONDS, {
         acting: acting ?? null,
         walkAway,
@@ -808,6 +808,7 @@ test('a pig outside the box is not a swimmer of the end of a turn', { tag: '@nod
     query,
     soaked: () => 1,
     outside: home.outside,
+    riding: () => false,
     wear: () => {},
     emit: () => {}
   }, WALK_AWAY_QUIET)
@@ -1076,6 +1077,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
       tumbling: () => false,
       still: () => {},
       roll: () => 0,
+      seatedAt: () => null,
       sideOf: () => 1,
       poisoned: () => false,
       sweep: () => {},

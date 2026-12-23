@@ -207,8 +207,10 @@ export type BattleEvent =
    * (`voice`), spoken in the tongue of its own `origin` — the same pair `bark`
    * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the
    * body: the dying arm tests it (0x46F881) and a poisoned pig makes the
-   * `P_SICK` noise in place of its line (audio/pigNoise.ts). */
-  | { kind: 'dying'; pig: PigId; player: number; voice: Pig['voice']; origin: Pig['origin']; wet: boolean; poisoned: boolean }
+   * `P_SICK` noise in place of its line (audio/pigNoise.ts). `unwatched` is a pig
+   * drowning unseen in a mount, which the camera does not go to
+   * (lib/game/corpses.ts, `Corpse.unwatched`). */
+  | { kind: 'dying'; pig: PigId; player: number; voice: Pig['voice']; origin: Pig['origin']; wet: boolean; poisoned: boolean; unwatched?: true }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
    * and, when `boots` is a point, a pair of boots is left there — a land
    * death's alone, inside ±0x3000, its box's centre over the collision ground
