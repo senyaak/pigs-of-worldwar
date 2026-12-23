@@ -1004,7 +1004,8 @@ and a mistake in it stops it. The remake handles every defect the same way
   points or fewer, 0x500 (0x48F8FB), but a pig is dead under one point
   whole, at 0x7F (0x467D15): between the two it is told to get ready, and the
   poison kills it as START OF TURN ends (0x48FE8C). HEALTH on HALF starts some
-  classes on half a point, so it can be met. Source:
+  classes on half a point, so it can be met. Not in the two hospital tents,
+  whose heal comes first and cures it ([buildings.md](buildings.md)). Source:
   `turns/poison-death-turn-start.md`; #1393. Built as the exe has it:
   `missesTurn` in `lib/game/missedTurn.ts`, `turnPassBeat` in
   `lib/game/battle/turnPass.ts`, pinned by `unit/turnPass.spec.ts`. The value a
