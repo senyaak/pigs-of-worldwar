@@ -4,12 +4,14 @@
 // he aims).
 //
 // The computer solves a pillbox's guns along the line from the barrel's hinge
-// to the target, once, as the pillbox faces before it turns. The exe cuts that pitch at 0x200 for a pig in a building and
-// has no floor, while the barrel stops at −0x200 (0x440225..0x440251). Under
+// to the target, once, as the pillbox faces before it turns. The exe has no
+// floor for that pitch, while the barrel stops at −0x200 (0x440225..0x440251). Under
 // −0x205 the fire's pitch step never comes within 5 (0x448DBA): it answers aim
 // down on every step, the motor runs, and the turn ends on its clock
 // (`ai/mount-pitch.md` § When it is never met). The core builds that; this
-// patch is the floor.
+// patch is the floor, and the floor alone: the exe's cut at 0x200 has two ways
+// past it (0x44706F, 0x446DFD), and a pitch over the ceiling stays there with
+// the patch on.
 //
 // Pure: plain values in and out.
 

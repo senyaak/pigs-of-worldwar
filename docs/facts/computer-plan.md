@@ -97,7 +97,8 @@ of each, and the order they are tried in. Whom it goes for is
   kind 0x20000's arm whatever the error did (0x4457BB..0x4457CB). Two paths of
   kind 1 skip it: the light branch's draw with no error (0x44706F) and the
   campaign's second lap (0x446DFD). A pitch over 0x205 is then never met, and
-  the turn ends on its clock with the barrel at its stop. Nothing cuts a
+  the turn ends on its clock with the barrel at its stop
+  ([exe-fixes.md](exe-fixes.md)). Nothing cuts a
   vehicle's. `cutInBuilding` in `lib/game/aimError.ts`; `unit/grunt.spec.ts`.
 - `[exe]` **Nothing holds the pitch from below**, so a PILLBOX's gunner whose
   target is more than 45° under the hinge, as the pillbox faces when he aims,

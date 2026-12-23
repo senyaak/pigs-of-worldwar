@@ -226,16 +226,23 @@ and a mistake in it stops it. The remake handles every defect the same way
   within the fire's window of 5 (0x448DBA): it aims down on every step, the
   barrel's motor runs, no round of that shot leaves, and the turn ends on its
   clock (`ai/mount-pitch.md` § When it is never met; #859). The code is written
-  to fire the shot it solved, and holds the ceiling; the missing floor is the
-  mistake.
+  to fire the shot it solved; the missing floor is the mistake.
+
+  The ceiling is not always held either. Two ways go past all of the error
+  step's cuts: the light branch's draw with no error (0x44706F), and the
+  campaign's second lap, where the aim takes no error (0x446DFD). A pitch over
+  0x205 is then never met in the same way: a PILLBOX's gun shot at a target more
+  than 45° above the hinge, on either; and a BIG_GUN's lob, on the second lap,
+  when its search ends over 0x205.
 
   The hinge is 320 toward where the pillbox faces, so which targets are too low
   goes by its heading at that moment. At each of the nine pillboxes a computer pig
-  starts in there are places low enough, close against the wall, and at every one
-  of them the pig's box overlaps the pillbox's: by 16 at least at SNAKE's, by 52
-  at the others. SNAKE's alone shows on the note's 64-unit grid, one point, 64
-  and 512 from the centre: there the pitch is −0x208 with the
-  pillbox facing it, which its PYROTECHNIC's push of 0 or 2 leaves 6 to 10 under
+  starts in there are places low enough, close against the wall, on level ground
+  too: the hinge is 320 over the pillbox's ground and a pig's body 160. At every
+  one of them the pig's box overlaps the pillbox's: by 16 or more at SNAKE's, by
+  52 or more at the others. SNAKE's alone shows on the note's 64-unit grid, one
+  point, 64 and 512 from the centre: there the pitch is −0x208 with the pillbox
+  facing it, which its PYROTECHNIC's push of 0 or 2 leaves 6 to 10 under
   the stop; −0x206 at 2° to 3° off, fired on the push up alone; and −0x1FC from
   the stored heading, 7° off, from which he fires
   (`ai/mount-pitch.md` § On the shipped maps).
@@ -247,8 +254,9 @@ and a mistake in it stops it. The remake handles every defect the same way
   The patch is built, switched off: `pillboxPitch` in `lib/game/patches.ts`,
   its code `lib/game/pillboxPatch.ts`. `[exe-fix]` The pitch is raised to the
   barrel's floor −0x200, so the fire finds the barrel within 5 and presses at
-  45° down. The values a fix works with: the floor −0x200 (0x440225), the
-  window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
+  45° down. It covers the floor alone: a pitch the exe leaves over the ceiling
+  stays there with the patch on. The values a fix works with: the floor −0x200
+  (0x440225), the window 5 (0x448DBA), the aim key's band 0x10 (0x448D99).
 
 - **A network machine that missed a flush plays stale records.** When a
   turn of this machine's ends, the flush sends what is held and puts both the
