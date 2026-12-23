@@ -667,7 +667,8 @@ and a mistake in it stops it. The remake handles every defect the same way
   with no bound of ours: `lib/game/battle/dropAndShove.ts`.
   `[measured]` In the core, on the 55 shipped maps with a ground of their own, eight pigs
   a turn: of 2,200 turn ends after throws from free ground beside the objects none went on
-  for ever; of 450 with every pig put on a knife-edge peak one did, two crests of DBOWL
+  for ever, though in a bridge of ONEWAY two pigs were hopped about for three minutes;
+  of 450 with every pig put on a knife-edge peak one did, two crests of DBOWL
   by (10736, 9207) handing the pig to each other; of 825 with pigs also put at random deep
   inside the objects 57 did, most in the middle of a tree, which sends the pig straight up
   to come straight down. Whether the exe's own fall comes back to the same spot was not

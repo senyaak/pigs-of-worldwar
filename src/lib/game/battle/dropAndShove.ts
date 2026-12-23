@@ -19,14 +19,17 @@
 // - passed over in states 1, 3, 4, 6, 7 and 8 (0x47D857..0x47D88D), which are off
 //   the field, inside or on the way out of something, dead and dying, and hidden
 //   (0x47D893);
-// - its box where it stands meets nothing, nor 32 lower: it is thrown as it is
-//   (0x47D9E6 → 0x470C70), its velocity left alone, in the flying clip;
+// - its box meets nothing where it stands (0x47D96A), nor 32 lower (0x47D9CD): it is
+//   thrown as it is (0x47D9E6 → 0x470C70), its velocity left alone, in the flying clip.
+//   Neither sweep leaves a body out: any that touches the box holds the pig, one at the
+//   top of it alone as well;
 // - else its box shrunk by 32 on every side, about the same middle, is swept again
 //   (0x47DA8D), and each body in it is answered: ANOTHER PIG is sent off at 32 a
 //   frame, 45 degrees up, along the way from this pig to it (0x47DC38); from any
 //   OTHER THING this pig is sent off, 32 a frame along the line from the thing's
 //   middle to its own (0x47DDBC). Each with a squeal at what was met (0x47DC5F,
-//   0x47DDE3). The velocity is set, so the last one written stands. No damage.
+//   0x47DDE3). The velocity is set, so the last one written stands. No damage. Here
+//   alone the decoy of the pig the walk was asked for is passed over (0x47DC7C).
 //
 // So two pigs on the ground that press each other both hop: each is the other pig in
 // its own turn of the walk. A corpse lying takes no turn, but it is a body like any
@@ -34,6 +37,9 @@
 //
 // `[gap]` The bodies met are the pigs, the map's boxes, the pickups and HIDE's decoys.
 // A dead pig's boots are left out until a pig walks on them as on any box (#1192).
+// `[gap]` A projectile that touches the box holds the pig in the exe, and is passed over
+// in the third sweep alone (0x47DC69). Here none is met. The waits ask with none live
+// (0x436DD0), so it can tell only after a landing or a way out.
 // `[gap]` A pig on a jetpack or under a canopy is passed over and met by nobody. In the
 // exe another pig's plain landing throws the rider, whose body is out of the physics
 // (0x47C877), and a canopy in the air is lost with its pig thrown (0x470C70)
@@ -71,15 +77,20 @@ const shrunk = (feet: Vec): Oriented => ({
   half: [PIG_HALF[0] - PRESSED, PIG_HALF[1] - PRESSED, PIG_HALF[2] - PRESSED]
 })
 
-/** The solid things about a pig, but the decoy of the one the walk was asked for
- * (`[this+0x3B4]`). */
-const thingsNear = (core: BattleCore, { x, z }: Vec, called: Pig['id']): Obstacle[] => [
-  ...core.scenery.obstacles.around(x, z, PIG_HALF[0]),
-  ...cratesNow(core).map(asCube),
-  ...core.hides
-    .decoys()
-    .filter(({ pig }) => pig !== called)
-    .map(decoyBox)
+/** A solid thing a sweep finds, and the pig it hides when it is a decoy. */
+interface Thing {
+  box: Obstacle
+  hides: Pig['id'] | null
+}
+
+/** The solid things about a pig, every one: which of them send it off is the third
+ * sweep's own to say. */
+const thingsNear = (core: BattleCore, { x, z }: Vec): Thing[] => [
+  ...[...core.scenery.obstacles.around(x, z, PIG_HALF[0]), ...cratesNow(core).map(asCube)].map((box) => ({
+    box,
+    hides: null
+  })),
+  ...core.hides.decoys().map((decoy) => ({ box: decoyBox(decoy), hides: decoy.pig }))
 ]
 
 /** A pickup's body: the cube of 128 about its middle, whatever its record says
@@ -117,14 +128,16 @@ const meetsNothing = (core: BattleCore, pig: Pig): boolean => {
   return flight !== null && flight.airborne !== null && flight.airborne.dropped === true && !flight.airborne.touched
 }
 
-/** Whether anything is under the pig's box where it stands, or 32 lower. */
-const held = (core: BattleCore, pig: Pig, others: readonly Pig[], things: readonly Obstacle[]): boolean => {
+/** Whether anything meets the pig's box where it stands (0x47D96A), or 32 lower
+ * (0x47D9CD). The ground is asked once, for the lower box: a corner at or under it where
+ * the pig stands is under it 32 lower too. */
+const held = (core: BattleCore, pig: Pig, others: readonly Pig[], things: readonly Thing[]): boolean => {
   const { x, y, z } = pig.position
   const ground: GroundUnder = (atX, atZ) => restingY(core.query, atX, atZ)
   if (groundWithin(ground, x, z, y)) return true
-  const lower = pigBoxOn({ x, y: y + STEP_DOWN, z })
-  if (others.some((other) => overlap(lower, pigBoxOn(other.position)))) return true
-  if (things.some((thing) => overlap(lower, orientedOf(thing)))) return true
+  const bodies = [...others.map((other) => pigBoxOn(other.position)), ...things.map(({ box }) => orientedOf(box))]
+  const swept = [pigBoxOn(pig.position), pigBoxOn({ x, y: y + STEP_DOWN, z })]
+  if (swept.some((box) => bodies.some((body) => overlap(box, body)))) return true
   const top = core.scenery.obstacles.standOn(x, z, y, STANDING_ON)
   return top !== null && top <= y + STEP_DOWN
 }
@@ -185,12 +198,14 @@ export const dropAndShove = (core: BattleCore, called: Pig['id']): boolean => {
       continue
     }
     const others = bodied(core).filter((other) => other !== pig)
-    const things = thingsNear(core, pig.position, called)
+    const things = thingsNear(core, pig.position)
     const box = shrunk(pig.position)
     const pigsIn = others.filter((other) => overlap(box, pigBoxOn(other.position)))
-    const thingsIn = things.filter((thing) => overlap(box, orientedOf(thing)))
+    // The decoy of the pig the walk was asked for sends nobody off (`[this+0x3B4]`,
+    // 0x47DC7C..0x47DC86), and holds one up as any body does.
+    const thingsIn = things.filter((thing) => thing.hides !== called && overlap(box, orientedOf(thing.box)))
     for (const other of pigsIn) sendOff(core, pig, other)
-    for (const thing of thingsIn) hopOff(core, pig, thing)
+    for (const { box: thing } of thingsIn) hopOff(core, pig, thing)
     if (pigsIn.length + thingsIn.length > 0) moved = true
     else if (!held(core, pig, others, things)) {
       throwDown(core, pig)

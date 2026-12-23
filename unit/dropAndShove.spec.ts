@@ -17,6 +17,7 @@ import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { NO_BODY } from '../src/lib/game/body'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
 import type { ClipFrames } from '../src/lib/game/clipPose'
+import { decoyBox } from '../src/lib/game/decoyBox'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -26,6 +27,7 @@ import type { Pig } from '../src/lib/game/game'
 import { hurtPig } from '../src/lib/game/health'
 import { answerDropped, answerPlain } from '../src/lib/game/landing'
 import { ANIM, copyLocomotion } from '../src/lib/game/locomotion'
+import { PIG_HEIGHT } from '../src/lib/game/obstacles'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -170,7 +172,7 @@ test.describe('R1, R4 a pig left on nothing at a turn\'s end', () => {
     expect(heard.slice(down).filter((event) => event.kind === 'flung')).toHaveLength(0)
   })
 
-  test('…32 over the ground it is held, 33 over it is not', { tag: '@nodata' }, () => {
+  test('…32 over the ground it is held, 34 over it is not', { tag: '@nodata' }, () => {
     // exe: 0x47D9A1..0x47D9CD — the second sweep is the box 32.0 lower (0x4BD340), and a
     // corner exactly on the ground counts (0x40E80C).
     for (const [up, thrown] of [
@@ -184,6 +186,73 @@ test.describe('R1, R4 a pig left on nothing at a turn\'s end', () => {
       expect(flings(one.heard, one.friend), `${up} over it`).toHaveLength(thrown)
     }
   })
+
+  /** A crate whose bottom is `deep` below the top of the box of a pig with its feet
+   * 900 over the ground at (0, 3000): over its head, and reaching nowhere near the
+   * box 32 lower while `deep` is no more than 32. */
+  const overhead = (deep: number): MapObject => ({ ...crate, x: 0, y: 900 + PIG_HEIGHT - deep + 128, z: 3000 })
+
+  test('…a body that meets the top of its box alone holds it where it is', { tag: '@nodata' }, () => {
+    // exe: 0x47D96A, 0x47D975 — the sweep where it stands finds it, so the one 32 lower
+    // is never made; the third (0x47DA8D) finds nothing 32 or less into the box.
+    for (const [deep, thrown, squealed] of [
+      [-10, true, false],
+      [16, false, false],
+      [40, true, true]
+    ] as const) {
+      const one = scene({ objects: [overhead(deep)] })
+      put(one.friend, 0, -900, 3000)
+      one.endTurn()
+      one.until('the next turn', () => one.game.currentPig !== one.acting)
+      expect(flings(one.heard, one.friend).length > 0, `${deep} into it`).toBe(thrown)
+      expect(squeals(one.heard).length > 0, `${deep} into it`).toBe(squealed)
+      expect(one.friend.position.y, `${deep} into it`).toBeCloseTo(thrown ? 0 : -900)
+    }
+  })
+
+  test('…and another pig there holds it just so', { tag: '@nodata' }, () => {
+    // exe: 0x47D96A — the upper pig is in the lower one's box where it stands, and the
+    // lower one in the upper one's: neither is on nothing.
+    const one = scene()
+    put(one.friend, 0, -900, 3000)
+    put(one.enemy, 0, -900 - PIG_HEIGHT + 16, 3000)
+    one.endTurn()
+    one.until('the next turn', () => one.game.currentPig !== one.acting)
+    expect(one.heard.some(({ kind }) => kind === 'flung')).toBe(false)
+  })
+
+  for (const whose of ['friend', 'acting'] as const) {
+    test(`…on top of the decoy of the ${whose === 'acting' ? 'first' : 'second'} pig of the list it is held`, { tag: '@nodata' }, () => {
+      // exe: 0x47D96A, 0x47D9CD — the two sweeps leave no body out. The decoy of the pig
+      // the walk is asked for, in the waits the first of the list (0x495305), is passed
+      // over in the third sweep's answers alone (0x47DC7C..0x47DC86).
+      const one = scene()
+      const { game, engine, enemy, heard } = one
+      const hidden = one[whose]
+      expect(game.pigList.indexOf(hidden.id)).toBe(whose === 'acting' ? 0 : 1)
+      put(hidden, 0, 0, 1500)
+      expect(engine.hides.concealNow(hidden)).toBe(true)
+      const { top } = decoyBox(engine.hides.decoys()[0])
+      put(enemy, 0, top, 1500)
+      one.endTurn()
+      one.until('the next turn', () => game.currentPig !== one.acting)
+      expect(flings(heard, enemy)).toHaveLength(0)
+      expect(enemy.position.y).toBe(top)
+    })
+
+    test(`…and pressed into that decoy it ${whose === 'acting' ? 'stays' : 'hops out'}`, { tag: '@nodata' }, () => {
+      // exe: 0x47DC7C..0x47DC86 — [this+0x3B4], the caller's decoy and no other.
+      const one = scene()
+      const { game, engine, enemy, heard } = one
+      const hidden = one[whose]
+      put(hidden, 0, 0, 1500)
+      expect(engine.hides.concealNow(hidden)).toBe(true)
+      put(enemy, 20, 0, 1500)
+      one.endTurn()
+      one.until('the next turn', () => game.currentPig !== one.acting)
+      expect(flings(heard, enemy).length > 0).toBe(whose === 'friend')
+    })
+  }
 
   test('…and the acting pig itself is no exception', { tag: '@nodata' }, () => {
     const one = scene()

@@ -182,9 +182,11 @@
 - `[exe]` **The turn does not pass while a pig stands on nothing or is pressed deep
   into something** (0x47D800, `turns/drop-and-shove.md`). Once everything has
   stopped and stayed quiet, every pig is looked at, in the order they were built:
-  - **On nothing**: neither where it stands nor 32 lower does its box meet
-    anything. It tumbles down from rest onto whatever is below, with no sound
-    (0x47D9BD..0x47D9E6).
+  - **On nothing**: neither where it stands (0x47D96A) nor 32 lower (0x47D9CD) does
+    its box meet anything. It tumbles down from rest onto whatever is below, with no
+    sound (0x47D9E6). Any body holds it: a decoy, whosever it is, and one that only
+    reaches up to 32 into the top of its box, so a pig on nothing with its head in
+    something stays where it is.
   - **More than 32 into another pig**: the other is sent off at 32 a frame, 45
     degrees up, away from it, with `P_SQUEA2` where the other stood (0x47DC38,
     0x47DC5F). Two pigs on the ground press each other alike, so each is sent off
@@ -193,7 +195,9 @@
   - **More than 32 into anything else**, a crate, a prop, a vehicle, a building: the
     pig is sent off at 32 a frame along the line from the thing's middle to its own,
     with the same squeal at the thing (0x47DDBC, 0x47DDE3). Beside a tall thing's
-    foot that line points down.
+    foot that line points down. One decoy sends nobody off: that of the pig the look
+    is asked for (0x47DC7C..0x47DC86), at a turn's end the first of the pig list
+    (0x495305), else the one that landed or got out.
   - **Never moved**: a pig dead or dying, hidden, inside something or on its way out,
     or not yet on the field (0x47D857..0x47D89B). Nobody is hurt by it.
 
@@ -211,6 +215,9 @@
   still the pig is the player's again; after a planted charge it ends the turn.
   `lib/game/battle/dropAndShove.ts`; `unit/dropAndShove.spec.ts`.
 - `[gap]` In that look a dead pig's boots are no body (#1192).
+- `[gap]` In that look a projectile is no body either. In the exe one that touches a pig
+  on nothing holds it (0x47D975, 0x47D9DE) and sends nobody off (0x47DC69). A turn's end
+  waits until none is live (0x436DD0), so it can tell only after a landing or a way out.
 - `[gap]` In that look a pig on a jetpack or under a canopy is passed over, where the exe
   throws it off when another pig's plain fall lands (0x47C877, 0x470C70; #1777).
 
