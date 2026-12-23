@@ -253,6 +253,43 @@ and a mistake in it stops it. The remake handles every defect the same way
   takes the line from a sequence of its own, seeded from the battle's seed,
   so the shared one is left alone.
 
+- **The game closes when a computer pig thinks again with nobody to
+  target.** The turn's think tests its target before it reads it (0x4418C9);
+  the re-think 0x444740 does not. When it starts with the target 0 and the
+  picker finds nobody, its empty list reads the target's state through 0
+  (0x44477C). Nothing in the exe catches the fault, so the picture stops and
+  the program ends, with no menu and no message of the game's
+  (`ai/rethink-no-target.md`, `library/exception-filter.md` § What the player
+  sees; #822).
+
+  The re-thinks that can start with no target, each at the same place in the
+  brain (`lib/game/grunt.ts`):
+  - after a heal by hand (0x446C44, 0x446C54);
+  - in a PILLBOX just entered (0x445037, 0x445047);
+  - at a crate just reached (0x44544B, 0x445489);
+  - the give-up's way out of a mount with a slot of 19..34 left (0x44A023,
+    0x44A06F, 0x44A086);
+  - the give-up's last list, on the head of the enemy list (0x44A0AF,
+    0x44A0B5).
+
+  The one after laying a charge (0x44629D, 0x4462AD) takes the head too, but
+  of a list that holds the enemy the charge was for.
+
+  A corpse still lying counts as somebody; a pig in hiding or off the map
+  does not (0x44A7FB..0x44A82C). A think on no target never faults: the turn
+  is skipped (0x441914).
+
+  The core builds the defect: the brain answers `exeFault`
+  (`lib/game/exeFault.ts`), the battle says `exeFaulted` and stands still, and
+  the app writes one line with the address to its session log and quits
+  (`ui/battle/exeFault.ts`). Pinned by `unit/grunt.spec.ts`,
+  `unit/exeFault.spec.ts` and `e2e/002/exe-fault.spec.ts`. A network game has
+  no computer side, so it cannot come there.
+
+  `[exe-fix]` The patch `rethinkTarget` puts the think's test into the
+  re-think: with nobody to target the pig gives its turn up as on any other
+  empty list (0x4447CE), and presses SKIP TURN.
+
 ## Defects built as the exe has them
 
 - **After a battle the menus play at eight tenths of the player's levels.** The
@@ -576,6 +613,20 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/building-to-vehicle.md` § The scan does not run again while the pig
   sits (senyaak/pigs-disasm#305); #438. Built as the exe has it: `doorScan` in
   `lib/game/indoors.ts`.
+- **A scout, a sniper or a spy inside a mount shows on the other sides' map.**
+  These three classes are kept off the map on the other sides' turns by a word
+  that means "no blip", 0xFF (0x440C89). A pig in a building or a vehicle is
+  kept out of the picture by the sign of the same word, turned round just before
+  the hand-over (0x440E0F), and the library drops the blip only for 0xFF as it
+  was written (dll 0x1000493A). So the blip comes back for such a pig inside,
+  and white, not in its side's colour, since the word's size has the white bit up
+  (dll 0x10004991, 0x100049A1). What 0xFF was meant for is inferred from its one
+  reader. Source: `scanner/inside-blip.md` § A defect of the exe
+  (senyaak/pigs-disasm#365); #812. Built as the exe has it: `pigBlips` in
+  `lib/game/scanner.ts`, pinned by `unit/insideBlip.spec.ts` and
+  `e2e/002/inside-blip.spec.ts` ([scanner.md](scanner.md)). A patch would hand
+  the library nothing for such a pig, skipping 0x440E16..0x440E20. None is
+  written.
 - **The friction cap of a two-body contact counts the second body with the
   wrong sign.** 0x410F70 cuts the friction so that it changes the contact
   point's relative velocity by no more than the slip, but it measures that
@@ -626,6 +677,46 @@ and a mistake in it stops it. The remake handles every defect the same way
   Not built yet: senyaak/pigs-of-worldwar#955. `[exe-fix]` The patch, for rc2, sets the byte
   back to 1, the value its one writer gives (0x47F119, 0x47F18B), when the
   window is restored.
+- **A drifting stick leaves the joystick dead in the menus.** The menus' poll
+  acts only when the whole word of the poll before was 0 (0x418376), and the
+  stick is four bits of that word (0x45DA0B). So a stick that rests past its
+  dead zone gives one step and then no push of the stick or of any button does
+  anything, in every menu, until it is centred; CONTROLLER SETUP's capture
+  takes no button either (0x41838B). Source: `frontend/pad-menu-poll.md`; #949.
+  Built as the exe has it: `MenuPad` in `lib/game/menuPad.ts`, pinned by
+  `unit/menuPad.spec.ts` R3 and `e2e/001/pad-menus.spec.ts`
+  ([input.md](input.md) § The joystick in the menus). No patch is written.
+- **The joystick ignores the lobby's typing lock.** While a line is typed on
+  NETWORK: PLAYERS, or an address on NETWORK: CONNECT, the window keeps every
+  key from the menu (0x47EC1B, 0x47EC0A); the joystick's poll asks neither flag
+  (0x418394). So a push walks the light over the players' names under the
+  typing, and button 5 leaves the screen with the line unsent. Source:
+  `frontend/pad-menu-poll.md` § The pad past the two network locks; #949. Built
+  as the exe has it: `ui/network/playersScreen.ts`,
+  `ui/network/kindEighteen.ts` and `ui/network/connectScreen.ts`, pinned by
+  `unit/menuPad.spec.ts` R6 ([network-screens.md](network-screens.md)). The
+  test a patch would make is the keys' own two. None is written.
+- **The joystick's BACK out of the address entry breaks LOAD and SAVE ARMY.**
+  BACK leaves NETWORK: CONNECT with the entry's lock still set
+  (0x42D940..0x42D948); only entering that screen again clears it (0x42D42E),
+  and no key can leave it so. LOAD and SAVE ARMY read the same lock, in the arm
+  the three screens share (0x42812B, the table 0x42846C). Until then:
+  - The light cannot be moved on either, by the keys or the pad, and no plate
+    blinks (0x428137..0x42814E). LOAD puts it on the first slot every frame
+    (0x427809..0x42780F) and loads that alone. SAVE ARMY comes up with it on
+    the second slot, holds it there and writes that alone: the end of the
+    leave hands the new screen the row of the one that leaves, SAVE TEAM's, 1
+    (0x42A2AC..0x42A2EC). UP or DOWN pressed while the squad's screen is still
+    leaving changes nothing.
+  - LOAD hangs as it comes up with the first slot empty and a save in another
+    (0x4277E6..0x427807). With the first slot full it hangs on DOWN when the
+    second is empty and on UP when the last is (0x42A8CF..0x42A900,
+    0x42A75B..0x42A78C).
+
+  Source: `frontend/pad-menu-poll.md` § The lock BACK leaves behind; #949. Not
+  built yet: here the lock ends with the screen, and LOAD and SAVE ARMY work as
+  usual after it, senyaak/pigs-of-worldwar#1628. The value a patch would write
+  on BACK is 0, the screen's own at its entry.
 - **The blast view starts turning off two stale stack slots.** Camera mode
   2's handler starts turning onto the pig it follows only once the look is
   more than 300 off in yaw or 150 in pitch from two stack slots
@@ -646,6 +737,21 @@ and a mistake in it stops it. The remake handles every defect the same way
   with 0, as with `[pig+0x80]` above. The value a patch would take:
   the bearing and pitch from the camera to the pig followed, which the turning
   itself takes (0x4A1764). No patch is written.
+- **A pause in the press view leaves the camera standing still.** The end of
+  the pause asks for the mode it interrupted with a second argument of 1
+  (0x491F5E, 0x49219B), where the press itself asks for the press view with 0.
+  Mode 0x10 takes a cut for it, raises its settled flag and from then on
+  returns before it does anything (0x4A36C0..0x4A3894, 0x4A36C5): the camera
+  that slid round and swung with the pig stands dead still until the skill
+  hands it on. On a TNT the turn's clock ran out over it stands so until the
+  charge is over, and does not follow one that is thrown. Source:
+  `frontend/pause-camera.md`; #779. Built as the exe has
+  it: `giveCameraBack` in `lib/game/battle/cameraBack.ts`, `pressCut` in
+  `lib/game/pressCamera.ts`, pinned by `unit/pressPause.spec.ts`,
+  `unit/chargePause.spec.ts` and
+  `e2e/002/press-pause.spec.ts` ([camera.md](camera.md)). The value a patch
+  would take: 0, the press's own, for which the view glides on. No patch is
+  written.
 - **A display-overlay pig at phase 4095 shows the next clip's first frame.**
   The frame is `count · phase / 4095`, so a phase of exactly 4095 is the
   clip's frame count, one past its last keyframe, and the library reads the

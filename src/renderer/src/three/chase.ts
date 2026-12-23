@@ -15,11 +15,11 @@ import { HAND_ROWS, HandRow, elevationOfColumn } from '../../../lib/game/handRow
 import { CHASE_LOOK, HAND_LOOK, NO_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
 import type { Look } from '../../../lib/game/handLook'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
-import type { Spot } from '../../../lib/game/pressCamera'
+import type { PressCut, Spot } from '../../../lib/game/pressCamera'
 import type { TargetPose } from '../../../lib/game/homingAim'
 import { barrelCamRest, barrelCamStep } from '../../../lib/game/barrelCam'
 import type { BarrelCamPose } from '../../../lib/game/barrelCam'
-import { openPassCamera, stepPassCamera } from '../../../lib/game/passCamera'
+import { cutAgain, openPassCamera, stepPassCamera } from '../../../lib/game/passCamera'
 import type { PassCamera, Visited } from '../../../lib/game/passCamera'
 
 /** After a flight the camera stays put this long before gliding back behind
@@ -788,6 +788,12 @@ export interface Chase {
    */
   press(feet: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
   /**
+   * **THE PRESS VIEW AFTER A PAUSE**: standing where the pause's end cut it to,
+   * aimed where it was aimed then, with no look above the pig, or the charge
+   * (lib/game/pressCamera.ts, `pressCut`). Nothing here follows either.
+   */
+  stand(cut: PressCut, delta: number | null): void
+  /**
    * **THE CHARGE THE CLOCK RAN OUT OVER**: the press view on a TNT still lying
    * (lib/game/chargeCamera.ts). `middle` is the middle of its box, game space,
    * and `heading` the way the view takes it to face; `inside` is still the
@@ -830,8 +836,9 @@ export interface Chase {
    * hurt or dying pig, and the slow backing off from a dying one. Every number
    * is lib/game/passCamera.ts's; this steps it a whole exe frame at a time,
    * carries it into the scene's axes and draws between the last two steps. A
-   * pig other than the last picture's is a new `SetMode`, and cut to. Answers
-   * whether the camera is still on the cut.
+   * pig other than the last picture's is a new `SetMode`, and cut to; so is the
+   * same one after a pause, from as far out as the camera had got. Answers
+   * whether the camera is on a cut.
    */
   visit(subject: Visited, delta: number | null): boolean
   /**
@@ -886,7 +893,13 @@ export function createChase(
   /** Mode 3's camera on the pig the turn's end looks at, while it has it
    * (lib/game/passCamera.ts): after the last whole exe step and the one before,
    * and how far into the next the picture is. Null under every other view. */
-  let visiting: { pig: Visited['pig']; before: PassCamera; now: PassCamera; clock: number } | null = null
+  let visiting: {
+    pig: Visited['pig']
+    returns: Visited['returns']
+    before: PassCamera
+    now: PassCamera
+    clock: number
+  } | null = null
   /** The follow views' and the press view's look above the subject, the exe's
    * `[cam+0x6C]` in 4096ths (lib/game/handLook.ts). The other views build no
    * look of their own and leave it at none. */
@@ -1264,6 +1277,21 @@ export function createChase(
         pitch: units(Math.asin(forward.y))
       }
     },
+    stand(cut, delta) {
+      chasing = false
+      barrelled = null
+      visiting = null
+      // No look of its own (0x49F794), and the common tail that adds one is not
+      // reached (0x4A36C5).
+      above = restingLook(NO_LOOK)
+      // The view's own frame has height UP; three's z is the game's negated.
+      at.set(cut.eye.x, cut.eye.y, -cut.eye.z)
+      snapped = true
+      camera.position.copy(at)
+      // The shake runs in every mode (0x49FEB0, after the handler).
+      rattle(delta)
+      camera.lookAt(new THREE.Vector3(cut.look.x, cut.look.y, -cut.look.z))
+    },
     barrel(hinge, heading, aim, delta) {
       chasing = false
       visiting = null
@@ -1329,14 +1357,18 @@ export function createChase(
       if (visiting === null || visiting.pig !== subject.pig) {
         // The look above goes on from the last pig of the pass (0x49F755).
         const now = openPassCamera(subject, ground, visiting === null ? subject.look : visiting.now.tilt)
-        visiting = { pig: subject.pig, before: now, now, clock: 0 }
+        visiting = { pig: subject.pig, returns: subject.returns, before: now, now, clock: 0 }
+      } else if (visiting.returns !== subject.returns) {
+        const now = { ...visiting.now }
+        cutAgain(now, subject, ground)
+        visiting = { pig: subject.pig, returns: subject.returns, before: now, now, clock: 0 }
       } else {
         visiting.clock += (delta ?? 0) / FRAME_SECONDS
         while (visiting.clock >= 1) {
           const now = { ...visiting.now }
           stepPassCamera(now, subject, ground)
           // A cut is a cut: nothing is drawn between it and what was before.
-          visiting.before = now.extra === 0 ? now : visiting.now
+          visiting.before = now.onCut ? now : visiting.now
           visiting.now = now
           visiting.clock -= 1
         }
@@ -1357,7 +1389,7 @@ export function createChase(
       // The shake runs in every mode (0x49FEB0, after the handler).
       rattle(delta)
       aimAlong(round(before.yaw, now.yaw), round(before.pitch, now.pitch))
-      return now.extra === 0
+      return now.onCut
     },
     /**
      * A BANG at `at` (game space): shake the lens by what the exe would

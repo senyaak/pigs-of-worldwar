@@ -79,8 +79,43 @@ and `e2e/001/controls.spec.ts` for a key rebound.
   senyaak/pigs-of-worldwar#802, which takes the same sixteen words
   (`frontend/control-bindings.md`).
 
-The menus do not read the bindings: their keys are the window's own, RETURN,
-BACKSPACE, ESC and the arrows ([menu-back-keys.md](menu-back-keys.md)).
+The menus' keys do not read the bindings: they are the window's own, RETURN,
+BACKSPACE, ESC and the arrows ([menu-back-keys.md](menu-back-keys.md)). The
+menus' pad does.
+
+## The joystick in the menus
+
+**Every screen of the front end is worked by the pad through one poll a
+front-end frame, 40 ms** (`frontend/pad-menu-poll.md`, 0x418350).
+`lib/game/menuPad.ts` is the rule and `renderer/src/input/menuPad.ts` the
+device under it; a press reaches the screens as the same action a key gives,
+so no screen reads the pad. Specs `unit/menuPad.spec.ts`,
+`e2e/001/pad-menus.spec.ts`.
+
+- `[exe]` **Button 1 selects and button 5 goes back**, by the default
+  bindings: the buttons on FIRE // SELECT and ACTION // CANCEL, so one rebound
+  on CONTROLLER SETUP moves with it (0x418394, 0x4183B7). The stick moves the
+  light, up, down, left and right.
+- `[exe]` **One act a push.** A poll acts only when the poll before read
+  nothing at all (0x418376), so holding never repeats: the stick centres and
+  every button comes up before the next push counts.
+- `[exe]` **Anything held blocks**, a button the menus have no use for as much
+  as one they do. A button no word holds is not seen and blocks nothing
+  (0x45DA47..0x45DB55). A stick that rests past its dead zone leaves the whole
+  pad dead, one of [the exe's defects](exe-fixes.md).
+- `[exe]` **A diagonal moves up or down only**, and SELECT goes before BACK and
+  BACK before the stick (0x418394..0x4183EF).
+- `[exe]` **What the pad cannot do**: no button is ESC, nothing types, and a
+  select is not followed by RETURN's click (0x47EC51..0x47EC5D). On CONTROLLER
+  SETUP button 1 does nothing (0x41839E): RETURN arms the capture, and the same
+  poll then hands the pad's next button to it (0x41838B).
+- `[exe]` **The lobby's typing and the address entry lock the keys and not the
+  pad** (0x418394 against 0x47EC0A, 0x47EC1B), the other of
+  [the exe's defects](exe-fixes.md). What each press does there is
+  [network-screens.md](network-screens.md).
+- `[exe]` **The poll is the front end's alone** (0x427380): the title, a film,
+  the pages between the menus and a battle, and the battle make none, and none
+  is made while NETWORK: GAMES searches (0x4605F9).
 
 ## The joystick's stick
 
@@ -108,7 +143,9 @@ never lets go of a key.
   sets no key (0x45DA0B..0x45DA43, the flag 0x490498..0x490547).
 - `[exe]` **Nothing chooses the joystick**: the first that answers is used,
   picked on every visit to the main menu (0x426D4E..0x426D70). The browser
-  only shows a pad once it has been touched.
+  only shows a pad once a button of it is pressed, so the first showing of a
+  launch counts as such a visit (`watchFirstPad` in
+  `renderer/src/input/pad.ts`).
 - `[exe]` **The second test of the flag, `[game+0x43C]` = 1, is the network
   game's pause panel, and no single-machine game reaches it**
   (`frontend/network-pause.md`, senyaak/pigs-disasm#268): the byte is 1 only

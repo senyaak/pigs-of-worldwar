@@ -55,6 +55,9 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
     // (0x43A6D0 at 0x491F0F, 0x492166).
     if (state.sound !== null) state.sound.pauseClosed()
     speech.resume()
+    // …and the battle takes the camera back from MAP VIEW
+    // (lib/game/battle/cameraBack.ts).
+    if (state.scene !== null) state.scene.battle.pauseClosed()
   }
   // …and then the noise the cursor makes, heard alone on opening: the exe
   // plays its one sample at 0x64 after the mute and after the unmute
