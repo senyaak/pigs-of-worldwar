@@ -1,8 +1,9 @@
-// THE SETTLE BEAT OF A DROP POINT: mode 13 with the turn kept, from the frame a
-// pig's crate or medal is made at its drop point until that pickup is down and
-// everything is still. Nobody drives meanwhile; then the pig is the player's
-// again.
+// THE SETTLE BEAT, 0x495420: mode 13 with the turn kept. Nobody drives until
+// everything is still; then the pig is the player's again. Two things open it:
+// a pig's crate or medal made at its drop point, and a pig out of a vehicle on
+// dry ground.
 //
+// **THE DROP POINT.** From the frame the pickup is made until it is down.
 // Both move-to-objective arms call the settle beat 0x495420 once their pickup
 // is made (0x4A7A2E, 0x4A7C72; `script/move-to-objective.md`). Below mode 11 —
 // the turn being played — it puts the game in mode 13 with
@@ -22,6 +23,16 @@
 // it only while `[game+0x4D8]` is up (0x48FEE1), which the arm raised beside the
 // pickup (lib/game/crateClock.ts).
 //
+// **THE WAY OUT OF A VEHICLE** (`turns/run-away-modes.md` § The door button). The
+// toggle at the clip's end calls the beat whatever 0x47D800 answers
+// (0x47CA95..0x47CAA0), unless the pig stands on a water tile
+// (0x47CA79..0x47CA93). The clip is mode 11, so the call only raises
+// `[game+0x517]` (`BattleState.settleOwed`), and mode 13 opens as it ends
+// (0x494632..0x494641). With nothing about, that is one quiet frame. With a
+// charge planted (lib/game/spend.ts) the wait holds for it (0x49529B →
+// 0x436DD0), its fuse outlasts the four seconds, the clock runs out in here, and
+// the beat is the end of the turn's.
+//
 // The beat itself changes no camera. The count's own turn of the camera to the
 // crate (0x464BB0..0x464BBD) is senyaak/pigs-of-worldwar#1185's and not built:
 // the view stays where it was, on the pig.
@@ -31,12 +42,12 @@ import { inWater } from '../locomotion'
 import { WALK_AWAY_QUIET, beginWalkAway } from '../walkAway'
 import type { BattleCore } from './core'
 import { standIdle } from './dress'
-import { flyOn } from './flight'
+import { flyOn, wallThrow } from './flight'
 import { footingAt } from './handover'
 import { normalMode } from './normalMode'
 import { clockHeld, endTurnBeat, runClock } from './turnEnd'
 import { WADE_QUIET } from './wade'
-import { settling } from './waits'
+import { doorPlaying, settling } from './waits'
 
 /**
  * Whether the game is below mode 11 — the turn being played: no wait, watch or
@@ -58,10 +69,15 @@ const belowEleven = (core: BattleCore): boolean => {
   )
 }
 
-/** 0x495420 for a pickup the pig's drop point made: mode 13, the turn kept, on
- * the one quiet frame of `[game+0x518]` down — only from the turn being played. */
+/** 0x495420: mode 13, the turn kept, on the one quiet frame of `[game+0x518]`
+ * down — only from the turn being played, or, raised in a door's clip, once that
+ * is over (0x49542B..0x49545B). */
 export const beginSettle = (core: BattleCore): void => {
   const { query, anim, drowning, walkHome, everyone, emit, state } = core
+  if (doorPlaying(core)) {
+    state.settleOwed = true
+    return
+  }
   if (!belowEleven(core)) return
   // Mode 13 holds nobody at the line (`terrain/boundary.md`).
   state.loco.heldAtLimit = false
@@ -81,6 +97,11 @@ export const beginSettle = (core: BattleCore): void => {
 /** The settle beat, while it runs; true while it has the frame. */
 export const settleBeat = (core: BattleCore, delta: number): boolean => {
   const { game, query, attack, emit, state } = core
+  // Mode 11's exit, 0x494570: `[game+0x517]` up gives mode 13.
+  if (state.settleOwed && !doorPlaying(core)) {
+    state.settleOwed = false
+    beginSettle(core)
+  }
   const settle = state.settle
   if (settle === null) return false
   const acting = game.currentPig
@@ -92,6 +113,7 @@ export const settleBeat = (core: BattleCore, delta: number): boolean => {
   }
   // The controls are off: the pad steers nothing (0x49518A).
   state.jumpRequested = false
+  state.actionRequested = null
   attack.swallow()
   // The clock is the mode machine's head, before the mode's own arm (0x48FEAE):
   // run out — the hold let go, the crate down — it turns this beat into the end
@@ -103,7 +125,9 @@ export const settleBeat = (core: BattleCore, delta: number): boolean => {
     return true
   }
   const done = settle.update(delta, settling(core) || state.pending.length > 0)
-  flyOn(core, delta)
+  // A pig a vehicle set down on a wall tile is hopped off it in here: its own
+  // update runs in every mode (0x46D8A9).
+  if (!wallThrow(core, delta)) flyOn(core, delta)
   // A swim for the shore moves the pig itself, so what the scene draws it from
   // follows.
   if (state.loco.airborne === null) {

@@ -84,8 +84,10 @@
   (`lib/game/spend.ts`). Nothing counts a pig's uses of a turn
   (`turns/kept-turn.md` § FIRE again), so a driver can put out one passenger
   after another.
-- The remake does not hand the turn over while a passenger is still gliding
-  out (`lib/game/battle/waits.ts`, `settling`).
+- `[exe]` **Nobody drives, and FIRE does nothing, while a passenger is on his
+  way** (mode 11, 0x46A4C4 → 0x495200; 0x491580..0x49158C). Set down on dry
+  ground, the game waits for everything to be still first (0x47CAA0;
+  [../turns.md](../turns.md)). `doorPlaying` in `lib/game/battle/waits.ts`.
 
 ## Not built yet
 

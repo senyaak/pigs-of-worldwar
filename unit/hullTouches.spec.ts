@@ -10,6 +10,8 @@
 import { expect, test } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
+import type { ClipFrames } from '../src/lib/game/clipPose'
+import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { BlastWorld } from '../src/lib/game/blast'
 import { NO_BODY } from '../src/lib/game/body'
@@ -60,8 +62,12 @@ interface Scene {
   step: (count?: number) => void
 }
 
+/** Every clip as long as the doorway's, 54 frames (`anim/moment-sounds.md`), and not a
+ * frame of it moving a bone. */
+const CLIPS: ClipFrames[] = Array.from({ length: 100 }, () => ({ frameCount: 54, rotations: new Float32Array(54 * 15 * 3) }))
+
 /** A TANK in the middle of the map, these records, and the two pigs far off. */
-const field = (objects: MapObject[], computer = false): Scene => {
+const field = (objects: MapObject[], computer = false, clips: ClipFrames[] = []): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting'] },
@@ -77,7 +83,7 @@ const field = (objects: MapObject[], computer = false): Scene => {
   const heard: BattleEvent[] = []
   bus.on((event) => void heard.push(event))
   const engine = createEngine({
-    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [tank, ...objects], clips: [], skeleton: [], map: 'SPEC', parachutes: false },
+    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [tank, ...objects], clips, skeleton: [], map: 'SPEC', parachutes: false },
     bus,
     onChanged: () => {},
     query: terrain(flat),
@@ -137,6 +143,23 @@ test.describe('R1: the driver takes the crate', () => {
     const x = hull.box.x
     one.step(60)
     expect(hull.box.x).toBeLessThan(x - 200)
+  })
+
+  test('a pig still climbing in takes it too, when the hull is thrown into it', { tag: '@nodata' }, () => {
+    const one = field([pickup('CRATE1', 67, { weapon: 1, amount: 2 }, -420)], false, CLIPS)
+    const { engine, acting } = one
+    engine.battle.warp(0, 500, Math.PI)
+    engine.battle.action(ActionPress.DoorOrPutAway)
+    until(one, () => engine.battle.climbingIn(acting), 5)
+    const hull = hullOf(one)
+    hull.flight = startHullFlight(colliderPose(hull))
+    hull.flight.velocity = { x: -30, y: 0, z: 0 }
+    const before = acting.carrying.length
+    untilGone(one)
+    expect(engine.battle.climbingIn(acting), 'the crate came in the climb').toBe(true)
+    // exe: 0x469FBA — listed by the climb's first frame, which is all 0x49A680 asks.
+    expect(count(one, 'crateBurst')).toBe(0)
+    expect(acting.carrying).toHaveLength(before + 1)
   })
 
   test('a health crate heals the pig, a full kit no bar', { tag: '@nodata' }, () => {

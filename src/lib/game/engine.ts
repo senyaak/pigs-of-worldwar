@@ -808,7 +808,7 @@ export function createEngine(parts: EngineParts): Engine {
     // …or on a JETPACK's ride, out of the physics as well (0x47C877) and so out
     // of every blast's sweep (0x406A3F; lib/game/jetpack.ts, `rides`).
     // …or climbing in, whose IN arm takes the body out as its last write
-    // (0x46A3F4, 0x46A0ED; lib/game/battle/doorCut.ts).
+    // (0x46A3F4, 0x46A0ED; lib/game/battle/bodies.ts).
     inside: (pig) => indoors.inside(pig) !== null || jetpack.rides(pig) || battle.climbingIn(pig),
     mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),

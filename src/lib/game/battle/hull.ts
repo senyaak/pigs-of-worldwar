@@ -14,7 +14,6 @@ import { setDownBody, setDownGround } from '../hullSetDown'
 import { cellsOf } from '../mapCells'
 import type { Pig } from '../game'
 import type { Building } from '../indoors'
-import { createLocomotion } from '../locomotion'
 import { mountCentre } from '../mountCentre'
 import { ramOver, ramWasAttack } from '../ram'
 import { hullOthers } from './bodies'
@@ -158,12 +157,11 @@ export const driveHull = (
         training: core.training,
         fling: (pig, velocity) => tumbles.fling(pig, velocity, false, true),
         friendly: (pig) => game.currentPlayer.pigs.includes(pig),
-        board: (pig) =>
-          indoors.board(
-            pig,
-            driving,
-            createLocomotion(query, pig.position.x, pig.position.z, pig.heading)
-          )
+        // …its disguise shed first (0x478236; lib/game/hide.ts).
+        board: (pig) => {
+          core.hides.reveal(pig.id)
+          core.ejects.climbIn(pig, driving)
+        }
       },
       emit
     )

@@ -9,7 +9,9 @@
   no crate outlives the touch (0x466782) the hull drives on at the next. It takes no
   damage from the touch itself.
 - **The acting pig takes it if the hull's own list holds it** (0x49A680, `[veh+0x80]`),
-  whoever's the hull is and whoever plays the pig. A weapon goes into the PIG's fifteen
+  whoever's the hull is and whoever plays the pig. The list has it from the first frame
+  of its climb in (0x469FBA), so a hull thrown into a crate under a climber, by a pig
+  walking home (0x47740A), takes the crate for it. A weapon goes into the PIG's fifteen
   slots, not onto the vehicle's menu; a health crate heals the pig and not the hull; a
   promotion point is the pig's (0x4668AD → 0x465420).
 - **With fifteen skills it blows up instead** (0x466851..0x466888): any weapon crate,

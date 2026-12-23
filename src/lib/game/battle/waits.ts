@@ -43,12 +43,24 @@ export const gesturing = ({
   airStrike.running()
 
 /**
+ * Whether a DOOR's clip is running, the exe's mode 11 as an attack clip is
+ * (`turns/run-away-modes.md`): the acting pig's own climb in or out (0x494584),
+ * or another pig's into or out of the vehicle it drives, a chum the carrier
+ * picked up (0x4782DE → 0x495200) and a passenger EJECT put out (0x46A4C4).
+ * Nobody drives in it, a press is not read (0x491580..0x49158C), and the turn
+ * clock running out waits for its end.
+ */
+export const doorPlaying = ({ ejects, state }: Pick<BattleCore, 'ejects' | 'state'>): boolean =>
+  state.climbing !== null || state.leaving !== null || state.carry !== null || ejects.live() > 0
+
+/**
  * Whether something the pig has pressed is still going: its sequence, its
- * gesture, or anything it threw.
+ * gesture, the door's clip, or anything it threw.
  */
 const pressRunning = (core: BattleCore): boolean =>
   core.attack.busy() ||
   gesturing(core) ||
+  doorPlaying(core) ||
   // THROWN, not planted: a charge lying at the pig's feet is exactly what it
   // has to be able to run away from (lib/game/lobs.ts `thrown`).
   core.grenades.thrown() > 0 ||
@@ -66,7 +78,8 @@ const pressRunning = (core: BattleCore): boolean =>
 export const pressHoldsTurn = (core: BattleCore): boolean => core.state.press !== null || pressRunning(core)
 
 /**
- * Whether the pig has COMMITTED to a blow, and so cannot be driven at all.
+ * Whether the pig has COMMITTED to a blow or a door, and so cannot be driven at
+ * all.
  *
  * Everything from the frame the FIRE button goes down to the frame the last
  * thing it threw has gone: the gauge charging, the fuse and the flight, the
@@ -146,7 +159,8 @@ export const settling = ({
   // …and one, or a pig, nudged and still counting down to its wake: its update
   // raises `[0x537FC0]` on every frame of it (0x48E518; 0x46CD01).
   woken.counting() ||
-  // …and a passenger still on his way out of a carrier (lib/game/ejectPig.ts):
+  // …and a passenger still on his way out of a carrier, or a pig on its way
+  // into one (lib/game/ejectPig.ts):
   // the door's glide is the pig's own, and a turn handed to him mid-air would
   // start from wherever it had got to.
   ejects.live() > 0 ||
