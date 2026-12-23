@@ -1,4 +1,4 @@
-// A COMPUTER PIG IN A VEHICLE STRIKES WITH 0x43, and the turn never ends — a
+// A COMPUTER PIG IN A VEHICLE STRIKES WITH 0x43, and the turn is held — a
 // defect of the exe's, built as the exe has it (docs/facts/exe-fixes.md).
 //
 // Read in `ai/vehicle-blow.md` and `turns/press-flag.md` (the disasm repo).
@@ -28,20 +28,21 @@
 // turn (0x48F5DE).
 //
 // **A settle beat frees it** (0x495420, lib/game/battle/settleBeat.ts): the wait
-// presses nothing, and on its way back to the turn it puts 0x43 away and lowers
-// the flag (0x494729, 0x494763..0x494794 → 0x4944F0), `letBlowGo`. The clock runs
-// out on that step or in the wait itself, and either way the turn passes. The
-// turn began with everything still (0x49529B..0x49530B) and the held hull does not
-// move, so only what the computer set going just before its press can start one: a
-// piece of scenery knocked loose earlier, which its hull touched as it turned
-// (0x48EB46..0x48EE0D), and what stood on it. That un-hides a scout disguised
-// there (0x47D433), lands one of its pigs while another is still in the air
-// (0x470B2F), or breaks the piece, whose map command makes a crate or a medal
-// (0x4AA2BB, 0x4AA495, 0x4AA5CB). None of the three opens the beat here yet: the
-// gaps are in docs/facts/computer-plan.md (#908, #1140, #1713). The other callers
-// cannot come: a drop point answers a thing that enters another tile (0x4A7A2E,
-// 0x4A7C72), and the way out of a vehicle or a building wants a press (0x47CAA0,
-// 0x47CB51).
+// presses nothing, and on its way back to the turn it puts 0x43 away and lowers the
+// flag (0x494729, 0x494763..0x494794 → 0x4944F0; the arm's other way out lowers it
+// too, 0x4947DD), `letBlowGo`. The clock runs out on that step or in the wait
+// itself, and either way the turn passes. The turn began with everything still
+// (0x49529B..0x49530B) and the held hull does not move, so only what the computer
+// set going just before its press can start one: a piece of scenery knocked loose
+// earlier, which its hull touched as it turned (0x48EB46..0x48EE0D), and what stood
+// on it. That un-hides a scout disguised there, his decoy woken and gone
+// (0x48E758..0x48E76E, 0x48D779, 0x47D433), lands one of its pigs while another is
+// still in the air (0x470B2F), or breaks the piece, whose map command makes a crate
+// or a medal (0x4AA2BB, 0x4AA495, 0x4AA5CB). None of the three opens the beat here
+// yet: the gaps are in docs/facts/computer-plan.md (#908, #1140, #1713). The other
+// callers cannot come: a drop point answers a thing that enters another tile
+// (0x4A7A2E, 0x4A7C72), and the way out of a vehicle or a building wants a press
+// (0x47CAA0, 0x47CB51).
 
 import { ClockHold } from '../clockHold'
 import { HandRow } from '../handRow'

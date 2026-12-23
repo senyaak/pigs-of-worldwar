@@ -179,11 +179,11 @@ the exe has it ([exe-fixes.md](exe-fixes.md)).
   up and the camera stands back as for a thrown weapon (0x493C82..0x493CC9).
 - `[exe]` **Nothing is fired**: no shell, blow, sound or damage. The camera
   comes back in, and the gauge stays up, empty (0x493E8B → 0x49425C, 0x494614).
-- `[exe]` **The turn never ends.** The press flag stays up, so every step
-  presses again and puts the time left back to 4 hundredths (0x493B57,
-  0x494315, 0x4945A5), so the clock never runs over its length (0x48FFF3), and
-  its running out would end nothing (0x490137). The computer answers nothing
-  more (0x44152E).
+- `[exe]` **The turn never ends**, but for the settle beat below. The press flag
+  stays up, so every step presses again and puts the time left back to 4
+  hundredths (0x493B57, 0x494315, 0x4945A5), so the clock never runs over its
+  length (0x48FFF3), and its running out would end nothing (0x490137). The
+  computer answers nothing more (0x44152E).
 - `[exe]` **The clock jumps back to the whole turn and stands there, silent.**
   The press puts the elapsed time to the 4 hundredths too (0x4945F7), and the
   dashboard draws the length less that (0x458B31..0x458B44), `clockShown`. The
@@ -191,23 +191,25 @@ the exe has it ([exe-fixes.md](exe-fixes.md)).
   opens ahead of the press, so under it the clock reads 01 (0x4903C1..0x490402).
 - `[exe]` **What still runs, and what ends it.** The pause and its ABORT
   (0x4902F0), and the airship nobody asks for (0x4916D5). A blow on the acting
-  pig, or its death, ends the turn from inside the damage (0x467C6B, 0x467D4F).
-  The round limit is asked only as a turn is handed over, so it never comes.
+  pig, or its death, ends the turn from inside the damage (0x467C6B, 0x467D4F),
+  and a settle beat lets it go (the next point). The round limit is asked only
+  as a turn is handed over, so it never comes.
 - `[exe]` **A settle beat frees the turn, and it passes** (0x495420,
   `lib/game/battle/settleBeat.ts`). The wait for everything to be still presses
   nothing, and on its way back to the turn it puts 0x43 away and lowers the
-  press flag (0x494763..0x494794 → 0x4944F0), `letBlowGo`; the clock runs out
-  there or in the wait itself (0x490117). The computer still answers nothing
-  (0x44152E). The turn begins with everything still and the held hull does not
-  move, so only what the hull touched as it turned, just before the press, can
-  open one: a piece of scenery knocked loose earlier (0x48EB46..0x48EE0D), and
-  what stood on it.
+  press flag (0x494763..0x494794 → 0x4944F0; the arm's other way out lowers it
+  too, 0x4947DD), `letBlowGo`; the clock runs out there or in the wait itself
+  (0x490117). The computer still answers nothing (0x44152E). The turn begins
+  with everything still and the held hull does not move, so only what the hull
+  touched as it turned, just before the press, can open one: a piece of scenery
+  knocked loose earlier (0x48EB46..0x48EE0D), and what stood on it.
 - `[gap]` **None of the three that can open it does yet:**
   - a pig comes down off that piece while another is still in the air
     (0x470B2F): #908, its R6;
   - the piece breaks, and its map command makes a crate or a medal (0x4AA2BB,
     0x4AA495, 0x4AA5CB): #1140;
-  - a scout disguised on it is un-hidden (0x47D433): #1713.
+  - a scout disguised on it is un-hidden, his decoy woken and gone
+    (0x48E758..0x48E76E, 0x48D779, 0x47D433): #1713.
 - `[exe]` **The heights are the bodies'.** More than 300 apart in height the
   plan is dropped (0x444F10..0x444F73): a pig's on foot is its middle, 160 over
   its soles, a seated one's is its hull's (0x49A490). `blowTooHigh`,
