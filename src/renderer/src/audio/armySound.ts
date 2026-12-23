@@ -7,9 +7,16 @@
 // way.
 
 import type { Position } from '../../../lib/game/network/startWait'
-import { COLD_LEVELS, VolumeRow, engineLevels, menuLevels, settingsOf } from '../../../lib/game/volumeControl'
+import {
+  COLD_LEVELS,
+  MASTER_STEP_MUSIC,
+  VolumeRow,
+  engineLevels,
+  menuLevels,
+  settingsOf
+} from '../../../lib/game/volumeControl'
 import type { EngineLevels, VolumeSettings } from '../../../lib/game/volumeControl'
-import { engineMix, setMasterVolume, setSfxVolume, setSoundMode, setSpeechOn } from './mixer'
+import { engineMix, setMasterVolume, setMusicVolume, setSfxVolume, setSoundMode, setSpeechOn } from './mixer'
 
 export const armySound: VolumeSettings = settingsOf(engineMix())
 
@@ -59,7 +66,10 @@ export function endShowSound(): void {
 /** A step of VOLUME CONTROL: the engine takes the army's setting for `rows`
  * and keeps its own for the others (MODE 0x42B3C6, MASTER 0x42B444, SFX
  * 0x42B4E0, VOICES 0x42B5B0). So voices a network battle left off come back
- * by a step of the VOICES row alone. */
+ * by a step of the VOICES row alone. MASTER's puts the playing piece at full
+ * times the new MASTER besides, not at its cue's level, until the next play
+ * (0x42B44F..0x42B451): a defect of the exe, built as it is
+ * (docs/facts/exe-fixes.md). */
 export function applyArmySound(rows: readonly VolumeRow[]): void {
   const levels = engineLevels(armySound)
   for (const row of rows) {
@@ -69,6 +79,7 @@ export function applyArmySound(rows: readonly VolumeRow[]): void {
         break
       case VolumeRow.Master:
         setMasterVolume(levels.master)
+        setMusicVolume(MASTER_STEP_MUSIC)
         break
       case VolumeRow.Sfx:
         setSfxVolume(levels.sfx)

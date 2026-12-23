@@ -1,7 +1,7 @@
 // VOLUME CONTROL's rules — record 20, kind 7: MODE, MASTER, SFX, VOICES.
 //
 // The overlay AUDIO opens on OPTIONS (`frontend/options-family.md`). Its four
-// rows are fetext 74's items, 75..78 (`frontend/menus.js`, record 20), and a
+// rows are record 20's items, fetext 75..78 (`frontend/menus.js`), and a
 // press on them is the one routine 0x42B380(±1), which LEFT and RIGHT call
 // (0x42AB50, 0x42A9B0) and SELECT reaches on MODE alone (action 19 →
 // 0x42B780). Its four arms are the jump table at 0x42B5C4, one per row.
@@ -13,9 +13,6 @@
 // (`lib/game/armySettings.ts`).
 //
 // Pure: state in, state out. No canvas, no audio, no Electron.
-
-/** fetext: the overlay's title, VOLUME CONTROL (record 20's own). */
-export const VOLUME_TITLE = 74
 
 /** The four rows, top to bottom — the jump table's own order (0x42B5C4). */
 export enum VolumeRow {
@@ -221,6 +218,15 @@ export interface EngineLevels {
   speech: boolean
   mode: number
 }
+
+/** What the engine is built with, before a menu or a battle hands it anything
+ * (0x4398E6..0x43992C). */
+export const BUILT_LEVELS: EngineLevels = { master: 100, sfx: 80, speech: true, mode: 1 }
+
+/** The level a step of MASTER on OPTIONS puts the music at, whatever its cue
+ * asked for (0x42B44F..0x42B451): a defect of the exe
+ * (docs/facts/exe-fixes.md). */
+export const MASTER_STEP_MUSIC = 100
 
 /** What the engine is handed for the settings: master and sfx in its own
  * 0..100, the speech flag, and the mode as it stands (0x42B43E, 0x42B4D4,
