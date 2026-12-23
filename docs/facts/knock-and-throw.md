@@ -49,7 +49,10 @@
 - `[gap]` **Each flight counts its frames from its own launch**, at the engine's sixtieth,
   where the exe steps every body in one frame (0x4167DD..0x4168CE). So two pigs thrown
   at different steps meet partway through a frame of each, and the impulse turns the
-  rest of that frame's move; the exe moves them by it from the next frame.
+  rest of that frame's move; the exe moves them by it from the next frame. And a pig
+  that has just bounced off the ground meets the other with its speed after the bounce,
+  where the exe takes both contacts' speeds before either is answered (0x407A44,
+  0x407808).
 - `[exe]` **A bullet's knock is an add along the round's own line — and
   pellets STACK.** `Pig::HitByProjectile` ADDS (0x4A9260 fadds at
   0x4A9386..0x4A939E, never sets) 48 along the projectile's own launch pitch
