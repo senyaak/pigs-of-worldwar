@@ -7,7 +7,8 @@
 // execute bit. The rules are listed in guard.md beside this file.
 //
 // Two scopes. EVERY session in a project that has the fleet installed keeps the
-// commit rules: they are the owner's rules wherever the fleet is. A FLEET
+// commit rules and the rules about runs (guard-runs.mjs): they are the owner's
+// rules wherever the fleet is. A FLEET
 // session also pushes nothing forced, leaves master to the merger's GitHub
 // merge, throws away no work in the tree, and stays off PowerShell. A
 // session is a fleet session when FLEET_SLOT is set, when it runs in a slot
@@ -23,80 +24,15 @@ import { basename, isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { frontMatter, PROJECT_FILE } from './doctor.mjs'
+import { answer, secretInCommand, secretReason } from './guard-files.mjs'
+import { runReasons } from './guard-runs.mjs'
+import { simpleCommands, splitEnv } from './shell.mjs'
 
 const BASES = new Set(['master', 'main'])
-const ROLES = new Set(['planner', 'developer', 'reviewer', 'merger', 'reader'])
+const ROLES = new Set(['planner', 'architect', 'developer', 'reviewer', 'merger', 'reader'])
 const COMMITTING = new Set(['commit', 'rebase', 'cherry-pick', 'revert', 'am', 'merge'])
 // git's global options that take a value as the next word
 const GIT_VALUE_OPTIONS = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace'])
-
-// Split a shell command into simple commands, each a list of words with the
-// quotes removed. Enough of the shell for the commands agents write: quotes,
-// backslash escapes, and the separators && || ; | & and newlines. Substitutions
-// stay inside their word, which is all the rules below need.
-export function simpleCommands(command) {
-  const commands = []
-  let words = []
-  let word = ''
-  let inWord = false
-  let quote = null
-  const endWord = () => {
-    if (inWord) words.push(word)
-    word = ''
-    inWord = false
-  }
-  const endCommand = () => {
-    endWord()
-    if (words.length) commands.push(words)
-    words = []
-  }
-  for (let i = 0; i < command.length; i++) {
-    const c = command[i]
-    if (quote === "'") {
-      if (c === "'") quote = null
-      else word += c
-      continue
-    }
-    if (quote === '"') {
-      if (c === '"') quote = null
-      else if (c === '\\' && i + 1 < command.length && '"\\$`'.includes(command[i + 1])) word += command[++i]
-      else word += c
-      continue
-    }
-    if (c === "'" || c === '"') {
-      quote = c
-      inWord = true
-    } else if (c === '\\' && i + 1 < command.length) {
-      if (command[i + 1] !== '\n') {
-        word += command[i + 1]
-        inWord = true
-      }
-      i++
-    } else if (c === ' ' || c === '\t') {
-      endWord()
-    } else if (c === '\n' || c === ';' || c === '|' || c === '&') {
-      endCommand()
-    } else {
-      word += c
-      inWord = true
-    }
-  }
-  endCommand()
-  return commands
-}
-
-// Leading NAME=value words and an `env` prefix are the command's environment.
-function splitEnv(words) {
-  const env = {}
-  let i = 0
-  if (words[0] === 'env') i = 1
-  for (; i < words.length; i++) {
-    const m = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s.exec(words[i])
-    if (!m) break
-    env[m[1]] = m[2]
-  }
-  return { env, rest: words.slice(i) }
-}
 
 // `git [global options] <subcommand> <args>` → { sub, args, config }, config
 // the `-c name=value` settings of the call, names lower-cased
@@ -156,7 +92,7 @@ function ghApiMergeMethod(words) {
   return 'merge'
 }
 
-const MERGE_ONLY = "Merge a PR with --merge only: a squash or a rebase rewrites the work's commits, which keep Claude as the committer (reviewer.md § Merger)."
+const MERGE_ONLY = "Merge a PR with --merge only: a squash or a rebase rewrites the work's commits, which keep Claude as the committer (.claude/fleet/guard.md)."
 
 function ghMergeReason(words) {
   if (words[0] === 'gh' && words[1] === 'pr' && words[2] === 'merge') {
@@ -164,7 +100,7 @@ function ghMergeReason(words) {
     return flags.includes('--merge') || flags.includes('-m') ? null : MERGE_ONLY
   }
   if (words[0] === 'gh' && words[1] === 'pr' && words[2] === 'update-branch') {
-    return words.includes('--rebase') ? 'Update a PR with a merge of the base, not --rebase: nothing in the fleet is rewritten (reviewer.md § Merger).' : null
+    return words.includes('--rebase') ? 'Update a PR with a merge of the base, not --rebase: published commits are not rewritten (.claude/fleet/guard.md).' : null
   }
   if (ghApiMerge(words)) return ghApiMergeMethod(words) === 'merge' ? null : MERGE_ONLY
   return null
@@ -202,7 +138,7 @@ function committerReason(sub, args, config, env, processEnv) {
   const name = env.GIT_COMMITTER_NAME ?? processEnv.GIT_COMMITTER_NAME
   const email = env.GIT_COMMITTER_EMAIL ?? processEnv.GIT_COMMITTER_EMAIL
   if (!name || !/^Claude\b/.test(name) || email !== 'noreply@anthropic.com') {
-    return `git ${sub} writes commits, and every commit names Claude as the committer: prefix it with GIT_COMMITTER_NAME="Claude <the model actually running>" GIT_COMMITTER_EMAIL="noreply@anthropic.com" (.claude/fleet/workflow.md § Commit).`
+    return `git ${sub} writes commits, and every commit names Claude as the committer: prefix it with GIT_COMMITTER_NAME="Claude <the model actually running>" GIT_COMMITTER_EMAIL="noreply@anthropic.com" (.claude/rules/commits.md).`
   }
   return null
 }
@@ -272,7 +208,7 @@ function bashReasons(command, cwd, fleet, processEnv) {
     if (!git) continue
     const { sub, args, config } = git
     if (sub === 'add' && args.some((a) => ['-A', '--all', '.', ':/', '-u', '--update'].includes(a))) {
-      reasons.push('Stage your own files by name: other sessions leave work in progress in this tree (.claude/fleet/workflow.md § Commit).')
+      reasons.push('Stage your own files by name: other sessions leave work in progress in this tree (.claude/rules/commits.md).')
     }
     if ((sub === 'commit' || sub === 'push' || sub === 'merge' || sub === 'rebase') && args.includes('--no-verify')) {
       reasons.push('--no-verify skips the repo\'s own checks: fix what they report instead.')
@@ -320,13 +256,15 @@ export function isFleetSession(input, processEnv) {
 // it is refused.
 export function decide(input, processEnv = process.env) {
   const fleet = isFleetSession(input, processEnv)
-  if (input.tool_name === 'PowerShell') {
-    return fleet ? 'Fleet sessions use the Bash tool only: the slot pre-allows Bash commands, and PowerShell mangles UTF-8 (.claude/fleet/workflow.md § Commands and waiting).' : null
+  const powershell = input.tool_name === 'PowerShell'
+  if (powershell && fleet) {
+    return 'Fleet sessions use the Bash tool only: the slot pre-allows Bash commands, and PowerShell mangles UTF-8 (.claude/fleet/workflow.md § Commands and waiting).'
   }
-  if (input.tool_name !== 'Bash') return null
+  if (!powershell && input.tool_name !== 'Bash') return null
   const command = input.tool_input?.command
   if (typeof command !== 'string') return null
-  const reasons = bashReasons(command, input.cwd, fleet, processEnv)
+  const reasons = runReasons(command, processEnv.CLAUDE_PROJECT_DIR || input.cwd)
+  if (!powershell) reasons.push(...bashReasons(command, input.cwd, fleet, processEnv))
   return reasons.length ? [...new Set(reasons)].join(' ') : null
 }
 
@@ -340,16 +278,13 @@ async function main() {
     return
   }
   const reason = decide(input)
-  if (!reason) return
-  process.stdout.write(
-    JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'deny',
-        permissionDecisionReason: `[fleet guard] ${reason}`,
-      },
-    }),
-  )
+  if (reason) {
+    process.stdout.write(answer(reason, true))
+    return
+  }
+  const command = input.tool_input?.command
+  const secret = typeof command === 'string' && secretInCommand(command)
+  if (secret) process.stdout.write(answer(secretReason(secret), isFleetSession(input, process.env)))
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main()

@@ -466,8 +466,6 @@ and a mistake in it stops it. The remake handles every defect the same way
   the screen stands bare for 80 s. Source: `frontend/credits.md` § Still
   open; #101. Built as the exe has it: `CREDIT_ROWS` in
   `lib/game/credits.ts`.
-- **Possibly: 62 EJECT PIG leaves the turn clock stopped** for the rest of
-  the turn. Source: `turns/clock-hold.md` (#532).
 - **A late-drop computer never lays its hands on a friend.** The late drop
   lists 52 HEALING HANDS for a friend and aims it on the grenade's row
   (0x445724..0x445731), but the fire's pitch step (0x448D3D..0x448DD7) waits
