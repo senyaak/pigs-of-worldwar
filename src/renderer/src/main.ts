@@ -65,8 +65,9 @@ import { armySound, endShowSound, openMenusSound, reopenMenusSound } from './aud
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
-import { fall, newSquad, SQUAD_SIZE, standingCount } from '../../lib/game/roster'
+import { fall, newSquad, SQUAD_SIZE } from '../../lib/game/roster'
 import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
+import { paperAfterWin, paperFor } from '../../lib/game/newspaper'
 import { filmsAfterWin } from '../../lib/game/films'
 import type { Film } from '../../lib/game/filmNames'
 import { lapEntry, MARDY_SARGE } from '../../lib/game/campaignLap'
@@ -791,10 +792,7 @@ function settleMission(): void {
   // when the squad stands (ui/playerScreen.ts, `award`).
   if (before && after) pendingAward = Math.max(0, after.tokens - before.tokens)
   if (before && after && after !== before && showsDebrief(before.position)) {
-    // Of the pigs that actually FOUGHT — one on the training ground,
-    // three at ESTU, five from then on — how many came back.
-    const survivors = fieldedAt(before.position) - (SQUAD_SIZE - standingCount(before.squad))
-    // …and the FILMS the win earns wait behind the paper: chosen by the
+    // The FILMS the win earns wait behind the paper: chosen by the
     // position and lap byte `Team::EndOfMission` stepped to
     // (lib/game/missionStep.ts, lib/game/films.ts). The training ground,
     // which prints no paper, steps to position 1 and earns none either.
@@ -802,13 +800,7 @@ function settleMission(): void {
     // After them the front end opens in mode 1, the squad — or, the campaign
     // stopped at 26 and the side count 0, in mode 2 (0x47E823..0x47E82E).
     pendingFrontend = isComplete(after) ? toLevelSelectStopped : toSquadAfterBattle
-    newspaper.show(
-      after.nation,
-      survivors,
-      after.tokens - before.tokens,
-      after.position,
-      mapId(mapAt(before.position) ?? '')
-    )
+    newspaper.show(after.nation, paperAfterWin(before, after))
     show('paper')
     return
   }
@@ -1837,9 +1829,9 @@ if (window.pow) {
   // with the films the stepped position earns waiting behind it on the first
   // lap, as CONTINUE leaves them.
   window.pow.paper = {
-    open: (nation, survivors, points, position, mapId) => {
+    open: (nation, lost, points, position, mapId) => {
       pendingFilms = filmsAfterWin({ position, lap: 0 })
-      newspaper.show(nation, survivors, points, position, mapId)
+      newspaper.show(nation, paperFor(lost, points, position, mapId))
       show('paper')
     },
     ready: newspaper.ready

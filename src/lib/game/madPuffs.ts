@@ -11,15 +11,14 @@
 //   flies straight ahead however the pig faces.
 //
 // Which frames, and the rest of the arm, are lib/game/madRun.ts; the puffs
-// themselves are lib/game/colouredPuffs.ts.
+// themselves are lib/game/hurtPuff.ts.
 //
 // Pure: the pose in, events out.
 
-import { PuffId } from './colouredPuffs'
 import { EARS, SNOUT, emitterAt, emitterYaw } from './emitter'
 import type { Emit } from './events'
 import type { Pig } from './game'
-import { puffDrift } from './hurtPuff'
+import { PuffId, puffDrift } from './hurtPuff'
 import type { Pose } from './pose'
 
 /** The ears' two puffs, for a pig whose heading is `h` in 4096ths of a turn. */

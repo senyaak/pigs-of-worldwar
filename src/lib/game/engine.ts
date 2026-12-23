@@ -37,7 +37,6 @@ import type { WokenCrates } from './wokenCrates'
 import { createAnim } from './anim'
 import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
-import { createColouredPuffs } from './colouredPuffs'
 import { createGroundMarks } from './groundMarks'
 import { hoofprintOf } from './hoofprint'
 import { createDoorRows } from './doorRows'
@@ -46,6 +45,7 @@ import { createClipNoises } from './clipNoises'
 import { createPanting } from './panting'
 import { createWeaponDraw } from './weaponDraw'
 import { createCanopyBodies } from './canopyBodies'
+import type { FiledProjectile } from './canopyContact'
 import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
 import { createRespawns } from './respawn'
@@ -76,7 +76,7 @@ import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
 import { crateTouching, lobBody, mineBox, pigBox } from './bodyTouch'
-import type { CrateContact } from './bodyTouch'
+import type { Canopies, CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
@@ -123,6 +123,7 @@ import type { BlastWorld } from './blast'
 import { createFlightSweeps } from './flightSweeps'
 import { sightWorld } from './blastSight'
 import { createEffectField } from './effectField'
+import { NO_DRIFT, PuffId } from './hurtPuff'
 import { createHurtSmoke } from './hurtSmoke'
 import type { HurtSmoke } from './hurtSmoke'
 import type { EffectField } from './effectField'
@@ -179,7 +180,7 @@ import type { MapObject } from '../formats/pog'
 import type { TerrainBlock } from '../formats/pmg'
 import type { ClipTiming } from './clips'
 import { ANIM, createLocomotion } from './locomotion'
-import { idleColdFor } from './sky'
+import { idleColdFor, nightFor } from './sky'
 import type { Game, Pig } from './game'
 
 /** The map, as data. Every field of it comes out of `lib/formats`. */
@@ -474,14 +475,11 @@ export function createEngine(parts: EngineParts): Engine {
   const bones = createBonePose({ skeleton: world.skeleton, clips: world.clips, anim })
   const pose: Pose = parts.pose ?? bones
   /** The rings a blow throws, and the numbers that float off it. */
-  const effects = createEffectField(random)
+  const effects = createEffectField(random, nightFor(world.map))
   const numbers = createDamageNumbers()
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
-  /** …and the coloured puffs a mad pig steams and any pig farts, their particles
-   * jittering off it too (lib/game/colouredPuffs.ts). */
-  const puffs = createColouredPuffs(random)
   /** …and what lies on the ground, the prints the hooves leave
    * (lib/game/groundMarks.ts, lib/game/hoofprint.ts). */
   const groundMarks = createGroundMarks()
@@ -572,12 +570,22 @@ export function createEngine(parts: EngineParts): Engine {
         madness.cure(pig)
       },
       struck: ({ skill, at }) => effects.hit(skill, at),
-      thudded: ({ at, dust }) => {
+      // A flying contact's ring, then its scuff's puff on the landscape, at the
+      // feet: the ring is built first (0x471143) and the thud's footstep,
+      // `Pig::Footstep(0, 0x28, 0, 0)`, after it (0x4711B8, 0x4711C2), its point
+      // the body less its foot offset (0x4751DA..0x475270). An object's contact has
+      // no scuff (`surface` null).
+      thudded: ({ at, dust, surface }) => {
         if (dust) effects.landingDust(at)
+        if (surface !== null) effects.hoof(surface, at)
       },
       // …and every plain landing raises the same ring, `Pig::Land`'s 0x1E
-      // (0x470ae9), whatever its speed.
-      landed: ({ at }) => effects.landingDust(at),
+      // (0x470AE9), whatever its speed, and then its footstep's puff (0x470B19); a
+      // canopy's landing the same two (0x4719B9, 0x4719E9; 0x471B35, 0x471B65).
+      landed: ({ at, surface }) => {
+        effects.landingDust(at)
+        effects.hoof(surface, at)
+      },
       // …and so does a clip's thud on the ground, events 44 and 66: the same
       // 0x1E through the same spawner (0x47457A, 0x474E45; lib/game/clipNoises.ts).
       thudDust: ({ at }) => effects.landingDust(at),
@@ -591,10 +599,19 @@ export function createEngine(parts: EngineParts): Engine {
       // A gas canister's little cloud — thirty green blobs where it stands
       // (lib/game/gas.ts announces, lib/game/effects.ts is the picture).
       gasPuffed: ({ at, cloud }) => effects.gas(at, cloud),
-      // A mad pig's steam and snort, and any fart (lib/game/colouredPuffs.ts).
-      puffed: ({ puff, at, drift }) => puffs.lay(puff, at, drift),
-      // Every hoof set down on land leaves its print (lib/game/hoofprint.ts)…
-      stepped: ({ pig, foot, at }) => {
+      // What a pig lets go, five particles each (lib/game/hurtPuff.ts): a hurt one's
+      // smoke, which goes nowhere…
+      smoked: ({ at }) => effects.puff(PuffId.Hurt, at, NO_DRIFT),
+      // …a clip's dust at a hand, the same effect off the emitter…
+      dusted: ({ at, drift }) => effects.puff(PuffId.Hurt, at, drift),
+      // …the breath at a snout on a cold map…
+      breathed: ({ at, drift }) => effects.puff(PuffId.Breath, at, drift),
+      // …a mad pig's steam and snort, and any fart.
+      puffed: ({ puff, at, drift }) => effects.puff(puff, at, drift),
+      // Every hoof set down throws the ground's puff (lib/game/hoofPuff.ts), and on
+      // land leaves its print (lib/game/hoofprint.ts)…
+      stepped: ({ pig, foot, at, surface }) => {
+        effects.hoof(surface, at)
         const one = pigOf(pig)
         if (!one) return
         const acting = game.currentPig
@@ -977,6 +994,17 @@ export function createEngine(parts: EngineParts): Engine {
     },
     respawnStores(objects, game.playerCount)
   )
+  /** A pig under a canopy as a projectile in flight meets it
+   * (lib/game/bodyTouch.ts): the drop-in's, or a let-go jetpack pilot's. Both
+   * are built below and only asked once a projectile flies. Handed to
+   * everything that flies but the jetpack's own pack, which is
+   * senyaak/pigs-of-worldwar#776. */
+  const canopies: Canopies = {
+    touched(pig) {
+      dropIn.touched(pig)
+      jetpack.touched(pig)
+    }
+  }
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
   const shots = createBullets(
@@ -998,6 +1026,7 @@ export function createEngine(parts: EngineParts): Engine {
       random,
       soak,
       freeze,
+      canopies,
       // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
       // one stopped in the ambient airship's downs it
       // (lib/game/ambientAirships.ts, built further down).
@@ -1036,7 +1065,12 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the sneeze of a pig hurt with a bit on, the brushoff of one hurt
    * with none, rolled off the battle's stream like everything else. */
   const reaction = createReaction(
-    { pigs, afflicted, roll: () => Math.floor(random() * 0x8000) },
+    {
+      pigs,
+      afflicted,
+      inside: (pig) => indoors.inside(pig) !== null,
+      roll: () => Math.floor(random() * 0x8000)
+    },
     bus.emit
   )
   /** …and the flinch of a pig the acting pig comes near (lib/game/flinch.ts). */
@@ -1075,6 +1109,7 @@ export function createEngine(parts: EngineParts): Engine {
       bullets: shots,
       // …and a laid charge comes down on a crate as on any body (0x4384DF).
       crates,
+      canopies,
       fling,
       spin,
       sight,
@@ -1300,7 +1335,9 @@ export function createEngine(parts: EngineParts): Engine {
       out: bodiless,
       inTheAir: offTheGround,
       pickups: () => scenery.remaining(),
-      descending
+      descending,
+      projectiles: () => [...filed(), ...missiles(), ...tripped()],
+      decoys: () => hides.decoys()
     }),
     passed(pig, id) {
       const how = { descending: descending(id) !== null, computer: played(pig) }
@@ -1334,7 +1371,7 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** Every projectile's body a missile can touch but the two missiles' own:
+  /** Every projectile a missile can touch but the two missiles themselves:
    * the bullets and the lobs, flying or lying, the jetpack's pack, and the
    * mines laid and lying still — none the water has put out, which is out of
    * the physics while it sinks (bit 0 of `[body+0x44]`, 0x437D57..0x437D60;
@@ -1344,26 +1381,54 @@ export function createEngine(parts: EngineParts): Engine {
    * Each is its own kind's collider where it is (lib/game/projectileBody.ts):
    * a gun's round turned to its flight, as every gun's row is (+0x26 is 1,
    * `weapons/fire/projectile-pose.md`); a laid mine its box of 64, seated
-   * (`mineBox`). */
-  const shells = (): ProjectileBody[] => {
-    const out: ProjectileBody[] = []
+   * (`mineBox`). And which are on the awake list: all but the laid mines and
+   * the charges stilled where they lie (`FiledProjectile`). */
+  const filed = (): FiledProjectile[] => {
+    const out: FiledProjectile[] = []
     for (const one of shots.live()) {
       if (one.sink !== null) continue
       const row = projectileOf(one.skill)
       if (row === null) console.warn(`engine: a round of skill ${one.skill} is not a gun's`)
-      else out.push(bodyOf(row.kind, one, flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED))
+      else {
+        const axes = flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED
+        out.push({ moving: true, body: bodyOf(row.kind, one, axes) })
+      }
     }
     for (const one of grenades.all()) {
       if (one.doused) continue
       const row = lobOf(one.skill)
       if (row === null) console.warn(`engine: a lob of skill ${one.skill} has no row`)
-      else out.push(lobBody(one, row))
+      else {
+        const body = lobBody(one, row)
+        out.push(one.resting && 'box' in body ? { moving: false, body } : { moving: true, body })
+      }
     }
     const pack = jetpack.state().pack
-    if (pack !== null && !pack.doused) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
-    for (const mine of mines.laid()) out.push({ box: mineBox(mine) })
+    if (pack !== null && !pack.doused) {
+      out.push({ moving: true, body: packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }) })
+    }
+    for (const mine of mines.laid()) out.push({ moving: false, body: { box: mineBox(mine) } })
     return out
   }
+  /** …their bodies alone: a missile asks no more of them. */
+  const shells = (): ProjectileBody[] => filed().map(({ body }) => body)
+  /** …the two missiles, while the water has not put them out… */
+  const missiles = (): FiledProjectile[] => {
+    const out: FiledProjectile[] = []
+    const steered = guided.state().missile
+    if (steered !== null && !steered.sinking) out.push({ moving: true, body: guidedBody(steered) })
+    const seeking = homing.state().missile
+    if (seeking !== null && !seeking.sinking) out.push({ moving: true, body: homingBody(seeking) })
+    return out
+  }
+  /** …and the mines going off: stilled from the first step that seats one on
+   * the ground to the end of its fuse (`weapons/tripped-mine.md`,
+   * 0x437F82..0x438048). */
+  const tripped = (): FiledProjectile[] =>
+    mines
+      .at()
+      .filter(({ sink }) => sink === null)
+      .map((mine) => ({ moving: mine.lands !== null, body: { box: mineBox(mine) } }))
 
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
    * the battle's own walk keys (lib/game/guided.ts). It goes off on touching
@@ -1387,6 +1452,7 @@ export function createEngine(parts: EngineParts): Engine {
       query,
       obstacles,
       crates,
+      canopies,
       mines,
       random,
       pose,
@@ -1416,6 +1482,7 @@ export function createEngine(parts: EngineParts): Engine {
       query,
       obstacles,
       crates,
+      canopies,
       mines,
       random,
       pose,
@@ -1704,9 +1771,18 @@ export function createEngine(parts: EngineParts): Engine {
     // (`library/exception-filter.md` § What the player sees).
     if (battle.faulted()) return
     groundMarks.advance(STEP_SECONDS)
+    // Every pig's smoke first of all: its block stands in the pig's update ahead of
+    // the madness (0x46CC0C, 0x46D1FA) and of the clip's events (after 0x46DCE4), so
+    // its rolls and its puff come before theirs (lib/game/hurtSmoke.ts).
+    hurtSmoke.update(STEP_SECONDS)
     battle.update(STEP_SECONDS)
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
     flinch.settle()
+    // A pig inside a building or a vehicle plays an attack's clip and no other: its
+    // arm of the update moves the cursor only in an attack (0x46E112, 0x46E12E;
+    // `objects/inside-update.md`), a door's clip among them. Those are the clips
+    // played once; anything else it wears stands still, with no step and no noise.
+    for (const pig of pigs()) if (indoors.inside(pig) !== null && !anim.animating(pig)) anim.hold(pig)
     anim.update(STEP_SECONDS)
     // Straight after the clips, because it reads their cursors: the hooves
     // that landed during the step just taken (lib/game/footsteps.ts).
@@ -1718,8 +1794,6 @@ export function createEngine(parts: EngineParts): Engine {
     weaponDraw.update()
     numbers.update(STEP_SECONDS)
     effects.update(STEP_SECONDS)
-    // …and the puffs, after the runs and the clips that let them go.
-    puffs.update(STEP_SECONDS)
     shots.update(STEP_SECONDS)
     grenades.update(STEP_SECONDS)
     // …and the jetpack's pack and pilot, which the battle reads back next
@@ -1772,9 +1846,6 @@ export function createEngine(parts: EngineParts): Engine {
     // The deaths playing out — after the tumbles, so a thrown corpse lands
     // before it goes off (lib/game/corpses.ts).
     corpses.update(STEP_SECONDS)
-    // …and every pig's smoke, which a removal this step has already zeroed
-    // (lib/game/hurtSmoke.ts).
-    hurtSmoke.update(STEP_SECONDS)
     airDrops.update(STEP_SECONDS)
     // …and every crate or medal an arrival made counts its fifty frames, its
     // own update's, in every mode: one that reaches 0 is switched on and starts
@@ -1990,7 +2061,6 @@ export function createEngine(parts: EngineParts): Engine {
         turning: turning.drawn(),
         loose: [...woken.drawn(), ...wokenCrates.drawn()],
         effects: [...effects.all()],
-        puffs: [...puffs.all()],
         groundMarks: groundMarks.all(),
         numbers: [...numbers.all()],
         marks: projectileMarks(grenades.all(), mines.laid(), mines.at())

@@ -9,10 +9,10 @@
 // (0x486D1A), tinted and added as the library does it (three/puffSprite.ts).
 // This file is the sprite pool and nothing else.
 //
-// Kept beside the scene, as the hurt pig's puffs are (three/hurtSmokeArt.ts):
-// nothing in the battle waits for a marker, and WHERE it goes is the engine's
-// (`targetPlaced`). Its rolls take the renderer's own `Math.random`, so
-// drawing never shifts the battle's stream.
+// Kept beside the scene and not in the engine's list of effects: nothing in the
+// battle waits for a marker, and WHERE it goes is the engine's (`targetPlaced`).
+// Its rolls take the renderer's own `Math.random`, so drawing never shifts the
+// battle's stream.
 //
 // Game space (Y-down), under the battle's converted root.
 

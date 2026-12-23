@@ -586,9 +586,14 @@ else a walk may end — is [../ai.md](../ai.md) and the issues it names.
   do. The pig turns to the friend, takes 52 in hand and stands until the
   turn ends; a friend under 300 may first see it step back during the draw
   (`ai/late-drop.md` § The fire's pitch step, 0x46A940..0x46A942,
-  0x448D3D..0x448DD7). `[gap]` The remake's sights hold a weapon that does
-  not aim at 0x200 rather than 0, so a throw whose pitch the search left
-  within 5 of 0x200 is pressed here.
+  0x448D3D..0x448DD7).
+- `[exe]` **On foot the aim of a weapon that does not aim is 0** from its
+  draw on and under every aim key: every skill whose record's `+0x15` is 0,
+  which is 1, 2, 4, 35..38, 51..63, 65 and 66 (0x46E7E0..0x46E7EE, 0x46A8E0,
+  0x46A942). Only the computer's fire ever asks that aim, and only with 52:
+  no such weapon's shot, dial, pose or aim view reads it. In a vehicle or a
+  building the mount has the aim (0x46A8A4..0x46A8D5). `lib/game/sights.ts`,
+  `unit/aimless.spec.ts`.
 - `[gap]` The give-up leaves the pig standing with SKIP TURN in hand,
   unpressed, when the last key the turn stored was FIRE (`ai/late-drop.md`
   § `[ai+0x440]` at the give-up's FIRE). That needs a re-think after a press
