@@ -225,9 +225,9 @@ for (const pitch of [0x1fb, 0x200, 0x205]) {
     // answers aim up (0x448D9E) and each key puts it back to 0: the pig
     // stands with 52 in hand and nothing is pressed.
     expect(taken, '52 comes to hand').toBe(true)
+    expect(one.heard.filter((event) => event.kind === 'skillUsed' || event.kind === 'shot').map((event) => event.kind), 'pressed').toEqual([])
     expect(one.game.currentPig, 'its turn is still its own').toBe(one.pig)
     expect(one.pig.holding).toBe(SKILL.HEALING_HANDS)
     expect(one.aim()).toBe(0)
-    expect(one.heard.filter((event) => event.kind === 'skillUsed' || event.kind === 'shot')).toEqual([])
   })
 }
