@@ -357,7 +357,7 @@ test('R3 the rider is not reached by the blast that sets the pack off', { tag: '
     ambient: { standing: () => [], blasted: () => {} },
     revive: () => {},
     patches: SHIPPED_PATCHES
-  })
+  }, emit)
   const flung: Pig[] = []
   const world = {
     pigs: () => pigs,

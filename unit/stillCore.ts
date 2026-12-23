@@ -30,6 +30,7 @@ export const stillCore = (over: object): BattleCore => {
     homing: { live: () => false },
     airships: no,
     hullWater: no,
+    buildings: no,
     indoors: { all: () => [] },
     woken: { awake: () => 0, counting: () => false },
     ejects: no,
