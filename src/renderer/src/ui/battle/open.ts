@@ -497,8 +497,9 @@ const open = async (
     }
   }
   // A battle plays at the army's own levels, a loaded army's for the first
-  // time, and a network one with VOICES off (0x4307B0 at 0x47E2B2).
-  startBattleSound(networkGame)
+  // time, and a network one at the first player's, with VOICES off (0x4307B0
+  // at 0x47E2B2).
+  startBattleSound(channel === null ? null : channel.firstSound)
   const sound = createBattleSound(bus, {
     training: isTrainingGround(name),
     rotations,

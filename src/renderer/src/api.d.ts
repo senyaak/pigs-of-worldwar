@@ -1,8 +1,7 @@
 import type { FailureReport } from '../../lib/failures'
 import type { LaunchSettings } from '../../lib/game/launchSettings'
 import type { LevelParameters } from '../../lib/game/generated/levelCode'
-import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
-import type { Found, NetEvent, NetPlayer, PlayerId, Provider, Said } from '../../lib/game/network/wire'
+import type { Found, NetEvent, NetPlayer, PlayerId, Provider, Said, TeamRecord } from '../../lib/game/network/wire'
 
 export interface FileEntry {
   path: string
@@ -315,13 +314,13 @@ export interface NetApi {
   join(found: Found): Promise<boolean>
   leave(): Promise<void>
   state(): Promise<NetState>
-  setSide(side: SetUpSide): Promise<void>
+  setSide(side: TeamRecord): Promise<void>
   say(said: Said): Promise<void>
   setOpen(open: boolean): Promise<void>
   onEvent(handler: (event: NetEvent) => void): void
 }
 
-/** One TIM out of an archive, ready to blit — colour 0 already transparent. */
+/** One TIM out of an archive, ready to blit — its see-through texels already transparent. */
 export interface TimImage {
   name: string
   width: number

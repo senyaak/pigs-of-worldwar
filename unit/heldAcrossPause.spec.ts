@@ -1,10 +1,11 @@
 // PHASE 002 (input) — WHAT IS STILL HELD ONCE THE PAUSE HAS OPENED: AIM // LOOK
-// if it was down, and nothing else (`releaseAllBut`, input/controller.ts, which
+// and PAUSE if they were down, and nothing else (`releaseAllBut`, input/controller.ts, which
 // ui/battle/pause.ts opens the pause with). That the view and the hidden barrel
 // come back by it is `e2e/002/hidden-barrel.spec.ts`.
 
 import { expect, test } from '@playwright/test'
 
+import { KEPT_ACROSS_PAUSE } from '../src/renderer/src/input/actions'
 import type { Controller } from '../src/renderer/src/input/controller'
 
 const page = globalThis as unknown as { window?: unknown }
@@ -25,7 +26,7 @@ const controllerOf = async (): Promise<Controller> => {
 test('R3 WHEN the pause opens under a held aim key THEN the key is still held after it', { tag: '@nodata' }, async () => {
   const controller = await controllerOf()
   controller.press('aimMode')
-  controller.releaseAllBut('aimMode')
+  controller.releaseAllBut(KEPT_ACROSS_PAUSE)
   // exe: objects/barrel-hidden.md § What the player sees — the held arm is
   // reached again once the pause has closed (0x492E34..0x492E5F).
   expect(controller.isDown('aimMode')).toBe(true)
@@ -41,7 +42,7 @@ test('…and every other key is let go, with an aim key that was up left up', { 
   const controller = await controllerOf()
   controller.press('walkForward')
   controller.press('fire')
-  controller.releaseAllBut('aimMode')
+  controller.releaseAllBut(KEPT_ACROSS_PAUSE)
   expect(controller.isDown('walkForward')).toBe(false)
   expect(controller.isDown('fire')).toBe(false)
   expect(controller.tookPress('fire'), 'a press from before the pause survived it').toBe(false)

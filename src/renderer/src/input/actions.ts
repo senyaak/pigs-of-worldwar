@@ -98,6 +98,11 @@ export const DRIVING_ACTIONS: readonly Action[] = [
   'aimDown'
 ]
 
+/** What stays held when the pause opens (ui/battle/pause.ts). AIM // LOOK gives
+ * the view back after it (0x4928DC), and PAUSE, its key still down once the
+ * pad has closed the menu, holds off the waits any key ends (0x4912EA). */
+export const KEPT_ACROSS_PAUSE: readonly Action[] = ['aimMode', 'pause']
+
 /** Actions that do something while HELD, as opposed to on each press. */
 export const HELD_ACTIONS: readonly Action[] = [
   'walkForward',

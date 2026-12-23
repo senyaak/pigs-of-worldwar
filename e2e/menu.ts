@@ -15,6 +15,7 @@ import type { Page } from '@playwright/test'
 import { beginTurn, landed, tap } from './controller'
 import { advance, onHeldClock } from './heldClock'
 import { passLoadingPig } from './loadingPig'
+import type { EngineLevels } from '../src/lib/game/volumeControl'
 
 /** Which screen's bars to read. The names are the `window.pow` keys. */
 export type Screen =
@@ -85,6 +86,13 @@ export const voices = (page: Page): Promise<{ army: string | null; engine: boole
       pow: { volumeControl: { values(): (string | null)[]; engine(): { speech: boolean } } }
     }
     return { army: pow.volumeControl.values()[3], engine: pow.volumeControl.engine().speech }
+  })
+
+/** The levels the sound engine stands at (audio/mixer.ts, `engineMix`). */
+export const engineSound = (page: Page): Promise<EngineLevels> =>
+  page.evaluate(() => {
+    const { pow } = window as unknown as { pow: { volumeControl: { engine(): EngineLevels } } }
+    return pow.volumeControl.engine()
   })
 
 /** A bar as a failure names it: its row and what it says. */

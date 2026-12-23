@@ -5,6 +5,7 @@ import { PAUSE_PITCH, pauseStopsBattle } from '../../../../lib/game/pauseMenu'
 import type { PauseVerb } from '../../../../lib/game/pauseMenu'
 import { playMenuClick } from '../../audio/menuClick'
 import { pauseOnEngine, pressOnEngine } from '../../audio/pauseLevels'
+import { KEPT_ACROSS_PAUSE } from '../../input/actions'
 import { controller } from '../../input/controller'
 import type { UiCore } from './core'
 import { leave } from './open'
@@ -45,10 +46,11 @@ export const setPaused = (core: UiCore, wanted: boolean): void => {
     // AIM // LOOK stays held across a pause: the exe reads the key afresh on
     // every pass, so one still down when the pause closes takes the view back
     // (0x4928DC, `objects/barrel-hidden.md` § What the player sees). Let go
-    // under the pause, it is up here too. Every other key is let go, which is
+    // under the pause, it is up here too. PAUSE's own key stays as well
+    // (input/actions.ts, `KEPT_ACROSS_PAUSE`). Every other key is let go, which is
     // ours: the exe reads the walk's the same way (0x492BB2), and a pig held to
     // its walk goes on walking there (senyaak/pigs-of-worldwar#1548).
-    controller.releaseAllBut('aimMode')
+    controller.releaseAllBut(KEPT_ACROSS_PAUSE)
   } else {
     state.pause = null
     // CONTINUE and the pause button give back what the opening held

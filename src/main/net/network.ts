@@ -18,8 +18,7 @@
 // It has no Electron in it, so a unit spec runs two of them over a real socket.
 
 import { Provider } from '../../lib/game/network/wire'
-import type { Found, NetEvent, NetPlayer, PlayerId, Said } from '../../lib/game/network/wire'
-import type { SetUpSide } from '../../lib/game/multiPlayerSetup'
+import type { Found, NetEvent, NetPlayer, PlayerId, Said, TeamRecord } from '../../lib/game/network/wire'
 import { hostGame } from './host'
 import type { Hosted } from './host'
 import { joinGame } from './guest'
@@ -56,7 +55,7 @@ export interface Network {
   hosting(): boolean
   ownId(): PlayerId | null
   players(): NetPlayer[]
-  setSide(side: SetUpSide): void
+  setSide(side: TeamRecord): void
   say(said: Said): void
   setOpen(open: boolean): void
 }
