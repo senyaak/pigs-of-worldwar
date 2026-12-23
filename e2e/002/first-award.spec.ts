@@ -19,8 +19,11 @@ import { beginTurn, landed, tap } from '../controller'
 import { holdClock } from '../heldClock'
 import { passLoadingPig } from '../loadingPig'
 import { choose, squadStands } from '../menu'
+import { expectPaper } from '../paper'
 import { newArmySettings } from '../../src/lib/game/armySettings'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
+import { skinOf } from '../../src/lib/game/nations'
+import { FRONT_PAGES } from '../../src/lib/game/newspaper'
 import { newGame, serialise } from '../../src/lib/game/save'
 import { newSquad } from '../../src/lib/game/roster'
 
@@ -113,6 +116,11 @@ test('#794 R2: the first award flies in as the squad arrives, and the hint waits
     await expect(page.locator('#debrief')).toBeVisible()
     await tap(page, 'menuSelect')
     await expect(page.locator('#paper')).toBeVisible()
+    // #887 R1. exe: nobody lost and two points, one for finishing and one for
+    // all through (0x4848F1), so `pic01` (0x45C724, 0x45C74E), and story
+    // 1 + 2 mod 4 at the position won to (0x45C72D..0x45C74D).
+    await expectPaper(page, FRONT_PAGES[skinOf(team.nation)], { photo: 1, story: 3 })
+    await page.screenshot({ path: test.info().outputPath('paper-estu.png') })
     // The battle's own lines, which he has said already.
     const said = await page.evaluate(() => (window as unknown as Hooks).pow.sarge.spoken().length)
 

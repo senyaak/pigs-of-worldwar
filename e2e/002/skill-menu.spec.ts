@@ -107,12 +107,13 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   const { page } = app
   await openBattle(page, 'LIBERATE')
 
-  // Three grenades and a mortar with none left, at the end of the pig's pack:
-  // LIBERATE's grunt carries neither.
+  // A mortar with none left and three grenades. The mortar is given first, and
+  // the cursor still meets the grenade before it: a new slot goes in at its
+  // place in rising skill order (exe: skills/slot-resort.md, 0x4657CE).
   await page.evaluate(() => {
     const pow = (window as unknown as { pow: { give(skill: number, amount: number): boolean } }).pow
-    pow.give(19, 3)
     pow.give(28, 0)
+    pow.give(19, 3)
   })
   await holdClock(page)
   const before = await seen(page)

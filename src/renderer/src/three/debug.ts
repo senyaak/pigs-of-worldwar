@@ -711,7 +711,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
           ? { x: node.position.x, y: node.position.y, z: node.position.z, yaw: node.rotation.y }
           : null
       },
-      /** What the acting pig is carrying, in the order it picked things up:
+      /** What the acting pig is carrying, in its slots' order, rising by skill:
        * the skill's id, its name, and how many (−1 is unlimited, which is
        * everything on the training ground). */
       carrying: () =>
@@ -969,9 +969,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
           // A mesh the view has switched off is still a child: held back by the
           // script, or a crate taken on the proving ground (three/props.ts, `show`).
           visible: mesh.visible,
-          // …and WHEN it is drawn. Not decoration: CAMP's house has twelve pairs
-          // of coplanar wall faces, and a FIXED draw order is the whole of why
-          // they stop flickering (three/props.ts).
+          // …and WHEN it was drawn in the last view, which says which of two
+          // faces in one plane shows (three/sortList.ts).
           order: mesh.renderOrder,
           // What it is drawn in, off the mesh's own materials.
           maps: drawnMaps(mesh),

@@ -45,6 +45,7 @@ import { createClipNoises } from './clipNoises'
 import { createPanting } from './panting'
 import { createWeaponDraw } from './weaponDraw'
 import { createCanopyBodies } from './canopyBodies'
+import type { FiledProjectile } from './canopyContact'
 import type { CanopyWorld } from './canopyLanding'
 import { createDropIn } from './dropIn'
 import { createRespawns } from './respawn'
@@ -75,7 +76,7 @@ import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
 import { crateTouching, lobBody, mineBox, pigBox } from './bodyTouch'
-import type { CrateContact } from './bodyTouch'
+import type { Canopies, CrateContact } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
@@ -855,21 +856,13 @@ export function createEngine(parts: EngineParts): Engine {
       pigs,
       obstacles,
       training,
-      random,
       // A flight's touch on a mine tile sets it off (lib/game/mineContact.ts).
       // The mines are built below and a flight is only stepped inside a step,
       // by which time they exist.
       mines: { tread: (x, z, by) => mines.tread(x, z, by) },
-      // A pig BOWLED OVER by a flying body is thrown like any other — through
-      // the seam that decides whose state a throw lands on, because the one
-      // knocked over may be the acting pig (`battle.fling`, below).
-      shove: (pig, velocity) => battle.fling(pig, velocity),
-      // …and a pig already off the ground is not bowled over again — the
-      // acting one's flight is the battle's to know about, and a pig under a
-      // canopy is off it too.
-      inTheAir: (pig) => battle.aloft(pig) || offTheGround(pig),
-      // …and one walking home stays up and throws the flying body instead.
-      throwsBack: (flyer, flight, met) => battle.flyIntoWalker(flyer, flight, met),
+      // …and what a flight makes of the pigs it meets is the battle's, which knows
+      // whose flight each of them is on. Built further down, like `fling`.
+      meets: (flyer, flight) => battle.meetPigs(flyer, flight),
       // …and a MAD pig the flight throws out of a wall faces the throw
       // (0x46FC85..0x46FCAB): the madness, built below, answers.
       facesThrow: (pig) => madness.loose(pig)
@@ -1001,6 +994,17 @@ export function createEngine(parts: EngineParts): Engine {
     },
     respawnStores(objects, game.playerCount)
   )
+  /** A pig under a canopy as a projectile in flight meets it
+   * (lib/game/bodyTouch.ts): the drop-in's, or a let-go jetpack pilot's. Both
+   * are built below and only asked once a projectile flies. Handed to
+   * everything that flies but the jetpack's own pack, which is
+   * senyaak/pigs-of-worldwar#776. */
+  const canopies: Canopies = {
+    touched(pig) {
+      dropIn.touched(pig)
+      jetpack.touched(pig)
+    }
+  }
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
   const shots = createBullets(
@@ -1022,6 +1026,7 @@ export function createEngine(parts: EngineParts): Engine {
       random,
       soak,
       freeze,
+      canopies,
       // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
       // one stopped in the ambient airship's downs it
       // (lib/game/ambientAirships.ts, built further down).
@@ -1104,6 +1109,7 @@ export function createEngine(parts: EngineParts): Engine {
       bullets: shots,
       // …and a laid charge comes down on a crate as on any body (0x4384DF).
       crates,
+      canopies,
       fling,
       spin,
       sight,
@@ -1329,7 +1335,9 @@ export function createEngine(parts: EngineParts): Engine {
       out: bodiless,
       inTheAir: offTheGround,
       pickups: () => scenery.remaining(),
-      descending
+      descending,
+      projectiles: () => [...filed(), ...missiles(), ...tripped()],
+      decoys: () => hides.decoys()
     }),
     passed(pig, id) {
       const how = { descending: descending(id) !== null, computer: played(pig) }
@@ -1363,7 +1371,7 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** Every projectile's body a missile can touch but the two missiles' own:
+  /** Every projectile a missile can touch but the two missiles themselves:
    * the bullets and the lobs, flying or lying, the jetpack's pack, and the
    * mines laid and lying still — none the water has put out, which is out of
    * the physics while it sinks (bit 0 of `[body+0x44]`, 0x437D57..0x437D60;
@@ -1373,26 +1381,54 @@ export function createEngine(parts: EngineParts): Engine {
    * Each is its own kind's collider where it is (lib/game/projectileBody.ts):
    * a gun's round turned to its flight, as every gun's row is (+0x26 is 1,
    * `weapons/fire/projectile-pose.md`); a laid mine its box of 64, seated
-   * (`mineBox`). */
-  const shells = (): ProjectileBody[] => {
-    const out: ProjectileBody[] = []
+   * (`mineBox`). And which are on the awake list: all but the laid mines and
+   * the charges stilled where they lie (`FiledProjectile`). */
+  const filed = (): FiledProjectile[] => {
+    const out: FiledProjectile[] = []
     for (const one of shots.live()) {
       if (one.sink !== null) continue
       const row = projectileOf(one.skill)
       if (row === null) console.warn(`engine: a round of skill ${one.skill} is not a gun's`)
-      else out.push(bodyOf(row.kind, one, flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED))
+      else {
+        const axes = flightAxes({ x: one.vx, y: one.vy, z: one.vz }) ?? UNTURNED
+        out.push({ moving: true, body: bodyOf(row.kind, one, axes) })
+      }
     }
     for (const one of grenades.all()) {
       if (one.doused) continue
       const row = lobOf(one.skill)
       if (row === null) console.warn(`engine: a lob of skill ${one.skill} has no row`)
-      else out.push(lobBody(one, row))
+      else {
+        const body = lobBody(one, row)
+        out.push(one.resting && 'box' in body ? { moving: false, body } : { moving: true, body })
+      }
     }
     const pack = jetpack.state().pack
-    if (pack !== null && !pack.doused) out.push(packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }))
-    for (const mine of mines.laid()) out.push({ box: mineBox(mine) })
+    if (pack !== null && !pack.doused) {
+      out.push({ moving: true, body: packBody(pack, { x: pack.vx, y: pack.vy, z: pack.vz }) })
+    }
+    for (const mine of mines.laid()) out.push({ moving: false, body: { box: mineBox(mine) } })
     return out
   }
+  /** …their bodies alone: a missile asks no more of them. */
+  const shells = (): ProjectileBody[] => filed().map(({ body }) => body)
+  /** …the two missiles, while the water has not put them out… */
+  const missiles = (): FiledProjectile[] => {
+    const out: FiledProjectile[] = []
+    const steered = guided.state().missile
+    if (steered !== null && !steered.sinking) out.push({ moving: true, body: guidedBody(steered) })
+    const seeking = homing.state().missile
+    if (seeking !== null && !seeking.sinking) out.push({ moving: true, body: homingBody(seeking) })
+    return out
+  }
+  /** …and the mines going off: stilled from the first step that seats one on
+   * the ground to the end of its fuse (`weapons/tripped-mine.md`,
+   * 0x437F82..0x438048). */
+  const tripped = (): FiledProjectile[] =>
+    mines
+      .at()
+      .filter(({ sink }) => sink === null)
+      .map((mine) => ({ moving: mine.lands !== null, body: { box: mineBox(mine) } }))
 
   /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
    * the battle's own walk keys (lib/game/guided.ts). It goes off on touching
@@ -1416,6 +1452,7 @@ export function createEngine(parts: EngineParts): Engine {
       query,
       obstacles,
       crates,
+      canopies,
       mines,
       random,
       pose,
@@ -1445,6 +1482,7 @@ export function createEngine(parts: EngineParts): Engine {
       query,
       obstacles,
       crates,
+      canopies,
       mines,
       random,
       pose,
