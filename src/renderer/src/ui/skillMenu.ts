@@ -184,8 +184,10 @@ export function createSkillMenu(): SkillMenu {
         context.drawImage(frame.get(piece.name).image, piece.x, piece.y)
       }
 
-      // 0x459550: one icon per cell, in the order the pig picked them up, its
-      // count at its top left — unlimited ones carry no number.
+      // 0x459550: one icon per cell, its count at its top left — unlimited ones
+      // carry no number. The cells are `listFor`'s: a pig's own slots lie in
+      // rising skill order (0x468F80, docs/facts/pig-slots.md), and the exe's
+      // own passes over them are not built yet (#407).
       slots.slice(0, CELLS).forEach((slot, index) => {
         if (!cellShown(place, index, slot.skill, viewWidth)) return
         const cell = cellPoint(place, index)

@@ -92,7 +92,7 @@ function thrown(query: TerrainQuery, z: number): Run {
     () => undefined
   )
   const tumbles = createTumbles(
-    { query, pigs: () => [pig], obstacles: new ObstacleField([]), mines, training: false, random: () => 0 },
+    { query, pigs: () => [pig], obstacles: new ObstacleField([]), mines, training: false },
     (event) => {
       if (event.kind !== 'mineTripped') return
       tripped.push({ frame, x: event.at.x, z: event.at.z, tumbling: tumbles.has(pig) })

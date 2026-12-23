@@ -364,6 +364,25 @@ test.describe('R7 the plain-fall route: another pig lands while one climbs in', 
     expect(engine.indoors.occupants(MOUNT_ID)).toBe(1)
   })
 
+  test('…and thrown off a pig it drops on, it is inside all the same', { tag: '@nodata' }, () => {
+    const one = scene('SHELTER', false)
+    const { engine, acting, friend, heard } = one
+    press(one)
+    one.step(GLIDING)
+    landOn(one, friend)
+    // The friend under it: over its head, 320 tall.
+    acting.position.y = -340
+    engine.battle.view().loco.y = -340
+    friend.position = { x: acting.position.x, y: 0, z: acting.position.z }
+    heard.length = 0
+    one.until('thrown off the head', () => heard.some((event) => event.kind === 'flung' && event.pig === acting.id))
+    // exe: objects/climb-thrown.md § The climb goes on, movement/pig-lands-on-pig.md
+    // § The throw (0x477807..0x47787F) — it leaves `[pig+0x2FC]` up; the putter-out
+    // of a mount is what clears it (0x46A5B0, objects/airship-boarding.md).
+    one.until('in after all', () => engine.indoors.inside(acting) !== null)
+    expect(engine.indoors.occupants(MOUNT_ID), 'counted once').toBe(1)
+  })
+
   test('UNCHANGED: the climber\'s own landing does not throw it', { tag: '@nodata' }, () => {
     const one = scene('SHELTER', false)
     const { engine, acting } = one
