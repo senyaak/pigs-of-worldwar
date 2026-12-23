@@ -22,6 +22,8 @@ import { HOOF_PUFF_STEP } from './hoofPuff'
 import type { HoofPuff } from './hoofPuff'
 import { advanceHung, hungKept } from './hungEffect'
 import type { HungEffect } from './hungEffect'
+import { advanceChimneySmoke, beginChimneySmoke } from './chimneySmoke'
+import type { ChimneySmoke } from './chimneySmoke'
 import { advanceHurtPuff } from './hurtPuff'
 import type { HurtPuff } from './hurtPuff'
 import { advanceNumber } from './damage'
@@ -858,6 +860,8 @@ export interface Effect {
   hung: HungEffect | null
   /** A floating number (lib/game/damage.ts); null on every other effect. */
   number: DamageNumber | null
+  /** A chimney's smoke (lib/game/chimneySmoke.ts); null on every other effect. */
+  chimney: ChimneySmoke | null
   /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
 }
@@ -874,7 +878,7 @@ export interface Berth {
 const plainMotes = (one: Effect): Mote[] => {
   const byArt = one.jets.length > 0 || one.streamers.length > 0 || one.gas !== null || one.puff !== null
   const hung = one.hung !== null && !('fuse' in one.hung.art)
-  if (one.inert || byArt || hung || one.marker !== null || one.number !== null) return []
+  if (one.inert || byArt || hung || one.marker !== null || one.number !== null || one.chimney !== null) return []
   return liveMotes(one.particles.slots)
 }
 
@@ -911,6 +915,7 @@ const entry = ({ particles }: Pick<Berth, 'particles'>, at: Effect['at'], carrie
   marker: null,
   hung: null,
   number: null,
+  chimney: null,
   at: { ...at },
   ...carried
 })
@@ -987,6 +992,12 @@ export const markerRingEffect = (at: Effect['at'], berth: Berth, random: Random)
 export const numberEffect = (number: DamageNumber, at: Effect['at'], berth: Berth): Effect =>
   entry(berth, at, { waits: false, fresh: true, kept: true, number })
 
+/** A CHIMNEY's smoke, id 0x3B, which the pool keeps (0x489168), in a wind of heading `wind`.
+ * It is made in the prop's own update, the walk's way to the end of the list, so it is
+ * stepped in the step that made it (0x4A896B). */
+export const chimneyEffect = (at: Effect['at'], wind: number, berth: Berth): Effect =>
+  entry(berth, at, { waits: false, fresh: true, kept: true, chimney: beginChimneySmoke(at, wind, berth.particles) })
+
 /** Make an effect INERT, `[+0xA0]` = 2: nothing of it is drawn any more, and its next
  * update, which does nothing, is its last (0x489C64, 0x48A5BB). Effect 0x03 lays its one
  * undrawn particle in it first, whoever it is, and leaves it so (0x48831D..0x48838B): its
@@ -1052,7 +1063,8 @@ const seen = (effect: Effect): boolean =>
  * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
  * smoking one does for seconds, nor what hangs on a projectile, which is waited on
  * itself, nor the puff of a let-go, nor a lit drum's, nor a target marker, nor a number,
- * which has a wait of its own (lib/game/damage.ts). The remake's own: what the exe waits on
+ * which has a wait of its own (lib/game/damage.ts), nor a chimney's smoke, which has no
+ * end. The remake's own: what the exe waits on
  * instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
@@ -1221,7 +1233,7 @@ function pass(effect: Effect, step: () => void): void {
 
 /** Its arm and the particle pass, in the module of what it carries, or the pass alone. */
 function stepCarried(effect: Effect, random: Random): void {
-  const { gas, puff, marker, hung, number, frame, at } = effect
+  const { gas, puff, marker, hung, number, chimney, frame, at } = effect
   const [streamer = null] = [...effect.jets, ...effect.streamers]
   if (streamer !== null) advanceStreamer(streamer, random)
   else if (gas !== null) advanceGasPuffs(gas, frame, at, random)
@@ -1229,6 +1241,7 @@ function stepCarried(effect: Effect, random: Random): void {
   else if (marker !== null) advanceRing(marker, at, random)
   else if (hung !== null) advanceHung(hung, random)
   else if (number !== null) advanceNumber(number, frame, random)
+  else if (chimney !== null) advanceChimneySmoke(chimney, at, random)
   else stepSlots(effect.particles, random)
 }
 
