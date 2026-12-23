@@ -34,6 +34,7 @@ import { landedOn } from '../canopyLanding'
 import type { Pig } from '../game'
 import { answerLanding, answerPlain } from '../landing'
 import { liftClear } from '../liftClear'
+import { redirect } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { bodiesOverlap } from '../obstacles'
 import { pigBoxOn } from '../pigBox'
@@ -68,7 +69,7 @@ const motionIn = ({ airborne }: LocomotionState): Motion =>
   airborne === null ? { x: 0, y: 0, z: 0 } : { x: airborne.vx, y: airborne.vy, z: airborne.vz }
 
 const moveAt = ({ airborne }: LocomotionState, { x, y, z }: Motion): void => {
-  if (airborne !== null) Object.assign(airborne, { vx: x, vy: y, vz: z })
+  if (airborne !== null) redirect(airborne, { vx: x, vy: y, vz: z })
 }
 
 /** The pigs whose boxes this one is in now and whose contact is due. */
