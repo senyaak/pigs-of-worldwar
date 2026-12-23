@@ -6,8 +6,13 @@
 //   node .claude/fleet/fleet.mjs verify           the copy matches its lock (CI)
 //   node .claude/fleet/fleet.mjs doctor [--fix]   everything the fleet needs is in
 //                                                 place, GitHub labels included
-//   node bin/fleet.mjs install <project> [--ref vX.Y.Z] [--from <dir>]
+//   node bin/fleet.mjs install <project> [--profile base|fleet] [--ref vX.Y.Z] [--from <dir>]
 //                                                 first install, from a fleet checkout
+//
+// Two profiles: `base` is the working rules, the guards and the spec tools, for
+// any project; `fleet` (the default) is the base plus the roles that work
+// through GitHub issues. The lock remembers which; `update --profile <name>`
+// moves a project from one to the other.
 //
 // A version is a git tag of the fleet repo. Installing copies the repo's
 // `payload/` tree into the project at the same paths, records the version and a
@@ -27,13 +32,25 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { doctor, TEMPLATE } from './doctor.mjs'
+import { doctor, TEMPLATE, TEMPLATES } from './doctor.mjs'
 
 export const DEFAULT_SOURCE = 'https://github.com/senyaak/claude-fleet.git'
 export const LOCK = '.claude/fleet/fleet.lock.json'
 export const PROJECT_FILE = 'docs/fleet/project.md'
 const GUARD_ARG = '${CLAUDE_PROJECT_DIR}/.claude/fleet/guard.mjs'
 const VERSION_CHECK_ARG = '${CLAUDE_PROJECT_DIR}/.claude/fleet/version-check.mjs'
+const GUARD_FILES_ARG = '${CLAUDE_PROJECT_DIR}/.claude/fleet/guard-files.mjs'
+
+export const PROFILES = ['base', 'fleet']
+// What only the fleet profile installs; everything else in the payload is the
+// base. The whole fleet stays under `payload/`, because an older copy's
+// `update` takes that tree as it is.
+const FLEET_ONLY = [
+  /^\.claude\/agents\//,
+  /^\.claude\/fleet\/(README|lessons|lifecycle|project-template|starting|strangers|workflow)\.md$/,
+]
+export const inProfile = (file, profile) => profile === 'fleet' || !FLEET_ONLY.some((pattern) => pattern.test(file))
+export const profileOf = (lock) => lock?.profile ?? 'fleet'
 
 // The hooks the fleet registers once in .claude/settings.json: the event, the
 // entry it adds, and what `verify` calls it when it is missing.
@@ -49,6 +66,12 @@ export const HOOKS = [
     arg: VERSION_CHECK_ARG,
     name: 'the version check hook',
     entry: { matcher: 'startup|resume', hooks: [{ type: 'command', command: 'node', args: [VERSION_CHECK_ARG], timeout: 10 }] },
+  },
+  {
+    event: 'PreToolUse',
+    arg: GUARD_FILES_ARG,
+    name: 'the file guard hook',
+    entry: { matcher: 'Read|Edit|Write|NotebookEdit|Grep', hooks: [{ type: 'command', command: 'node', args: [GUARD_FILES_ARG], timeout: 10 }] },
   },
 ]
 
@@ -158,8 +181,10 @@ function changelogBetween(dir, from, to) {
 }
 
 // Copy a fetched version into the project. Refuses over local edits unless forced.
-export function apply(project, fetched, source, { force = false } = {}) {
+export function apply(project, fetched, source, { force = false, profile: asked } = {}) {
   const old = readLock(project)
+  const profile = asked ?? profileOf(old)
+  if (!PROFILES.includes(profile)) throw new Error(`no profile ${profile}: it is one of ${PROFILES.join(', ')}`)
   if (old && !force) {
     const edited = drift(project, old).filter((d) => d.endsWith('edited'))
     if (edited.length) {
@@ -171,7 +196,7 @@ export function apply(project, fetched, source, { force = false } = {}) {
   }
   const payload = join(fetched.dir, 'payload')
   const files = {}
-  for (const file of walk(payload)) {
+  for (const file of walk(payload).filter((f) => inProfile(f, profile))) {
     const text = readFileSync(join(payload, file), 'utf8')
     const target = join(project, file)
     mkdirSync(dirname(target), { recursive: true })
@@ -184,17 +209,17 @@ export function apply(project, fetched, source, { force = false } = {}) {
     rmSync(join(project, file))
     removed.push(file)
   }
-  const lock = { source, version: fetched.version, commit: fetched.commit, files }
+  const lock = { source, version: fetched.version, commit: fetched.commit, profile, files }
   writeFileSync(join(project, LOCK), JSON.stringify(lock, null, 2) + '\n')
   const hooked = registerHooks(project)
   let projectFile = false
-  const template = join(fetched.dir, 'payload', TEMPLATE)
+  const template = join(payload, TEMPLATES[profile] ?? TEMPLATE)
   if (!existsSync(join(project, PROJECT_FILE)) && existsSync(template)) {
     mkdirSync(dirname(join(project, PROJECT_FILE)), { recursive: true })
     writeFileSync(join(project, PROJECT_FILE), readFileSync(template, 'utf8'))
     projectFile = true
   }
-  return { from: old?.version ?? null, to: lock.version, written: Object.keys(files), removed, hooked, projectFile, notes: changelogBetween(fetched.dir, old?.version, lock.version) }
+  return { from: old?.version ?? null, to: lock.version, profile, written: Object.keys(files), removed, hooked, projectFile, notes: changelogBetween(fetched.dir, old?.version, lock.version) }
 }
 
 // What `verify` reports: copied files missing or edited, a trial version, a
@@ -211,7 +236,7 @@ export function verifyProblems(project, lock) {
 }
 
 function report(result) {
-  console.log(`fleet ${result.from ? `${result.from} -> ` : ''}${result.to}: ${result.written.length} files written`)
+  console.log(`fleet ${result.from ? `${result.from} -> ` : ''}${result.to} (${result.profile}): ${result.written.length} files written`)
   for (const f of result.removed) console.log(`  removed ${f} (no longer in the fleet)`)
   for (const name of result.hooked) console.log(`  ${name} registered in .claude/settings.json`)
   if (result.projectFile) console.log(`  ${PROJECT_FILE} written from the template: fill it in, it is this project's own file`)
@@ -238,10 +263,11 @@ export async function main(argv) {
     const from = option(args, '--from')
     const ref = option(args, '--ref')
     const source = option(args, '--source') ?? DEFAULT_SOURCE
+    const profile = option(args, '--profile')
     const project = resolve(args[0] ?? '.')
     const fetched = from ? localVersion(resolve(from)) : fetchVersion(source, ref ?? latestTag(source))
     try {
-      report(apply(project, fetched, source, { force }))
+      report(apply(project, fetched, source, { force, profile }))
     } finally {
       fetched.cleanup()
     }
@@ -264,9 +290,10 @@ export async function main(argv) {
 
   if (command === 'doctor') {
     const gh = (ghArgs) => execFileSync('gh', ghArgs, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-    console.log(`fleet ${lock.version} in ${project}:`)
+    console.log(`fleet ${lock.version} (${profileOf(lock)}) in ${project}:`)
     const left = doctor(project, {
       gh,
+      profile: profileOf(lock),
       verifyProblems: () => verifyProblems(project, lock),
       registerHooks: () => registerHooks(project),
       fix: args.includes('--fix'),
@@ -282,16 +309,17 @@ export async function main(argv) {
 
   if (command === 'update') {
     const from = option(args, '--from')
+    const profile = option(args, '--profile')
     const fetched = from ? localVersion(resolve(from)) : fetchVersion(lock.source, args[0] ?? latestTag(lock.source))
     try {
-      report(apply(project, fetched, lock.source, { force }))
+      report(apply(project, fetched, lock.source, { force, profile }))
     } finally {
       fetched.cleanup()
     }
     return 0
   }
 
-  console.error('usage: fleet.mjs check | update [vX.Y.Z] | verify | doctor [--fix] | install <project> [--ref vX.Y.Z] [--from <dir>]')
+  console.error('usage: fleet.mjs check | update [vX.Y.Z] [--profile base|fleet] | verify | doctor [--fix] | install <project> [--profile base|fleet] [--ref vX.Y.Z] [--from <dir>]')
   return 1
 }
 

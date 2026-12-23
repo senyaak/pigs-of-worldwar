@@ -23,7 +23,8 @@ import { TURN_UNITS } from './mapView'
 export enum PlateCamera {
   /** Up on a picture it did not move, down on one it did (0x4A0B50's end). */
   Follows,
-  /** Never touches them: they stay as they were (modes 1, 2, 0x0E, 0x11). */
+  /** Never touches them: they stay as they were (modes 1, 2, 0x0E, 0x11, and
+   * 0x10 once a pause has cut it). */
   Holds,
   /** Up, and the pose it stands in is not remembered (mode 9 from 0x49FCE1, and
    * mode 3's cut onto a pig not dying, 0x4A1C8D). */
@@ -54,6 +55,7 @@ export type BattleView =
   | 'ride'
   | 'target'
   | 'press'
+  | 'pressCut'
   | 'barrel'
   | 'strike'
   | 'blast'
@@ -101,6 +103,9 @@ const CAMERA_OF: Readonly<Record<BattleView, PlateCamera>> = {
   scope: PlateCamera.Holds,
   // Mode 0x10, the press camera.
   press: PlateCamera.Follows,
+  // …and where a pause's end cut it to: the handler returns before the tail
+  // that writes the flag (0x4A36C5), so MAP VIEW's "up" stays.
+  pressCut: PlateCamera.Holds,
   // Mode 0x11, the barrel cam.
   barrel: PlateCamera.Holds,
   // Mode 0x12, the TR cam.
