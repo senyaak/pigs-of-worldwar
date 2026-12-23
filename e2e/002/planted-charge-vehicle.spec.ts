@@ -12,6 +12,7 @@ import { debugState, hud, press, release, swapMap, tap, warp, weaponOut } from '
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { EXE_FRAME_MS } from '../view'
+import { INOUT_CLIP } from '../../src/lib/game/buildings'
 import { boxOf } from '../../src/lib/game/obstacles'
 import { provingGroundObjects } from '../../src/lib/game/provingGround'
 
@@ -21,12 +22,13 @@ interface ChargeDebug {
   grenades(): unknown[]
   shelter(): { inside: number | null; doorway: number | null }
   clock(): { timeLeft: number }
+  pose(): { clip: number | null }
 }
 
-const ask = (page: Page): Promise<{ charges: number; left: number; inside: number | null; doorway: number | null }> =>
+const ask = (page: Page): Promise<{ charges: number; left: number; clip: number | null; inside: number | null; doorway: number | null }> =>
   page.evaluate(() => {
     const { debug } = (window as unknown as { pow: { debug: ChargeDebug } }).pow
-    return { charges: debug.grenades().length, left: debug.clock().timeLeft, ...debug.shelter() }
+    return { charges: debug.grenades().length, left: debug.clock().timeLeft, clip: debug.pose().clip, ...debug.shelter() }
   })
 
 const TNT = 37
@@ -70,26 +72,23 @@ test('WHEN a pig lays TNT, gets into a TANK and out again THEN the turn ends aft
   // The way out, and the wait.
   await tap(page, 'action')
   await advanceUntil(page, 'he is out', async () => (await ask(page)).inside === null)
+  // His climb over, time is left, and a walk key pressed from here on is what would
+  // walk him away: one held through the climb goes up with it (`liveMode`).
+  await advanceUntil(page, 'the climb out is over', async () => (await ask(page)).clip !== INOUT_CLIP)
+  await advance(page, EXE_FRAME_MS)
+  const down = await debugState(page)
   await press(page, 'walkForward')
-  const track: { x: number; z: number; charges: number; turn: number }[] = []
-  await advanceUntil(
-    page,
-    'the charge has gone off',
-    async () => {
-      const { x, z } = await debugState(page)
-      const { charges } = await ask(page)
-      track.push({ x, z, charges, turn: (await hud(page)).turn })
-      return charges === 0
-    },
-    8_000
-  )
+  expect((await ask(page)).left, 'time left outside').toBeGreaterThan(0)
+  await advanceUntil(page, 'the clock runs out', async () => (await ask(page)).left <= 0)
+  const { x, z } = await debugState(page)
+  expect({ x, z }, 'he stood under the held key').toEqual({ x: down.x, z: down.z })
+  expect((await ask(page)).charges, 'the charge still lies').toBe(1)
+  await advanceUntil(page, 'the charge has gone off', async () => {
+    const { charges } = await ask(page)
+    if (charges === 1) expect((await hud(page)).turn, 'the turn waits for the blast').toBe(turn)
+    return charges === 0
+  })
   await release(page, 'walkForward')
-  // The climb out moves him; from its end to the blast the key does nothing.
-  const waited = track.filter((one) => one.charges === 1)
-  const stood = waited[waited.length - 1]
-  const still = waited.filter((one) => one.x === stood.x && one.z === stood.z)
-  expect(still.length, 'he stood under a held key up to the blast').toBeGreaterThan(20)
-  expect(stood.turn, 'the turn waits for the blast').toBe(turn)
 
   await advanceUntil(page, 'the turn is passed', async () => (await hud(page)).turn !== turn, 20_000)
   expect(app.errors()).toEqual([])
