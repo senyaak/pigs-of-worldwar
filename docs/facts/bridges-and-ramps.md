@@ -139,6 +139,6 @@
   The forward impulse fires ONCE, at a count of three exactly — `[esi+0x20C]` counts
   the updates of the fall, a running jump's first before it has flown
   ([movement.md](movement.md)), and `cmp eax,3; jne` skips every other one (0x46e93e),
-  then `0x4A9260(0x30, 0, heading, 0)` is one kick along the facing. So a
+  then `0x4A9260(0x30, 0, heading, 0)` is one kick along the heading of the launch. So a
   running jump carries 493 units and a standing one 297, and no reading of the
   exe makes it 512. What makes the gap possible is being held up by the box.
