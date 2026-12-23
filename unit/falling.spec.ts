@@ -18,7 +18,6 @@ import {
   chargeLanding
 } from '../src/lib/game/falling'
 import {
-  FLY_AFTER_SECONDS,
   createLocomotion,
   updateLocomotion
 } from '../src/lib/game/locomotion'
@@ -101,7 +100,7 @@ test('a plain SHORT fall lands free however it arrives — no flying, no bill', 
 test('…and a plain LONG fall converts mid-air and pays like a thrown one', { tag: '@nodata' }, () => {
   const pig = pigAt()
   const heard: BattleEvent[] = []
-  // Deep enough that the drop outlasts FLY_AFTER_SECONDS before the ground.
+  // Deep enough that the drop turns into FLYING before the ground.
   fallFrom(20000, false, pig, heard)
   expect(heard.filter((one) => one.kind === 'damaged').length).toBeGreaterThanOrEqual(1)
   expect(pig.health).toBeLessThan(75)
@@ -120,9 +119,6 @@ test('the gate is the exe\'s 200 a frame, and under it nothing is owed', { tag: 
   chargeLanding(pig, state, false, (event) => void heard.push(event))
   expect(pig.health).toBe(75)
   expect(state.impact).toBeNull()
-  // …and the conversion clock is the exe's 25 frames, one second at its
-  // 25 steps a second (exe: scale/frame-rate.md, 0x48F02B).
-  expect(FLY_AFTER_SECONDS).toBeCloseTo(1, 6)
 })
 
 // ——— what is heard ———

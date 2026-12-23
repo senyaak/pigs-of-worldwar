@@ -18,7 +18,7 @@ import {
   fromExeSpeed
 } from '../src/lib/game/ballistics'
 import type { Bounciness, Velocity } from '../src/lib/game/ballistics'
-import { bounceKick } from '../src/lib/game/landing'
+import { KickOff, bounceKick } from '../src/lib/game/landing'
 import { ANIM, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES, ObstacleField, faceNormal } from '../src/lib/game/obstacles'
@@ -34,7 +34,7 @@ import {
   touched
 } from '../src/lib/game/pigContact'
 import type { TerrainQuery } from '../src/lib/game/terrain'
-import { acrossTo, downTo } from './airFixture'
+import { UPRIGHT, acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
 
 /** Up, out of a level surface: −y in game space. */
@@ -103,7 +103,7 @@ function contact(ground: TerrainQuery, obstruction: Obstruction, floor: number, 
   const state = createLocomotion(ground, 0, 0, 0)
   state.y = floor
   state.airborne = { vx: fromExeSpeed(acrossTo(along)), vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: true, pushIn: null, hurled: true }
-  updateLocomotion(state, ground, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS, obstruction)
+  updateLocomotion(state, ground, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS, obstruction, UPRIGHT)
   expect(state.impact, 'the fixture made a contact').not.toBeNull()
   return state
 }
@@ -122,7 +122,7 @@ test('R1: a flung pig first touching type-0 ground keeps about a quarter of its 
   // exe: movement/landing.md, 0x471247..0x471305 — then the bounce arm ADDS its
   // kick straight up: ((141 >> 3) * 0xA66) >> 12 = 11, the arrival the full
   // length of (100, 100), truncated.
-  expect(bounceKick(fromExeSpeed(141.4), FREE.restitution, true) * FRAME_SECONDS).toBe(11)
+  expect(-bounceKick(fromExeSpeed(141.4), FREE.restitution, KickOff.Free, () => 0).y * FRAME_SECONDS).toBe(11)
   const out = bounced(contact(FREE_GROUND, NO_OBSTACLES, 0, 100, 100))
   expect(out.along).toBeCloseTo(87.4, 0)
   expect(out.up).toBeCloseTo(26.0 + 11, 0)
@@ -130,8 +130,8 @@ test('R1: a flung pig first touching type-0 ground keeps about a quarter of its 
 
 test('R1: on a wall tile nearly two thirds comes back, and almost all the slide is kept', { tag: '@nodata' }, () => {
   // exe: movement/pig-contact.md, 0x41564C..0x415669 — the blocked tile's
-  // 0.01 / 0.99: e 0.643, 99.6 along; the kick on top as on free ground
-  // (its tilt on a blocked tile is not built).
+  // 0.01 / 0.99: e 0.643, 99.6 along; the kick on top as on free ground,
+  // its lean left out (unit/wallKick.spec.ts).
   const out = bounced(contact(WALL_GROUND, NO_OBSTACLES, 0, 100, 100))
   expect(out.along).toBeCloseTo(99.6, 0)
   expect(out.up).toBeCloseTo(64.3 + 11, 0)
@@ -275,7 +275,7 @@ test('R2: each contact of the flight steps the pair the next one uses', { tag: '
     vy: fromExeSpeed(downTo(100))
   }
   updateLocomotion(free, FREE_GROUND, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
-  const kick = bounceKick(fromExeSpeed(141.4), 0x8cd / FIXED, true) * FRAME_SECONDS
+  const kick = -bounceKick(fromExeSpeed(141.4), 0x8cd / FIXED, KickOff.Free, () => 0).y * FRAME_SECONDS
   expect(bounced(free).up).toBeCloseTo((0x8cd / FIXED) * TILE_MATERIALS[0].restitution * 100 + kick, 0)
 })
 

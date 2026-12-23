@@ -50,6 +50,7 @@ import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { UPRIGHT } from './airFixture'
 import { terrain } from './fixture'
 
 const NORTH = 0 // heading 0 is +z; forward is (sin h, cos h)
@@ -68,7 +69,7 @@ function run(
 ): number {
   const frames = Math.round(seconds / FRAME_SECONDS)
   for (let i = 0; i < frames; i++) {
-    updateLocomotion(state, query, { walk: 0, turn: 0, jump: false, ...intent }, FRAME_SECONDS)
+    updateLocomotion(state, query, { walk: 0, turn: 0, jump: false, ...intent }, FRAME_SECONDS, NO_OBSTACLES, UPRIGHT)
     if (until?.(state)) return i + 1
   }
   return frames
@@ -731,7 +732,7 @@ test('a landing inside a wall never RESTS — the touch-down throws it out', { t
   let ejected = false
   const frames = Math.round(3 / FRAME_SECONDS)
   for (let i = 0; i < frames; i++) {
-    updateLocomotion(s, allWall, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
+    updateLocomotion(s, allWall, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS, NO_OBSTACLES, UPRIGHT)
     // The settle and the eject happen inside ONE frame, so between frames the
     // pig is never seen at rest in the wall.
     if (s.airborne === null) restedAcrossFrames = true

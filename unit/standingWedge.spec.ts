@@ -18,6 +18,7 @@ import { isDead } from '../src/lib/game/health'
 import { FEET_DOWN, createLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { seeded } from '../src/lib/game/random'
 import { createStandingWedge } from '../src/lib/game/standingWedge'
 import type { StandingWedge } from '../src/lib/game/standingWedge'
 import { createTumbles } from '../src/lib/game/tumble'
@@ -74,7 +75,8 @@ function scene(legs: (pig: Pig) => LocomotionState | null = () => null, actingAt
       pigs,
       obstacles: NO_OBSTACLES,
       mines: { tread: () => false },
-      training: false
+      training: false,
+      random: seeded(1)
     },
     emit
   )

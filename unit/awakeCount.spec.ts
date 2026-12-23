@@ -35,6 +35,7 @@ import { createJetpack } from '../src/lib/game/jetpack'
 import { createLobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
+import { NO_STREAM } from '../src/lib/game/random'
 import { SKILL } from '../src/lib/game/skills'
 import { STILL_STICK } from '../src/lib/game/stick'
 import { createTumbles } from '../src/lib/game/tumble'
@@ -120,7 +121,7 @@ const world = (
   const missileWorld = { ...blastWorld, obstacles: NO_OBSTACLES, crates, mines, pose: hand, shells: () => [] }
   const lobWorld = { ...blastWorld, pose: hand, obstacles: new ObstacleField([]), mines }
   const state = createState(game, query, () => false)
-  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false }, emit)
+  const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: new ObstacleField([]), mines, training: false, random: NO_STREAM }, emit)
   const clip = dyingClip()
   const parts = {
     game,
