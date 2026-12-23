@@ -160,8 +160,11 @@ export interface Decoy {
 }
 
 export interface Hides {
-  /** The press: the charge goes, the gesture clip (81) starts, and the
-   * disguise lands at its END. False when already hidden or mid-gesture.
+  /** The use: the charge goes, the gesture clip (81) starts, and the
+   * disguise lands at its END. False mid-gesture. A pig still in the disguise
+   * it started the battle in, on the battle's first turn, goes through it all
+   * the same and keeps the one it has: `Pig::SetHidden(1)` does nothing to a
+   * hidden pig (0x47D0C3).
    * The turn's end is the caller's — the record says the use spends it
    * (lib/game/spend.ts). */
   begin(pig: Pig): boolean
@@ -270,7 +273,7 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
 
   return {
     begin(pig) {
-      if (pig.hidden || playing > 0) return false
+      if (playing > 0) return false
       // The generic charge — moot for the Scout's unlimited slot, honest for
       // anyone who found one in a crate.
       spend(pig.carrying, SKILL.HIDE)

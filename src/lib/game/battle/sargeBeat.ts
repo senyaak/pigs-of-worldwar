@@ -14,6 +14,7 @@ import { standIdle } from './dress'
 import { flyOn } from './flight'
 import { handOver } from './handover'
 import { nationAfterTurn } from './sargeMultiplayer'
+import { clockRunsOn } from './turnEnd'
 
 /**
  * The acting side's WIN OR LOSE value — its total health against every other
@@ -127,6 +128,7 @@ export const sargeBeat = (core: BattleCore, delta: number): boolean => {
   // **THE SERGEANT'S REMARK.** The turn is over, nobody is driving, and the
   // camera is back on the pig that took the shot while he says his piece.
   if (state.sarge) {
+    clockRunsOn(core, delta)
     state.jumpRequested = false
     attack.swallow()
     // A pig the last blow threw is still in the air — its flight owns its
