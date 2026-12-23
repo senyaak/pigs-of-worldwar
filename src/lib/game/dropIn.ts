@@ -19,8 +19,8 @@
 import { ANIM, restingY } from './locomotion'
 import { createArrival, createDrop, cutChute } from './parachute'
 import type { DropState } from './parachute'
-import { descendPig, touchDown } from './canopyLanding'
-import type { CanopyWorld } from './canopyLanding'
+import { descendPig, loseCanopy, touchDown } from './canopyLanding'
+import type { CanopyEnd, CanopyWorld } from './canopyLanding'
 import type { Pig } from './game'
 import type { Emit } from './events'
 
@@ -56,6 +56,9 @@ export interface DropIn {
   /** Whether this pig is still on a canopy — the camera looks a pig on one in
    * the face rather than following its shoulders. */
   underCanopy(pig: Pig): boolean
+  /** A projectile in flight has touched this pig (lib/game/bodyTouch.ts,
+   * `Canopies`): the canopy over it is lost. Nothing for a pig without one. */
+  touched(pig: Pig): void
   /** Whether anyone is still coming down: what the opening card shows over. */
   running(): boolean
   /** Everyone still on their way in — what a renderer stands where the drop
@@ -113,6 +116,15 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
     arrivals.push({ pig, drop, chute: true, done: false })
   }
 
+  /** The phase is over for this pig the moment its canopy is: one thrown off
+   * another, or fallen on past a side, is a flight of the battle's from here,
+   * which the drop waits out (lib/game/battle/handover.ts). */
+  const finish = (arrival: Arrival, end: CanopyEnd): void => {
+    arrival.done = true
+    touchDown(arrival.pig, end, arrival.chute, world, emit)
+    arrival.chute = false
+  }
+
   return {
     update(delta, cut) {
       if (cut) {
@@ -131,17 +143,15 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
         if (arrival.done) continue
         busy = true
         const end = descendPig(arrival.drop, world, arrival.pig, delta)
-        if (end === null) continue
-        // The phase is over for this pig the moment its canopy is: one thrown
-        // off another, or fallen on past a side, is a flight of the battle's
-        // from here, which the drop waits out (lib/game/battle/handover.ts).
-        arrival.done = true
-        touchDown(arrival.pig, end, arrival.chute, world, emit)
-        arrival.chute = false
+        if (end !== null) finish(arrival, end)
       }
       return busy
     },
     underCanopy: (pig) => arrivals.find((arrival) => arrival.pig === pig)?.chute === true,
+    touched(pig) {
+      const arrival = arrivals.find((one) => one.pig === pig && !one.done && one.chute)
+      if (arrival !== undefined) finish(arrival, loseCanopy(arrival.drop))
+    },
     running: () => arrivals.some((arrival) => !arrival.done),
     live: () => arrivals.filter((arrival) => !arrival.done),
     arrive(pig, rise) {

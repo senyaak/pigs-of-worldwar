@@ -119,6 +119,29 @@ export function touchedPig(shot: Lobbed, row: Lob, pigs: readonly Pig[]): Pig | 
 }
 
 /**
+ * The pigs under a CANOPY, as a projectile that touches one meets them.
+ *
+ * `[exe]` The pump hands a contact to both sides (0x4A8B4C, 0x4A8B5D), and the
+ * pig's own, `Pig::OnHit` 0x477390, runs its canopy's arm before the arm of what
+ * touched it: a projectile in flight is on the awake list, the gate refuses it,
+ * and the canopy is lost (0x4775DA, 0x47788A..0x477893); only then comes the
+ * switch and what the projectile itself does to a pig (0x477898 → 0x477DAD).
+ * The arm asks nothing of the projectile's kind or state, so one that does the
+ * pig nothing, or is still arming, takes the canopy all the same
+ * (`parachute/object-landing.md`).
+ */
+export interface Canopies {
+  /** A projectile in flight touches this pig: its canopy is gone, and it falls
+   * on as a thrown pig. Called ahead of anything else the touch does. Nothing
+   * for a pig with no canopy over it, so each canopy is lost once. */
+  touched(pig: Pig): void
+}
+
+/** Whether a round's `body` touches this pig: `pigTouching` for one of them. */
+export const touchesPig = (body: ProjectileBody, owner: Pig['id'] | undefined, held: boolean, pig: Pig): boolean =>
+  !pig.gone && !(held && pig.id === owner) && meetsBox(body, pigBox(pig))
+
+/**
  * The pig a round's `body` touches, or null — whatever the round, once it is
  * in a state that bursts on a touch: its own collider against the pig's box
  * (`pigBox`), by the pair test of its shape (lib/game/projectileBody.ts,
@@ -131,12 +154,7 @@ export function pigTouching(
   held: boolean,
   pigs: readonly Pig[]
 ): Pig | null {
-  for (const pig of pigs) {
-    if (pig.gone) continue
-    if (held && pig.id === owner) continue
-    if (meetsBox(body, pigBox(pig))) return pig
-  }
-  return null
+  return pigs.find((pig) => touchesPig(body, owner, held, pig)) ?? null
 }
 
 /**
@@ -183,6 +201,9 @@ export interface Bodies {
   /** …and the crates, which this engine keeps out of its collision world. */
   crates: CrateContact
   pigs: () => readonly Pig[]
+  /** The canopy a met pig is under, and loses to the touch. Optional: a bare
+   * spec drops nobody. */
+  canopies?: Canopies
 }
 
 /**
@@ -195,7 +216,7 @@ export interface Bodies {
  * vehicle, a building, a prop at rest and a crate on the ground answer a
  * projectile toucher with nothing (0x478052, 0x49C650, 0x4406B0, 0x48EE12,
  * 0x46679E; `weapons/jetpack.md` § The other side). A crate still under its
- * canopy drops (0x4665B1..0x46664E).
+ * canopy drops (0x4665B1..0x46664E), and so does a pig under one (`Canopies`).
  *
  * A gun's BARREL is no body to meet: it is out of the physics for good
  * (`objects/barrels.md`, 0x43E5F9), and a round meets its carrier's box.
@@ -214,7 +235,10 @@ export function bodyMet(
     bodies.crates.touched(crate)
     return true
   }
-  return pigTouching(body, owner, held, bodies.pigs()) !== null
+  const pig = pigTouching(body, owner, held, bodies.pigs())
+  if (pig === null) return false
+  bodies.canopies?.touched(pig)
+  return true
 }
 
 /**

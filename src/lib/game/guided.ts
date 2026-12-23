@@ -194,6 +194,7 @@ export interface GuidedWorld extends BlastWorld {
    * other (0x438481; lib/game/bodyTouch.ts, `bodyMet`). */
   obstacles: Bodies['obstacles']
   crates: Bodies['crates']
+  canopies?: Bodies['canopies']
   /** Whatever is buried under a landing, set off as any projectile's landing
    * sets it off (0x437A50, lib/game/mines.ts). */
   mines: Pick<Mines, 'tread'>

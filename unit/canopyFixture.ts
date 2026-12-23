@@ -1,11 +1,13 @@
 // The world a canopy comes down in (lib/game/canopyLanding.ts), for the specs
 // that let a pig down: a landscape, the records standing on it, the pigs and
-// the crates — the engine's own list of bodies over them
+// the crates, the projectiles and the decoys — the engine's own list of bodies over them
 // (lib/game/canopyBodies.ts), and whatever a spec says moves.
 
 import { createCanopyBodies } from '../src/lib/game/canopyBodies'
+import type { FiledProjectile } from '../src/lib/game/canopyContact'
 import type { CanopyWorld } from '../src/lib/game/canopyLanding'
 import type { Pig } from '../src/lib/game/game'
+import type { Decoy } from '../src/lib/game/hide'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Pickup } from '../src/lib/game/pickups'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -30,6 +32,8 @@ export interface Standing {
   inTheAir?: Pig[]
   pickups?: () => readonly Pickup[]
   descending?: (id: Pickup['id']) => number | null
+  projectiles?: FiledProjectile[]
+  decoys?: Decoy[]
 }
 
 /** The bodies of these, as the engine lists them. */
@@ -39,7 +43,9 @@ export const bodiesOf = ({
   pigs = [],
   inTheAir = [],
   pickups = () => [],
-  descending = () => null
+  descending = () => null,
+  projectiles = [],
+  decoys = []
 }: Standing): CanopyWorld['bodies'] =>
   createCanopyBodies({
     objects,
@@ -49,7 +55,9 @@ export const bodiesOf = ({
     out: () => false,
     inTheAir: (pig) => inTheAir.includes(pig),
     pickups,
-    descending
+    descending,
+    projectiles: () => projectiles,
+    decoys: () => decoys
   })
 
 /** A box record standing on ground at height 0: `across` wide and deep and
