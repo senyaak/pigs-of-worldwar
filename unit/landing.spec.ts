@@ -39,6 +39,7 @@ import type { Obstruction } from '../src/lib/game/obstacles'
 import type { Ears } from '../src/renderer/src/audio/ears'
 import { createBattleSounds } from '../src/renderer/src/audio/battle'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { acrossTo, downTo } from './airFixture'
 import { terrain } from './fixture'
 import { earsThat, noted } from './listening'
 import type { Noted } from './listening'
@@ -49,9 +50,9 @@ const WALL_GROUND = terrain(
   () => ({ type: 0x80, slip: 0 })
 )
 
-/** A step short enough that gravity moves the arrival by under a quarter of an
- * exe unit, so a case can sit right beside its threshold. */
-const FINE_STEP = 1 / 600
+/** One frame of the exe's: a contact is answered at its end (0x4167E8, 0x416896), with
+ * the speed it ends on, and the frame begins at the speed that comes to the case's own
+ * (unit/airFixture.ts). */
 const STILL = { walk: 0, turn: 0, jump: false }
 
 /** A roof over the whole map: game space is Y-down, so 200 above the ground is
@@ -67,16 +68,16 @@ const ROOF: Obstruction = {
  * handler is the routine answering it. */
 function contact(ground: typeof FREE_GROUND, across: number, down: number, obstruction: Obstruction = NO_OBSTACLES) {
   const state = createLocomotion(ground, 0, 0, 0)
-  state.y = obstruction === NO_OBSTACLES ? state.y - 0.05 : ROOF_TOP - 0.05
+  if (obstruction !== NO_OBSTACLES) state.y = ROOF_TOP
   state.airborne = {
-    vx: fromExeSpeed(across),
-    vy: fromExeSpeed(down),
+    vx: fromExeSpeed(acrossTo(across)),
+    vy: fromExeSpeed(downTo(down)),
     vz: 0,
     bouncing: true,
     pushIn: null,
     hurled: true
   }
-  updateLocomotion(state, ground, STILL, FINE_STEP, obstruction)
+  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction)
   expect(state.impact, 'the fixture made a ground contact').not.toBeNull()
   return state
 }
@@ -114,10 +115,9 @@ test('blocked ground under 50 throws the pig out on the landing frame, at 50 it 
  * restitution `restitution` in 4096ths, thrown (FLYING). */
 function wallLanding(down: number, restitution: number) {
   const state = createLocomotion(WALL_GROUND, 0, 0, 0)
-  state.y -= 0.05
   state.bounciness = { friction: FRICTION_FREE, restitution: restitution / FIXED }
-  state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: false, pushIn: null, hurled: true }
-  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null, hurled: true }
+  updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
   expect(state.airborne?.ejected, 'thrown out of the wall').toBe(true)
   return state
 }
@@ -150,7 +150,7 @@ test('a landing eject plays clip 39 in place of the eject\'s 38, and keeps it', 
   // flight (repeats 0xFFFF), the flying arm puts on no clip of its own.
   const state = wallLanding(40, 0xa66)
   expect(state.clip).toBe(ANIM.BOUNCE)
-  updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+  updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
   expect(state.airborne, 'still in the air').not.toBeNull()
   expect(state.clip, 'the next frame of the flight').toBe(ANIM.BOUNCE)
 })
@@ -169,15 +169,16 @@ test('a plain fall onto a wall tile rests there, and only the wedge counter thro
   // clip 39. The same 40 a frame thrown is ejected at once, above.
   for (const down of [20, 40, 49.5]) {
     const state = createLocomotion(WALL_GROUND, 0, 0, 0)
-    state.y -= 0.05
-    state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: false, pushIn: null }
-    updateLocomotion(state, WALL_GROUND, STILL, FINE_STEP)
+    state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null }
+    updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
     expect(state.airborne, `at ${down} it rests on the wall tile`).toBeNull()
     expect(state.clip).toBe(ANIM.LAND)
     expect(state.impact).toMatchObject({ flying: false, onObject: false })
     // exe: movement/walls.md, 0x46d8b9 — the wedge counter throws a pig out past
     // 25 frames with its feet down in blocked ground (lib/game/wedge.ts): on the 26th.
-    let frames = 0
+    // The frame it lands in is the first: the pig's update follows the contacts (0x4A8955,
+    // 0x4A8982).
+    let frames = 1
     while (state.airborne === null && frames < 100) {
       updateLocomotion(state, WALL_GROUND, STILL, FRAME_SECONDS)
       frames++
@@ -210,9 +211,10 @@ test('free ground never ejects, at any speed', { tag: '@nodata' }, () => {
 
 test('blocked ground tests the FULL arrival, not its part along the normal', { tag: '@nodata' }, () => {
   // exe: movement/landing.md, 0x4711c7 and 0x407a44 — `di` is the length of the
-  // relative velocity. Across 60 and down 5 is a glancing touch: 5 along the
-  // normal, over 60 in all, so it slides on.
-  const glancing = contact(WALL_GROUND, 60, 5)
+  // relative velocity. Across 60 and down 10 is a glancing touch: 10 along the
+  // normal, over 60 in all, so it slides on. 10 is the least there is: a frame's pull
+  // from level (0x40A950).
+  const glancing = contact(WALL_GROUND, 60, 10)
   expect(glancing.airborne?.ejected ?? false).toBe(false)
   // …and a head-on 40, well past the fork's 25, is still under the eject's 50.
   expect(contact(WALL_GROUND, 0, 40).airborne?.ejected).toBe(true)
@@ -220,10 +222,12 @@ test('blocked ground tests the FULL arrival, not its part along the normal', { t
 
 test('a slide on a wall runs down under the bar and is thrown out', { tag: '@nodata' }, () => {
   // exe: movement/landing.md, 0x471045 — nothing rests on a blocked tile, and
-  // the remake keeps no second test beside it: drag ends the slide.
+  // the remake keeps no second test beside it: drag ends the slide. From 50 a frame:
+  // on a wall flat for ever, one much faster is kept going at about 60 by the kick and
+  // a frame's whole pull (0x471247, 0x4166A0), and no map has such a wall.
   const state = createLocomotion(WALL_GROUND, 0, 0, 0)
   state.y -= 1
-  state.airborne = { vx: fromExeSpeed(90), vy: 100, vz: 0, bouncing: true, pushIn: null, hurled: true }
+  state.airborne = { vx: fromExeSpeed(50), vy: 100, vz: 0, bouncing: true, pushIn: null, hurled: true }
   let ejected = false
   for (let i = 0; i < 600 && !ejected; i++) {
     updateLocomotion(state, WALL_GROUND, STILL, 1 / 60)
@@ -464,9 +468,9 @@ test('coming to rest makes no sound of the follower\'s own, plain or flying', { 
 /** A plain fall's real contact, `down` exe units a frame, on `ground`. */
 function plainContact(ground: typeof FREE_GROUND, down: number, obstruction: Obstruction = NO_OBSTACLES) {
   const state = createLocomotion(ground, 0, 0, 0)
-  state.y = obstruction === NO_OBSTACLES ? state.y - 0.05 : ROOF_TOP - 0.05
-  state.airborne = { vx: 0, vy: fromExeSpeed(down), vz: 0, bouncing: false, pushIn: null }
-  updateLocomotion(state, ground, STILL, FINE_STEP, obstruction)
+  if (obstruction !== NO_OBSTACLES) state.y = ROOF_TOP
+  state.airborne = { vx: 0, vy: fromExeSpeed(downTo(down)), vz: 0, bouncing: false, pushIn: null }
+  updateLocomotion(state, ground, STILL, FRAME_SECONDS, obstruction)
   expect(state.impact, 'the fixture made a ground contact').toMatchObject({ flying: false })
   return state
 }
@@ -486,7 +490,8 @@ test('a plain landing raises the ring, I_PICKUP and the scuff, at any speed and 
   // exe: movement/landing.md § A plain landing is another routine — `Pig::Land`
   // asks no speed: 0x470ae9 effect 0x1E, 0x470b0c I_PICKUP, 0x470b19 a footstep.
   // Nothing tests `[pig+0x1b2]`, so two landings in a row both have it all.
-  for (const down of [1, 30, 500]) {
+  // 10 is the slowest: a frame's own pull, from a level start (0x40A950).
+  for (const down of [10, 30, 500]) {
     const state = plainContact(FREE_GROUND, down)
     const first = plainLanding(state)
     expect(first.heard, `at ${down} a frame`).toEqual([
@@ -548,18 +553,17 @@ const WATER = terrain(
  * thrown, unless `flying` says it is a plain fall. */
 function wetContact(across: number, down: number, flying = true) {
   const state = createLocomotion(WATER, 0, 0, 0)
-  state.y -= 0.05
   state.swimming = false
   state.spin = 8
   state.airborne = {
-    vx: fromExeSpeed(across),
-    vy: fromExeSpeed(down),
+    vx: fromExeSpeed(acrossTo(across)),
+    vy: fromExeSpeed(downTo(down)),
     vz: 0,
     bouncing: !flying,
     pushIn: null,
     hurled: flying
   }
-  updateLocomotion(state, WATER, STILL, FINE_STEP)
+  updateLocomotion(state, WATER, STILL, FRAME_SECONDS)
   // exe: movement/falling.md, 0x47726c..0x477274 — the damage arm is passed by
   // on a water tile, and the water arm leaves before the ladder (0x471332).
   expect(state.impact, 'a wet contact makes no landing').toBeNull()

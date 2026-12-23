@@ -226,6 +226,7 @@ export const offItsFeet = (state: LocomotionState): void => {
   state.getUp = 0
   state.impact = null
   state.waterArm = null
+  state.touchedGround = null
   state.swimming = false
   state.commit = false
   state.clip = ANIM.IDLE

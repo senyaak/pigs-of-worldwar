@@ -17,7 +17,7 @@ import { MOTE_DEAD, MOTE_FLOOR, moteWidth } from '../src/lib/game/motes'
 import type { Mote } from '../src/lib/game/motes'
 import { particleChannel } from '../src/lib/game/particleDraw'
 import type { Random } from '../src/lib/game/random'
-import { JET_HEAD_TYPE, JET_STEP, spawnJets } from '../src/lib/game/smokeJets'
+import { JET_HEAD_TYPE, JET_STEP, spawnJet } from '../src/lib/game/smokeJets'
 import { STREAMER_TRAIL, streamerMotes } from '../src/lib/game/streamers'
 import { cloudLit } from '../src/renderer/src/three/cloudSprite'
 import { JET_FLIGHT, jetSprite } from '../src/renderer/src/three/jetSprite'
@@ -299,7 +299,7 @@ test('a jet costs the stream its Init\'s three draws, its climb and its three si
   }
   const [stage] = BAZOOKA_EFFECT.jets ?? []
   expect(stage).toBeDefined()
-  spawnJets(stage, AT, counting)
+  for (let n = 0; n < stage.count; n++) spawnJet(stage, n, AT, counting)
   expect(draws).toBe(5 * (3 + 1 + 3))
 })
 

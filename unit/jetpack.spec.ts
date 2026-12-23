@@ -266,6 +266,10 @@ test('a press lets go once the pack has armed — and not before', { tag: '@noda
   // …and the pilot comes STRAIGHT down where it let go.
   expect(pig.position.x).toBe(where.x)
   expect(pig.position.z).toBe(where.z)
+  // exe: movement/physics.md, 0x410DE0 — from rest: the first frame's pull moves it in
+  // the second.
+  expect(pig.position.y).toBe(where.y)
+  frame()
   expect(pig.position.y).toBeGreaterThan(where.y)
   let frames = 0
   while (jetpack.live() && frames < 4000) {

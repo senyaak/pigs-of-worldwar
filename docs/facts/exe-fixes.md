@@ -601,6 +601,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   senyaak/pigs-disasm#251.
 - **Possibly: the effect pool keeps stale fields** `[+0x6C]` and `[+0xA0]`.
   Source: senyaak/pigs-disasm#249.
+- **An effect destroyed by its own child leaves a wrong picture, or a crash.** A
+  full pool gives a new effect the slot of the oldest, also when that one is the
+  parent just building it (0x4874F0). The child then reads its numbers through the
+  parent's slot, its own by now, from ahead of the parameter table: a ring that never
+  fades, huge grey glows, a huge flash, or nothing; and a target marker with five
+  slots or fewer open to it reads through a null pointer and ends the game
+  (0x48857D). Source: `effects/self-destroy.md`; #807. The core loses the parent's
+  later stages as the exe does, and builds the child in its row's own numbers
+  ([effect-pool.md](effect-pool.md), a `[gap]`), and the marker goes on with the
+  rings there is room for, a `[gap]` too
+  ([#1709](https://github.com/senyaak/pigs-of-worldwar/issues/1709)).
+  No patch is written.
 - **A missile's trail is born on a stale rotate byte.** 0x487620 takes the
   effect's first position (0x48A3D0 at 0x487756) before it writes the rotate
   byte `[+0xD0]` (0x4878DB), and neither the allocator 0x4874F0 nor the
@@ -608,11 +620,11 @@ and a mistake in it stops it. The remake handles every defect the same way
   the 15 ROCKET, the 16 GUIDED and the 34 HOMING MISSILE is first placed by
   the slot's last effect's byte: in a fresh slot, 200 straight below the
   missile, where its first puff goes (`weapons/fire/rocket-trail.md`). The
-  core builds it so, in a fresh slot every time, since the remake keeps no
-  pool of slots (`lib/game/trailHang.ts`,
+  core builds it so, in a fresh slot every time, since the remake's slots keep
+  nothing of their last effect yet (`lib/game/trailHang.ts`,
   `unit/projectileEffects.spec.ts`; [weapons/trails.md](weapons/trails.md)). The reused slot's case — the first
   puff turned behind the missile when the slot's last effect left a byte of
-  1 — waits on the effect pool,
+  1 — waits on what a slot hands on,
   [#807](https://github.com/senyaak/pigs-of-worldwar/issues/807). So does the
   other way round for the jetpack's exhaust 0x21 and 0x22, whose own byte is 0:
   in a slot whose last effect left a 1 their first position, 150 below and 100

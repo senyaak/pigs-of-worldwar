@@ -24,8 +24,8 @@
 // the camera sits on whatever is coming down. Game space, Y-down.
 
 import { FRAME_SECONDS, PLAIN_GRAVITY } from './ballistics'
-import { DRAG_TAU } from './locomotion'
-import { cutChute, fallDrop, landDrop } from './parachute'
+import { DRAG_TAU } from './airStep'
+import { cutChute, fallDrop, hangAt, landDrop } from './parachute'
 import type { DropState } from './parachute'
 import type { Point } from './pose'
 import type { Emit } from './events'
@@ -158,7 +158,7 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
       if (ground === null) return
       live.push({
         id,
-        drop: { y: fromY - lift, vy: 0, chute: true, landed: false },
+        drop: hangAt(fromY - lift),
         ground,
         canopy: CANOPY_FRAMES,
         parachuting: true

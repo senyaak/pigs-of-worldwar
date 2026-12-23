@@ -305,10 +305,6 @@ export function initPlayerScreen(handlers: {
   /** The squad DIMS behind an overlay: 0..DIM_TICKS, and the shade is drawn
    * from it. */
   let dim = 0
-  /** The floating spend — the exe's 0x4196E0 popup, pinned at (323, 189).
-   * How long it stands is `[CHECK — remake]`. */
-  let spent: { cost: number; ticks: number } | null = null
-  const SPENT = { x: 323, y: 189, ticks: 24 }
   /** The promotion flag's arrival — `[0x512C70]`, walked 0 → 23. */
   let flagFly = 0
 
@@ -417,7 +413,8 @@ export function initPlayerScreen(handlers: {
   }
 
   /** A promotion PAID: the cost flies off the pile and out the bottom —
-   * the exe's promote arms spawn exactly this (0x42BE12/0x42C6A2). */
+   * the exe's promote arms spawn exactly this (0x42BE12/0x42C6A2), and
+   * print no number for it. */
   const spendCoins = (cost: number): void => {
     if (cost <= 0) return
     owedOut += cost - 1
@@ -455,10 +452,7 @@ export function initPlayerScreen(handlers: {
     },
     promotion: {
       promote: (slot) => handlers.promote(slot),
-      onSpent: (cost) => {
-        spent = { cost, ticks: SPENT.ticks }
-        spendCoins(cost)
-      },
+      onSpent: spendCoins,
       onCareer: (slot) => {
         steamPair()
         career.open(slot)
@@ -467,10 +461,7 @@ export function initPlayerScreen(handlers: {
   })
   const career = initCareerPath({
     pick: (slot, to) => handlers.careerPick(slot, to),
-    onSpent: (cost) => {
-      spent = { cost, ticks: SPENT.ticks }
-      spendCoins(cost)
-    },
+    onSpent: spendCoins,
     onClosed: () => {}
   })
   /** The actions' words, in their rows' order. */
@@ -690,10 +681,6 @@ export function initPlayerScreen(handlers: {
     menu.draw(context, sprites, dark)
     career.draw(context, sprites, light, careerTitled)
 
-    // The floating spend — the number of points a promotion just took,
-    // pinned where the exe pins its popup.
-    if (spent) light.draw(context, String(spent.cost), SPENT.x, SPENT.y)
-
     // The FLYING TOKENS, over everything — the exe draws its coins after the
     // whole frontend (0x418892). The exe's 40 px square, centred at
     // (x − 10, 2(y − 10)) (ui/particles/coin.ts, 0x419950), the `vp` coin
@@ -858,7 +845,6 @@ export function initPlayerScreen(handlers: {
             : FrontendKind.Player
     })
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (overlaid() ? 1 : -1)))
-    if (spent && --spent.ticks <= 0) spent = null
     if (driveOn.phase() === 'gone' && leaving) {
       const go = leaving
       leaving = null
@@ -924,7 +910,6 @@ export function initPlayerScreen(handlers: {
       leaving = null
       armed = -1
       dim = 0
-      spent = null
       flagFly = 0
       coins = []
       owedIn = 0

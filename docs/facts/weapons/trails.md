@@ -161,8 +161,8 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   (0x4878DB), so the offset is turned by whatever the effect slot last held.
   A slot no effect has used holds 0: the first puff stands 200 straight below
   the missile, and the next frame's halfway puff is measured from there. The
-  remake keeps no pool of effect slots, so every missile trail is born in a
-  fresh one ([../exe-fixes.md](../exe-fixes.md)). The reused slot's case —
+  remake's slots keep nothing of their last effect yet, so every missile trail is
+  born in a fresh one ([../exe-fixes.md](../exe-fixes.md)). The reused slot's case —
   the first puff turned behind the missile when the slot's last effect left
-  a byte of 1 — waits on the effect pool,
+  a byte of 1 — waits on what a slot hands on,
   [#807](https://github.com/senyaak/pigs-of-worldwar/issues/807).

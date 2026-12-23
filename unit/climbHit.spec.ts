@@ -18,6 +18,7 @@ import { NO_BODY } from '../src/lib/game/body'
 import { ActionPress } from '../src/lib/game/battle/actionKey'
 import type { ClipFrames } from '../src/lib/game/clipPose'
 import { INOUT_CLIP } from '../src/lib/game/buildings'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -168,8 +169,9 @@ test.describe('R1 the blast route: the door pressed in the step after a blast', 
     expect(engine.indoors.occupants(MOUNT_ID), 'listed at the press').toBe(1)
     expect(engine.indoors.inside(acting), 'never inside').toBeNull()
     // exe: 0x470C70 — the flying state, clip 0x26 (0x470CF5), with no velocity:
-    // from the ground it lands at once, and the settle gets it up, clip 10 after
+    // from the ground it lands at the end of the one frame, and the settle gets it up, clip 10 after
     // 0x26 (0x4714E7).
+    one.step(Math.ceil(FRAME_SECONDS / STEP_SECONDS) - 1)
     expect(engine.anim.wornBy(acting).index, 'dropped and getting up').toBe(ANIM.LAND)
     // exe: 0x467C56 — the blow is cause 0 on the acting pig: `Game::EndTurn`.
     one.until('the turn has passed', () => one.game.currentPig !== acting && !engine.battle.aloft(acting))

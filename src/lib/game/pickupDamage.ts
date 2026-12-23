@@ -44,6 +44,7 @@ import { isDrum } from './crateBlast'
 import type { Emit } from './events'
 import { BLAST_BIAS, blastFalloff } from './grenade'
 import { SPARK_CHANCE, SPARK_JITTER, SPARK_PITCH, SPARK_SPREAD } from './litDrum'
+import type { Spark } from './litDrum'
 import { createCountdowns, nudges } from './nudge'
 import type { Mover } from './nudge'
 import type { Oriented } from './orientedBox'
@@ -86,6 +87,9 @@ export interface HurtPickupWorld {
   wake(id: MapObject['id']): void
   /** It goes up: off the map, and its blast (lib/game/crateBlast.ts). */
   blow(id: MapObject['id']): void
+  /** Throw a spark, effect 0x0A, whose height and heading `roll` draws. The effect's slot
+   * is asked for ahead of them (0x465099, 0x4650AF): with none to have, nothing is rolled. */
+  spark(roll: () => Spark): void
   /** The battle's stream as the exe's `rand()`. */
   rand: Rand
 }
@@ -149,11 +153,15 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
     }
     if ((rand() & SPARK_CHANCE) !== 0) return
     const { x, y, z } = world.box(id).centre
-    // The heading is rolled ahead of the height (0x4650C6, 0x4650D4).
-    const yaw = rand() & (ANGLE_UNITS - 1)
-    const up = (rand() & (2 * SPARK_SPREAD - 1)) - SPARK_SPREAD
-    const at = { x: Math.trunc(x), y: Math.trunc(y) + up, z: Math.trunc(z) }
-    emit({ kind: 'drumSparked', at, yaw, pitch: SPARK_PITCH + (rand() & SPARK_JITTER) })
+    const at = { x: Math.trunc(x), y: Math.trunc(y), z: Math.trunc(z) }
+    world.spark(() => {
+      // The heading is rolled ahead of the height (0x4650C6, 0x4650D4).
+      const yaw = rand() & (ANGLE_UNITS - 1)
+      const up = (rand() & (2 * SPARK_SPREAD - 1)) - SPARK_SPREAD
+      return { at: { ...at, y: at.y + up }, yaw }
+    })
+    // Its noise is the drum's own, and comes with a spark that had no slot too (0x4650F3).
+    emit({ kind: 'drumSparked', at, pitch: SPARK_PITCH + (rand() & SPARK_JITTER) })
   }
 
   /** The count's arm of one's own update. */

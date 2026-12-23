@@ -27,7 +27,7 @@ import { MAX_SLOTS, amountOf, give } from '../src/lib/game/inventory'
 import { ANIM } from '../src/lib/game/locomotion'
 import { obstacleOf, topAt } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
-import { DropLift } from '../src/lib/game/parachute'
+import { DropLift, hangAt } from '../src/lib/game/parachute'
 import type { DropState } from '../src/lib/game/parachute'
 import type { Point } from '../src/lib/game/pose'
 import { createScenery } from '../src/lib/game/scenery'
@@ -87,7 +87,7 @@ const drop = (pig: Pig, on: Standing, over: Partial<CanopyWorld> = {}): Heard =>
  * `to` from beside it: one frame, and what it came to. */
 const driftInto = (pig: Pig, to: { x: number; z: number }, up: number, on: Standing, over: Partial<CanopyWorld> = {}) => {
   const { heard, world, emit } = hearing(on, over)
-  const fall: DropState = { y: -up, vy: 120, chute: true, landed: false }
+  const fall: DropState = { ...hangAt(-up), vy: 120 }
   pig.position = { x: to.x, y: -up, z: to.z }
   const end: CanopyEnd | null = descendPig(fall, world, pig, FRAME_SECONDS)
   if (end !== null) touchDown(pig, end, true, world, emit)
