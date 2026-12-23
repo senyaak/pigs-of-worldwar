@@ -71,6 +71,10 @@
   The rule by itself is no cure: this engine's step is a sixtieth's, 22, against the
   exe's 52, and with the look left at 64 the pig goes through a corner in 73 walks of
   100, where whole frames of the exe's do in 28.
+  The short step shows in the slide as well: a pig stops 0 to 22 short of an object where
+  the exe's stops 0 to 52 short, and from nearer it slides into a corner more often.
+  `[measured]` on six maps, eight starts a walk, 60 and more through an object: 1.8 walks
+  of 100, against 0.9 with whole frames.
 - `[exe]` **It goes to its left first, and keeps to the side it took.** Both sides
   are probed from where it stands, at the height it has, twice the step out,
   square to the way it faces, walking backwards too (0x47911A..0x47912C). With no
@@ -92,6 +96,11 @@
   The other rules that cut such a product still reckon it in double, one short along
   three of the axes (#1790). The spot is
   not probed and not held at the edge of the world (0x4794C4, 0x4794D1).
+- `[exe]` **So a pig slides into a corner and through it.** Only the spot twice the step
+  out is asked about, 104 for a grunt, and past that corner it is clear; the pig then
+  goes 8 at a time through what lies between. It is seen where a face stands at a slant
+  to the way the pig faces: at a tree's, a sign's or a wall end's corner it goes in by its
+  side and comes out behind, mostly within 90 of slide, along a wall's end in some hundreds.
 - `[exe]` **A sliding pig keeps the height it had** (0x4793BC..0x4794E1), so beside a
   wall on a slope it hovers over ground that falls away and sinks into ground that
   rises, and stays so when it stops, turns or its turn ends. Its next plain step puts

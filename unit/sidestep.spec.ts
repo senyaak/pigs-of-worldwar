@@ -126,6 +126,19 @@ test('R2: a side is probed at twice the step from where the pig stands', { tag: 
   }
 })
 
+test('R2: the slide is not probed where it ends, and goes into a corner the probe is past', { tag: '@nodata' }, () => {
+  // A corner from 4 to 40 on its left: the probe 104 out is clear of it.
+  const s = createLocomotion(flat, 0, 90, NORTH)
+  const corner = thing((x, z) => z >= 100 || (x < -4 && x > -40))
+  walk(s, flat, corner)
+  // exe: 0x4794C4, 0x4794D1 (movement/sidestep.md, How far): the spot 8 aside is written
+  // with no sweep.
+  expect([s.x, s.z]).toEqual([-8, 90])
+  expect(corner.blocks(s.x, s.z, 0, 0)).toBe(true)
+  walk(s, flat, corner, 5)
+  expect(s.x, 'through it and out').toBe(-48)
+})
+
 test('R2: a side past the edge of the world is blocked for the pig the line holds, and for no other', { tag: '@nodata' }, () => {
   const wall = thing((_x, z) => z >= 100)
   const x = -WORLD_LIMIT + 50
