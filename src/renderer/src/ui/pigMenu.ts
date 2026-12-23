@@ -49,7 +49,7 @@ export const SIDE_PIG_MENU: PigMenuRecord = [
 ]
 
 /** What answering PROMOTE did — decided by the composition root, which holds
- * the save. `cost` rides `promoted` for the floating spend number. */
+ * the save. `cost` rides `promoted` for the coins that fall off the board. */
 export type PromoteResult =
   | { kind: 'none' }
   | { kind: 'refused' }
@@ -126,7 +126,7 @@ export interface PigMenu {
 /** What PROMOTE needs of the screen under a menu that has the row. */
 export interface PigPromotion {
   promote: (slot: number) => PromoteResult
-  /** A promotion was paid — the squad shows the floating spend. */
+  /** A promotion was paid — the squad drops a coin a point off its board. */
   onSpent: (cost: number) => void
   /** GRUNT's four ways: the menu has left and CAREER PATH takes its place. */
   onCareer: (slot: number) => void
