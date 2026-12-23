@@ -26,6 +26,7 @@ import { walkSpeed } from '../src/lib/game/movement'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { createPoison } from '../src/lib/game/poison'
 import { NO_POSE } from '../src/lib/game/pose'
+import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
 import { createTumbles } from '../src/lib/game/tumble'
 import { walkGrantFor } from '../src/lib/game/walkGrant'
@@ -474,7 +475,7 @@ test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
       const pig = pigAt(0, 0)
       pig.position.y = query.height(0, 0) - 10
       const tumbles = createTumbles(
-        { query, pigs: () => [pig], obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: false, facesThrow: () => mad },
+        { query, pigs: () => [pig], obstacles: NO_OBSTACLES, mines: { tread: () => false }, training: false, random: seeded(1), facesThrow: () => mad },
         () => {}
       )
       tumbles.fling(pig, { vx: 0, vy: 0, vz: 0 })

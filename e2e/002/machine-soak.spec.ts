@@ -146,7 +146,7 @@ const stateAt = (engine: Engine, game: Game, heard: BattleEvent[], battleSeconds
         : [
             `  in the air: ${one.name} (pig ${one.id}, hp ${one.health}) at ${Math.round(flight.x)},${Math.round(flight.y)},${Math.round(flight.z)} ` +
               `v ${Math.round(flight.airborne.vx)},${Math.round(flight.airborne.vy)},${Math.round(flight.airborne.vz)} ` +
-              `aloft ${(flight.airborne.aloft ?? 0).toFixed(1)} s`
+              `up for ${flight.airborne.counted ?? 0} frames`
           ]
     )
   const decided = heard.filter((event) => event.kind === 'aiDecided').at(-1)
