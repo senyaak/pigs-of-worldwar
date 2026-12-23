@@ -33,7 +33,8 @@ and a mistake in it stops it. The remake handles every defect the same way
   The core builds the refusal as the exe has it (`lib/game/pathSearch.ts`,
   `exeBounds`), pinned by `unit/pathSearch.spec.ts`, `unit/grunt.spec.ts`
   and `e2e/002/computer-walk.spec.ts`: in the shipped game no computer pig
-  walks.
+  walks. So two computer sides out of each other's reach can go on for ever
+  ([computer-standoff.md](computer-standoff.md)).
 
   The patch is built, switched off: `walk` in `lib/game/patches.ts`, the one
   place that says which patches are on, and `lib/game/walkPatch.ts`, its code.
