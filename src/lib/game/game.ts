@@ -755,6 +755,26 @@ export class Game {
   }
 
   /**
+   * The acting pig of a battle that is over. The survival game's end and the
+   * training ground's still run `NextPlayer` (0x48F9DD..0x48F9EF) but move no
+   * cursor: the first side after this one still in it (0x496619..0x496628), on
+   * the pig that played its last turn, fallen since or not. A side that never
+   * had a turn is seated (0x48F9FA..0x48FA0B), under SELECT PIG on its head
+   * (0x49662A..0x49664F). The score game's end asks for nobody (0x48F989), and
+   * with no side left there is nobody to ask for (0x48F9DD..0x48F9EB).
+   */
+  pigAtTheEnd(): Pig {
+    if (this.scoreGame !== null) return this.currentPig
+    for (let step = 1; step <= this.players.length; step++) {
+      const next = this.players[(this.currentPlayerIndex + step) % this.players.length]
+      if (!this.standing(next)) continue
+      if (next.activePig !== NO_CURSOR) return next.pigs[next.activePig]
+      return next.pigs[this.selectPig ? 0 : this.seat(next)]
+    }
+    return this.currentPig
+  }
+
+  /**
    * Hand over to the next player; their squad advances to its next pig.
    *
    * The DEAD are stepped over on both counts — a fallen pig is handed no turn,
