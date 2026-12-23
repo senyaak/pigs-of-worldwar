@@ -37,10 +37,10 @@ The count is read off those modules, one counter a kind
 - `[exe]` **A hull in the air**: born asleep, woken only by a pig walking home
   that meets it (0x47740A), and put back to sleep by the rest rule
   (`objects/hull-wake.md`).
-- `[exe]` **A crate under its canopy**, from the wake of its drop (0x4644CD,
-  0x466037) to its landing (0x46640E), or until it is taken out of the air and
-  finished (0x466717) (`weapons/jetpack-shove-airborne.md` § 3,
-  senyaak/pigs-disasm#541).
+- `[exe]` **A crate dropped under a canopy**, from the wake of its drop (0x4644CD,
+  0x466037), through the end of the canopy, to its landing (0x46640E), or until it
+  is taken out of the air and finished (0x466717)
+  (`weapons/jetpack-shove-airborne.md` § 3, senyaak/pigs-disasm#541).
 - `[exe]` **A crate out of a downed ambient airship's wreck**, from its wake
   on the wreck's frame (0x4A9720 at 0x49AFE0) to its first touch of the ground
   (0x46640E), where it stops dead (`objects/airship-crate-fall.md`;

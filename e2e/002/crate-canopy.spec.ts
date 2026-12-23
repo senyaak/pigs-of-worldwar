@@ -31,6 +31,7 @@ import { targetsOf } from '../../src/lib/game/targets'
 interface Debug {
   carrying(): { skill: number }[]
   script(): { falling: number }
+  smoke(): number
   props(): { at: { name: string; x: number; y: number; z: number; visible: boolean }[] }
 }
 
@@ -44,6 +45,9 @@ const CLOTH = 850
 
 const falling = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.script().falling)
+
+const smoke = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.smoke())
 
 /** Where the CRATE1 at (x, z) is drawn, game space. */
 const drawnAt = async (page: Page, at: { x: number; z: number }): Promise<Spot> => {
@@ -113,6 +117,7 @@ test('#932 R1, R2: a dropped crate has a canopy for 45 frames, falls on without 
   await photograph(page, under, 'under-canopy')
   expect(await share(page, under, rifle.id, CLOTH), 'the canopy over the crate').toBeGreaterThan(1 / 2)
   expect(await share(page, under, rifle.id, 0), 'the crate under it').toBeGreaterThan(1 / 8)
+  expect(await smoke(page)).toBe(0)
 
   await advance(page, 3 * FRAME_MS)
   const bare = await drawnAt(page, rifle)
@@ -123,6 +128,12 @@ test('#932 R1, R2: a dropped crate has a canopy for 45 frames, falls on without 
   if (!record) throw new Error('the crate has no record')
   const rest = restingPlaceOf(record).y
   expect(rest - bare.y, 'still high up').toBeGreaterThan(1500)
+
+  // exe: 0x48D909 — the canopy bursts as a breakable does, effect 0x3E: row 0's
+  // fourteen puffs by its fourth frame (lib/game/effects.ts, `ROW_ZERO`).
+  await advance(page, 4 * FRAME_MS)
+  await photograph(page, bare, 'burst')
+  expect(await smoke(page)).toBe(14)
 
   await advanceUntil(page, 'the crate down', async () => (await falling(page)) === 0)
   const down = await drawnAt(page, rifle)
