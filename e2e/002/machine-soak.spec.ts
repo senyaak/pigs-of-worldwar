@@ -36,6 +36,8 @@ import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
 import { bodyExtent } from '../../src/lib/game/body'
 import { isDead } from '../../src/lib/game/health'
+import { projectileOf } from '../../src/lib/game/projectile'
+import type { TerrainQuery } from '../../src/lib/game/terrain'
 import { SKILL } from '../../src/lib/game/skills'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { TURN_START_SECONDS } from '../../src/lib/game/game'
@@ -66,7 +68,8 @@ const MAX_TURNS = 400
 /**
  * Handovers in a row that decide nothing before the battle is taken for the
  * exe's standoff (docs/facts/computer-standoff.md): one side's last pigs, each
- * a SCOUT, SNIPER or SPY with no shot that reaches, end every turn in 55 HIDE
+ * a SCOUT, SNIPER or SPY with the ground in the way of every gun shot it has,
+ * or the enemy past the gun's reach (`hasShot`), end every turn in 55 HIDE
  * (0x44A0CE..0x44A0F2), and the other side, whose every enemy is hidden, finds
  * nobody to target (0x44A81A, 0x448FDD) and ends every turn in 65 SKIP TURN
  * (0x441914..0x441929). No computer pig walks on the PC (0x461AD8..0x461B0F),
@@ -191,19 +194,96 @@ const stateAt = (engine: Engine, game: Game, heard: BattleEvent[], battleSeconds
 const allHidden = (game: Game, side: number): boolean =>
   game.players.every((player, at) => at === side || player.pigs.every((pig) => isDead(pig) || pig.hidden))
 
+/** How far apart the ground is looked at under a shot's line: an eighth of a
+ * tile. */
+const LINE_STEP = 64
+
+/** A pig's body stands this far over its soles, and a gun's shot flies from
+ * body to body (`ai/aim-solver.md` § The straight branch, 0x479878). */
+const BODY_OVER_SOLES = 160
+
+/** What a pig on foot throws or launches at an enemy: 19 GRENADE to 34 HOMING
+ * MISSILE (exe: the lobbed shots, 0x447B88..0x447BAB) but 33, which heals. The
+ * charges laid at a pig's feet, 35 to 38, are not among them. */
+const thrown = (skill: number): boolean => skill >= SKILL.GRENADE && skill <= 34 && skill !== SKILL.MEDICINE_BALL
+
+/** Whether the straight line from one pig's body to another's stays over the
+ * ground. Heights are Y-down. */
+const groundClear = (query: TerrainQuery, from: Pig['position'], to: Pig['position']): boolean => {
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / LINE_STEP)
+  for (let step = 1; step < steps; step++) {
+    const part = step / steps
+    const line = from.y + (to.y - from.y) * part - BODY_OVER_SOLES
+    if (query.height(from.x + (to.x - from.x) * part, from.z + (to.z - from.z) * part) < line) return false
+  }
+  return true
+}
+
+/**
+ * Whether the pig whose turn begins has a shot to take from where it stands,
+ * worked out here from the map and the kit and never asked of the computer's
+ * own aim (lib/game/gunLine.ts), so that a fault there is seen.
+ *
+ * - A gun that hurts, at an enemy that is not hidden, within the gun's
+ *   straight reach and with the ground under the whole line. The reach is
+ *   exe: `ai/aim-solver.md` § The straight branch, its life and three frames
+ *   more at 299 a frame.
+ * - Anything thrown or launched, with any enemy not hidden: the late drop
+ *   throws a lob even where its search found no landing
+ *   (exe: 0x445766..0x445797), so a pig that holds one does not hide.
+ *
+ * NOT covered: what stands on the ground. A shot only a wall, a prop or a
+ * friend stops counts as one to take, so such a battle fails here as a
+ * stalemate and is looked at. Nor a blow or a charge laid, which the computer
+ * walks to and on the PC cannot: a pig that ought to have struck an enemy
+ * beside it is not told from one that has nothing.
+ */
+const hasShot = (game: Game, query: TerrainQuery): boolean => {
+  const me = game.currentPig
+  const seen = game.players
+    .filter((player) => player !== game.currentPlayer)
+    .flatMap((player) => player.pigs.filter((pig) => !isDead(pig) && !pig.hidden))
+  return me.carrying.some(({ skill, amount }) => {
+    if (amount === 0) return false
+    if (thrown(skill)) return seen.length > 0
+    const gun = projectileOf(skill)
+    if (gun === null || gun.damage === 0) return false
+    const reach = (gun.life + 3) * 299
+    return seen.some(
+      ({ position }) =>
+        Math.hypot(position.x - me.position.x, position.z - me.position.z) <= reach &&
+        groundClear(query, me.position, position)
+    )
+  })
+}
+
+/** What the soak knows of a turn as it begins, before its pig has thought. */
+interface Before {
+  /** Every enemy of the side to play is hidden. */
+  unseen: boolean
+  /** Its pig has a shot to take (`hasShot`). */
+  shot: boolean
+}
+
 /**
  * Whether the turn `heard` tells is one of the standoff's two: nothing was
- * fired, struck or walked, and it ended in HIDE, or in SKIP TURN by a pig that
- * from its first think listed nothing with every enemy hidden. A pass with an
- * enemy in sight is neither: a battle stuck on those is still a stalemate.
+ * fired, struck or walked, and it ended in HIDE by a pig that had no shot to
+ * take (`hasShot`, which says what it does not cover), or in SKIP TURN by a pig
+ * that from its first think listed nothing with every enemy hidden. A HIDE with
+ * a shot open, or a pass with an enemy in sight, is neither: a battle stuck on
+ * those is still a stalemate.
  */
-const decidesNothing = (heard: readonly BattleEvent[], unseen: boolean): boolean => {
+const decidesNothing = (heard: readonly BattleEvent[], before: Before): boolean => {
   const decided = heard.filter((event) => event.kind === 'aiDecided')
   if (decided.some(({ order }) => !['watch', 'hold', 'fire'].includes(order.kind))) return false
   const held = decided.flatMap(({ order }) => (order.kind === 'hold' ? [order.skill] : []))
   if (held.length !== 1) return false
-  if (held[0] === SKILL.HIDE) return true
-  return held[0] === SKILL.SKIP_TURN && unseen && decided.every(({ thought }) => thought !== null && thought.candidates.length === 0)
+  if (held[0] === SKILL.HIDE) return !before.shot
+  return (
+    held[0] === SKILL.SKIP_TURN &&
+    before.unseen &&
+    decided.every(({ thought }) => thought !== null && thought.candidates.length === 0)
+  )
 }
 
 /** One battle, both sides the machine's, stepped a battle step at a time. */
@@ -248,10 +328,14 @@ const soak = (data: MapData, seed: number): Soaked => {
   let handovers = game.handovers
   let turns = 0
   let worstOver = 0
-  // The turn being played: where its events start, whether its pig could see
-  // nobody as it began, and how many before it decided nothing.
+  const look = (): Before => ({
+    unseen: allHidden(game, game.players.indexOf(game.currentPlayer)),
+    shot: hasShot(game, query)
+  })
+  // The turn being played: where its events start, what was so as it began, and
+  // how many before it decided nothing.
   let turnHeard = heard.length
-  let unseen = allHidden(game, game.players.indexOf(game.currentPlayer))
+  let before = look()
   let nothing = 0
   const done = (outcome: Outcome): Soaked => ({
     outcome,
@@ -268,9 +352,9 @@ const soak = (data: MapData, seed: number): Soaked => {
       handovers = game.handovers
       worstOver = Math.max(worstOver, battleSeconds - turnStart - game.turnSeconds)
       turnStart = battleSeconds
-      nothing = decidesNothing(heard.slice(turnHeard), unseen) ? nothing + 1 : 0
+      nothing = decidesNothing(heard.slice(turnHeard), before) ? nothing + 1 : 0
       turnHeard = heard.length
-      unseen = allHidden(game, game.players.indexOf(game.currentPlayer))
+      before = look()
       turns++
       if (nothing >= STANDOFF_TURNS) return done(Outcome.Standoff)
       if (turns >= MAX_TURNS) return done(Outcome.Stalemate)

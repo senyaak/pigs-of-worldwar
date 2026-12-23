@@ -53,7 +53,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [computer-aim.md](computer-aim.md) — a gun aimed straight and taken only on the exe's clear line; no level to choose: the computer's one skill is its aim error, sized by rank tier, sides, range and map id
 - [computer-jetpack.md](computer-jetpack.md) — how a computer pig flies its jetpack: the walk to the take-off, the turn onto the spot and FIRE, the let-go, the canopy steered to the spot and the landing
 - [computer-plan.md](computer-plan.md) — which plan the computer makes: the exe's lister, the price of a shot, a blow, a heal and a crate, the list's order and what follows a plan given up
-- [computer-standoff.md](computer-standoff.md) — the battle two computer sides never end: the last scout, sniper or spy hides every turn, the other side has nobody to target
+- [computer-standoff.md](computer-standoff.md) — the battle two computer sides never end: the last scout, sniper or spy, with no clear shot, hides every turn, the other side has nobody to target
 - [computer-target.md](computer-target.md) — whom the computer goes for: the exe's picker, its enemy list, the give-up's next target, the kills and damage it reads
 - [computer-targeting.md](computer-targeting.md) — how the computer works the targeting view: the glide onto the point, the strike's bearing, the press, 34's launcher and charge, from inside a building
 - [computer-vehicle.md](computer-vehicle.md) — a computer pig in a vehicle: the hull turned on the spot to the gun's bearing or to face the target, the get-out when it will not turn, and never a drive

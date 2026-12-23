@@ -3773,7 +3773,8 @@ test('#822 R1: a give-up with its list spent ends the program only when nobody i
   }
 })
 
-test('#1295 R1: a scout, sniper or spy with every enemy out of its reach hides, and the enemy left with nobody to see skips', { tag: '@nodata' }, () => {
+test('#1295 R1: a scout, sniper or spy with no gun shot to take hides, and the enemy left with nobody to see skips', { tag: '@nodata' }, () => {
+  // No shot by the reach here; the ground in the way drops it by the same arm.
   // The shipped core, open ground, a RIFLE, the one enemy 12000 off: past the
   // rifle's 9867 (exe: ai/aim-solver.md § The straight branch, 33 frames of
   // 299), so the shot, the target once more and the late drop's shot are each

@@ -227,5 +227,6 @@ orders); `unit/lister.spec.ts`, `unit/shotPrice.spec.ts` and
 machine in plain Node — the one that says whether any of it works; and
 `e2e/002/machine-soak.spec.ts` soaks DEVI, TWIN, SNIPER and OASIS on several
 seeds, failing on any turn that is never handed over, printing what it was
-waiting for, and on any battle nobody wins but the exe's own standoff
+waiting for, and on any battle nobody wins but one where the pigs that hide have
+no shot to take, the exe's own standoff
 ([facts/computer-standoff.md](facts/computer-standoff.md)).
