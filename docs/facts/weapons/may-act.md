@@ -44,7 +44,8 @@ arms all ask that one answer.
   `unit/armedInWater.spec.ts`.
 - `[gap]` **An empty-handed swimmer has a clip of its own in the exe**: 5 with a
   model in the hand, 6 without (`water/splash.md`, 0x470289..0x4702A3). Here
-  every swimmer wears 5.
+  every swimmer wears 5:
+  [#1780](https://github.com/senyaak/pigs-of-worldwar/issues/1780).
 - `[exe]` **The pause is not a test of ours**: the exe's first one is the game
   state 8 (0x467A1A), and here nothing presses, aims or thinks in the pause.
 - `[exe]` **A refused press is lost.** The key held through the refusal starts
