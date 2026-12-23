@@ -55,6 +55,12 @@ export const SPARK_MOTE: MoteKind = {
 }
 export const SPARK_MOTES = 3
 
+/** Where a spark is thrown from, and off along which heading, 0..4095. */
+export interface Spark {
+  at: Point
+  yaw: number
+}
+
 /** How far a spark goes a frame: the constructor's direction words, as they come
  * (0x487872..0x487890). */
 const SPARK_SPEED = 128
@@ -62,8 +68,8 @@ const SPARK_SPEED = 128
 /** The flash as Init leaves it at `at`. */
 export const throwFlash = (at: Point): Mote[] => Array.from({ length: FLASH_MOTES }, () => particleAt(FLASH_MOTE, at))
 
-/** A spark as Init leaves it at `at`, off along `yaw`, 0..4095. */
-export function throwSpark(at: Point, yaw: number): Mote[] {
+/** A spark as Init leaves it. */
+export function throwSpark({ at, yaw }: Spark): Mote[] {
   const turn = (yaw * 2 * Math.PI) / ANGLE_UNITS
   const word = (part: number): number => Math.trunc(part * SPARK_SPEED) || 0
   const speed = { x: word(Math.cos(turn)), y: 0, z: word(Math.sin(turn)) }
