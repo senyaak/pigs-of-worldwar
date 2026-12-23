@@ -18,7 +18,6 @@ import type { Firing } from './shot'
 import { isGun } from './projectile'
 import { PLANT_PHASE, THROW_PHASE, isLobbed, isPlanted } from './grenade'
 import { firesFromMenu } from './menuFired'
-import { isMine } from './mines'
 import { VEHICLE_BLOW, weaponOf } from './weapons'
 import { PHASE_UNITS } from './melee'
 import { clipSeconds } from './clips'
@@ -109,9 +108,6 @@ export interface AttackParts {
    * (lib/game/specialOps.ts). Absent in a spec that never holds either.
    */
   strike?: { begin(pig: Pig): boolean }
-  /** Where a LAID mine goes — the sapper's plant, called at the lay clip's
-   * own key-frame the way a charge's is (lib/game/mines.ts). */
-  mines: { lay(pig: Pig, skill: number): boolean }
   /** A troop carrier's EJECT: a passenger put out at the press
    * (lib/game/ejectPig.ts). Absent in a spec that has no vehicles. */
   ejects?: { begin(pig: Pig): boolean }
@@ -459,11 +455,9 @@ export function createAttack(parts: AttackParts): Attack {
         gauge = beginGauge()
         return 'charging'
       }
-      // A MINE takes the lobbed family's door: it is `isPlanted` like TNT,
-      // has no gauge (record +0x14 is 0), and its charge goes down at the
-      // same clip phase — only what the key-frame DROPS differs
-      // (lib/game/mines.ts).
-      if (isLobbed(holding) || isMine(holding)) {
+      // A MINE among them: `isPlanted` like TNT, no gauge (record +0x14 is
+      // 0), and put down at the same clip phase.
+      if (isLobbed(holding)) {
         if (gauge || firing || laying !== null) return 'none'
         // The TANK's three and the BIG_GUN's 39 are lobs AND emplaced, so the
         // gate belongs on both branches: off a mount they are as silent as the
@@ -565,12 +559,7 @@ export function createAttack(parts: AttackParts): Attack {
         // arm decides whether anything goes down (0x479FAF).
         const keyFrame = was > 0 && laying.untilDown <= 0
         if (keyFrame) acted(acting, holding)
-        if (
-          keyFrame &&
-          (isMine(holding)
-            ? parts.mines.lay(acting, holding ?? 35)
-            : grenades.plant(acting, thrownWith))
-        ) {
+        if (keyFrame && grenades.plant(acting, thrownWith)) {
           // **AND THE HANDS ARE EMPTY.** Play: "когда поставил тнт — руки после
           // пустые — а ты ещё держишь тнт." A charge is not a weapon you keep: it
           // left the trotters and it is on the ground. The round goes with it, the

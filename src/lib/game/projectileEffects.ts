@@ -55,7 +55,7 @@ import { TrailId, hangTrail, trailEffect } from './trail'
 import type { TrailEffect } from './trail'
 import { TRAIL_BIRTH_AGE, exeDirection, hangPoint } from './trailHang'
 import type { ExeDirection } from './trailHang'
-import { PACK_TRAIL, trailOf } from './trailMap'
+import { PACK_TRAIL } from './trailMap'
 import type { TrailHang } from './trailMap'
 import type { ProjectileKind } from './waterContact'
 
@@ -64,6 +64,8 @@ export interface Carrier {
   /** What it is across steps: the same object, or a kind's one slot. */
   key: object | string
   kind: ProjectileKind
+  /** The trail it lays, or null for none (lib/game/trailMap.ts). */
+  trail: TrailHang | null
   /** Its body's centre. */
   at: Point
   /** A distance a frame. */
@@ -204,8 +206,7 @@ export function createProjectileEffects(field: HungField, random: Random): Proje
   }
 
   const follow = (carrier: Carrier): Followed => {
-    const { key, kind, at, velocity, frames } = carrier
-    const hang = trailOf(kind)
+    const { key, kind, trail: hang, at, velocity, frames } = carrier
     const one: Followed = {
       key,
       due: hang !== null && !hang.made ? hang : null,

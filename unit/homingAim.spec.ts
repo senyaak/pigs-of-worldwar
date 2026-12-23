@@ -352,7 +352,6 @@ test.describe('R2 the presses in the fire ladder', () => {
         },
         live: () => false
       },
-      mines: { lay: () => false },
       sights: { refuse: () => {}, angle: () => 0 } as unknown as Sights,
       anim: { playOnce: () => {} } as unknown as Anim,
       clips: [],

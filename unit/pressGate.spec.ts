@@ -392,7 +392,6 @@ test('R4 the throw holds the pig from its fuse to the end of its clip, the grena
     shockwave: no,
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0 } as unknown as AttackParts['sights'],
     anim: { playOnce: () => {} } as unknown as AttackParts['anim'],
     clips: still(CLIP_FRAMES),

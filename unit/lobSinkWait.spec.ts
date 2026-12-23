@@ -156,7 +156,6 @@ test('R1: the shot a doused grenade ends is not over until its sink is', { tag: 
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => DOWN } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,
     clips: [],

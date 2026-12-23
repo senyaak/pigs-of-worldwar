@@ -1,6 +1,7 @@
-// A LAID charge — TNT (37, kind 53) and skill 38's (kind 52) as a pig puts
-// them down, and the MINE SHELL's mine-layers (kind 38) as they come down:
-// where one is born, and which kinds are stilled dead where they first touch.
+// A LAID charge — a MINE (35, kind 38), an AP MINE (36, kind 39), TNT (37,
+// kind 53) and skill 38's (kind 52) as a pig puts them down, and the MINE
+// SHELL's children (kind 38) as they come down: where one is born, and which
+// kinds are stilled dead where they first touch.
 //
 // `[exe]` `weapons/laid-charge-rest.md` (the disasm repo). The shot arm makes
 // a laid charge with a charge of 0 and a pitch of 0 (0x47B336, 0x47B3EC), so
@@ -79,8 +80,8 @@ export const chargeCentre = (at: Point, kind: ProjectileKind): Point => ({
 /**
  * Where a charge of `kind` that `pig` lays is born: its UNDERSIDE, which is
  * the point a laid charge is kept at (lib/game/lobs.ts), its box's half-height
- * under the birth point (`LAID_BIRTH`). Over flat ground TNT's is 13.8 over the
- * ground and falls; skill 38's taller charge is born
+ * under the birth point (`LAID_BIRTH`). Over flat ground a mine's is 45.8 over the
+ * ground and TNT's 13.8, and they fall; skill 38's taller charge is born
  * with 18.2 of its box in the ground and is lifted.
  */
 export function laidBirth(pig: Pick<Pig, 'position' | 'heading'>, kind: ProjectileKind): Point {

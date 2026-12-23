@@ -108,7 +108,7 @@ const strike = (): {
       training: false,
       query: field,
       obstacles: new ObstacleField([]),
-      mines: { tread: () => false, laid: () => [], put: () => false } as never,
+      mines: { tread: () => false, laid: () => [], put: () => null } as never,
       pose: NO_POSE,
       random: () => 0
     },

@@ -110,7 +110,6 @@ function fireFrom({ indoors, pillbox }: Scene, pig: Pig, skill: number): void {
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0 } as unknown as Sights,
     // Sat in the pillbox: the barrel is there (the gate on 45..49).
     mount: () => ({ from: { x: 0, y: 0, z: 0 }, heading: 0, aim: 0, carrier: pillbox.id }),
