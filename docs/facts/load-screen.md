@@ -14,7 +14,8 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
   game is being quit: the dim first (0x4820E0 at 0x47E481, gated on the quit
   latch at 0x47E47C), then the zero branch (0x47E588). Here that is every campaign
   and skirmish battle that ends in a verdict, the pause's ABORT included (it
-  is a loss). `[deliberate]` The remake's own walk-out of a battle is taken as
+  is a loss) and a generated level's GENERATE ANOTHER, whose next level loads
+  after it (0x47E62E..0x47E641). `[deliberate]` The remake's own walk-out of a battle is taken as
   quitting and shows none, and a battle opened from the remake's own doors
   (`pow.open`, the proving ground) has no front end behind it and is not
   crossed. `lastScreen` in `ui/battle/lastScreen.ts` keeps the last frame,

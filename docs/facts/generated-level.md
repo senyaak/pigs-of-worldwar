@@ -173,10 +173,50 @@ side dropped (`fielding.ts`).
   map's records take (`lib/game/pickups.ts`), and the network game's swap is
   the constructor's: senyaak/pigs-of-worldwar#1413.
 
+## The pregame card
+
+A generated level opens on a card before its first turn. The reading is
+`turns/pregame-card.md`; `lib/game/pregameCard.ts` has the numbers and the pass
+of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
+`ui/hud/pregameCard.ts` draws it. Specs `unit/pregameCard.spec.ts`,
+`e2e/001/pregame-card.spec.ts`.
+
+- `[exe]` **Which battles**: a level from a code or from CUSTOM LEVEL OPTIONS,
+  on one machine. A listed level and a network battle open on their first turn
+  (0x48F351..0x48F370). `opensOnCard`.
+- `[exe]` **Silence.** The music stops and nothing replaces it (the empty range
+  2..2, 0x496C58); the distant guns and the beds play.
+- `[exe]` **The camera flies as the map view's** (0x496C47): the figure-eight
+  of [pause.md](pause.md), turning from pig to pig every 126 frames or as it
+  passes one, with the scanner small. A pause over the card goes on with the
+  same flight.
+- `[exe]` **The card**: a band of half black, x 0, y H − 115, the screen wide
+  and 95 high; on it PLAY THIS LEVEL / GENERATE ANOTHER (texts 185 and 186) in
+  the battle's small letters, centred, tops at H − 100, the lit item at 255 and
+  the other at 128; under them, at H − 60 and grey 200, CODE: (242) and the
+  eleven letters, on a level from a code alone (0x45B960..0x45BB11). PLAY THIS
+  LEVEL is lit first (0x48F127).
+- `[exe]` **The keys** (0x490976..0x490B71): LEFT and RIGHT move the light with
+  the pause menu's click, stop at the ends, and do nothing held together; FIRE
+  takes the lit item with the same click. They are the player's own word, a
+  computer's side to act or not. A key held since the page before counts for
+  nothing until it is pressed anew (0x48F19C). PAUSE opens the pause, and
+  CONTINUE is back on the card.
+- `[exe]` **Under it** the world steps and the canopies come down, FIRE cuts
+  none, no turn begins and the turn clock stands.
+- `[exe]` **PLAY THIS LEVEL** (0x49695C..0x496C25) cuts to the opening pig, or
+  waits for its canopy as any opening drop does; the scanner grows back, the
+  birds, bees and butterflies come in, and a sting plays
+  ([music.md](music.md)).
+- `[exe]` **GENERATE ANOTHER** ends the battle, the load screen's pig over its
+  last frame, and opens a new level on its card: a level from a code takes
+  eleven new letters straight off the running random (0x450B60), one from the
+  rows the same rows and a fresh code (0x41A7D0). `openAnother` in `main.ts`.
+- **Open in the reading**: where the camera stands on the frames before the
+  card's flight has it (`turns/pregame-card.md`).
+
 ## Not built yet
 
-- `[gap]` **The pregame card** a generated level opens on (PLAY THIS LEVEL /
-  GENERATE ANOTHER): senyaak/pigs-of-worldwar#890. The battle opens directly.
 - `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
   mission records (`frontend/custom-generated-level.md` § The launch); here a
   generated map takes the default mood, 6, whatever its SKY, and with it that

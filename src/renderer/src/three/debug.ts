@@ -14,6 +14,7 @@ import type * as THREE from 'three'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
+import type { PregameItem } from '../../../lib/game/pregameCard'
 import type { Animal } from '../../../lib/game/animals'
 import type { LeapPoint } from '../../../lib/game/fishLeap'
 import type { AmbientView } from '../../../lib/game/ambientAirships'
@@ -152,6 +153,7 @@ export interface DebugParts {
   /** Whether PIG SELECTION stands, under the SELECT PIG option
    * (lib/game/battle/selection.ts). */
   selecting: () => boolean
+  pregame: () => PregameItem | null
   /** `gtext`, for naming what a pig is carrying. Empty on an install with
    * no strings, which is not a reason for the battle to refuse to run. */
   strings: () => string[]
@@ -705,7 +707,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
         starting: game.starting,
         startingSettled: game.startingSettled,
         missing: parts.missing(),
-        selecting: parts.selecting()
+        selecting: parts.selecting(),
+        pregame: parts.pregame()
       }),
       currentNodeY: () => squad.of(game.currentPig.id)?.node.position.y ?? 0,
       /** Where a pig's MESH stands — the drawn node, not the engine's body.
