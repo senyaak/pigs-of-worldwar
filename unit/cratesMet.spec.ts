@@ -16,11 +16,12 @@ import { crateWorldOf } from '../src/lib/game/crateWorld'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
-import type { BattleEvent } from '../src/lib/game/events'
+import type { BattleEvent, Emit } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
+import { hurtPig } from '../src/lib/game/health'
 import { MAX_SLOTS, UNLIMITED, amountOf } from '../src/lib/game/inventory'
-import { createLocomotion } from '../src/lib/game/locomotion'
+import { ANIM, createLocomotion } from '../src/lib/game/locomotion'
 import { PROPOINT_TYPE } from '../src/lib/game/obstacles'
 import { skillFromCrate } from '../src/lib/game/skills'
 import { flingVelocity } from '../src/lib/game/tumble'
@@ -50,6 +51,7 @@ interface Scene {
   acting: Pig
   other: Pig
   heard: BattleEvent[]
+  emit: Emit
   step(count?: number): void
 }
 
@@ -80,7 +82,7 @@ const field = (objects: MapObject[], computer: boolean | ((side: number) => bool
   }
   step(30)
   heard.length = 0
-  return { game, engine, acting: game.players[0].pigs[0], other: game.players[1].pigs[0], heard, step }
+  return { game, engine, acting: game.players[0].pigs[0], other: game.players[1].pigs[0], heard, emit: bus.emit, step }
 }
 
 const count = ({ heard }: Scene, kind: BattleEvent['kind']): number => heard.filter((event) => event.kind === kind).length
@@ -204,6 +206,83 @@ test.describe('a pig in the air and a crate that lies (#1799)', () => {
       // exe: 0x466865..0x466878 — the collector's own side, not the side whose turn it is.
       expect(lies(one), `the computer has side ${side}`).toBe(side === 1)
     }
+  })
+
+  test('a full kit on its way through the top of one, faster than 25 a frame, is not stopped by it', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    fill(one.other)
+    Object.assign(one.other.position, { x: 0, y: 0, z: 0 })
+    one.engine.battle.fling(one.other, { vx: 0, vy: -fromExeSpeed(80), vz: 0 })
+    let highest = 0
+    until(one, () => {
+      highest = Math.max(highest, -one.other.position.y)
+      return !one.engine.battle.aloft(one.other)
+    })
+    // exe: 0x4711D8, 0x471247 — 25 or more is no settle. 80 up carries it 300,
+    // where a settle at the second step's end would leave it at 211.
+    expect(highest).toBeGreaterThan(280)
+  })
+
+  test('one that comes down on its top slower than that rests there with a full kit, and with room takes it and falls on', { tag: '@nodata' }, () => {
+    for (const isFull of [true, false]) {
+      const one = field([weaponCrate()])
+      if (isFull) fill(one.other)
+      // 8 over the top, let go: it is 1.9 into it after the second step, at 19.6 a frame.
+      Object.assign(one.other.position, { x: 0, y: -(2 * HALF + 8), z: 0 })
+      one.engine.battle.fling(one.other, { vx: 0, vy: 0, vz: 0 })
+      until(one, () => !one.engine.battle.aloft(one.other))
+      // exe: 0x4711D8, 0x4798B0 — one step of the lift clears it; 0x4777A1 — taken, no landing.
+      expect(-one.other.position.y).toBeCloseTo(isFull ? 2 * HALF + 8 - 9.9 + 32 : 0, 1)
+      expect(lies(one)).toBe(isFull)
+      const down = one.heard.filter((event) => event.kind === 'clip' && event.pig === one.other.id && event.index === ANIM.LAND)
+      // exe: 0x4714E7..0x47150C — clip 10, once.
+      expect(down).toEqual([expect.objectContaining({ once: true })])
+    }
+  })
+
+  test('…and its flight ends where the pig is put, for a beat that goes on from the flight', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    fill(one.other)
+    Object.assign(one.other.position, { x: 0, y: -(2 * HALF + 8), z: 0 })
+    one.engine.battle.fling(one.other, { vx: 0, vy: 0, vz: 0 })
+    const flight = one.engine.tumbles.flight(one.other)
+    until(one, () => !one.engine.battle.aloft(one.other))
+    // exe: 0x4715C2 — the lift moves the body itself.
+    expect(flight).toMatchObject({ airborne: null, ...one.other.position })
+  })
+
+  test('…nor one slower, touching its side', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    fill(one.other)
+    // 26 into the crate's side: the least way out is along x.
+    Object.assign(one.other.position, { x: HALF + 80 - 26, y: 0, z: 0 })
+    one.engine.battle.fling(one.other, { vx: 0, vy: -fromExeSpeed(32), vz: 0 })
+    until(one, () => !one.engine.battle.aloft(one.other))
+    // exe: 0x479B08..0x479B18 — a face that does not look up is not come down on.
+    expect(one.other.position.y).toBeCloseTo(0, 6)
+  })
+
+  test('…nor a computer\'s on a promotion point', { tag: '@nodata' }, () => {
+    const one = field([pickup('PROPOINT', PROPOINT_TYPE, { weapon: 1, amount: 1 })], () => true)
+    fill(one.other)
+    const [{ body }] = one.engine.scenery.remaining()
+    // Just in its top, so that the face met looks up.
+    Object.assign(one.other.position, { x: 0, y: body.top + 70, z: 0 })
+    one.engine.battle.fling(one.other, { vx: 0, vy: -fromExeSpeed(32), vz: 0 })
+    until(one, () => !one.engine.battle.aloft(one.other))
+    // exe: 0x4777A1..0x4777BF — a pickup of kind 3 is left before the handler, taken or not.
+    expect(one.other.position.y).toBeCloseTo(0, 6)
+  })
+
+  test('a pig blown to pieces takes none, though its body is flung', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    hurtPig(one.other, one.other.health + 61, false, one.emit)
+    one.emit({ kind: 'killed', pig: one.other.id, gibbed: true })
+    across(one, one.other)
+    expect(one.other.gone).toBe(true)
+    until(one, () => !one.engine.battle.aloft(one.other))
+    // exe: 0x4682D5, 0x416867 — its body is out of the physics, so it is not swept.
+    expect(one.heard.filter(({ kind }) => kind === 'collected')).toEqual([])
   })
 
   test('…and one still coming down is not taken from its place on the ground', { tag: '@nodata' }, () => {

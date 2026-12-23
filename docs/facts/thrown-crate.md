@@ -111,9 +111,10 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   lies across the ground: #1655.
 - `[exe]` **A pig in the air takes the crate it flies through**, whoever's turn it is and
   whatever threw it (0x466825, 0x4668AD): a blast, or the hop out of the very crate it stands
-  in ([turns.md](turns.md)). `lib/game/battle/crateMeeting.ts`. `[gap]` It
-  flies on as if nothing were there, where in the exe a pig that comes at a face bounces off
-  it, taken or not (0x411620, `movement/pig-contact.md`): #1226.
+  in ([turns.md](turns.md)). `lib/game/battle/crateMeeting.ts`. One with fifteen skills that
+  touches the crate's top at under 25 a frame comes to rest on it (0x4711D8). `[gap]`
+  Otherwise it flies on as if nothing were there, where in the exe a pig that comes at a face
+  bounces off it, taken or not (0x411620, `movement/pig-contact.md`): #1226.
 - `[exe]` **On the ground a pig with fifteen skills takes no weapon crate**, not even of a
   skill it holds: only the slots are counted (0x466851). The crate stays, with no line and
   no sound (0x466880). A health crate it takes all the same (0x466860), and a promotion

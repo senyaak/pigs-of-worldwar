@@ -4,6 +4,7 @@
 
 import { expect, test } from '@playwright/test'
 
+import { beginFrame, frameStart } from '../src/lib/game/airStep'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { copyLocomotion, createLocomotion, redirect, TURN_SPEED, updateLocomotion } from '../src/lib/game/locomotion'
@@ -441,4 +442,17 @@ test('a pig that skims a crest between two frames flies on', { tag: '@nodata' },
   }
   expect(held, 'the crest was in its way').toBe(true)
   expect(-pig.y).toBeCloseTo(495, 6)
+})
+
+test('a flight part way through a frame knows where the frame began and how fast it was there', { tag: '@nodata' }, () => {
+  // exe: 0x410DF3..0x410F0F — the move is the speed the frame began with, less a 128th.
+  const flight = { vx: 300, vy: -400, vz: 1200 }
+  const frame = beginFrame(flight)
+  frame.seconds = FRAME_SECONDS / 4
+  const flown = (3 / 4) * FRAME_SECONDS * (127 / 128)
+  const start = frameStart({ x: 10 + 300 * flown, y: 20 - 400 * flown, z: 30 + 1200 * flown }, frame)
+  expect(start.at.x).toBeCloseTo(10, 9)
+  expect(start.at.y).toBeCloseTo(20, 9)
+  expect(start.at.z).toBeCloseTo(30, 9)
+  expect(start.speed).toBeCloseTo(1300, 9)
 })

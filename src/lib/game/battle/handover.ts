@@ -206,7 +206,7 @@ export const handOver = (core: BattleCore): void => {
   focus(core, game.currentPig)
   // On the proving ground a crate taken last turn stands in its place again,
   // whoever's turn this is, ahead of the card (lib/game/scenery.ts).
-  core.scenery.turnStarted(core.everyone())
+  core.scenery.turnStarted()
   // **CAN THE SIDE'S NEXT PIG ACT AT ALL?** `Pig::CanTakeTurn` (0x46A7C0),
   // asked BEFORE the per-turn pass (0x48F8E0, a missed turn's at 0x48F91F):
   // false on the freeze's bit, and then the side MISSES this turn — mode 3,

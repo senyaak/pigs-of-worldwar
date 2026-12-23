@@ -221,8 +221,8 @@ export function createGruntBrain(): Brain {
   /** **The side has been handed a crate** this turn: the brain's
    * `[ai+0x4E0]`, which the exe's crate code sets (0x4653F8, 0x4659F7). Set
    * in `decide` when a crate is gone from what the brain saw the decision
-   * before: on its own turn only the acting pig collects
-   * (lib/game/battle/driving.ts). One that goes up counts the same, a drum too, whoever
+   * before, whichever pig has it: the exe marks the side whose turn it is
+   * (0x4659E0..0x4659F7). One that goes up counts the same, a drum too, whoever
    * set it off: the blast's own tail asks only whose turn it is
    * (0x4653E1..0x465409, lib/game/pickupBlow.ts). Cleared by `reset()` at the
    * handover. */

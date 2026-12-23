@@ -29,7 +29,6 @@ import { answerDropped, answerPlain } from '../src/lib/game/landing'
 import { MAX_SLOTS } from '../src/lib/game/inventory'
 import { ANIM, copyLocomotion } from '../src/lib/game/locomotion'
 import { PIG_HEIGHT } from '../src/lib/game/obstacles'
-import { PROVING_GROUND } from '../src/lib/game/provingGround'
 import { SKILL } from '../src/lib/game/skills'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -75,11 +74,7 @@ interface Scene {
   endTurn: () => void
 }
 
-const scene = ({
-  objects = [crate],
-  mined = false,
-  map = 'SPEC'
-}: { objects?: MapObject[]; mined?: boolean; map?: string } = {}): Scene => {
+const scene = ({ objects = [crate], mined = false }: { objects?: MapObject[]; mined?: boolean } = {}): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting', 'friend'] },
@@ -107,7 +102,7 @@ const scene = ({
       objects,
       clips: CLIPS,
       skeleton: [],
-      map,
+      map: 'SPEC',
       parachutes: false
     },
     bus,
@@ -383,32 +378,51 @@ test.describe('a pig dead in the middle of a crate (#1799)', () => {
     expect(engine.scenery.remaining()).toEqual([])
   })
 
-  test('WHEN it has filled the kit THEN on the proving ground it does not come back round that pig, and the turns go on', { tag: '@nodata' }, () => {
-    // The bench's own rule (`turnStarted`, lib/game/scenery.ts); the exe would put the pig
-    // on top (0x4711D8, 0x4798B0; #1226).
-    const one = scene({ objects: [under], map: PROVING_GROUND })
-    const { game, engine, friend, enemy } = one
-    friend.carrying.length = 0
-    for (let skill = 100; friend.carrying.length < MAX_SLOTS - 1; skill++) friend.carrying.push({ skill, amount: 1 })
-    one.endTurn()
-    one.until("the enemy's turn", () => game.currentPig === enemy)
-    expect(friend.carrying, 'the crate filled it').toHaveLength(MAX_SLOTS)
-    expect(engine.scenery.remaining()).toEqual([])
-    game.cutTurnStart()
-    one.step(2)
-    one.endTurn()
-    one.until('the turn after it', () => game.currentPig !== enemy)
-    expect(engine.scenery.remaining()).toEqual([])
-
-    // Out of its place, and it is back at the next start.
-    put(friend, 2000, 0, 3000)
-    const now = game.currentPig
-    game.cutTurnStart()
-    one.step(2)
-    one.endTurn()
-    one.until('one more', () => game.currentPig !== now)
-    expect(engine.scenery.remaining()).toHaveLength(1)
-  })
+  for (const whose of ['another pig', 'the acting one'] as const) {
+    test(`WHEN its kit is full THEN ${whose} hops once and is put on top, the crate still there`, { tag: '@nodata' }, () => {
+      const one = scene({ objects: [under] })
+      const { game, engine, acting, heard } = one
+      const pig = whose === 'the acting one' ? acting : one.friend
+      pig.carrying.length = 0
+      for (let skill = 100; pig.carrying.length < MAX_SLOTS; skill++) pig.carrying.push({ skill, amount: 1 })
+      if (pig === acting) {
+        put(one.friend, 2000, 0, 3000)
+        engine.battle.warp(0, 3000, 0)
+        one.step(1)
+      }
+      one.endTurn()
+      one.until('its hop', () => engine.battle.aloft(pig))
+      engine.battle.spin(pig, 81)
+      one.until('it is down', () => !engine.battle.aloft(pig))
+      if (pig === acting) {
+        // What the camera follows and the pig wears: exe: 0x4714E7..0x47150C, clip 10 once,
+        // and 0x471600, the spin gone.
+        const { loco } = engine.battle.view()
+        expect(loco).toMatchObject({ y: pig.position.y, clip: ANIM.LAND, commit: true, spin: 0 })
+      }
+      one.until('the next turn', () => game.currentPig !== acting)
+      expect(flings(heard, pig)).toHaveLength(1)
+      // exe: 0x4711D8, 0x47123A: 52.3 up after the second step it moves at 9.9, under 25,
+      // and settles. 0x4798B0: the lift in steps of 32 clears the crate's 192 with the
+      // fourth, 128 (`turns/hop-in-crate.py`).
+      expect(-pig.position.y).toBeCloseTo(52.3 + 128, 1)
+      expect(pig.position.x).toBeCloseTo(0, 6)
+      expect(pig.position.z).toBeCloseTo(3000, 6)
+      expect(engine.battle.aloft(pig)).toBe(false)
+      expect(engine.scenery.remaining().map(({ id }) => id)).toEqual([CRATE])
+      // …and there it stays through the enemy's turn. Its own ends too, wherever that one
+      // leaves it.
+      for (let turn = 0; turn < 4; turn++) {
+        const now = game.currentPig
+        game.cutTurnStart()
+        one.step(2)
+        one.endTurn()
+        one.until(`turn ${turn + 2} over`, () => game.currentPig !== now)
+        if (turn === 0) expect(flings(heard, pig)).toHaveLength(1)
+        expect(-pig.position.y).toBeCloseTo(52.3 + 128, 1)
+      }
+    })
+  }
 })
 
 test('R5 WHEN they are dead, hidden, inside or off the field THEN the wait moves none of them', { tag: '@nodata' }, () => {

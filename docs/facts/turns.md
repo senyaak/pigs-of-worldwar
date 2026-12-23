@@ -203,12 +203,14 @@
   - **Straight over the thing's middle that line is plumb, and the hop goes straight up**
     (0x44E8E0); straight under it, in a promotion point or a drum, straight down. Out of
     a crate the pig takes the crate with it on the first step
-    ([thrown-crate.md](thrown-crate.md) § Who takes it). `[gap]` One that is refused the
-    crate is put on top of it in the exe (0x4711D8, 0x4798B0); here it comes down in it
-    again, and dead over the middle, to the whole unit, the turn does not end: #1226.
-    `[gap]` Nor does it with a pig dead under the middle of a drum or a building, or a
-    computer's full pig under that of a promotion point; what the exe makes of those is
-    not read (`turns/drop-and-shove.md` § What is still open).
+    ([thrown-crate.md](thrown-crate.md) § Who takes it). One with fifteen skills is refused
+    it: at the second step's end it moves at 9.9, under 25, so it settles there and is lifted
+    clear, 180 up, on top of the crate (0x4711D8, 0x4798B0). One hop, and the turn goes on. `[gap]` When its own turn is
+    played it stands on the ground in the crate again, and hops up at the end: #1226.
+    `[gap]` Dead under the middle of a drum or a building, or a computer's full pig under
+    that of a promotion point, the pig is thrown down and lies in it again, and the turn does
+    not end; what the exe makes of that is not read (senyaak/pigs-disasm#1082, its fourth
+    question).
   - **Never moved**: a pig dead or dying, hidden, inside something or on its way out,
     or not yet on the field (0x47D857..0x47D89B). Nobody is hurt by it.
 
