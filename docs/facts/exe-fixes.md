@@ -484,10 +484,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   hand, the aim-up key pressed, until the turn ends: no gesture and no heal.
   Source: `ai/late-drop.md` § The fire's pitch step (senyaak/pigs-disasm#905);
   #611. Built as the exe has it: the brain hands the fire the throw's aim
-  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`),
-  pinned by `unit/computerFire.spec.ts`; the remake's sights still hold such
-  a weapon at 0x200 ([computer-walk.md](computer-walk.md) § The turn round
-  it). No patch is written.
+  (`lib/game/grunt.ts`), the fire waits on the pitch (`lib/game/fireStep.ts`)
+  and the sights hold the aim at 0 (`lib/game/sights.ts`), pinned by
+  `unit/computerFire.spec.ts` and `unit/aimless.spec.ts`. No patch is
+  written.
 - **A computer's charge pushed below 0 by its aim error comes back full**:
   the clamp at 0x446EC9 is unsigned. Source: PR #459.
 - **Possibly: the ground walk misses ground a segment dips under between two
