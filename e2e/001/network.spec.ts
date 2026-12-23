@@ -17,7 +17,7 @@ import { expect, leaveBattle, test } from '../app'
 import { PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { tap } from '../controller'
-import { choose, goBack, labels, voices } from '../menu'
+import { choose, engineSound, goBack, labels, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
@@ -292,9 +292,10 @@ test('a game hosted here: the level list, a joiner, TAB to the battle, back to t
     await expect.poll(() => chatHeard(other.heard)).toEqual(['ready when you are'])
     await shoot(page, '#netplayers-screen', 'net-chat.png')
 
-    // The peer sets its army, a nation apart, and lights its lamp.
+    // The peer sets its army, a nation apart and with a sound of its own, and
+    // lights its lamp.
     const own = (await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides()))[0]
-    other.network.setSide({ ...own, nation: (own.nation + 1) % 6 })
+    other.network.setSide({ ...own, nation: (own.nation + 1) % 6, sound: { mode: 2, master: 4, sfx: 6, voices: 1 } })
     other.network.say({ kind: SaidKind.Ready })
     await expect.poll(() => lamps(page)).toEqual([true, true, false, false])
     expect(await voices(page)).toEqual({ army: 'ON', engine: true })
@@ -312,6 +313,9 @@ test('a game hosted here: the level list, a joiner, TAB to the battle, back to t
     // #761 R3 — exe: army/header-fields.md, 0x430802..0x430814: a network
     // battle starts with the engine's VOICES off, the army's byte untouched.
     expect(await voices(page)).toEqual({ army: 'ON', engine: false })
+    // #886 R5 — exe: 0x42ECA6..0x42ECB4, 0x4307B0..0x4307FD: at the first
+    // player's levels, which are this machine's own: 8 and 8, STEREO, ten times.
+    expect(await engineSound(page)).toEqual({ master: 80, sfx: 80, speech: false, mode: 1 })
 
     // The battle over (its own page, then SPACE): the host back on the level
     // list, the game open to joiners again (0x47E49F..0x47E4A1, R9).

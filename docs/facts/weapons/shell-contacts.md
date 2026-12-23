@@ -65,9 +65,47 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   the pose they were born or laid in (`lib/game/projectileBody.ts`). Each is
   measured against a pig's box, 160 × 320 × 160 from its feet up (`movement/collision-box.md`,
   0x466F19, 0x479860; `lib/game/pigBox.ts`).
-- `[gap]` **The map's boxes and the crates are met at a round's centre
-  alone**, not by its collider (`lib/game/bodyTouch.ts` `bodyMet`,
-  `lib/game/lobs.ts`): senyaak/pigs-of-worldwar#880.
+- `[exe]` **The map's boxes and the crates it touches with that same shape.**
+  A building, a vehicle, a prop and a crate are the box class, and every kind
+  meets them by the pair test above: a pack, a bazooka's rocket or a mortar's
+  shell passing a wall or a crate within 32 of its line bursts on it, once
+  armed ([blast.md](blast.md)) (0x4322A2, 0x402610; 0x4382EB → 0x438462), a missile, the bomblet and the 15
+  ROCKET the same, a gas or an artillery shell within 64 (0x43224A), a flame
+  within 64 and a droplet within 128, which end there; a TNT coming down 20
+  beside a hut is stilled on its roof's edge (0x4384DF). A gun's round and a
+  dart are still points: they end on a box or a crate only inside it or on a
+  face. A crate still under its canopy drops, whatever touched it (0x4665B1).
+  A round that touches two boxes at once hurts the first alone: it is in state
+  6 by then (0x4382C2). `boxesMet` and `touchesObstacle` in
+  `lib/game/boxesMet.ts`, `crateTouching` in `lib/game/bodyTouch.ts`;
+  `unit/roundBoxes.spec.ts`.
+- `[exe]` **A thrown lob comes off a box or a crate along the contact's own
+  normal**, the one 0x404200 writes: from the nearest point of the face it
+  touched to its centre (`movement/box-sphere.md` § What the record says;
+  `sphereContact` in `lib/game/sphereContact.ts`), by the response the ground
+  gives it (0x414010), and only when it is closing on it (0x4141F4). So its
+  ball of 64 rolls past a wall it brushes.
+- `[gap]` **Its spring there is its own times the plain ground's**, not the
+  building's or its own twice, and a box that is moving takes no push:
+  senyaak/pigs-of-worldwar#1581.
+- `[gap]` **A contact round that is not armed yet bursts at once on a
+  building, a vehicle or a prop, and passes through a crate until it arms** (`settle` in
+  `lib/game/lobs.ts`). The exe's bursts on neither, only state 2 does
+  (0x438462): the physics alone answers the touch (0x414010 for a building,
+  0x4139B0 for a vehicle, 0x413160 for a prop or a crate), and the round goes
+  on along the face of either. How much speed it keeps is worked out for the
+  jetpack's pack alone (`movement/projectile-contact.md`):
+  senyaak/pigs-of-worldwar#777.
+- `[gap]` **A round is held against the boxes in steps along its way**: every
+  35 units for a lob, a missile and the pack (`LOB_STEP`), every 80 for a gun's
+  round, a dart, a flame and the 15 ROCKET (`SUBSTEP` in
+  `lib/game/bullets.ts`), each step swept as the exe sweeps the whole frame: a
+  point with all of its travel, a sphere or a box with its middle followed when it
+  moved farther than its extent (`movement/sweep.md` § The test, 0x406D3C,
+  0x4072B8, 0x407521; `lib/game/sweepWalk.ts`). So the exe's can
+  slip past a corner its shape would have brushed between two frames, and ours
+  is stopped. For the
+  flames it is senyaak/pigs-of-worldwar#881.
 - `[gap]` **A gun's round, a flame and the 15 ROCKET meet a pig through the
   guns' own test** (`lib/game/bullets.ts`, `meets`), their centre in the pig's
   box and not their own collider on it: senyaak/pigs-of-worldwar#881.

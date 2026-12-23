@@ -10,5 +10,4 @@
   the frontend's REALLY QUIT? and REALLY QUIT APP? (`ui/confirmBox.ts`,
   [menu.md](../facts/menu.md)).
   - **CONTROLLER SETUP's rest** (senyaak/pigs-of-worldwar#100): the
-    pad's buttons in a battle (senyaak/pigs-of-worldwar#802); the poster's
-    roll to frame 3, senyaak/pigs-disasm#595.
+    poster's roll to frame 3, senyaak/pigs-disasm#595.

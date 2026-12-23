@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 
 import { SHAPE_BOX, SHAPE_PIECE } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
-import { isTilted, isWalkway, tiltRadians, tiltUnits } from '../src/lib/game/ramps'
+import { isTilted, plankOf, tiltRadians, tiltUnits } from '../src/lib/game/ramps'
 
 type Piece = Pick<MapObject, 'name' | 'shape' | 'box'>
 
@@ -67,11 +67,22 @@ test('only a field-11 = 1 record is turned', { tag: '@nodata' }, () => {
   expect(tiltUnits(boxed)).toBe(0)
 })
 
-test('the roofs are not walked on yet; the stand-in walkways are unchanged', { tag: '@nodata' }, () => {
-  // The remake's stand-in until the exe's plank is built (#393):
-  // the four 45° pieces and the two abutments.
-  for (const name of ['BRID2_S', 'M1S_ST01', 'STS_ST01', 'BRR02PPP', 'BRIDGE_S', 'D_BRID']) {
-    expect(isWalkway(name), name).toBe(true)
+test("R3 a tilted piece's box is a plank 16 thick, its length and width exchanged", { tag: '@nodata' }, () => {
+  // exe: 0x4AAED8..0x4AAF3E — the box is resized to (field 8, 16, the whole of
+  // hypot(field 9, field 10)) along the turned body's x, y and z, where x runs up
+  // the slope: the piece's WIDTH along the slope and the slope's length across it.
+  // The sizes are objects/ramps.md § The tilted piece's box, its table "the plank
+  // along the slope × across".
+  const planks: [Piece, number, number][] = [
+    [piece('BRID2_S', 512, 512, 512), 512, 724],
+    [piece('STS_ST01', 512, 512, 256), 256, 724],
+    [piece('M1S_ST01', 512, 512, 256), 256, 724],
+    [piece('BRR02PPP', 512, 512, 1024), 1024, 724],
+    [piece('STR06PPP', 1024, 512, 2048), 2048, 1144],
+    [piece('W1R06PPP', 1024, 512, 2048), 2048, 1144],
+    [piece('SNR05PPP', 1024, 512, 1024), 1024, 1144]
+  ]
+  for (const [one, along, across] of planks) {
+    expect(plankOf(one), one.name).toEqual({ x: along, y: 16, z: across })
   }
-  for (const name of ['STR06PPP', 'SNR05PPP', 'W1R06PPP']) expect(isWalkway(name), name).toBe(false)
 })

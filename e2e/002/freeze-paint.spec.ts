@@ -14,7 +14,6 @@ import { expect, test } from '../app'
 import { beginTurn, hud, skipTurn } from '../controller'
 import { openBattle } from '../load'
 import { FULLY_IN } from '../../src/lib/game/platesUp'
-import { AUTHORED_HEIGHT } from '../../src/renderer/src/ui/hud/layout'
 import { CARD_Y } from '../../src/renderer/src/ui/titleCard'
 
 type Page = import('@playwright/test').Page
@@ -63,20 +62,18 @@ test('a frozen pig\'s heart turns BLUE on its name plate', async ({ app }) => {
 })
 
 /** Opaque ink in the card's band across the whole dashboard (ui/titleCard.ts,
- * `CARD_Y`, in the 640×480 units the dashboard is laid out in). */
+ * `CARD_Y`). */
 const cardInk = (page: Page): Promise<number> =>
   page.evaluate(
-    async ({ authored, top }) => {
+    async (top) => {
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
       const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
-      const scale = canvas.height / authored
-      const y = Math.floor((top - 4) * scale)
-      const pixels = canvas.getContext('2d')!.getImageData(0, y, canvas.width, Math.ceil(28 * scale)).data
+      const pixels = canvas.getContext('2d')!.getImageData(0, top - 4, canvas.width, 28).data
       let count = 0
       for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 200) count++
       return count
     },
-    { authored: AUTHORED_HEIGHT, top: CARD_Y }
+    CARD_Y
   )
 
 test('the side whose next pig is frozen misses its turn, and the card says so', async ({ app }) => {

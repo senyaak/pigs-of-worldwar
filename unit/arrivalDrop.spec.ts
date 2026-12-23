@@ -240,7 +240,7 @@ test('R2 WHEN the 50 frames end THEN the crate comes down under its canopy, and 
   // clock until the landing lets it go (0x48FEE1, 0x466421).
   expect(one.game.timeLeft).toBe(timeLeft)
   // exe: 0x4952BC — `[game+0x518]` down, one quiet frame once all is still
-  // (the landing's dust included, lib/game/battle/waits.ts); then 0x494570 →
+  // (lib/game/battle/waits.ts); then 0x494570 →
   // 0x494729, normal mode on the same pig, the camera on it.
   const resets = count(one, 'cameraReset')
   for (let k = 0; k < 2000 && one.engine.battle.situation().locked; k++) one.engine.update(STEP_SECONDS)

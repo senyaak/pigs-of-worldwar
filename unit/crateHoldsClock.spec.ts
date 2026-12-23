@@ -248,6 +248,6 @@ test('R1 the engine hands a crate\'s landing to its slot: the hold is let go whe
   expect(heard).toContainEqual({ kind: 'crateHeldClock', id: crate })
   // exe: objects/airship-crate-fall.md, 0x46640E..0x466421 — the landing slot
   // runs on the crate's first contact with the ground, and finds `[+0x90]` up.
-  bus.emit({ kind: 'crateLanded', id: crate, at: { x: 0, y: 0, z: 0 } })
+  bus.emit({ kind: 'crateLanded', id: crate })
   expect(heard).toContainEqual({ kind: 'crateFreedClock', id: crate })
 })

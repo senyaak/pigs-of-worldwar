@@ -215,7 +215,6 @@ const WAITS: { name: string; throws: (field: EffectField) => void; frames: numbe
   { name: 'a sword', throws: (field) => field.hit(4, HIGH), frames: 53 },
   { name: 'a cattle prod', throws: (field) => field.hit(5, HIGH), frames: 39 },
   { name: 'a thing broken', throws: (field) => field.broke(HIGH), frames: 36 },
-  { name: "a crate's dust", throws: (field) => field.dust(HIGH), frames: 36 },
   { name: "a landing's dust", throws: (field) => field.landingDust(HIGH), frames: 6 },
   { name: 'a splash', throws: (field) => field.splash(HIGH), frames: 36 },
   { name: 'a dart', throws: (field) => field.dart(HIGH), frames: 8 },

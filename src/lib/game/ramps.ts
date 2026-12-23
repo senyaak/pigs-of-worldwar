@@ -1,6 +1,6 @@
-// THE TILTED PIECES — the ramps, the steps and three roofs: drawn turned out of
-// the way their art is authored. And which pieces a pig walks on, which is
-// still the remake's stand-in (`isWalkway`, at the end).
+// THE TILTED PIECES — the ramps, the steps and three roofs: turned out of the
+// way their art is authored, the art and the box together. And the size of that
+// box: the plank (`plankOf`).
 //
 // `[exe]` objects/ramps.md, objects/pog-format.md § Field 11. Every record
 // that is not a pig reaches `Object::MakeCollider` with its field 11 and its
@@ -11,7 +11,8 @@
 // body's own 3×3 about the piece's own z by the angle of its box, the box's
 // rise over its run, in whole 4096ths of a turn (0x4AAD82, 0x4AAD8D), composed
 // inside the yaw the constructor was handed (0x4AAE86). The draw takes the same
-// 3×3 (0x45E110 copies `[body+0x20]` whole), so the art lies that way. Every
+// 3×3 (0x45E110 copies `[body+0x20]` whole), so the art and the box lie the
+// same way. Every
 // other piece of field 11 = 1 — `BRIDGE_S`, `D_BRID` — stands as authored
 // (0x4AA9AA..0x4AA9FD).
 //
@@ -20,7 +21,7 @@
 // objects/ramps.md § Which pieces, and how far). The remake has no name table
 // for the kind, so the seven are named below.
 //
-// Pure: a record in, its turn out.
+// Pure: a record in, its turn and its plank out.
 
 import { SHAPE_PIECE } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
@@ -67,22 +68,23 @@ export function tiltUnits(object: Pick<MapObject, 'name' | 'shape' | 'box'>): nu
 export const tiltRadians = (object: Pick<MapObject, 'name' | 'shape' | 'box'>): number =>
   (tiltUnits(object) / TURN) * 2 * Math.PI
 
-/**
- * **The pieces a pig can WALK on — the remake's stand-in, not yet the exe's.**
- *
- * `[exe]` objects/ramps.md § The tilted piece's box, § How a pig walks on one:
- * every field-11 = 1 piece is a BOX body in the collision world — the record's
- * own box for `BRIDGE_S` and `D_BRID`, and for the seven tilted pieces a thin
- * plank turned with the art (0x4AAD65..0x4AAF3E). Building that plank is the
- * rest of #393.
- *
- * Until then the walk takes the record's own box for six of the nine models —
- * the four 45° pieces with a top that CLIMBS across it (`sloped`,
- * lib/game/obstacles.ts), and `BRIDGE_S` and `D_BRID` flat, the ABUTMENTS at a
- * bridge's ends: their top lands within 4 units of the deck sections beside
- * them (CAMP: 1724 and 1733 against 1728). The three roofs are not walked on.
- */
-const WALKWAYS = new Set(['BRID2_S', 'M1S_ST01', 'STS_ST01', 'BRR02PPP', 'BRIDGE_S', 'D_BRID'])
+/** How thick a tilted piece's box is, through the slope: 16.0 (0x4AAF15). */
+export const PLANK_THICKNESS = 16
 
-/** Whether this piece is walked on in the remake's stand-in (`WALKWAYS`). */
-export const isWalkway = (name: MapObject['name']): boolean => WALKWAYS.has(name.toUpperCase())
+/**
+ * **The size of a tilted piece's box, along its own axes once turned**: a plank
+ * through the slope's plane (0x4AAED8..0x4AAF3E, `Shape::Resize` 0x405650;
+ * objects/ramps.md § The tilted piece's box). It has the art's angle and lies
+ * where the art lies.
+ *
+ * **Its two sides are EXCHANGED, and that is the exe's**: the piece's width
+ * (field 8) runs along the slope, its x, and the slope's own length — the rise
+ * and the run together, whole — runs across it, its z. A `BRID2_S`, 512 wide and
+ * 724 along its slope, has a box 512 along the slope and 724 across it: it covers
+ * the middle of the slope and sticks out 106 past each side. A defect of the exe,
+ * built as it is (docs/facts/exe-fixes.md).
+ */
+export function plankOf(object: Pick<MapObject, 'box'>): MapObject['box'] {
+  const { x: run, y: rise, z: width } = object.box
+  return { x: width, y: PLANK_THICKNESS, z: Math.trunc(Math.hypot(rise, run)) }
+}

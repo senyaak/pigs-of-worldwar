@@ -430,8 +430,8 @@
   - **a drum**: landed on (0x477608..0x477611), and its side is passed;
   - **CRATE1 and CRATE4**: taken in passing, the canopy as it was (0x4776B4),
     unless all fifteen slots are full: then landed on (0x4775EF..0x477606), and
-    its side passed with nothing taken. A crate under a canopy of its own is
-    handed over with no look at the slots, and is gone (0x466690);
+    its side passed with nothing taken. A crate that nothing has touched since
+    its own drop is handed over with no look at the slots, and is gone (0x466690);
   - **CRATE2 and the promotion point**: never landed on, taken in passing;
   - **a projectile**, of any kind, since the pairing asks nothing of a body's
     type (`movement/pairing.md`): it is awake from its birth (0x4322BF) and

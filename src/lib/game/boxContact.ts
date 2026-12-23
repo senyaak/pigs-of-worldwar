@@ -131,7 +131,7 @@ const radius = (box: Oriented): number => Math.hypot(...box.half)
 
 const holdsCentre = (box: Oriented, p: Three): boolean => AXES.every((k) => p[k] >= -box.half[k] && p[k] < box.half[k])
 
-/** A contact of one box on another. */
+/** A contact on a box: another box's, or a point's (lib/game/boxEntry.ts). */
 export interface BoxContact {
   /** Out of the box that was hit, toward the one that moved. */
   normal: Vec

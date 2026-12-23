@@ -103,7 +103,7 @@ what crosses the wire and how the steps are kept together are the remake's
   says the line drops in at the change of turn; the paired disasm PR corrects
   it.
 
-## The voices
+## The sound
 
 - `[exe]` **A network battle starts with VOICES off at every machine**,
   whatever its army holds: no pig and no sergeant speaks in it. With
@@ -125,21 +125,32 @@ what crosses the wire and how the steps are kept together are the remake's
   tenths**, on every machine: the front end hands the engine the record the
   battle's end wrote (0x426E43..0x426EA3) before a joiner takes its own army
   back (0x4271D6..0x427203). VOLUME CONTROL shows the joiner's own army.
-- `[gap]` The exe starts every machine on the FIRST player's MASTER, SFX and
-  MODE, that player's record standing in the first place (0x42ECA6..0x42ECB4,
-  0x4307B0); here each machine plays at its own:
-  senyaak/pigs-of-worldwar#886.
+- `[exe]` **Every machine plays the battle at the FIRST player's MASTER, SFX
+  and MODE**, the first in the lobby's list, who is the host here. Each machine
+  copies the players' team records in by their places (0x42ECA6..0x42ECB4), and
+  the battle's start reads the first (0x4307B0..0x4307FD). A record is the one
+  its machine last set on NETWORK: PLAYERS, the AUDIO settings of that moment
+  in it (0x42EF05..0x42F002); a joiner reads them as the start arrives
+  (0x42EC67), not as its last second's poll left them.
+- `[exe]` **After it the first player's army keeps the MASTER, SFX and MODE the
+  battle ended on, and every other army has its own back** (0x430A40..0x430AB6,
+  0x4271D6..0x427203). Which end the battle had, a player gone or the game lost
+  among them, makes no difference: a player's place is worked out in the front
+  end alone (0x460C20's callers), so it still stands.
 
-`audio/armySound.ts`, called from `ui/battle/open.ts`; specs
-`unit/armySound.spec.ts`, `e2e/001/network.spec.ts` (the first player),
+`audio/armySound.ts`, called from `ui/battle/open.ts`; the record is
+`TeamRecord` in `lib/game/network/wire.ts`, sent and handed to the battle by
+`ui/network/session.ts`. Specs `unit/armySound.spec.ts`,
+`unit/networkStart.spec.ts`, `e2e/001/network.spec.ts` (the first player),
 `e2e/001/network-battle.spec.ts` (the second).
 
 ## The chat line
 
 - `[exe]` **PAGE UP on another player's turn opens a line in the middle of the
   screen**: what is typed, in the battle's big white letters, and `...` after
-  it, centred, the top of the letters on the middle line (0x490246..0x490293,
-  0x45B800). It is the key itself, whatever it is bound to (0xC9,
+  it, centred on the point (320, 240), the top of the letters there
+  (0x490246..0x490293, 0x45B800); over 640x480 that point is not the middle
+  ([exe-fixes.md](exe-fixes.md)). It is the key itself, whatever it is bound to (0xC9,
   0x45D8F2..0x45D918). `ui/hud/chatLine.ts`, `battleKeys` in
   `input/bindings.ts`.
 - `[exe]` **It takes 123 characters** out of a list of its own: letters,

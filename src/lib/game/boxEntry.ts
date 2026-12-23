@@ -1,4 +1,5 @@
-// WHERE A POINT THAT MOVED WENT INTO A BOX: at the face it came in by.
+// WHERE A POINT THAT MOVED WENT INTO A BOX, AND WHICH WAY IT IS PUSHED BACK: at
+// the face it came in by, and out along that face.
 //
 // `[exe]` `movement/box-point.md`, the box's slot +0xC 0x403ED0 and its test
 // 0x405F00. The sweep hands it the CENTRE of a body that moved farther in a frame
@@ -8,23 +9,29 @@
 // - a travel that crosses a face going IN is met where it crossed it, however far
 //   it went on. The faces are asked in the order −x, +x, −y, +y, −z, +z, each
 //   one's rectangle with its lower edges in and its upper edges out
-//   (0x4053F0, 0x405190);
+//   (0x4053F0, 0x405190). Its normal is that face's, out of the box, turned with
+//   it (0x405F83..0x406394);
 // - one that crosses none is met where it is now if that is inside or on a face
-//   (0x4063A2..0x40640C);
+//   (0x4063A2..0x40640C), and its normal is the WORLD's up, whichever way the box is
+//   turned (0x406427);
 // - a point going out of a box is not met.
 //
-// The contact's normal is not given: the sweep's first walk only asks where, and
-// the boxes themselves are tested from there (lib/game/boxContact.ts).
+// The sweep's first walk only asks where, and the boxes themselves are tested from
+// there (lib/game/boxContact.ts).
 //
-// Pure, any space.
+// Pure, game space, Y-down.
 
+import type { BoxContact } from './boxContact'
 import { contains } from './orientedBox'
 import type { Oriented, Vec } from './orientedBox'
 
 const AXES = [0, 1, 2] as const
 
-/** Where a point that went from `from` to `to` meets the box, or null. */
-export function boxEntry(box: Oriented, from: Vec, to: Vec): Vec | null {
+/** The world's up: Y counts down. */
+const UP: Vec = { x: 0, y: -1, z: 0 }
+
+/** The contact of a point that went from `from` to `to` with the box, or null. */
+export function boxEntry(box: Oriented, from: Vec, to: Vec): BoxContact | null {
   const local = (p: Vec): number[] =>
     box.axes.map((axis) => (p.x - box.centre.x) * axis.x + (p.y - box.centre.y) * axis.y + (p.z - box.centre.z) * axis.z)
   const e = local(from)
@@ -40,8 +47,12 @@ export function boxEntry(box: Oriented, from: Vec, to: Vec): Vec | null {
         return axis === k || (v >= -box.half[axis] && v < box.half[axis])
       })
       if (!onFace) continue
-      return { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y), z: from.z + t * (to.z - from.z) }
+      const axis = box.axes[k]
+      return {
+        normal: { x: side * axis.x, y: side * axis.y, z: side * axis.z },
+        point: { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y), z: from.z + t * (to.z - from.z) }
+      }
     }
   }
-  return contains(box, to) ? { x: to.x, y: to.y, z: to.z } : null
+  return contains(box, to) ? { normal: UP, point: { x: to.x, y: to.y, z: to.z } } : null
 }
