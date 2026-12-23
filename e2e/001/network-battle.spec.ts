@@ -375,6 +375,10 @@ test('#925 R5: the host\'s custom level is the joiner\'s: the same ground, objec
     // HERE and the first turn is on.
     other.network.say({ kind: SaidKind.Here })
     await expect.poll(() => link(page)).toEqual({ role: 'Remote', holding: true })
+    // …and once the peer has left and its wait is over (0x48CF5F, above), the
+    // battle runs and is drawn: the picture is for Play.
+    other.network.say({ kind: SaidKind.Left })
+    await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000, intervals: [100] }).toBe(false)
     await shoot(page, 'net-battle-generated.png')
 
     // exe: 0x42EC0D..0x42EC5C — the host's rows are this machine's own now.
