@@ -21,7 +21,7 @@ import type { Pig } from '../src/lib/game/game'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { HAND_LOOK } from '../src/lib/game/handLook'
 import { HandRow } from '../src/lib/game/handRow'
-import { kill } from '../src/lib/game/health'
+import { hurtPig, kill } from '../src/lib/game/health'
 import type { TargetPose } from '../src/lib/game/homingAim'
 import type { Point } from '../src/lib/game/pose'
 import { SKILL } from '../src/lib/game/skills'
@@ -338,6 +338,7 @@ test('R2 the look above the pig the put-away leaves goes on to the pig the turn\
     const one = scene(3, skill)
     one.step()
     one.other.health = 5
+    hurtPig(one.other, 1, false, one.engine.battle.announce)
     one.engine.battle.announce({ kind: 'damaged', at: { x: 0, y: 0, z: 0 }, pig: one.other.id, amount: 1, blow: true })
     runOut(one)
     one.until('the hurt pig looked at', () => one.now().visited !== null)
