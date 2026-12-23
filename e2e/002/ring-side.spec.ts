@@ -39,8 +39,8 @@ const MEANS_LIT = 5
 
 const BEARINGS = 64
 
-/** Spots of the 64 that must show the band: the swinger stands in the ring's middle, and
- * the exe's thirty-two steps of 50 leave a whisker open (effects/ring.md). */
+/** Spots of the 64 that must show the band: it goes the whole way round (effects/ring.md),
+ * but the swinger stands in the ring's middle and hides some. */
 const BAND_FLOOR = 48
 
 enum Side {

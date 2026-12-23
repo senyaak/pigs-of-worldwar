@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test'
 
 import * as THREE from 'three'
 
-import { RING_DEAD, RING_SEGMENTS, RING_SWEEP, hitEffectOf } from '../src/lib/game/effects'
+import { RING_DEAD, RING_QUADS, RING_STEP, hitEffectOf } from '../src/lib/game/effects'
 import type { Ring } from '../src/lib/game/effects'
 import { buildRing, shapeRing } from '../src/renderer/src/three/ringMesh'
 import { loneEffect } from './loneEffect'
@@ -45,17 +45,21 @@ const rootOf = (mesh: THREE.Object3D): THREE.Object3D => {
   return root
 }
 
-/** Whether an eye straight over or under a point of game space sees something there. */
-const sees = (root: THREE.Object3D, eye: Eye, x: number, z: number): boolean => {
+/** How many triangles an eye straight over or under a point of game space sees there. */
+const seenAt = (root: THREE.Object3D, eye: Eye, x: number, z: number): number => {
   const from = new THREE.Vector3(x, -AT.y + eye * 500, -z)
-  return new THREE.Raycaster(from, new THREE.Vector3(0, -eye, 0)).intersectObject(root).length > 0
+  return new THREE.Raycaster(from, new THREE.Vector3(0, -eye, 0)).intersectObject(root).length
 }
+
+/** …and whether it sees any. */
+const sees = (root: THREE.Object3D, eye: Eye, x: number, z: number): boolean => seenAt(root, eye, x, z) > 0
 
 /** How many bearings of the ring's own are looked along in a segment. */
 const A_SEGMENT = 16
 
-/** Those bearings, none on a segment's boundary. */
-const BEARINGS = Array.from({ length: RING_SEGMENTS * A_SEGMENT }, (_, n) => n + 0.5)
+/** Those bearings, none on a segment's boundary, and none in the first segment and the
+ * last, which lie over each other. */
+const BEARINGS = Array.from({ length: (RING_QUADS - 2) * A_SEGMENT }, (_, n) => A_SEGMENT + n + 0.5)
 
 /** The bearings, in segments, the eye sees lit `out` from the ring's point along them:
  * past the point and out the other side below 0, as the ring's own radius is. */
@@ -64,12 +68,12 @@ const litBearings = (ring: Ring, eye: Eye, out: number): number[] => {
   shapeRing(drawn, ring)
   const root = rootOf(drawn.mesh)
   return BEARINGS.filter((n) => {
-    const angle = (n / BEARINGS.length) * RING_SWEEP
+    const angle = (n / A_SEGMENT) * RING_STEP
     return sees(root, eye, AT.x + Math.cos(angle) * out, AT.z + Math.sin(angle) * out)
   }).map((n) => n / A_SEGMENT)
 }
 
-/** …and how much of the circle that is, 0..1. */
+/** …and how much of those bearings that is, 0..1. */
 const litAt = (ring: Ring, eye: Eye, out: number): number => litBearings(ring, eye, out).length / BEARINGS.length
 
 test('the rays know above from below: a floor is seen from over it alone', { tag: '@nodata' }, () => {
@@ -91,6 +95,22 @@ test('R2 (#1731): a plain ring is seen whole from below it and not at all from a
     expect(litAt(ring, Eye.Below, out), `${out} out, from below`).toBe(1)
     expect(litAt(ring, Eye.Above, out), `${out} out, from above`).toBe(0)
   }
+})
+
+test('a ring is closed: thirty-three quads, the last lying over the start of the first', { tag: '@nodata' }, () => {
+  // exe: effects/ring.md § It is drawn FLAT — quads 0..32, the count's own included
+  // (0x48A1B8, 0x48A3AD..0x48A3B4), 50 each of the 1638.4 in a turn. So the last goes
+  // from 1600 to 1650, 11.6 past the whole turn, and both add their light there.
+  const drawn = buildRing()
+  shapeRing(drawn, swordsSecond(9))
+  const root = rootOf(drawn.mesh)
+  const quadsAt = (bearing: number): number => {
+    const angle = (bearing / 1638.4) * 2 * Math.PI
+    return seenAt(root, Eye.Below, AT.x + Math.cos(angle) * 140, AT.z + Math.sin(angle) * 140)
+  }
+  const once = Array.from({ length: 1626 }, (_, n) => n + 12.25)
+  expect(once.filter((bearing) => quadsAt(bearing) !== 1)).toEqual([])
+  for (const bearing of [0.25, 5.25, 11.25]) expect(quadsAt(bearing), `at ${bearing}`).toBe(2)
 })
 
 test("R2 (#1731): a ring turned out past its point, the sword's second from its 18th frame, is seen from above alone", { tag: '@nodata' }, () => {

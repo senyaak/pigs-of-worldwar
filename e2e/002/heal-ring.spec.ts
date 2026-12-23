@@ -51,9 +51,9 @@ const CLEAR_OF_BALL = 3000
 
 /** The radius to freeze on: seven of the ring's frames past its first, 20 + 75 × 7
  * (exe: effects/rows.md, § Row 4). By then its fade, `c × 400 / (age + 1)`, still
- * lights every channel of (4,2,10) — (200,101,244) at an age of 7, the first two a
- * step up from what the blue spills (lib/game/effects.ts, `ringColour`) — and the
- * band is wide enough to sample round. */
+ * lights every channel of (4,2,10): at an age of 7 it asks for (200,100,500) and is
+ * drawn (200,101,244), the green one up from what the blue spills into it
+ * (lib/game/effects.ts, `ringColour`). And the band is wide enough to sample round. */
 const FREEZE_RADIUS = 20 + 75 * 7
 
 /** The ring is LIGHT, added to whatever is under it (three/ringMesh.ts), so a few

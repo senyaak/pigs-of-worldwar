@@ -70,8 +70,9 @@ const MEANS_LIT = 5
 const WITHIN = 0.08
 
 /** The bearings the spokes are read on, in the ring's own angle (three/ringMesh.ts
- * `shapeRing`): twelve, a twelfth of a turn apart, none in the whisker the exe's
- * 32 × 50 leaves open short of a whole turn (effects/ring.md, 0x48a0c0). */
+ * `shapeRing`): twelve, a twelfth of a turn apart, none in the sliver where the last
+ * quad lies over the first and the band is twice as bright (effects/ring.md,
+ * 0x48A3AD..0x48A3B4). */
 const BEARINGS = Array.from({ length: 12 }, (_, k) => ((15 + 30 * k) / 180) * Math.PI)
 
 /** Spokes that must show the band: the dummy and the swinger stand on two of them,

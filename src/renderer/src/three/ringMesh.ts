@@ -1,7 +1,8 @@
 // One ring of light, as a mesh: a flat band on the horizontal.
 //
-// The original draws a ring as `[ring+0x84]` quads — thirty-two — spanning the
-// previous angle to the current one, outer radius `[+0x86]` and inner
+// The original draws a ring as thirty-three quads, one more than `[ring+0x84]`
+// (`RING_QUADS`), each from the last angle to the next, the thirty-third past a
+// whole turn and over the start of the first: outer radius `[+0x86]` and inner
 // `[+0x86] - [+0x8C]`, both in the **XZ plane** at the effect's own y. It is a
 // shockwave on the horizontal, not a billboard, and the colour is per vertex with
 // alpha 0xff (0x48a0c0). What the radius, the width and the colour are is the
@@ -9,12 +10,12 @@
 
 import * as THREE from 'three'
 import { setByteColour } from './byteColour'
-import { RING_SEGMENTS, RING_SWEEP, ringBand, ringColour } from '../../../lib/game/effects'
+import { RING_QUADS, RING_STEP, ringBand, ringColour } from '../../../lib/game/effects'
 import type { Ring } from '../../../lib/game/effects'
 
-/** Two rings of vertices, one per segment boundary, closing where the exe's
- * angle step leaves off. */
-const VERTS = (RING_SEGMENTS + 1) * 2
+/** An outer and an inner vertex at each quad's start, and at the last one's end. The
+ * strip is not joined to its start: its end lies over it. */
+const VERTS = (RING_QUADS + 1) * 2
 
 /** One ring's mesh: a fixed-size strip whose vertices move every frame. */
 export interface RingMesh {
@@ -60,7 +61,7 @@ export function buildRing(): RingMesh {
   position.setUsage(THREE.DynamicDrawUsage)
   geometry.setAttribute('position', position)
   const index: number[] = []
-  for (let s = 0; s < RING_SEGMENTS; s++) {
+  for (let s = 0; s < RING_QUADS; s++) {
     // Outer, then inner, at this boundary and at the next.
     const [outer, inner, nextOuter, nextInner] = [0, 1, 2, 3].map((corner) => s * 2 + corner)
     index.push(outer, nextOuter, nextInner, outer, nextInner, inner)
@@ -84,8 +85,8 @@ export function buildRing(): RingMesh {
 export function shapeRing(band: RingMesh, one: Ring): void {
   const { outer, inner } = ringBand(one)
   const array = band.position.array as Float32Array
-  for (let s = 0; s <= RING_SEGMENTS; s++) {
-    const angle = (s / RING_SEGMENTS) * RING_SWEEP
+  for (let s = 0; s <= RING_QUADS; s++) {
+    const angle = s * RING_STEP
     const sin = Math.sin(angle)
     const cos = Math.cos(angle)
     const at = s * 6

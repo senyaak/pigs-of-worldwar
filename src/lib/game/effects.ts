@@ -714,19 +714,23 @@ const BURST_SPREAD = 0x648 / 1638.4
  * (0x48c983). */
 const BURST_WOBBLE = 30 / 1638.4
 
-/** How many segments a ring is drawn in — `[ring+0x84]`, set by effect 0x18's
- * own constructor arm (0x488dff). */
-export const RING_SEGMENTS = 32
+/** The count a ring is drawn by — `[ring+0x84]`, set by effect 0x18's own
+ * constructor arm (0x488DF7). */
+const RING_COUNT = 32
+
+/** How much of the turn one of a ring's quads takes, in radians: `0x648 / count`,
+ * integer — 1608/32 = 50 — where both of the exe's trig calls close at 1638.4. */
+export const RING_STEP = (Math.floor(0x648 / RING_COUNT) / 1638.4) * 2 * Math.PI
 
 /**
- * How far round a ring actually goes.
+ * How many quads a ring is drawn in: one more than its count.
  *
- * The exe steps the angle by `0x648 / segments`, integer — 1608/32 = 50 — and
- * both of its trig calls close at 1638.4. So 32 steps of 50 is 97.6% of a
- * circle and the band is a whisker short of joining. Kept, because it is what
- * the numbers say and because a seam that narrow costs nothing.
+ * The exe starts at 0 and goes round again while the quad's number is not over the
+ * count (0x48A1B8, 0x48A3AD..0x48A3B4). So 33 steps of 50 reach 1650 of 1638.4: the
+ * ring is closed, and the last quad lies over the first 11.6 of the first one. Both
+ * add their light there, a sliver twice as bright.
  */
-export const RING_SWEEP = ((RING_SEGMENTS * Math.floor(0x648 / RING_SEGMENTS)) / 1638.4) * 2 * Math.PI
+export const RING_QUADS = RING_COUNT + 1
 
 /** The age a ring dies at (0x48a84e). */
 export const RING_DEAD = 100
