@@ -253,6 +253,12 @@ export interface DebugParts {
    * age, drawn width and the colour it was drawn in, 0..1
    * (e2e/002/target-marker.spec.ts). */
   targetMarker: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
+  /** Lay the chimneys' smoke out as it is, or as if there were none: in a pause, the same
+   * frozen world with it and without it (three/chimneySmokeArt.ts). */
+  paintChimneySmoke: (live: boolean) => void
+  /** …and where each of its puffs was last drawn, WORLD space, with its age, drawn width
+   * and the colour it was drawn in, 0..1 (e2e/002/chimney-smoke.spec.ts). */
+  chimneySmoke: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Lay the fire-rain droplets' flames out as they are, or as if none were up:
    * in a pause, the same frozen world with them and without them
    * (three/dropletFlames.ts). */
@@ -800,6 +806,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * puffs (lib/game/targetMarker.ts). */
       paintTargetMarker: (live) => parts.paintTargetMarker(live),
       targetMarker: () => parts.targetMarker(),
+      /** The smoke of a chimney, effect 0x3B (lib/game/chimneySmoke.ts). */
+      paintChimneySmoke: (live) => parts.paintChimneySmoke(live),
+      chimneySmoke: () => parts.chimneySmoke(),
       /** The fire-rain droplets' flames, effect 0x23 (lib/game/dropletFlame.ts),
        * and a droplet sown to burn one. */
       paintDropletFlame: (live) => parts.paintDropletFlame(live),
