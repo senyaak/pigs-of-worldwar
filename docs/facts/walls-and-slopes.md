@@ -103,6 +103,9 @@
 - `[gap]` The exe's pig stands on whole numbers, x and z cut before the slide is added
   (0x4794C4); this one's position keeps its fractions, on the slide as in the walk
   (#1791).
+- `[gap]` The exe's step up tries heights 32 apart and leaves the pig on the last clear
+  one, up to 32 over the top it stepped onto (0x478F9A..0x47904A, `movement/step.md`);
+  this one's pig stands on the top itself (#1795).
 
 - `[exe]` **A dead pig is in a walker's way only until its dying starts.** The
   walk's sweep takes its candidates off the map's grid and drops every body
