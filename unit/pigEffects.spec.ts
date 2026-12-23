@@ -184,3 +184,24 @@ test('#807: a mad pig that smokes lets its smoke go before its steam', { tag: '@
   // madness 0x46D1FA..0x46D53A, whose steam goes from both ears (0x46D466).
   expect([...orders]).toEqual(['puff 26, puff 11, puff 11'])
 })
+
+test('#807: two battles of one seed throw the same effects, step for step', { tag: '@nodata' }, () => {
+  // Every roll is the battle's one stream, so two machines of a network game that step
+  // the same inputs have the same list (docs/netplay.md).
+  const run = (): string[] => {
+    const { engine, pig, emit, step } = scene()
+    engine.madness.afflict(pig)
+    emit({ kind: 'scorched', pig: pig.id, frames: 300 })
+    const each: string[] = []
+    for (let n = 0; n < 200; n++) {
+      if (n % 40 === 0) emit({ kind: 'stepped', pig: pig.id, foot: 0, surface: SAND, at: AT, soft: false, bare: false })
+      step()
+      each.push(JSON.stringify(engine.snapshot().effects))
+    }
+    return each
+  }
+  const [one, other] = [run(), run()]
+  expect(one.some((list) => list.includes('"cloud":{'))).toBe(true)
+  expect(one.some((list) => list.includes(`"id":${PuffId.EarSteam}`))).toBe(true)
+  expect(other).toEqual(one)
+})
