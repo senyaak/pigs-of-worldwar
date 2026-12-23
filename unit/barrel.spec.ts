@@ -8,7 +8,6 @@
 import { test, expect } from '@playwright/test'
 
 import {
-  CARRIER_CLEAR_FRAMES,
   barrelBearing,
   barrelHinge,
   barrelModels,
@@ -17,7 +16,6 @@ import {
   barrelTilt,
   barrelTip,
   carrierHeading,
-  clearsCarrier,
   shotAim,
   shotHeading
 } from '../src/lib/game/barrel'
@@ -27,6 +25,7 @@ import { createLobs } from '../src/lib/game/lobs'
 import { GUN_TURN, GUN_TURN_SCALE, buildingTurns, gunTurnStep } from '../src/lib/game/gunTurn'
 import { TURN_SPEED } from '../src/lib/game/locomotion'
 import { AIM_UNITS, readyAim } from '../src/lib/game/aim'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { HullTilt } from '../src/lib/game/hullFrame'
 import { ObstacleField, boxOf } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
@@ -38,6 +37,7 @@ import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { MapObject } from '../src/lib/formats/pog'
 import { terrain } from './fixture'
+import { heldRig } from './launchHoldFixture'
 
 /** A box at the origin, its centre 1000 up, turned `turn`. */
 const box = (turn = 0): Obstacle => ({
@@ -219,17 +219,6 @@ test.describe('left and right turn the whole carrier', () => {
 })
 
 test.describe('the round leaves through its own carrier', () => {
-  test('its own carrier is passed for ten frames, and nothing else is', { tag: '@nodata' }, () => {
-    // exe: objects/barrels.md — the carrier's body is out of the physics for
-    // the ten frames of `[pig+0x1A2]` (0x476D0F, 0x46D19A).
-    expect(CARRIER_CLEAR_FRAMES).toBe(10)
-    expect(clearsCarrier(7, 7, 0)).toBe(true)
-    expect(clearsCarrier(7, 7, 9.9)).toBe(true)
-    expect(clearsCarrier(7, 7, 10)).toBe(false)
-    expect(clearsCarrier(7, 8, 0), 'another box').toBe(false)
-    expect(clearsCarrier(undefined, 7, 0), 'a round out of a hand').toBe(false)
-  })
-
   /** A pillbox's gun tilted 45° up, its tip inside its own walls, fired with
    * `carrier` as the box it passes out through. */
   const fireFromPillbox = (carrier: number): { live: number; events: BattleEvent[]; out: boolean } => {
@@ -246,6 +235,8 @@ test.describe('the round leaves through its own carrier', () => {
       holding: 45,
       health: 100
     } as unknown as Pig
+    const obstacles = new ObstacleField([pillbox])
+    const held = heldRig(obstacles)
     const bullets = createBullets(
       {
         pigs: () => [],
@@ -253,9 +244,10 @@ test.describe('the round leaves through its own carrier', () => {
         present: () => true,
         training: false,
         query: terrain(() => 0),
-        obstacles: new ObstacleField([pillbox]),
+        obstacles,
         mines: { tread: () => false },
         pose: { boneToWorld: () => null },
+        holds: held.holds,
         random: () => 0.5
       },
       (event) => events.push(event)
@@ -263,9 +255,10 @@ test.describe('the round leaves through its own carrier', () => {
     expect(bullets.fire(gunner, 0x200, { from, ...barrelBearing('building', field, 0x200, LEVEL), carrier })).toBe(true)
     // 45 fires a burst whose first round leaves on frame 20, not at the press
     // (weapons/fire/burst.md, 0x479CC7): step to that round.
-    for (let step = 0; step < 200 && !events.some((one) => one.kind === 'fired'); step++) bullets.update(1 / 60)
+    const step = (): void => held.step(() => bullets.update(FRAME_SECONDS))
+    for (let i = 0; i < 80 && !events.some((one) => one.kind === 'fired'); i++) step()
     const live = bullets.live().length
-    for (let step = 0; step < 30 && bullets.live().length > 0; step++) bullets.update(1 / 60)
+    for (let i = 0; i < 12 && bullets.live().length > 0; i++) step()
     const last = bullets.live()[0]
     const out = last !== undefined && Math.hypot(last.x - field.x, last.z - field.z) > field.halfX
     return { live, events, out }

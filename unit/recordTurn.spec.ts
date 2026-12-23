@@ -8,6 +8,7 @@
 // turns it at 0x499C76..0x499C89 before 0x4A95A0 builds the matrix. The art, the
 // collider and the hull all hang off that one matrix.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -108,6 +109,7 @@ test.describe('R1 a vehicle stands at its yaw, negated', () => {
       targets: [],
       airDrops: { live: (): never[] => [] },
       corpses: { playingOut: (): boolean => false },
+      holds: createLaunchHolds(),
       ejects: { climbingIn: (): boolean => false },
       indoors,
       tumbles: { fling: () => {} },

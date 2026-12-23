@@ -7,6 +7,7 @@
 // (0x406A3C..0x406A42); `objects/climb-hit.md`, `movement/sweep.md` in the disasm
 // repo.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { expect, test } from '@playwright/test'
 
 import { hullOthers, outOfPhysics } from '../src/lib/game/battle/bodies'
@@ -40,6 +41,7 @@ const scene = ({ acting = false, thrown = false, other = false }: Climb): { core
     airDrops: { live: () => [] },
     targets: [],
     state: { climbing: acting ? pigs[0] : null, climbThrown: thrown },
+    holds: createLaunchHolds(),
     ejects: { climbingIn: (pig: Pig) => other && pig === pigs[1] }
   } as unknown as BattleCore
   return { core, pigs }

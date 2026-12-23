@@ -7,6 +7,7 @@
 // (0x44050C), the squeal (0x440531), the block (0x44053F) and the old yaw put
 // back (0x440571).
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { turnGun } from '../src/lib/game/battle/gun'
@@ -149,6 +150,7 @@ const scene = (more: (spot: { x: number; z: number }) => MapObject[] = () => [])
     scenery: { obstacles: new ObstacleField(objects), remaining: () => pickups },
     indoors,
     corpses,
+    holds: createLaunchHolds(),
     ejects: { climbingIn: (): boolean => false },
     state: { climbing: null, climbThrown: false },
     tumbles: {

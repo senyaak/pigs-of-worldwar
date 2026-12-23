@@ -35,7 +35,7 @@ it (`three/battle/watch.ts`).
   force 5200, effect 0x48 (0x433133). The touch itself gives nothing: a pig
   turns kind 34 away (0x478735..0x478756), and the rest take only the blast;
   a crate still under its canopy drops (0x4665B1..0x46664E). Its firer is
-  out of the world for the ten-frame launch hold (0x47AB14, 0x47AB1E) and a
+  out of the world for the ten-frame [launch hold](launch-hold.md) (0x47AB14, 0x47AB1E) and a
   pig like any other after it. Into water it goes out without a burst
   (0x437CC2): it stops where it touched and sinks, 32 a frame for 25 frames,
   then is gone ([../water.md](../water.md); 0x437D3B). While it sinks a FIRE

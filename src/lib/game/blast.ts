@@ -333,8 +333,8 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     spin.add(pig, blastSpin(push, { x, y, z }, spin.coin()))
   }
   for (const pig of world.pigs()) {
-    // A pig INSIDE a building or a vehicle is out of every blast's sweep
-    // (lib/game/wreck.ts, `Wrecks.sheltered`).
+    // A pig INSIDE a building or a vehicle, or whose own shot is still leaving, is
+    // out of every blast's sweep (lib/game/wreck.ts, `Wrecks.sheltered`).
     if (buildings !== undefined && buildings.sheltered(pig)) continue
     if (!catchesPig(sphere, pig)) continue
     const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
@@ -440,6 +440,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
   const fallen: Wreckable[] = []
   for (let i = buildings.standing.length - 1; i >= 0; i--) {
     const building = buildings.standing[i]
+    if (buildings.firing(building.id)) continue
     if (!catches(sphere, { box: buildings.collider(building) })) continue
     if (unseen(building, building.id)) continue
     const amount = took(building.x - at.x, building.y - at.y, building.z - at.z)
@@ -462,6 +463,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
   // one point, so a share of a point or more downs it.
   for (const hulls of [buildings.hulls, buildings.ambient]) {
     for (const one of hulls.standing()) {
+      if (buildings.firing(one.hull.id)) continue
       if (!catches(sphere, { box: one.box })) continue
       if (unseen(one.at, one.hull.id)) continue
       const away = Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z)

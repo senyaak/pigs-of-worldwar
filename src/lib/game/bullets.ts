@@ -38,7 +38,8 @@ import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { clearsCarrier, isEmplaced, shotAim, shotHeading } from './barrel'
+import { isEmplaced, shotAim, shotHeading } from './barrel'
+import type { LaunchHolds } from './launchHold'
 import type { Mounted } from './barrel'
 import type { Pig } from './game'
 import { roundOnHull } from './hullDamage'
@@ -193,6 +194,10 @@ export interface BulletWorld {
   /** …and the BUILDINGS, which one hurts the same way (lib/game/wreck.ts,
    * `Wrecks.hurt`). Optional the way `soak` is: a bare spec has none. */
   buildings?: Pick<Wrecks, 'hurt'>
+  /** Who is out of the world while its shot leaves, and what brings it back
+   * (lib/game/launchHold.ts). Optional the way `soak` is: with none, a shot meets its
+   * shooter from the first. */
+  holds?: Pick<LaunchHolds, 'raise' | 'touched' | 'reached' | 'passes'>
   /** The canopy a struck pig is under (lib/game/bodyTouch.ts). Optional the
    * way `soak` is: a bare spec drops nobody. */
   canopies?: Canopies
@@ -235,7 +240,7 @@ export interface Bullets {
    * EMPLACED weapon's barrel belongs to the mount, its round is born at the
    * barrel's tip, leaves along the barrel's heading and elevation rather than
    * the pig's and `aim`, and passes out through the mount's own box
-   * (lib/game/barrel.ts).
+   * (lib/game/barrel.ts, lib/game/launchHold.ts).
    */
   fire(pig: Pig, aim: number, mounted?: Mounted): boolean
   /**
@@ -300,6 +305,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const flights = new Map<Shot['id'], DartFlight>()
   /** The ones `release` let go, by name: the camera rides none of them. */
   const released = new Set<Shot['id']>()
+  /** The pellets that end no launch hold, by name: all of a volley's but its last
+   * (`loose`). */
+  const ownerless = new Set<Shot['id']>()
   /** Names them in the order they were fired, which is the same on any machine
    * stepping the same battle. */
   let named = 0
@@ -468,12 +476,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         : bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
     /** The mount a dart is leaving is asked at its frame's end (`leavesSeat`). */
     const within = flights.get(shot.id)?.within
-    const { boxes } = boxesMet(
-      world.obstacles,
-      shape,
-      from,
-      (id) => id === within || clearsCarrier(shot.carrier, id, shot.age)
-    )
+    const { boxes } = boxesMet(world.obstacles, shape, from, (id) => id === within)
     if (boxes.length > 0) return stoppedBy(shot, boxes[0], touchHurts)
     /** What it takes off a crate or a drum (lib/game/hullDamage.ts). */
     const bite = roundOnHull(shot.skill)
@@ -499,12 +502,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // (lib/game/droplet.ts).
       if (world.droplets !== undefined && touchesDroplet(shape, world.droplets())) return 'hard'
     }
-    for (const pig of bodied(world.pigs(), world.blast?.buildings)) {
-      // Never the shooter's own body: the muzzle test in `fire` made the
-      // SPAWN POINT live, and a barrel leaned back over the shoulder starts
-      // inside the shooter — a pig must not gun itself down. (A bazooka still
-      // clips its owner: that is the blast's business, not the bullet's.)
-      if (pig.id === shot.owner) continue
+    // Its own shooter among them, once the launch hold is over: nothing on the way
+    // from here to the damage asks whose the round is (`weapons/projectile-contacts.md`
+    // § Meeting its own shooter; lib/game/launchHold.ts).
+    for (const pig of bodied(world.pigs(), world.blast?.buildings, world.holds)) {
       // Of the dead only a corpse still LYING is in the physics to be met
       // (`Revival.lying`).
       const corpse = isDead(pig)
@@ -652,8 +653,28 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return boxes.length > 0 ? stoppedBy(shot, boxes[0], true) : null
   }
 
+  /** It has touched something: its shooter is back (0x43828C, 0x437869), unless the
+   * round is nobody's. */
+  const touched = (shot: Shot): void => {
+    if (!ownerless.has(shot.id)) world.holds?.touched(shot.owner)
+  }
+
   /** A dart's air test and ground, for lib/game/dart.ts. */
-  const dartWorld: DartWorld = { query: world.query, mines: world.mines, meets, leaves: leavesSeat, reach: SUBSTEP }
+  const dartWorld: DartWorld = {
+    query: world.query,
+    mines: world.mines,
+    meets,
+    leaves: leavesSeat,
+    grounded: touched,
+    reach: SUBSTEP
+  }
+
+  /** A round is off the list: what was kept of it by name goes too. */
+  const forget = (shot: Shot): void => {
+    flights.delete(shot.id)
+    released.delete(shot.id)
+    ownerless.delete(shot.id)
+  }
 
   /** Where this pig's barrel is now — or null when it cannot be found. A
    * burst asks again for every round: the exe works the muzzle out of bone 5
@@ -730,8 +751,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // Born here, it has come from nowhere else.
     const landed = land(shot, shot)
     if (landed) {
-      flights.delete(shot.id)
-      released.delete(shot.id)
+      touched(shot)
+      forget(shot)
       const blows = goesOff(shot, landed)
       tellEnd(shot, landed, blows)
       if (blows) blowUp(shot)
@@ -762,6 +783,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // — a uniform ±spread in the 4096-to-the-turn units, yaw rolled first,
     // then aim (0x47a803..0x47a82c). Integer, like the exe's.
     const jitter = (): number => (spread ? Math.floor(world.random() * spread * 2) - spread : 0)
+    const own = mounted !== undefined && !isEmplaced(skill)
+    // The arm takes the shooter out of the world, once a call however many pellets
+    // (0x47A77D, 0x47A78C), or the mount whose own gun it is (0x47B46D).
+    world.holds?.raise(pig, mounted === undefined || own ? undefined : mounted.carrier)
     for (let pellet = 0; pellet < count; pellet++) {
       const shot = fireShot(
         skill,
@@ -772,9 +797,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (!shot) throw new Error(`skill ${skill} is not a gun`)
       shot.id = named++
       shot.owner = pig.id
-      // A mount's own gun passes through it on the way out; a pig's own does not.
-      const own = mounted !== undefined && !isEmplaced(skill)
-      if (mounted && !own) shot.carrier = mounted.carrier
+      // The exe builds a volley's pellets with no owner but the last, the one its
+      // camera rides (0x47A87B), so the others end no hold.
+      if (pellet < count - 1) ownerless.add(shot.id)
       if (isDart(row)) flights.set(shot.id, launchDart(shot, own ? mounted.carrier : undefined))
       // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
       // pistol's barrel sits ~115 world units past the hand bone and the
@@ -858,7 +883,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         if (shot.sink !== null) {
           if (sinkFor(shot, shot.sink, delta)) {
             flying.splice(i, 1)
-            released.delete(shot.id)
+            forget(shot)
           }
           continue
         }
@@ -883,6 +908,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           done = flyRound(shot, row.kind, delta, SUBSTEP, (from) => land(shot, from))
         }
         if (done) {
+          if (done !== 'air') touched(shot)
           flights.delete(shot.id)
           // Wherever it ended — a body, the ground, a box, thin air — the
           // camera's beat wants the spot, and the EAR wants to know which
@@ -893,7 +919,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           if (done === 'water') douse(shot)
           else {
             flying.splice(i, 1)
-            released.delete(shot.id)
+            forget(shot)
             if (blows) blowUp(shot)
           }
         }
@@ -912,7 +938,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (burst && burst.pig.id === pig) burst = null
     },
     blasted(sweep) {
-      for (const shot of flying) shoveRound(sweep, shot, world.sight)
+      for (const shot of flying) if (shoveRound(sweep, shot, world.sight)) world.holds?.reached(shot.owner)
     },
     spheres() {
       const out: SightSphere[] = []
@@ -936,6 +962,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       flying.length = 0
       flights.clear()
       released.clear()
+      ownerless.clear()
       burst = null
     }
   }

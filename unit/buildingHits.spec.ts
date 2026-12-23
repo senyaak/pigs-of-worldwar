@@ -42,6 +42,8 @@ import { createWrecks } from '../src/lib/game/wreck'
 import type { Wrecks } from '../src/lib/game/wreck'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain, terrainBlocks } from './fixture'
+import { heldRig } from './launchHoldFixture'
+import type { HeldRig } from './launchHoldFixture'
 import { earsThat, noted } from './listening'
 import { record } from './looseField'
 import { stillCore } from './stillCore'
@@ -57,6 +59,7 @@ const buildingOf = (name: string): MapObject =>
   record(ID, AT.x, -AT.y, AT.z, { name, box: { x: 512, y: 512, z: 512 } }, 255)
 
 interface Field {
+  held: HeldRig
   bullets: Bullets
   wrecks: Wrecks
   world: BlastWorld & { buildings: Wrecks }
@@ -75,6 +78,8 @@ const field = (name: string): Field => {
   const events: BattleEvent[] = []
   const emit = (event: BattleEvent): void => void events.push(event)
   const objects = [buildingOf(name)]
+  const obstacles = new ObstacleField(objects)
+  const held = heldRig(obstacles)
   const [inside] = new Game({
     players: [{ name: 'A', pigNames: ['in'] }],
     spawns: [{ x: AT.x, z: AT.z, heading: 0 }]
@@ -92,6 +97,7 @@ const field = (name: string): Field => {
       pigs,
       random: seeded(7),
       inside: (pig) => indoors.inside(pig) !== null,
+      firing: (id) => held.holds.missesMount(id),
       mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: (pig, origin) => {
@@ -112,8 +118,9 @@ const field = (name: string): Field => {
       present: () => true,
       training: false,
       query: terrain(() => 0),
-      obstacles: new ObstacleField(objects),
+      obstacles,
       mines: { tread: () => false },
+      holds: held.holds,
       // Level with the building's middle and well short of it.
       pose: { boneToWorld: () => ({ x: AT.x, y: AT.y, z: -1000 }) },
       random: () => 0.5,
@@ -123,7 +130,7 @@ const field = (name: string): Field => {
     emit
   )
   const box = boxOf(objects[0])
-  return { bullets, wrecks, world, indoors, mount, box, inside, events, emit, left: () => wrecks.standing.map((one) => one.health) }
+  return { held, bullets, wrecks, world, indoors, mount, box, inside, events, emit, left: () => wrecks.standing.map((one) => one.health) }
 }
 
 const of = <K extends BattleEvent['kind']>(events: BattleEvent[], kind: K): Extract<BattleEvent, { kind: K }>[] =>
@@ -394,7 +401,7 @@ test('R4: a pillbox\'s own burst passes out through it and takes nothing off it'
     const one = field('PILLBOX')
     const mounted = { from: AT, heading: 0, aim: 0, carrier: own ? ID : -1 }
     expect(one.bullets.fire(shooterWith(45), 0, mounted)).toBe(true)
-    for (let step = 0; step < 90; step++) one.bullets.update(STEP_SECONDS)
+    for (let step = 0; step < 90; step++) one.held.step(() => one.bullets.update(STEP_SECONDS), STEP_SECONDS)
     return one
   }
   // exe: 0x47B6CE — the fire arm takes the building's body out of the physics, each

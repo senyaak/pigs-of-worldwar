@@ -44,11 +44,17 @@ export const climbingIn = (core: BattleCore, pig: Pig): boolean =>
  * (0x406A3C..0x406A42, `movement/sweep.md` § The candidates) — a pig inside a
  * mount, the one driving or turning it and one that died in it among them
  * (`Indoors.holdsBody`), one climbing into it from its first frame (`climbingIn`: 0x46A3F4, 0x46A0ED), one hidden under a
- * disguise (0x47D3B0), and a dead one (`outByDeath`).
+ * disguise (0x47D3B0), one whose own shot is still leaving (0x47A24B;
+ * lib/game/launchHold.ts), and a dead one (`outByDeath`).
  */
 export const outOfPhysics = (core: BattleCore): ((pig: Pig) => boolean) => {
   const dead = outByDeath(core)
-  return (pig) => core.indoors.holdsBody(pig) || climbingIn(core, pig) || pig.hidden || dead(pig)
+  return (pig) =>
+    core.indoors.holdsBody(pig) ||
+    climbingIn(core, pig) ||
+    pig.hidden ||
+    core.holds.passes(pig) ||
+    dead(pig)
 }
 
 /**

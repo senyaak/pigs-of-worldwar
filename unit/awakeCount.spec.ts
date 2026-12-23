@@ -7,6 +7,7 @@
 //
 // Pure, no Electron: lib/game/battle/awake.ts over the modules themselves.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { createAirDrops } from '../src/lib/game/airDrop'
@@ -115,7 +116,7 @@ const world = (
   }
   const query = wet ? terrain(() => 0, () => ({ type: TILE_WATER | 4 })) : terrain(() => 0)
   const hand = { boneToWorld: (pig: Pig) => ({ x: pig.position.x, y: pig.position.y - 300, z: pig.position.z }) }
-  const blastWorld = { pigs: () => pigs, targets: [], present: () => true, training: false, query, random: () => 0.5 }
+  const blastWorld = { pigs: () => pigs, holds: createLaunchHolds(), targets: [], present: () => true, training: false, query, random: () => 0.5 }
   const mines = createMines({ ...NO_SHELLS, ...blastWorld, pose: hand }, emit)
   const crates = { touching: () => null, touched: () => {} }
   const missileWorld = { ...blastWorld, obstacles: NO_OBSTACLES, crates, mines, pose: hand, shells: () => [] }

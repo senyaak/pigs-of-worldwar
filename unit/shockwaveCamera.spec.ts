@@ -24,6 +24,7 @@ import type { Pig } from '../src/lib/game/game'
 import type { TargetPose } from '../src/lib/game/homingAim'
 import { PRESS_LOOK_RISE } from '../src/lib/game/pressCamera'
 import type { GroundAt, Spot } from '../src/lib/game/pressCamera'
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { createShockwave } from '../src/lib/game/shockwave'
 import { SKILL } from '../src/lib/game/skills'
 import { STILL_STICK } from '../src/lib/game/stick'
@@ -189,7 +190,8 @@ test('the arm asks for the camera once, on the pig that used it, after the burst
       training: false,
       fling: () => {},
       clips: [],
-      camera: { stand: (one) => order.push(`stand ${one.name}`) }
+      camera: { stand: (one) => order.push(`stand ${one.name}`) },
+      holds: createLaunchHolds()
     },
     (event) => {
       if (event.kind === 'blasted') order.push(event.kind)
