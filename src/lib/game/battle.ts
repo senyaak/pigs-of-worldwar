@@ -702,6 +702,8 @@ export function createBattle(parts: BattleParts): Battle {
     if (openingDrop(core, delta)) return
     // The mission over: the tour of the survivors (mode 2).
     if (endingBeat(core, delta)) return
+    // The beat after a blow as this step finds it: one opened below is the next step's.
+    const standing = state.aftermath
     // What every pig and hull does in every mode (lib/game/battle/worldBeat.ts).
     worldBeat(core, delta)
 
@@ -771,7 +773,7 @@ export function createBattle(parts: BattleParts): Battle {
     // beat after a blow, then a weapon that has spent the turn.
     doorAfterBlow(core, acting, delta)
     doorThroughBlow(core, acting, delta)
-    if (aftermathBeat(core, acting, delta)) return
+    if (aftermathBeat(core, acting, delta, standing)) return
     if (spentBeat(core, acting)) return
     // …and the turn is being played: a fish may leap (lib/game/battle/animalGate.ts).
     animalGate(core, acting)

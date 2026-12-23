@@ -239,8 +239,8 @@ export const listen = (core: BattleCore): void => {
       madLoose: ({ pig }) => {
         const loose = everyone().find((one) => one.id === pig)
         if (!loose) return
-        if (state.aftermath) watchAftermath(state.aftermath, loose.position)
-        else state.aftermath = beginAftermath(loose.position)
+        if (state.aftermath) watchAftermath(state.aftermath, loose.position, `pig:${pig}`)
+        else state.aftermath = beginAftermath(loose.position, `pig:${pig}`)
       },
       dying: ({ pig, wet, unwatched }) => {
         const dead = everyone().find((one) => one.id === pig)
@@ -251,8 +251,8 @@ export const listen = (core: BattleCore): void => {
         // counts (0x46F5FD, 0x46F605, 0x46F60D; `damage/dying-body.md`).
         if (wet) atSite(dead)
         if (unwatched === true) return
-        if (state.aftermath) watchAftermath(state.aftermath, dead.position)
-        else state.aftermath = beginAftermath(dead.position)
+        if (state.aftermath) watchAftermath(state.aftermath, dead.position, `pig:${pig}`)
+        else state.aftermath = beginAftermath(dead.position, `pig:${pig}`)
       }
     })
   )

@@ -3,9 +3,11 @@
 // (lib/game/aftermath.ts). The turn clock is the hold's, not this beat's
 // (lib/game/clockHold.ts).
 
-import { advanceAftermath, SETTLE, watchAftermath } from '../aftermath'
+import { advanceAftermath, SETTLE, SETTLE_KEPT, watchAftermath } from '../aftermath'
+import type { Aftermath } from '../aftermath'
 import { crateTurnTakesCamera } from '../crateTurn'
 import type { Pig } from '../game'
+import { isDead } from '../health'
 import { ANIM } from '../locomotion'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
@@ -28,8 +30,39 @@ export const payScriptStep = (core: BattleCore): void => {
   for (const owed of state.pending.splice(0)) scenery.advance(owed.id, owed.y)
 }
 
-/** The beat after a blow, while it runs; true while it has the frame. */
-export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boolean => {
+/**
+ * **HOW MUCH QUIET THE WAIT ASKS FOR**, by `[game+0x518]` as it stands on this
+ * frame (0x4952BC..0x4952D3, `turns/aftermath.md`): fifteen frames with it up, one
+ * with it down.
+ *
+ * It is UP once the turn is over, whoever ended it, until the next turn (0x48F533):
+ * the shot's record, which copies its "watch the hurt" (0x494340); `Game::EndTurn`
+ * (0x4944BC), called for a blow on the acting pig (0x467C6B) and for its death of
+ * any cause (0x467D4F, 0x47320F); the clock running out inside a blow (0x49004E).
+ * All but the death are `spent`.
+ *
+ * It is DOWN in the turn being played. A shot that keeps the turn copies a 0
+ * (`HURT_UNWATCHED`, lib/game/clockHold.ts), and the settle beat, the one thing that
+ * opens this wait there, lowers it itself (0x495435..0x495450), a flag left up by
+ * the clock run out in a mine's clip included.
+ */
+const quietAsked = ({ state }: BattleCore, acting: Pig): number =>
+  state.spent || isDead(acting) ? SETTLE : SETTLE_KEPT
+
+/**
+ * The beat after a blow, while it runs; true while it has the frame.
+ *
+ * `standing` is the wait there was as this step began. One opened inside the step
+ * counts no quiet frame in it: the settle beat only writes the mode
+ * (0x495450), and the wait's list is first run by the mode machine's next step
+ * (0x47FB35 before 0x47FBD4, `scale/frame-rate.md`).
+ */
+export const aftermathBeat = (
+  core: BattleCore,
+  acting: Pig,
+  delta: number,
+  standing: Aftermath | null = core.state.aftermath
+): boolean => {
   const { anim, grenades, swings, corpses, airDrops, emit, attack, state } = core
   // …but nothing is answered at all while the blow is being shown.
   if (state.aftermath) {
@@ -80,15 +113,20 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
     // step it owes, the blow's own animation, and the pig playing it out. A pig
     // swimming for the shore is on the exe's list too and is not modelled —
     // nothing knocks one into the water yet.
-    const held = state.pending.length > 0 || swings.running() || anim.animating(acting) || settling(core)
-    if (advanceAftermath(state.aftermath, delta, held)) {
+    const held =
+      state.aftermath !== standing ||
+      state.pending.length > 0 ||
+      swings.running() ||
+      anim.animating(acting) ||
+      settling(core)
+    if (advanceAftermath(state.aftermath, delta, held, quietAsked(core, acting))) {
       // **THE CRATE TURN** (lib/game/crateTurn.ts): once the quiet frames are
       // counted, a crate or a medal a command made is switched on and sent
       // down, and the wait stays (0x4952DD → 0x4661A0). The counter starts
       // again from nought (0x415430), and the descent holds it there until the
       // crate is down (`settling`, `airDrops.falling()`).
       if (core.scenery.crateTurn().length > 0) {
-        state.aftermath.quiet = SETTLE
+        state.aftermath.quiet = 0
         // The camera takes the crate in this very step: 0x4661A0 makes it the
         // subject in the pass that switches it on (0x4661B9, 0x4661C9), and
         // the chase follows it down through `airDrops.watching()` below —
@@ -97,7 +135,7 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
         // 0x4A0EEB..0x4A0EF0).
         const crate = airDrops.watching()
         if (!crateTurnTakesCamera(core.blastCamera.open())) core.blastCamera.freeze()
-        else if (crate) watchAftermath(state.aftermath, crate)
+        else if (crate) watchAftermath(state.aftermath, crate, `crate:${crate.id}`)
         return true
       }
       // **THE CAMERA NEVER GOES BACK TO THE SHOOTER.** The exe's wait is
@@ -116,15 +154,15 @@ export const aftermathBeat = (core: BattleCore, acting: Pig, delta: number): boo
     } else {
       // Follow the crate down; a spot with nothing coming stays the spot.
       const crate = airDrops.watching()
-      if (crate) watchAftermath(state.aftermath, crate)
+      if (crate) watchAftermath(state.aftermath, crate, `crate:${crate.id}`)
       // …and a MAD pig through its run: the camera is handed the last caught
       // pig when the canister ends (0x437600 -> 0x49EC20, lib/game/madRun.ts).
       const mad = core.madRun.watching()
-      if (mad) watchAftermath(state.aftermath, mad)
+      if (mad) watchAftermath(state.aftermath, mad, `pig:${mad.id}`)
       // …and a body through its death: mode 15 watches the dying pig
       // (lib/game/corpses.ts, `watching`).
       const body = corpses.watching()
-      if (body) watchAftermath(state.aftermath, body)
+      if (body) watchAftermath(state.aftermath, body, `pig:${body.id}`)
       // Standing about is only what a pig does once it has finished. Asking
       // for a clip is what CANCELS a committed one, so this line
       // unconditionally was the interruption.

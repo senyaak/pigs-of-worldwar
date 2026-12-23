@@ -111,8 +111,8 @@ export interface MadRun {
    * not mad: for the walk home, which takes the step (lib/game/walkHome.ts). A hop
    * is handed over once. */
   asks(pig: Pig): Intent | null
-  /** Where the camera's pig is, while anybody is mad (0x49EC20), else null. */
-  watching(): Point | null
+  /** The camera's pig and where it is, while anybody is mad (0x49EC20), else null. */
+  watching(): (Point & Pick<Pig, 'id'>) | null
   /** Drop every pig's legs — a new battle, or a warp. */
   clear(): void
 }
@@ -302,7 +302,7 @@ export function createMadRun(world: {
       const id = world.madness.camera()
       if (id === null) return null
       const pig = world.pigs().find((one) => one.id === id)
-      return pig === undefined ? null : { ...pig.position }
+      return pig === undefined ? null : { id: pig.id, ...pig.position }
     },
     clear() {
       legs.clear()
