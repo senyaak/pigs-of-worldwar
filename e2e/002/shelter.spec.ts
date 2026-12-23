@@ -127,6 +127,10 @@ const HOPPING: ReadonlySet<number | null> = new Set([ANIM.JUMP_START, ANIM.JUMP_
 /** …and those of a pig coming down thrown. */
 const DOWN: ReadonlySet<number | null> = new Set([...HOPPING, ANIM.EJECTED])
 
+/** Whether nobody drives. */
+const locked = (page: Page): Promise<boolean> =>
+  page.evaluate(() => (window as unknown as { pow: { debug: { locked(): boolean } } }).pow.debug.locked())
+
 /** Step until the acting pig's drawn height has stood still for `ms`. */
 const heightAtRest = async (page: Page, what: string, ms: number, within: number): Promise<void> => {
   let last = NaN
@@ -483,8 +487,10 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   await heightAtRest(page, 'him to stop moving', 300, 8000)
   await advanceUntil(page, 'him on his feet', async () => !DOWN.has((await pose(page)).clip))
   // …and he is the player's again once the world has been still for a frame
-  // (0x47CB51 → 0x495420; 0x4952BC), and the engine's step before it reads the keys.
-  await advance(page, 2 * FRAME_SECONDS * 1000)
+  // (0x47CB51 → 0x495420; 0x4952BC). The frame that gives the controls back lets go of
+  // every key that is down, so it is stepped before the walk.
+  await advanceUntil(page, 'the controls to come back', async () => !(await locked(page)))
+  await advance(page, STEP_SECONDS * 1000)
   const settled = await debugState(page)
   // …and he is UP: a whole shelter above the doorstep, not back on the ground
   // inside it. Y-DOWN, so up is the smaller number.
