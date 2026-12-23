@@ -332,23 +332,30 @@ test('a dummy is still hurt on its own turn: the poison bites and the turn ends 
   for (const dummy of dummies) engine.poison.afflict(dummy)
   const healthy = dummies[0].health
 
-  // The first dummy's turn, whichever the side is seated on (`Game.endTurn`):
-  // ten points, on the top of its own turn (0x4703A0, `weapons/gas.md`,
-  // lib/game/poison.ts).
+  // The first dummy's turn, whichever the side is seated on (`Game.endTurn`).
   passOurTurn(battle)
   stepUntil(battle, () => game.currentPlayer === game.players[1], "the first dummy's turn")
   const bitten = game.currentPig
-  expect(bitten.health).toBe(healthy - POISON_PER_TURN)
-  expect(heard).toContainEqual(expect.objectContaining({ kind: 'damaged', pig: bitten.id, amount: POISON_PER_TURN }))
-  // …and it says the pig is POISONED, which is what turns the opening line
+  const bites = (): BattleEvent[] => heard.filter((event) => event.kind === 'damaged' && event.pig === bitten.id)
+  // The opening says the pig is POISONED, which is what turns the opening line
   // into P_SICK: `Pig::React(7)` tests the bit (exe: anim/faces.md, 0x472512,
   // 0x47262C; audio/pigNoise.ts). A dummy stands in the open.
-  expect(turnsBegun(heard).at(-1), 'the card reads the health the turn starts on').toMatchObject({
+  expect(turnsBegun(heard).at(-1), 'the card reads the health its last turn left').toMatchObject({
     player: 1,
-    health: healthy - POISON_PER_TURN,
+    health: healthy,
     poisoned: true,
     sheltered: false
   })
+  // Its ten points come on the frame after its card has gone (exe:
+  // turns/top-of-turn-pass.md § The five calls, 0x48FE8C; `weapons/gas.md`,
+  // 0x47040A; lib/game/battle/turnPass.ts).
+  stepUntil(battle, () => !game.starting, 'its card is over')
+  expect(game.currentPig).toBe(bitten)
+  expect(bitten.health, 'under the card').toBe(healthy)
+  expect(bites(), 'under the card').toEqual([])
+  engine.update(FRAME)
+  expect(bitten.health, 'after it').toBe(healthy - POISON_PER_TURN)
+  expect(bites()).toEqual([expect.objectContaining({ amount: POISON_PER_TURN })])
   // …and its turn ends in the pass.
   stepUntil(battle, () => game.currentPlayer === game.players[0], 'the bitten dummy passes')
   expect(isDead(bitten)).toBe(false)
@@ -569,11 +576,17 @@ test('a dummy that fell poisoned does not take the bite on the turn it comes bac
   passOurTurn(battle)
   stepUntil(battle, () => game.currentPlayer === game.players[1], 'its turn again')
   expect(game.currentPig).toBe(first)
-  expect(bites(first)).toBe(1)
   expect(turnsBegun(heard).at(-1), 'the card reads a full health').toMatchObject({
     player: 1,
     health: maxHealthFor(first.record)
   })
+  // A bite would come on the frame after its card (exe:
+  // turns/top-of-turn-pass.md § The five calls, 0x48FE8C).
+  stepUntil(battle, () => !game.starting, 'its card is over')
+  engine.update(FRAME)
+  expect(game.currentPig).toBe(first)
+  expect(bites(first)).toBe(1)
+  expect(first.health).toBe(maxHealthFor(first.record))
 })
 
 test('a dummy only wounded keeps its wounds and stays where the blow left it', async () => {
