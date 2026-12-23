@@ -6,10 +6,9 @@
 // lib/game/skirmishTable.ts and lib/game/deathMatchPage.ts; how it is closed in
 // lib/game/resultsKeys.ts. This file draws it and runs its keys.
 //
-// Every text is centred on its x (0x481C20 with its last argument set). The
-// two fonts are BIG and GameChars, as on the campaign's debrief page, where
-// the exe builds its own gtext pair (0x480D10): the debrief's lettering is
-// senyaak/pigs-of-worldwar#883.
+// Every text is centred on its x (0x481C20 with its last argument set), the
+// heading in the battle's big letters and the rest in its small ones
+// (ui/debriefLetters.ts).
 //
 // What is not drawn here, each with the issue that owns it:
 //
@@ -21,8 +20,8 @@
 
 import { SCREEN } from './barScreen'
 import { byId } from './dom'
-import { loadFont } from './font'
-import type { Font } from './font'
+import { loadDebriefLetters, printCentred as write } from './debriefLetters'
+import type { DebriefLetters } from './debriefLetters'
 import { loadDebriefSprites, loadTims, tinted } from './sprites'
 import type { PaintableSprite, Sprite, SpriteSet } from './sprites'
 import { trackRows } from './mouseRows'
@@ -132,8 +131,7 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
   let pill: PaintableSprite | null = null
   /** The pill in each nation's colour, made once each. */
   const pills = new Map<number, Sprite>()
-  let big: Font | null = null
-  let small: Font | null = null
+  let letters: DebriefLetters | null = null
   let strings: string[] = []
   let loaded = false
   let visible = false
@@ -181,16 +179,14 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
     }
   )
 
-  const write = (context: CanvasRenderingContext2D, font: Font, text: string, centre: number, y: number): void =>
-    font.draw(context, text, Math.round(centre - font.measure(text) / 2), y)
-
   const pillFor = async (nation: number): Promise<void> => {
     if (!pill || pills.has(nation)) return
     pills.set(nation, await tinted(pill, [...nationColour(nation)]))
   }
 
   const drawSkirmish = (context: CanvasRenderingContext2D, results: BattleResults, table: SkirmishTable): void => {
-    if (!art || !big || !small) return
+    if (!art || !letters) return
+    const { big, small } = letters
     const { skirmish } = LAYOUT
     context.drawImage(art.get(SKIRMISH_ART).image, 0, 0)
     write(context, big, gameText(BATTLE_RESULTS_TEXT), LAYOUT.heading.x, LAYOUT.heading.y)
@@ -210,10 +206,9 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
       write(context, small, plus(table.award.points), columnX(table.award.side), skirmish.labels.rows[3])
     }
     ROW_TEXTS.forEach((text, row) => {
-      if (small) write(context, small, gameText(text), skirmish.labels.x, skirmish.labels.rows[row])
+      write(context, small, gameText(text), skirmish.labels.x, skirmish.labels.rows[row])
     })
     table.columns.forEach((column, side) => {
-      if (!small) return
       const tint = pills.get(results.sides[side].nation)
       if (tint) {
         context.drawImage(
@@ -231,12 +226,12 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
   }
 
   const drawDeathMatch = (context: CanvasRenderingContext2D, page: DeathMatchPage): void => {
-    if (!art || !big || !small) return
+    if (!art || !letters) return
+    const { big, small } = letters
     const { deathMatch } = LAYOUT
     context.drawImage(art.get(DEATH_MATCH_ART).image, 0, 0)
     write(context, big, gameText(BATTLE_RESULTS_TEXT), LAYOUT.heading.x, LAYOUT.heading.y)
     page.rows.forEach((row, side) => {
-      if (!small) return
       const y = deathMatch.rows.top + deathMatch.rows.pitch * side
       write(context, small, row.name, deathMatch.name.x, y)
       write(context, small, `${row.score}`, deathMatch.score.x, y)
@@ -285,17 +280,15 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
     async load() {
       if (loaded) return
       try {
-        const [sprites, pillSet, bigFont, smallFont, text] = await Promise.all([
+        const [sprites, pillSet, pair, text] = await Promise.all([
           loadDebriefSprites([SKIRMISH_ART, DEATH_MATCH_ART]),
           loadTims(PILL_ARCHIVE),
-          loadFont('BIG'),
-          loadFont('GameChars'),
+          loadDebriefLetters(),
           window.api.loadGameText('gtext')
         ])
         art = sprites
         pill = pillSet.get(PILL)
-        big = bigFont
-        small = smallFont
+        letters = pair
         if (text.ok) strings = text.strings
         else reportFailure("loading the results page's words", text.error)
         if (results) await Promise.all(results.sides.map((side) => pillFor(side.nation)))
