@@ -396,8 +396,8 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
 
   /**
    * Whether the pack's own body meets a BODY at `at`, having moved by `move`
-   * — a pig, by its box (`packBody`), or a box (a building, a vehicle, a
-   * prop) or a crate at its centre — and the other side's half of it. Only
+   * — a pig, a box (a building, a vehicle, a prop) or a crate, each by the
+   * pack's box (`packBody`) — and the other side's half of it. Only
    * the pack touches: the pilot's body is out of the physics for the ride
    * (0x47C877), so its own pilot is never a body to it, and a pig sunk
    * into the RIDER is touched by nothing (`weapons/jetpack.md` § Meeting a box,
@@ -407,7 +407,7 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
    */
   const meets = (one: Pack, at: Point, move: Point): boolean => {
     const pilot = one.pilot
-    return bodyMet(packBody(at, move), at, world, pilot === null ? undefined : pilot.id, pilot !== null)
+    return bodyMet(packBody(at, move), world, pilot === null ? undefined : pilot.id, pilot !== null)
   }
 
   /**

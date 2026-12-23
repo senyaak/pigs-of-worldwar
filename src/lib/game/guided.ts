@@ -364,7 +364,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     // ten frames (0x47AB14, 0x47AB1E), and a body like any other after it
     // (`weapons/missiles.md`).
     const body = guidedBody(one)
-    if (bodyMet(body, one, world, one.by, one.timer <= LAUNCH_HOLD)) {
+    if (bodyMet(body, world, one.by, one.timer <= LAUNCH_HOLD)) {
       blow(one)
       return true
     }

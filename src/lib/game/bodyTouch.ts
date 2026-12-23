@@ -21,13 +21,14 @@
 // collider, placed and turned (lib/game/projectileBody.ts,
 // `weapons/fire/collider-by-kind.md`), by the pair test of the two shapes —
 // not the birth box of 35 every kind loses in its constructor (0x432211).
-// The map's boxes and the crates are still asked at its centre alone.
+// The map's boxes and the crates it touches the same way (lib/game/boxesMet.ts):
+// a crate is the pickup's own box, as a wall is the building's.
 //
 // Game space (Y-down) throughout.
 
 import { fromExeFrames } from './ballistics'
-import { penetrates } from './obstacles'
-import type { Obstruction } from './obstacles'
+import { boxesMet, touchesObstacle } from './boxesMet'
+import type { Obstacle, Obstruction } from './obstacles'
 import { armed } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
@@ -139,36 +140,43 @@ export function pigTouching(
   return null
 }
 
+/** A crate a round touches: its record, and its box where it now is. */
+export interface CrateMet {
+  id: Pickup['id']
+  box: Obstacle
+}
+
 /**
- * The crate a round's point is inside, or null — the CRATES, which are bodies
+ * The crate a round's `body` touches, or null — the CRATES, which are bodies
  * in the exe (the pickup class, type 0x135B) but not in this engine's
  * collision world (lib/game/obstacles.ts, `CRATE_TYPES` says why), so they are
  * asked here beside the pig.
  *
- * Each is its own box out of its record (`Pickup.body`) at its resting place,
- * met as `ObstacleField.stopper` meets a box: a point, with no radius of its
- * own. `lift` is how far a crate still coming down is from that place — its
- * descent's height less its ground (lib/game/airDrop.ts), 0 for one on the
- * ground — so the box is met where the crate now is.
+ * Each is its own box out of its record (`Pickup.body`, whose sides the exe
+ * gives the pickup's collider, `objects/pickup-box.md`), met as any box of the
+ * map is (lib/game/boxesMet.ts). `lift` is how far a crate still coming down is
+ * from its resting place — its descent's height less its ground
+ * (lib/game/airDrop.ts), 0 for one on the ground — so the box is met where the
+ * crate now is.
  */
 export function crateTouching(
-  at: Point,
+  body: ProjectileBody,
   crates: readonly Pickup[],
   lift: (id: Pickup['id']) => number
-): Pickup['id'] | null {
+): CrateMet | null {
   for (const crate of crates) {
-    const y = at.y - lift(crate.id)
-    if (y < crate.body.top || y > crate.body.bottom) continue
-    if (penetrates(crate.body, at.x, at.z, 0)) return crate.id
+    const by = lift(crate.id)
+    const box = { ...crate.body, top: crate.body.top + by, bottom: crate.body.bottom + by }
+    if (touchesObstacle(body, box)) return { id: crate.id, box }
   }
   return null
 }
 
 /** The crates as a flying round meets them. */
 export interface CrateContact {
-  /** The crate the round's point is in, on the ground or still coming down
+  /** The crate the round's body touches, on the ground or still coming down
    * (`crateTouching`), or null. */
-  touching(at: Point): Pickup['id'] | null
+  touching(body: ProjectileBody): CrateMet | null
   /** The crate's own side of the touch: one still under its canopy loses it
    * and drops (0x4665B1..0x46664E, lib/game/airDrop.ts `touched`). */
   touched(id: Pickup['id']): void
@@ -179,17 +187,16 @@ export interface CrateContact {
 export interface Bodies {
   /** The map's boxes — a building, a vehicle, a prop: touching one is a
    * contact like a pig's (0x4382EB → 0x438330 → 0x438462). */
-  obstacles: Pick<Obstruction, 'stopper'>
+  obstacles: Pick<Obstruction, 'around'>
   /** …and the crates, which this engine keeps out of its collision world. */
   crates: CrateContact
   pigs: () => readonly Pig[]
 }
 
 /**
- * Whether a round whose centre is at `at` meets a BODY — a box (a building, a
- * vehicle, a prop) or a crate at that point, or a pig by its own `body`
- * (`pigTouching`) — and the other side's half of it. `owner` is passed over
- * while `held` is up.
+ * Whether a round's own `body` meets a BODY — a box (a building, a vehicle, a
+ * prop), a crate or a pig (`pigTouching`) — and the other side's half of it.
+ * `owner` is passed over while `held` is up.
  *
  * The other side takes nothing from the touch itself: a standing pig, a
  * vehicle, a building, a prop at rest and a crate on the ground answer a
@@ -202,15 +209,14 @@ export interface Bodies {
  */
 export function bodyMet(
   body: ProjectileBody,
-  at: Point,
   bodies: Bodies,
   owner: Pig['id'] | undefined,
   held: boolean
 ): boolean {
-  if (bodies.obstacles.stopper(at.x, at.y, at.z) !== null) return true
-  const crate = bodies.crates.touching(at)
+  if (boxesMet(bodies.obstacles, body).length > 0) return true
+  const crate = bodies.crates.touching(body)
   if (crate !== null) {
-    bodies.crates.touched(crate)
+    bodies.crates.touched(crate.id)
     return true
   }
   return pigTouching(body, owner, held, bodies.pigs()) !== null
