@@ -2,7 +2,7 @@
 // ending's tour comes to, and the pig that reacts to the sergeant's remark at a
 // turn's end (#1184).
 //
-// The sources are the disasm repo's `turns/notes.md` § Mode 2's own arm (the
+// The sources are the disasm repo's `turns/end-of-game.md` (the
 // tour), `turns/camera-give-back.md` (the remark) and `damage/dying-camera.md`
 // § The cut (where it stands). A headless engine plays each battle on flat
 // ground, and the real camera rig is asked where the picture is taken from. What
@@ -151,7 +151,25 @@ test('R1 each survivor the tour comes to is looked at from its front, for as lon
   }
 })
 
-test('R1 a lone survivor is never handed on, so the turn’s own view stays', { tag: '@nodata' }, () => {
+test('R1 a lone survivor is cut to at the first two seconds when the pig the turn came to is dead', { tag: '@nodata' }, () => {
+  const on = field(2, 1)
+  const [able, baker] = on.ours
+  on.fell(able, ...on.theirs)
+  on.until('the ending', () => on.state.now.ending !== null)
+  on.seconds(1.8)
+  expect(on.taken(), 'two seconds before the tour moves').toBe(false)
+  // exe: 0x48F9EF, 0x48FB43, 0x490F46..0x490F7F — the camera starts on the
+  // side's cursor, ABLE, whom nothing asks whether it is alive; the first stamp
+  // passes over it and hands on BAKER.
+  on.seconds(0.4)
+  // exe: 0x490F6B — and stays on it, the later stamps finding nobody else.
+  for (let at = 0; at < Math.round(5 / STEP_SECONDS); at++) {
+    on.step()
+    expectCut(on, baker)
+  }
+})
+
+test('R1 a lone survivor the turn came to is never handed on, so the turn’s own view stays', { tag: '@nodata' }, () => {
   const on = field(1, 1)
   on.fell(...on.theirs)
   on.until('the ending', () => on.state.now.ending !== null)

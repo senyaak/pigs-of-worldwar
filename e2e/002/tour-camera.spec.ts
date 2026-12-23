@@ -3,7 +3,7 @@
 // remark at a turn's end.
 //
 // `[exe]` (the disasm repo): both are camera mode 3 on a pig that is not dying —
-// the tour 0x490F70, 0x490F7F (`turns/notes.md` § Mode 2's own arm), the remark
+// the tour 0x490F70, 0x490F7F (`turns/end-of-game.md`), the remark
 // 0x497917, 0x497926 (`turns/camera-give-back.md`). The camera is put 1000 in
 // front of the pig on every step, 300 over its body and never under 768 over the
 // ground, looking at it, and the name plates are up (`damage/dying-camera.md`
@@ -25,7 +25,7 @@ import { FULLY_IN } from '../../src/lib/game/platesUp'
 
 /** Five of ours down one line of the map, against four. */
 const MAP = 'SUPLINE'
-/** exe: turns/notes.md, 0x490EFF — the tour moves on every 0xC8 hundredths. */
+/** exe: turns/end-of-game.md, 0x490EFF — the tour moves on every 0xC8 hundredths. */
 const TOUR_MS = 2000
 
 const BROKEN = 'no battle scene is up on a held clock'

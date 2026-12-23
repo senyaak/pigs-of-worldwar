@@ -1,7 +1,7 @@
 // THE MISSION IS OVER: the exe's mode 2, END OF GAME (lib/game/endOfGame.ts) —
 // the tour of the survivors, and who it may look at.
 
-import { advanceEndOfGame } from '../endOfGame'
+import { TOUR_SECONDS, advanceEndOfGame } from '../endOfGame'
 import type { Pig } from '../game'
 import { isDead } from '../health'
 import type { BattleCore } from './core'
@@ -48,8 +48,9 @@ export const endingBeat = (core: BattleCore, delta: number): boolean => {
     // Everything still running runs on: the engine steps it after this call,
     // which is what lets the last crate finish coming down behind the tour.
     const { watching } = state.ending
-    const over = advanceEndOfGame(state.ending, delta, watchable(core), leave)
-    if (state.ending.watching !== watching) lookAt(core, state.ending.watching)
+    const survivors = watchable(core)
+    const over = advanceEndOfGame(state.ending, delta, survivors, leave)
+    if (state.ending.watching !== watching || loneHandOver(core, survivors)) lookAt(core, state.ending.watching)
     if (over && !state.ended) {
       state.ended = true
       emit({ kind: 'missionEnded' })
@@ -58,6 +59,20 @@ export const endingBeat = (core: BattleCore, delta: number): boolean => {
   }
   return false
 }
+
+/**
+ * Whether the tour's first move is onto the pig this ending opened on, the
+ * only one there is to look at. The exe opens on the acting pig, dead or not
+ * (0x48FB43), and passes over nobody but the pig it is on, the dead and those
+ * off the field (0x490F46..0x490F6B): so a lone survivor is handed over once,
+ * two seconds in, when the acting pig is another, and never when it is itself.
+ */
+const loneHandOver = ({ state }: BattleCore, survivors: readonly number[]): boolean =>
+  state.ending !== null &&
+  state.ending.elapsed >= TOUR_SECONDS &&
+  state.visited === null &&
+  survivors.includes(state.ending.watching) &&
+  (state.endingPig === null || state.endingPig.id !== state.ending.watching)
 
 /**
  * The tour hands the camera on: the next survivor is camera mode 3's subject
