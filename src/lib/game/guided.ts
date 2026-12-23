@@ -319,13 +319,15 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
    * (lib/game/burstPoint.ts, 0x432862..0x4328A8). */
   const blow = (one: Missile): void => {
     missile = null
+    const at = burstPoint(one)
     burst(
-      burstPoint(one),
+      at,
       { damage: GUIDED_DAMAGE, reach: blastReach(GUIDED_BLAST), effect: GUIDED_EFFECT_ID, force: GUIDED_FORCE },
       world,
       emit,
       one.by
     )
+    emit({ kind: 'detonated', at, projectile: GUIDED_KIND, damage: GUIDED_DAMAGE })
   }
 
   /**

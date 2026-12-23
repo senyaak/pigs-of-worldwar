@@ -11,6 +11,7 @@ import { AIM_UNITS } from '../src/lib/game/aim'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import { createBullets, SHOT_SHOVE } from '../src/lib/game/bullets'
+import { burstPoint } from '../src/lib/game/burstPoint'
 import type { Bullets, BulletWorld } from '../src/lib/game/bullets'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
@@ -307,10 +308,15 @@ for (const skill of FLAMES) {
     expect(out.at.z).toBeCloseTo(speed * (FLAME_LIFE + 1), 3)
     // It never fell: it went out before gravity could be added.
     expect(out.at.y).toBeCloseTo(-160, 6)
-    // exe: 0x434E1E — the sound at the flame, and no effect.
-    expect(range.events).toEqual([
+    // exe: 0x434E1E — the sound at the flame, and no effect; then the tail every
+    // destructor runs into, which marks the ground (effects/blast-scorch.md § Kind
+    // by kind, 0x4358E5).
+    expect(range.events.filter((event) => event.kind !== 'detonated')).toEqual([
       { kind: 'shotLanded', at: out.at, hit: 'air', ownSound: true },
       { kind: 'flameOut', at: out.at }
+    ])
+    expect(of(range.events, 'detonated')).toEqual([
+      expect.objectContaining({ at: burstPoint(out.at), damage: skill === 14 ? 768 : 512 })
     ])
     expect(heard(range.events)).toEqual([GOING_OUT])
   })

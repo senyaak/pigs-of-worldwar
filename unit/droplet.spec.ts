@@ -169,9 +169,10 @@ test('R1: when its fuse runs out it is gone, with no blast, no sound and no effe
   expect(lobs.all()).toHaveLength(1)
   steps(lobs, 2)
   expect(lobs.all()).toHaveLength(0)
-  // exe: its destructor slot is the common tail 0x4357F9, which makes nothing
-  // (`weapons/artillery.md` § 42): nothing is announced at all.
-  expect(events).toEqual([])
+  // exe: its destructor slot is the common tail 0x4357F9 (`weapons/artillery.md`
+  // § 42), which makes no effect and no sound: all that is said is that it is gone,
+  // for the scorch the tail lays (`effects/blast-scorch.md`, 0x4358E5).
+  expect(events.map((event) => event.kind)).toEqual(['detonated'])
 })
 
 test('R1: nothing of it is drawn — no model, no shadow, no countdown', { tag: '@nodata' }, () => {

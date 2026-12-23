@@ -5,13 +5,15 @@
 // 0x44EBA0 (`library/shadow.md` § The cut at the tile edges, § The pieces on
 // the ground; lib/game/shadow.ts) and the builders of the ground marks
 // 0x44B2B0 (`effects/hoof-print.md` § Type 3, `effects/hull-splodge.md` § The
-// builder; lib/game/groundMarks.ts). This file is that arithmetic and nothing
-// of what is painted on it; `three/groundPieces.ts` is its mesh.
+// builder; lib/game/groundMarks.ts). A blast's scorch, which spans many tiles,
+// is cut at every line it crosses (`effects/blast-scorch.md` § The builder). This
+// file is that arithmetic and nothing of what is painted on it;
+// `three/groundPieces.ts` is its mesh.
 //
 // Pure. Game space, Y-down.
 
-/** How far above the ground every corner of a piece is seated (0x44EE97,
- * 0x44BEDE). */
+/** How far above the ground every corner of a shadow's or a print's piece is
+ * seated (0x44EE97, 0x44BEDE). */
 export const SQUARE_LIFT = 5
 
 /** A tile's side: the cut falls on its multiples (`terrain/height.md`). */
@@ -61,17 +63,30 @@ export function squareCuts(centre: number, r: number): number[] {
 }
 
 /**
- * Lay the square `x ± r` by `z ± r` on the ground: cut at the tile lines, every
- * corner seated on the ground under it and lifted `SQUARE_LIFT`, so a piece
- * tilts with its own tile and the square folds where two meet
- * (0x44ED78..0x44EF44, 0x44BE16..0x44C001).
+ * Where one axis of a square of any size is cut: its near end, every tile line
+ * past it, and its far end — `most` points and no more, so a square that needs
+ * more stops at the last line it had room for (0x44C0EB..0x44C1AF). An end that
+ * lies on a line is one point, with no piece of no width beside it.
  */
-export function laySquare(x: number, z: number, r: number, ground: GroundAt): LaidSquare {
-  const xs = squareCuts(x, r)
-  const zs = squareCuts(z, r)
+export function everyCut(low: number, high: number, most: number): number[] {
+  const cuts = [low]
+  while (cuts.length < most && cuts[cuts.length - 1] < high) {
+    const line = (Math.floor(cuts[cuts.length - 1] / TILE) + 1) * TILE
+    cuts.push(Math.min(line, high))
+  }
+  return cuts
+}
+
+/**
+ * The pieces between the cuts, every corner seated on the ground under it and
+ * lifted, so a piece tilts with its own tile and the square folds where two meet.
+ * The image is over the whole square, `2r` from the first cut, however far the
+ * last one gets.
+ */
+function seated(xs: readonly number[], zs: readonly number[], r: number, lift: number, ground: GroundAt): SquarePiece[] {
   const corner = (i: number, j: number): SquareCorner => ({
     x: xs[i],
-    y: ground(xs[i], zs[j]) - SQUARE_LIFT,
+    y: ground(xs[i], zs[j]) - lift,
     z: zs[j],
     u: (xs[i] - xs[0]) / (2 * r),
     v: (zs[j] - zs[0]) / (2 * r)
@@ -82,5 +97,17 @@ export function laySquare(x: number, z: number, r: number, ground: GroundAt): La
       pieces.push([corner(i, j), corner(i, j + 1), corner(i + 1, j + 1), corner(i + 1, j)])
     }
   }
-  return { x, z, r, pieces }
+  return pieces
+}
+
+/** Lay the square `x ± r` by `z ± r` on the ground, a shadow's or a print's
+ * (0x44ED78..0x44EF44, 0x44BE16..0x44C001). */
+export function laySquare(x: number, z: number, r: number, ground: GroundAt): LaidSquare {
+  return { x, z, r, pieces: seated(squareCuts(x, r), squareCuts(z, r), r, SQUARE_LIFT, ground) }
+}
+
+/** …and one that spans many tiles, `lift` over the ground, with room for `most`
+ * points a side (0x44C20C..0x44C325). */
+export function layWideSquare(x: number, z: number, r: number, lift: number, most: number, ground: GroundAt): LaidSquare {
+  return { x, z, r, pieces: seated(everyCut(x - r, x + r, most), everyCut(z - r, z + r, most), r, lift, ground) }
 }

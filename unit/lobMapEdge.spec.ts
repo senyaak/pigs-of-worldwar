@@ -91,7 +91,7 @@ test('R3: a rocket over the edge goes off in the air where the frame before left
       expect(blast.at[along]).toBe(sign * Math.trunc(EDGE - 300.5))
       expect(blast.at.y).toBe(-890)
       // …and no splash over the water: it touched none.
-      expect(heard).toHaveLength(1)
+      expect(heard.map((event) => event.kind)).toEqual(['blasted', 'detonated'])
       expect(lobs.live()).toBe(0)
     }
   }

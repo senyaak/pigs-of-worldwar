@@ -216,6 +216,11 @@ test('ridden down: the pilot is thrown off the top and the pack bursts for twent
   // From the middle of the map, it came down on the box's edge: the coast
   // under gravity is longer than the climb, and nothing slows it sideways.
   expect(blast.at.z).toBe(RIDE_LIMIT)
+  // …and its destructor's end is told, for the scorch: kind 47 and row +0x0C
+  // (effects/blast-scorch.md § Kind by kind, 0x435A16).
+  expect(events.filter((event) => event.kind === 'detonated')).toEqual([
+    { kind: 'detonated', at: blast.at, projectile: 47, damage: 2560 }
+  ])
   // …and the pilot 90 over it is in its core: the whole twenty (2560 / 128).
   expect(pig.health).toBe(health - 20)
   // exe: weapons/jetpack-let-go.md, 0x49432E..0x494340 — skill 50's record

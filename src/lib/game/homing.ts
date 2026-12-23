@@ -260,13 +260,15 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
    * (lib/game/burstPoint.ts, 0x432862..0x4328A8). */
   const blow = (one: Missile): void => {
     missile = null
+    const at = burstPoint(one)
     burst(
-      burstPoint(one),
+      at,
       { damage: HOMING_DAMAGE, reach: blastReach(HOMING_BLAST), effect: HOMING_EFFECT_ID, force: HOMING_FORCE },
       world,
       emit,
       one.by
     )
+    emit({ kind: 'detonated', at, projectile: HOMING_KIND, damage: HOMING_DAMAGE })
   }
 
   /**

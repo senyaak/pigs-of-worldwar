@@ -6,7 +6,8 @@
 // splodges of its tracks (type 2) and a hoof its print (type 3)
 // (`effects/hoof-print.md` § The object). This file is what the three share —
 // the list, the life and the fade; what each one looks like and when it is laid
-// is its own module's, and the print's (lib/game/hoofprint.ts) is the one built.
+// is its own module's: the scorch's lib/game/scorch.ts and the print's
+// lib/game/hoofprint.ts. The splodge is not built.
 //
 // **There is no cap**: the count `[0x51BCE4]` is written where a mark is made
 // and where one is taken off and read by nothing (0x44B38A, 0x44B3A0), so marks

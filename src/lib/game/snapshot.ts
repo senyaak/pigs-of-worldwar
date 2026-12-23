@@ -335,7 +335,8 @@ export interface BattleSnapshot {
   /** The rings, smoke and clouds a blow threw (lib/game/effects.ts) — already
    * plain numbers, so they travel as they are. */
   effects: Effect[]
-  /** The marks lying on the ground, the hoofprints (lib/game/groundMarks.ts). */
+  /** The marks lying on the ground, the hoofprints and the scorches
+   * (lib/game/groundMarks.ts). */
   groundMarks: GroundMarkShot[]
   /** The damage floating off whatever was hit. */
   numbers: FloatingDamage[]

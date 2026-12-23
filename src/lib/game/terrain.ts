@@ -555,9 +555,25 @@ export class TerrainQuery {
    */
   isWater(x: number, z: number): boolean {
     const tile = this.tileAt(x, z)
+    if (tile === null || !WATER_TYPES.has(tile.type & 0x1f)) return false
+    return this.inWater(x, z)
+  }
+
+  /**
+   * `IsInWater` (0x4a6fa0) by itself: the tile's water bit and then the art,
+   * with no type asked, as a blast's scorch asks it (0x44C28D,
+   * `effects/blast-scorch.md`). It parts from `isWater` on the few wet tiles of
+   * another type, `[measured]` 14 on five shipped maps
+   * (`effects/blast-scorch-water.py`). A point off the map is
+   * asked on the tile the exe's index comes round to, the far edge's.
+   */
+  inWater(x: number, z: number): boolean {
+    const side = BLOCKS_PER_SIDE * TILES_PER_SIDE * TILE_STEP
+    const round = (at: number, from: number): number => from + ((((at - from) % side) + side) % side)
+    const [wx, wz] = [round(x, this.minX), round(z, this.minZ)]
+    const tile = this.tileAt(wx, wz)
     if (tile === null || (tile.type & TILE_WATER) === 0) return false
-    if (!WATER_TYPES.has(tile.type & 0x1f)) return false
-    return this.waterMask === null ? true : this.waterMask.wet(x, z)
+    return this.waterMask === null ? true : this.waterMask.wet(wx, wz)
   }
 
   /**

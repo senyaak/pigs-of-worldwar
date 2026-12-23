@@ -43,6 +43,7 @@ import type { Anim } from './anim'
 import { createFootsteps } from './footsteps'
 import { createGroundMarks } from './groundMarks'
 import { hoofprintOf } from './hoofprint'
+import { scorchOf } from './scorch'
 import { createDoorRows } from './doorRows'
 import { createHeave } from './heave'
 import { createClipNoises } from './clipNoises'
@@ -496,8 +497,9 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
-  /** …and what lies on the ground, the prints the hooves leave
-   * (lib/game/groundMarks.ts, lib/game/hoofprint.ts). */
+  /** …and what lies on the ground: the prints the hooves leave and the scorches
+   * of the blasts (lib/game/groundMarks.ts, lib/game/hoofprint.ts,
+   * lib/game/scorch.ts). */
   const groundMarks = createGroundMarks()
 
   // The engine hears its OWN announcements before anything is built that can
@@ -624,6 +626,11 @@ export function createEngine(parts: EngineParts): Engine {
       // 0x1E through the same spawner (0x47457A, 0x474E45; lib/game/clipNoises.ts).
       thudDust: ({ at }) => effects.landingDust(at),
       blasted: ({ at, effect }) => effects.blast(at, effect),
+      // …and what a projectile's end leaves on the ground (lib/game/scorch.ts).
+      detonated: (end) => {
+        const scorch = scorchOf(end, query)
+        if (scorch !== null) groundMarks.lay(scorch)
+      },
       // A swamp death's second effect, its grey streamers (lib/game/streamers.ts).
       streamersThrown: ({ at }) => effects.streamers(at),
       // …and a broken building's or a wrecked hull's one streamer, effect 2

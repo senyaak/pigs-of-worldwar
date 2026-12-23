@@ -287,7 +287,7 @@ test.describe('the flight', () => {
 
   test('it steers onto the point and bursts within 512 of it', { tag: '@nodata' }, () => {
     const [pig] = field({ x: 0, z: 0 })
-    const { homing, frame, blasts } = rig([pig])
+    const { homing, events, frame, blasts } = rig([pig])
     // Fired the wrong way: heading 0 is +z here, the target is along +x.
     const target = { x: 6000, y: -300, z: 0 }
     homing.launch(pig, { x: 0, y: -500, z: 0 }, AIM_45, GAUGE_FULL, target)
@@ -300,6 +300,11 @@ test.describe('the flight', () => {
     expect(Math.abs(blast.at.x - target.x)).toBeLessThan(ARRIVE)
     expect(Math.abs(blast.at.y - target.y)).toBeLessThan(ARRIVE)
     expect(Math.abs(blast.at.z - target.z)).toBeLessThan(ARRIVE)
+    // …and its destructor's end is told, for the scorch: kind 35 and row +0x0C, 40
+    // points of 128 (effects/blast-scorch.md § Kind by kind, 0x435A16).
+    expect(events.filter((event) => event.kind === 'detonated')).toEqual([
+      { kind: 'detonated', at: blast.at, projectile: 35, damage: 5120 }
+    ])
   })
 
   test('it never turns more than 0x40 a frame on either axis', { tag: '@nodata' }, () => {

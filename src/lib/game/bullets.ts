@@ -694,6 +694,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     const flame = row !== null && isFlame(row.kind) && end !== 'water'
     emit({ kind: 'shotLanded', at, hit: end, ownSound: ownSound || (flame && end !== 'flesh') })
     if (flame) emit({ kind: 'flameOut', at })
+    // Its destructor runs whatever ended it, but not in water (0x4328C9). The
+    // ROCKET's that met nothing is `goesOff`'s gap (#899).
+    if (row === null || end === 'water' || (goesOffOnTouch(row.kind) && !goesOff(shot, end))) return
+    emit({ kind: 'detonated', at: burstPoint(shot), projectile: row.kind, damage: row.damage })
   }
 
   /** …and its burst (`explode`, lib/game/blast.ts `burst`: the name is the
