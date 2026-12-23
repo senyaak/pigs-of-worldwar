@@ -30,7 +30,7 @@ import { NO_POSE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import type { Velocity } from '../src/lib/game/tumble'
 import { terrain } from './fixture'
-import { NO_SHELLS } from './mineWorld'
+import { NO_SHELLS, restMine } from './mineWorld'
 
 const ROW = lobOf(DROPLET)!
 /** A thrown grenade, skill 19 (kind 24). */
@@ -81,7 +81,7 @@ const battle = (
       training: false,
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
-      mines: { tread: () => false, laid: () => [], put: () => false } as never,
+      mines: { tread: () => false, laid: () => [], put: () => null } as never,
       pose: NO_POSE,
       random: () => 0,
       toss: (pig, velocity, from) => tossed.push({ pig: pig.id, velocity, from }),
@@ -291,10 +291,10 @@ test('R3: a droplet that touches a laid mine ends there, and sets it off', { tag
   // (exe: 0x432232) and the mine's box is 64 on a side, its bottom on it
   // (0x432226; weapons/laid-charge-rest.md, 0x437FA5..0x438048). From the
   // sphere's centre the box is 68 across and 63 or so down: 93, inside 128.
-  const mine: Laid = { x: 0, y: 0, z: 100, skill: 35, heading: 0, arming: 0 }
+  const mine: Laid = { id: 1, x: 0, y: 0, z: 100, skill: 35, heading: 0, arming: 0 }
   const setOff: Laid[] = []
   const { lobs } = battle([], {
-    mines: { tread: () => false, laid: () => [mine], put: () => false, setOff: (one: Laid) => setOff.push(one) } as never
+    mines: { tread: () => false, laid: () => [mine], put: () => null, setOff: (one: Laid) => setOff.push(one) } as never
   })
   lobs.drop(DROPLET, ORIGIN, 0, 0, 0)
   lobs.update(STEP_SECONDS)
@@ -314,15 +314,13 @@ test('R3: a laid mine set off blows its own blast where it lies, at once', { tag
       present: () => true,
       training: false,
       query: terrain(() => 0),
-      random: () => 0,
-      pose: NO_POSE
+      random: () => 0
     },
     (event) => {
       events.push(event)
     }
   )
-  expect(mines.put({ x: 0, y: 0, z: 0 }, 0)).toBe(true)
-  const [laid] = mines.laid()
+  const laid = restMine(mines, { x: 0, y: 0, z: 0 })
   mines.setOff(laid)
   // exe: state 6 runs the destructor that update — rows 38 and 39's arm of
   // 0x435A6C, the mine's effect 0x4C (`weapons/tripped-mine.md`) — with no

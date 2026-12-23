@@ -127,7 +127,6 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
       live: () => up
     },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => true },
     ejects: { begin: () => true },
     sights: { refuse: () => {}, angle: () => 0 } as unknown as Sights,
     anim: { playOnce: () => {} } as unknown as Anim,

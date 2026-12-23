@@ -152,7 +152,6 @@ function fireFrom({ indoors, gun }: Scene, pig: Pig): void {
     shockwave: { begin: () => false },
     jetpack: { begin: () => false, bailable: () => false, bail: () => false, live: () => false },
     guided: { launch: () => false, detonate: () => false, live: () => false },
-    mines: { lay: () => false },
     sights: { refuse: () => {}, angle: () => 0x200 } as unknown as Sights,
     // Sat in the gun: the barrel is there (the gate on 39, 0x47B456).
     mount: () => ({ from: { x: 0, y: 0, z: 0 }, heading: 0, aim: 0x200, carrier: gun.id }),

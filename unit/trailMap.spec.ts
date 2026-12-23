@@ -9,8 +9,8 @@
 import { test, expect } from '@playwright/test'
 
 import { TrailId } from '../src/lib/game/trail'
-import { MISSILE_TRAIL_BEHIND, PACK_TRAIL, TRAIL_SLOTS, trailOf, trailSlot } from '../src/lib/game/trailMap'
-import { lobOf } from '../src/lib/game/grenade'
+import { MISSILE_TRAIL_BEHIND, PACK_TRAIL, TRAIL_SLOTS, lobTrail, trailOf, trailSlot } from '../src/lib/game/trailMap'
+import { MINE_LAYER, lobOf } from '../src/lib/game/grenade'
 import { projectileOf } from '../src/lib/game/projectile'
 import { GUIDED_KIND } from '../src/lib/game/guided'
 import { HOMING_KIND } from '../src/lib/game/homing'
@@ -84,7 +84,7 @@ test('R2 the grenade family lays 0x15 from its constructor, the MINE SHELL child
   }
   // exe: weapons/cluster.md § 40 ARTILLERY CLUSTER — 0x487620(child, 0x14, …)
   // at 0x434A99 and 0x434BBD.
-  expect(trailOf(38)).toEqual({ effect: TrailId.Rocket, behind: 0, made: true })
+  expect(lobTrail(MINE_LAYER, 38)).toEqual({ effect: TrailId.Rocket, behind: 0, made: true })
   // exe: weapons/jetpack-doused.md — the let-go hangs 0x14 on the pack,
   // offset zero (0x435E1B).
   expect(PACK_TRAIL).toEqual({ effect: TrailId.Rocket, behind: 0, made: true })
@@ -92,7 +92,7 @@ test('R2 the grenade family lays 0x15 from its constructor, the MINE SHELL child
 
 test('R2 every other kind lays none', { tag: '@nodata' }, () => {
   // exe: slot 16, the exit 0x4368F5, and no constructor or destructor arm.
-  for (const kind of [2, 3, 4, 20, 21, 22, 39, 40, 41, 43, 47, 52, 53]) expect([kind, trailOf(kind)]).toEqual([kind, null])
+  for (const kind of [2, 3, 4, 20, 21, 22, 38, 39, 40, 41, 43, 47, 52, 53]) expect([kind, trailOf(kind)]).toEqual([kind, null])
 })
 
 test('R2 the weapons in the remake carry their kind\'s trail', { tag: '@nodata' }, () => {

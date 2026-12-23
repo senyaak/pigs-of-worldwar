@@ -62,14 +62,18 @@ export const twoSappers = (): TwoSappers => {
   return { game, engine, heard, able: game.players[0].pigs[0] }
 }
 
-/** TNT taken in hand and FIRE pressed: the step the laying clip starts on. */
-export const plantTnt = ({ engine, able }: TwoSappers): void => {
-  able.holding = SKILL.TNT
+/** `skill` taken in hand and FIRE pressed: for a laid one, the step the laying
+ * clip starts on. */
+export const pressFire = ({ engine, able }: TwoSappers, skill: number): void => {
+  able.holding = skill
   for (let at = 0; !engine.battle.view().mayAct; at++) {
-    if (at > CAP) throw new Error('the pig never may act with TNT in hand')
+    if (at > CAP) throw new Error(`the pig never may act with ${skill} in hand`)
     engine.update(STEP_SECONDS)
   }
   engine.battle.setFiring(true, true)
   engine.update(STEP_SECONDS)
   engine.battle.setFiring(false, false)
 }
+
+/** TNT taken in hand and FIRE pressed. */
+export const plantTnt = (one: TwoSappers): void => pressFire(one, SKILL.TNT)
