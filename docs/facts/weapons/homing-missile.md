@@ -115,9 +115,9 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   only the blast. A crate still under its canopy loses it at the touch and
   drops (0x4665B1..0x46664E). A gun's barrel is out of the physics
   (`objects/barrels.md`, 0x43E5F9) and is met as its carrier's box.
-- `[exe]` **Its firer is no body to it for the ten-frame launch hold** — the
-  fire arm takes the pig's body out of the world (0x47AFED,
-  0x47AFF6..0x47AFFC) — and a pig like any other after it.
+- `[exe]` **Its firer is no body to it for the ten-frame launch hold**
+  (0x47AFED, 0x47AFF6..0x47AFFC; [launch-hold.md](launch-hold.md)), and a pig like
+  any other after it.
 - `[exe]` **Its burst is row 16**, the guided missile's: effect 0x49 reads the
   same row as 0x48 (`effects/rows.md`, § Row 16), so seven grey smoke jets trailing rust,
   six puffs and six dark particles, and no fireball

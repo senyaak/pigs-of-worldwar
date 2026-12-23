@@ -162,8 +162,8 @@ export interface EndOfGame {
   /** …and since the tour last moved. */
   sinceTour: number
   /** How many survivors the tour has shown. It goes round the list ONCE and
-   * stops looking — the exe's own single wrap (`bl` guards it, 0x490EFF) —
-   * where this used to cycle forever. */
+   * stops; the exe's goes on until the mode is left, its guard of the wrap
+   * zeroed at every stamp (0x490F04; docs/facts/camera.md). */
   visited: number
 }
 

@@ -6,6 +6,7 @@
 // `movement/walk-speed.md`, "The wound"; the reader is `anim/idle.md`, test 9.
 // The blows — a blast, a round, a blade — are at the end.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -417,6 +418,7 @@ test.describe('R1 winded by a blow', () => {
     const bullets = createBullets(
       {
         pigs: () => [shooter, victim],
+        holds: createLaunchHolds(),
         targets: [],
         present: () => true,
         training: false,
@@ -448,6 +450,7 @@ test.describe('R1 winded by a blow', () => {
     const bullets = createBullets(
       {
         pigs: () => [shooter, victim],
+        holds: createLaunchHolds(),
         targets: [],
         present: () => true,
         training: false,

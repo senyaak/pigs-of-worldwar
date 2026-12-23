@@ -32,15 +32,8 @@ rolling; and 59's FIRE BOMB, by its box. `settle` and `pigsStruck` in `src/lib/g
   `src/lib/game/battle/lobbedPig.ts`.
 - `[exe]` **One under a canopy loses it** (0x4776B4, 0x47788A..0x477893), falls
   on as a thrown pig and is shoved the same; no other arm runs on that touch.
-- `[exe]` **The thrower is passed for the first ten frames.** The fire arm puts
-  the count at 10 and takes the thrower's body out of the world (0x47B1CD,
-  0x47B1DB); its update counts it down after the step (0x46D17F..0x46D19A), so
-  the eleventh step is the first to meet it. The lob's own first touch of
-  anything, the ground included, brings the body back from the next step
-  (0x43828C..0x4382A0, 0x437869..0x43787D). What a burst lets go and what an
-  airship drops hold nobody. `src/lib/game/launchHold.ts`.
-- `[gap]` **The thrower is out for its own shot alone here**; in the exe it is
-  out for every other round and blast too: senyaak/pigs-of-worldwar#739.
+- `[exe]` **The thrower is passed for the first ten frames**, or until the lob
+  first touches anything (0x47B1CD, 0x47B1DB; [launch-hold.md](launch-hold.md)).
 - `[exe]` **The other lobs.** An armed contact round bursts on a pig
   ([blast.md](blast.md)); a laid charge or a mine coming down on one is stilled
   there ([laid-charge.md](laid-charge.md)); a fire-rain droplet ends on it

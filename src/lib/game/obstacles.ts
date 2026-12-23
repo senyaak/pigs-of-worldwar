@@ -518,6 +518,8 @@ export class ObstacleField implements Obstruction {
   /** …and the ones that have been DRIVEN off their filed position, so a field
    * elsewhere can be told (`changes`). */
   private readonly shifted = new Set<number>()
+  /** The mounts out of the physics for now (`passOver`). */
+  private passed: (id: Obstacle['id']) => boolean = () => false
   /** The breakables and the pickups knocked loose (`setLoose`). */
   private readonly loose = new Set<Obstacle['id']>()
   /** The boxes put in mid-battle that no record placed (`add`). */
@@ -573,14 +575,31 @@ export class ObstacleField implements Obstruction {
   }
 
   /** Everything that could reach (x, z), less whatever has been removed. */
-  private near(x: number, z: number): Obstacle[] {
+  private filed(x: number, z: number): Obstacle[] {
     const { col, row } = this.cell(x, z)
     const here = this.buckets.get(col * 65536 + row) ?? []
     return this.gone.size === 0 ? here : here.filter((box) => !this.gone.has(box.id))
   }
 
+  /** …and less the mounts out of the physics (`passOver`): what a body meets. */
+  private near(x: number, z: number): Obstacle[] {
+    return this.filed(x, z).filter(({ id }) => !this.passed(id))
+  }
+
   /**
-   * Every live box filed anywhere within `reach` of (x, z), each once — for a
+   * Ask this of every box a moving BODY could meet, and leave out the ones it
+   * answers for: a mount whose own gun has just fired (lib/game/launchHold.ts).
+   *
+   * `[exe]` Bit 0 of its body's `[+0x44]` keeps it off every sweep's candidates
+   * (0x406A3F, 0x4171A8). A line asks no such bit (the scope's, 0x4082C0), so
+   * `solid`, `stopper` and `live` still find it.
+   */
+  passOver(passed: (id: Obstacle['id']) => boolean): void {
+    this.passed = passed
+  }
+
+  /**
+   * Every box a body could meet (`near`) filed anywhere within `reach` of (x, z), each once — for a
    * body that can be in a cell its centre is not: a driven HULL
    * (lib/game/hullBody.ts), a projectile (lib/game/boxesMet.ts).
    */
@@ -591,7 +610,7 @@ export class ObstacleField implements Obstruction {
     for (let col = from.col; col <= to.col; col++) {
       for (let row = from.row; row <= to.row; row++) {
         for (const box of this.buckets.get(col * 65536 + row) ?? []) {
-          if (!this.gone.has(box.id)) found.add(box)
+          if (!this.gone.has(box.id) && !this.passed(box.id)) found.add(box)
         }
       }
     }
@@ -798,7 +817,7 @@ export class ObstacleField implements Obstruction {
 
   /** …and WHICH record's box the point is in, or null for none. */
   stopper(x: number, y: number, z: number): number | null {
-    for (const obstacle of this.near(x, z)) {
+    for (const obstacle of this.filed(x, z)) {
       if (holds(obstacle, x, y, z)) return obstacle.id
     }
     return null

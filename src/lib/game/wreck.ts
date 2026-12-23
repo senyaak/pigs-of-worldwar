@@ -29,6 +29,7 @@ import { isDead } from './health'
 import type { Hulls } from './hullDamage'
 import type { Building, PutOut } from './indoors'
 import { orientedOf } from './obstacles'
+import type { Obstacle } from './obstacles'
 import type { Oriented } from './orientedBox'
 import { originY } from './body'
 import type { Patches } from './patches'
@@ -186,8 +187,11 @@ export interface WreckParts {
   pigs: () => Pig[]
   random: Random
   /** Whether this pig's body is out of the physics: it sits inside a building or
-   * a vehicle (lib/game/indoors.ts), or rides a jetpack (lib/game/jetpack.ts). */
+   * a vehicle (lib/game/indoors.ts), rides a jetpack (lib/game/jetpack.ts), or its
+   * own shot is still leaving (lib/game/launchHold.ts, `misses`). */
   inside: (pig: Pig) => boolean
+  /** …and whether this mount's is, its own gun's shot still leaving (`missesMount`). */
+  firing: (id: Obstacle['id']) => boolean
   /** Every mount still on the map, where it now stands (lib/game/indoors.ts,
    * `Indoors.all`): a big gun's box turns with it. */
   mounts: () => readonly Building[]
@@ -220,12 +224,16 @@ export interface Wrecks {
   collider(building: Wreckable): Oriented
   /**
    * Whether this pig is OUT of every blast because it sits inside a building or a
-   * vehicle, or rides a jetpack. `[exe]` getting in sets bit 0 of the body's
-   * `[+0x44]` (0x46A3F4 building, 0x46A0ED vehicle), the take-off sets it for the
-   * ride (0x47C877), and a blast's sweep builds its candidates through
+   * vehicle, rides a jetpack, or has a shot still leaving. `[exe]` getting in sets
+   * bit 0 of the body's `[+0x44]` (0x46A3F4 building, 0x46A0ED vehicle), the
+   * take-off sets it for the ride (0x47C877), a fire arm for the launch hold
+   * (0x47A24B; lib/game/launchHold.ts), and a blast's sweep builds its candidates through
    * 0x406660, which skips that bit (0x406A3F; the sweep's zero list at 0x40A0C4).
    */
   sheltered(pig: Pig): boolean
+  /** …and whether this building or vehicle is, its own gun's shot still leaving
+   * (0x47B46D). */
+  firing(id: Obstacle['id']): boolean
   /** Whether this blow on a building of this kind clangs (`ringsMetal`). */
   rings(kind: Wreckable['kind']): boolean
   /**
@@ -293,6 +301,7 @@ export function createWrecks(parts: WreckParts, emit: Emit): Wrecks {
       return orientedOf(mount.box)
     },
     sheltered: parts.inside,
+    firing: parts.firing,
     rings: (kind) => ringsMetal(kind, parts.random),
     hulls: parts.hulls,
     ambient: parts.ambient,

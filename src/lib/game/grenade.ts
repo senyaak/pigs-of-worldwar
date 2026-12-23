@@ -1149,9 +1149,6 @@ export interface Lobbed {
    * landing (0x437F73), one up each update (0x43632E). Only kind 31's update
    * counts it (lib/game/rollerGravity.ts). */
   gravityCount: number
-  /** The frames its THROWER's body is still out of the world for
-   * (lib/game/launchHold.ts): 0 for one nobody threw by hand. */
-  launchHold: number
   /** Its body's spin, `[body+0x94]`, a turn a second about each axis: zero at
    * birth (0x412430..0x412448), written by a contact's response (0x414480)
    * and losing 5% a frame (0x4147D0). The contacts read it, and it turns
@@ -1190,10 +1187,6 @@ export interface Lobbed {
    * its blast's kills can be tallied against their attacker
    * (lib/game/events.ts, `killed`). A spec-built lob has none. */
   owner?: number
-  /** The box of the mount it was fired from — a tank's three — which it
-   * passes out through (lib/game/barrel.ts, `clearsCarrier`). A lob out of a
-   * pig's own hand has none. */
-  carrier?: number
   /** The hull a pig in a seat threw it inside of, until it stands clear of it
    * (lib/game/lobs.ts, `meetSeat`). None for any other lob. */
   within?: Obstacle['id']
@@ -1245,7 +1238,6 @@ export function lob(
     sinceClick: 0,
     weightless: false,
     gravityCount: 0,
-    launchHold: 0,
     spin: { x: 0, y: 0, z: 0 },
     axes: birthAxes(birthPose(aim, heading)),
     resting: false,

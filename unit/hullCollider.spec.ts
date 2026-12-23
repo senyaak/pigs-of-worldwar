@@ -13,6 +13,7 @@
 // OUT stands the pig at the hull's height `[body+8]` (0x469C7B); the start-inside
 // scan measures to the same body position (0x47D652, `[[v+0x18]+4]`).
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -101,6 +102,7 @@ const scene = (more: MapObject[] = []): Scene => {
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false, takeSpin: (): number => 0 },
     revival: { revive: () => {} },
+    holds: createLaunchHolds(),
     ejects: { climbingIn: (): boolean => false },
     indoors,
     tumbles: { fling: () => {}, flight: () => undefined },

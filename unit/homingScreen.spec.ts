@@ -7,6 +7,7 @@
 // `weapons/fire/projectile-pose.md` for the nose. Every number asserted here
 // says where it was read.
 
+import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { PROJECTILE_MODEL, projectileModel } from '../src/lib/game/ammo'
@@ -47,6 +48,7 @@ const rig = (pig: Pig) => {
   const homing = createHoming(
     {
       pigs: () => [pig],
+      holds: createLaunchHolds(),
       targets: [],
       present: () => true,
       training: false,

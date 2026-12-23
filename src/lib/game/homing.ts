@@ -46,11 +46,12 @@
 // Pure, game space (Y-down), like the rest of lib/game.
 
 import { FRAME_SECONDS } from './ballistics'
+import { framesFlown } from './frameClock'
 import { HOMING_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
 import { burstPoint } from './burstPoint'
 import { bodyMet, shellTouching } from './bodyTouch'
-import { LAUNCH_HOLD } from './launchHold'
+import type { LaunchHolds } from './launchHold'
 import { lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
@@ -139,6 +140,10 @@ export interface HomingWorld extends BlastWorld {
   obstacles: Bodies['obstacles']
   crates: Bodies['crates']
   canopies?: Bodies['canopies']
+  /** Who is out of the world while its shot leaves, and what brings it back
+   * (lib/game/launchHold.ts). Optional the way `canopies` is: with none, a shot meets its
+   * shooter from the first. */
+  holds?: Pick<LaunchHolds, 'raise' | 'touched' | 'reached' | 'passes'>
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
   /** Where the hand is: the missile leaves from the muzzle off it. */
@@ -165,8 +170,7 @@ interface Missile {
   speed: number
   /** The state timer, counted up first thing every frame (0x436944). */
   timer: number
-  /** The frames since the launch, which the seek does not zero: what the
-   * firer's launch hold is counted against. */
+  /** The frames since the launch, which the seek does not zero. */
   age: number
   /** Whether it is seeking (state 5) rather than arming (state 0). */
   seeking: boolean
@@ -240,8 +244,10 @@ export const launchSpeed = (charge: number): number => Math.floor((HOMING_ROW_SP
 
 export function createHoming(world: HomingWorld, emit: Emit): Homing {
   let missile: Missile | null = null
-  /** Real time not yet stepped, against `FRAME_SECONDS`. */
-  let carry = 0
+  /** The seconds since the launch, and how many frames of them have been stepped
+   * (lib/game/frameClock.ts). */
+  let flown = 0
+  let stepped = 0
 
   /** Set it going along its own angles at its speed — the physics'
    * set-velocity routine, at the launch and every frame of the seek
@@ -269,6 +275,13 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     )
   }
 
+  /** It has touched something, so its firer is back for the burst it goes off in
+   * (0x43828C, 0x437869; lib/game/launchHold.ts). */
+  const hit = (one: Missile): void => {
+    world.holds?.touched(one.by)
+    blow(one)
+  }
+
   /**
    * What it is touching where it now is, come there `from`: water first, the landscape handler's
    * own order, then the ground, a box, a crate and a pig. Every one of them
@@ -294,6 +307,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       one.vy = 0
       one.vz = 0
       one.sink = startSink(one)
+      world.holds?.touched(one.by)
       return true
     }
     // …then the ground (0x437F45).
@@ -303,20 +317,20 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       if (world.mines.tread(one.x, one.z, TrippedBy.Round)) {
         emit({ kind: 'mineTripped', at: { x: one.x, y: ground, z: one.z } })
       }
-      blow(one)
+      hit(one)
       return true
     }
     // …then a body (0x438481). The firer is out of the world for the launch
-    // hold its fire arm sets, ten frames (0x47AFED), and a body like any
-    // other after it.
+    // hold its fire arm sets (0x47AFED; lib/game/launchHold.ts), and a body like
+    // any other after it.
     const body = homingBody(one)
-    if (bodyMet(body, from, world, one.by, one.age <= LAUNCH_HOLD)) {
-      blow(one)
+    if (bodyMet(body, from, world)) {
+      hit(one)
       return true
     }
     // …and any other projectile (0x4382DE → 0x438401 → 0x438481).
     if (shellTouching(body, world.shells())) {
-      blow(one)
+      hit(one)
       return true
     }
     return false
@@ -387,7 +401,9 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
         sink: null
       }
       aim(missile)
-      carry = 0
+      flown = 0
+      stepped = 0
+      world.holds?.raise(pig)
       // Its launch is heard: the fire arm's L_ROC, at pitch 90
       // (0x47AFE6, audio/battle.ts `homing`).
       emit({ kind: 'fired', skill: HOMING_SKILL })
@@ -411,17 +427,15 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       // candidates skip it, 0x406A3F).
       if (missile !== null && missile.sink === null && strike(sweep, missile, homingBody(missile), world.sight)) {
         missile.struck = true
+        world.holds?.reached(missile.by)
       }
     },
     live: () => missile !== null,
     update(delta) {
-      if (!missile) {
-        carry = 0
-        return
-      }
-      carry += delta
-      while (missile && carry >= FRAME_SECONDS) {
-        carry -= FRAME_SECONDS
+      if (!missile) return
+      flown += delta
+      while (missile && stepped < framesFlown(flown)) {
+        stepped++
         // Put out: nothing of the flight runs, the update's sink arm returning
         // before the state machine (0x435F8E..0x43600C), and after its 25
         // frames it is gone with no burst (lib/game/waterSink.ts).
@@ -454,7 +468,6 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     }),
     reset() {
       missile = null
-      carry = 0
     }
   }
   return homing

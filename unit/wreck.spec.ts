@@ -195,6 +195,7 @@ const field = (name: string, random: Random = seeded(7)): {
       pigs,
       random,
       inside: (pig) => indoors.inside(pig) !== null,
+      firing: () => false,
       mounts: () => indoors.all(),
       evict: (id) => indoors.remove(id),
       setDown: (pig, origin) => {
@@ -350,6 +351,7 @@ test('#438: a pig that went on from the building into a vehicle is put out from 
     pigs: () => [pig],
     random: seeded(7),
     inside: (one) => indoors.inside(one) !== null,
+    firing: () => false,
     mounts: () => indoors.all(),
     evict: (id) => indoors.remove(id),
     setDown: (one, origin) => {

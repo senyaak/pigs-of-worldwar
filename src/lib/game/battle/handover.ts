@@ -277,6 +277,12 @@ const endGame = (core: BattleCore, won: boolean, end: EndCode): void => {
   // the tour owns the camera from here, and only `focus` would otherwise
   // clear it — which a battle that is over never reaches.
   state.aftermath = null
+  // …and off the pig the turn's end or the sergeant left it on: the last
+  // handover takes the camera out of mode 3 too and cuts to the turn's own view
+  // (0x48FB43, 0x48FB51), and the tour asks for mode 3 again
+  // (lib/game/battle/ending.ts).
+  state.visited = null
+  emit({ kind: 'cameraReset' })
   celebrate(core)
   emit({ kind: 'missionOver', won, end, turns: game.turn })
 }

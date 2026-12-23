@@ -93,6 +93,8 @@ export interface DartWorld {
   /** What the mount it was fired out of makes of its first frame, come there
    * `from`: the end of it, or null when it is out. */
   leaves: (shot: Shot, from: Point, mount: Obstacle['id']) => ShotEnd | null
+  /** It has touched the ground or the water, ended there or not. */
+  grounded: (shot: Shot) => void
   /** The longest step the air test may be asked across, in world units. */
   reach: number
 }
@@ -113,6 +115,7 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
   flight.spin = dragSpin(flight.spin)
   const at = surfaceCrossing(cellsOf(query), flight.from, shot)
   if (at) {
+    world.grounded(shot)
     const velocity = { x: shot.vx, y: shot.vy, z: shot.vz }
     // The contact's speed and class, built from the velocity before the
     // response (0x418310 at 0x407808, 0x407772).

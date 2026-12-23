@@ -51,11 +51,14 @@ export const inFlight = ({ state }: SceneCore): FlightShot | null =>
  * the camera stands where it last stood. */
 export const followSubject = (core: SceneCore, active: Soldier | undefined, delta: number): void => {
   const { squad, state } = core
-  // **THE PIG THE TURN'S END LOOKS AT has the camera**, dead or badly hurt, and
-  // keeps it until the turn moves on: the pass 0x497760 comes once mode 13's
-  // wait is over (`objects/airship-camera.md`, `turns/mode-machine.md` § Mode
-  // 13), so it takes it from everything the turn itself put it on.
-  if (!state.now.ending && watchVisited(core, active, delta)) return
+  // **THE PIG THE TURN'S END LOOKS AT has the camera**, dead or badly hurt or
+  // reacting to the sergeant, and keeps it until the turn moves on: the pass
+  // 0x497760 comes once mode 13's wait is over (`objects/airship-camera.md`,
+  // `turns/mode-machine.md` § Mode 13), so it takes it from everything the turn
+  // itself put it on. So has each survivor the ending's tour comes to: the
+  // exe's END OF GAME hands the camera on every two seconds and asks for the
+  // same mode (0x490F70, 0x490F7F; lib/game/battle/ending.ts).
+  if (watchVisited(core, active, delta)) return
   // **A STRIKE AIRSHIP has the camera** from the moment it is sent until the
   // turn is handed over: nothing in the turn's wait moves it before then
   // (`objects/airship-camera.md` § When it hands back), so a body its bombs
@@ -67,10 +70,10 @@ export const followSubject = (core: SceneCore, active: Soldier | undefined, delt
   // …and the TNT the turn's clock ran out over, until it goes off and hands the
   // camera to that same mode 2 (lib/game/chargeCamera.ts).
   if (!state.now.ending && watchCharge(core, active, delta)) return
-  // **THE MISSION IS OVER**, and the camera is no longer the acting pig's: the
-  // exe's END OF GAME walks the survivors, one every two seconds, and hands
-  // each to the camera as its subject (lib/game/endOfGame.ts). Which pig is the
-  // engine's to say; all this does is point the ordinary chase at it.
+  // **THE MISSION IS OVER**, and its tour has not handed the camera on yet: the
+  // first pig is in the turn's own view, not mode 3 (0x48FB51). Which pig is
+  // the engine's to say (lib/game/endOfGame.ts); all this does is point the
+  // ordinary chase at it.
   const watched = (state.now.ending ? squad.of(state.now.ending.watching) : undefined) ?? active
   if (watched !== undefined) watch(core, watched, delta)
 }
