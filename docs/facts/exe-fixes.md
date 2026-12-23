@@ -999,6 +999,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
   `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
   [remains.md](remains.md)). No patch is written.
+- **A poisoned pig on more than ten points and less than eleven gets its card
+  and then dies.** The handover takes the turn from a poisoned pig on ten
+  points or fewer, 0x500 (0x48F8FB), but a pig is dead under one point
+  whole, at 0x7F (0x467D15): between the two it is told to get ready, and the
+  poison kills it as START OF TURN ends (0x48FE8C). HEALTH on HALF starts some
+  classes on half a point, so it can be met. Source:
+  `turns/poison-death-turn-start.md`; #1393. Built as the exe has it:
+  `missesTurn` in `lib/game/missedTurn.ts`, `turnPassBeat` in
+  `lib/game/battle/turnPass.ts`, pinned by `unit/turnPass.spec.ts`. The value a
+  patch would take: 0x57F at 0x48F8FB. No patch is written.
 - **A dead pig is knocked up alive.** The knockdown 0x470C70 writes state 5 over
   whatever the pig was in, and no caller of it asks whether the pig is dead: a
   blade reaches one lying or dying (0x475C05..0x475C29), a round and a hull one

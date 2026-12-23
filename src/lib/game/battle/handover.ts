@@ -206,7 +206,7 @@ export const handOver = (core: BattleCore): void => {
   // whoever's turn this is, ahead of the card (lib/game/scenery.ts).
   core.scenery.turnStarted()
   // **CAN THE SIDE'S NEXT PIG ACT AT ALL?** `Pig::CanTakeTurn` (0x46A7C0),
-  // asked BEFORE the per-turn pass below (0x48F8E0, the pass at 0x48F91F):
+  // asked BEFORE the per-turn pass (0x48F8E0, a missed turn's at 0x48F91F):
   // false on the freeze's bit, and then the side MISSES this turn — mode 3,
   // the card, and the next side (lib/game/battle/missedTurn.ts). The pass
   // still runs on the frozen pig, and it is the pass that thaws it. A pig
@@ -223,10 +223,13 @@ export const handOver = (core: BattleCore): void => {
   // A pig off the field counts only outside the score game (`Game.sitsOut`).
   const lost = nobodyCanAct(game.currentPlayer.pigs, freeze.frozen, (pig) => game.sitsOut(pig))
   // **THE PER-TURN PASS** on the pig the handover has reached
-  // (lib/game/battle/turnPass.ts) — but under SELECT PIG only on a lost turn
-  // (0x48F946): the option's pig gets it when it is picked (0x491524,
-  // 0x4927FD; lib/game/battle/selection.ts).
-  if (!game.selectPig || lost) turnPass(core, game.currentPig)
+  // (lib/game/battle/turnPass.ts), here on a lost or a missed turn alone
+  // (0x48F946, 0x48F91F). A turn that is played gets it once START OF TURN is
+  // over (0x48FE8C, `turnPassBeat`), and under SELECT PIG at the pick instead
+  // (0x48FE61; lib/game/battle/selection.ts).
+  const played = !lost && !missing
+  state.passOwed = played && !game.selectPig
+  if (!played) turnPass(core, next)
   // **A LOST TURN'S POISON LEAVES ITS CORPSE LYING** — on land, through the
   // turns after, until one ends the ordinary way (`turns/lost-turn-corpse.md`;
   // lib/game/corpses.ts, `mark`): the card's end hands over with no pass. The

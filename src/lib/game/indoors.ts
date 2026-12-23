@@ -338,12 +338,12 @@ export interface Indoors {
    * the battle can stand on it again. Null when the pig was not inside. */
   leave(pig: Pig): LocomotionState | null
   /**
-   * **THE TENT PAYS OUT AT THE TOP OF THE PIG'S OWN TURN.** Call it for the
-   * pig whose turn is starting, beside the disguise's and the poison's own
-   * passes — all three are the same routine in the exe (0x4703A0), and the
-   * heal is the FIRST thing in it.
+   * **THE TENT PAYS OUT IN THE PIG'S OWN TURN.** Called by the per-turn pass
+   * (lib/game/battle/turnPass.ts, which says when), beside the disguise's and
+   * the poison's own parts — all three are the same routine in the exe
+   * (0x4703A0), and the heal is the FIRST thing in it.
    *
-   * A pig that walked into a MASH tent and stayed there wakes at full health;
+   * A pig that walked into a MASH tent and stayed there is back at full health;
    * a MEDIC tent gives it fifty back (lib/game/buildings.ts, `buildingHeal`).
    * Everything else it might be standing in gives nothing.
    */

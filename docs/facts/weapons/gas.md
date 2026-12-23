@@ -163,8 +163,11 @@ for the whole side.
   against 0x500, ten points, and ten itself goes (0x48F8F2..0x48F902). The
   side loses the turn, and the pass run on the pig takes the poison's ten and
   kills it — the FAQ's "dies the moment it takes its turn". Over ten it plays
-  its turn as ever, the ten taken. `missesTurn` in `lib/game/missedTurn.ts`;
-  `unit/poison.spec.ts`, `e2e/002/freeze.spec.ts`.
+  its turn as ever, the ten taken when its card is over
+  ([../turns.md](../turns.md)); a pig on more than ten and less than eleven dies
+  of them there ([../exe-fixes.md](../exe-fixes.md)). `missesTurn` in
+  `lib/game/missedTurn.ts`; `unit/poison.spec.ts`, `unit/turnPass.spec.ts`,
+  `e2e/002/freeze.spec.ts`.
 - `[exe]` **A pig the poison kills there shows no card.** Mode 3 is written
   before the pass (0x48F916, 0x48F91F), and the death calls `Game::EndTurn`,
   which writes mode 13 over it (0x467D4F, 0x4944DA): neither ">S MISSES A
