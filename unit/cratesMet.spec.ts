@@ -215,6 +215,24 @@ test.describe('a pig in the air and a crate that lies (#1799)', () => {
     expect(one.engine.airDrops.falling(), 'it is not down yet').toBe(1)
     expect(lies(one)).toBe(true)
   })
+
+  test('…nor one it flies over, nor one that is there when it is down and getting up', { tag: '@nodata' }, () => {
+    const one = field([weaponCrate()])
+    const { battle, scenery } = one.engine
+    Object.assign(one.other.position, { x: -500, y: -900, z: 0 })
+    battle.fling(one.other, { vx: fromExeSpeed(100), vy: 0, vz: 0 })
+    until(one, () => Math.hypot(...Object.values(battle.motion(one.other))) === 0)
+    expect(one.other.position.x, 'past it').toBeGreaterThan(HALF + 80)
+    // exe: 0x402610 — the two boxes, up and down as well.
+    expect(lies(one)).toBe(true)
+
+    const [crate] = scenery.lying()
+    scenery.place({ ...crate, at: { ...crate.at, x: one.other.position.x, z: one.other.position.z } })
+    expect(battle.aloft(one.other), 'still getting up').toBe(true)
+    until(one, () => !battle.aloft(one.other))
+    // exe: 0x416867 — only a body awake is swept, and the settle puts it to sleep.
+    expect(lies(one)).toBe(true)
+  })
 })
 
 test.describe('R1b: a crate in the air', () => {
