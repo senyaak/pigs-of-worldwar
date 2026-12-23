@@ -117,8 +117,12 @@ export interface BattleState {
    * the turn goes on (lib/game/battle/wade.ts). */
   wade: WalkAway | null
   /** …and the same mode 13 again with the turn kept: the settle beat a crate
-   * or medal of the pig's drop point opens (lib/game/battle/settleBeat.ts). */
+   * or medal of the pig's drop point opens, and a way out of a vehicle
+   * (lib/game/battle/settleBeat.ts). */
   settle: WalkAway | null
+  /** `[game+0x517]` raised in a door's mode 11 (0x49545B): the settle beat
+   * opens when the clip is over (lib/game/battle/settleBeat.ts). */
+  settleOwed: boolean
   /** …and MODE 3, a side missing its turn: the card is up and nothing plays
    * until the next side's handover (lib/game/battle/missedTurn.ts). */
   missed: MissedTurn | null
@@ -349,6 +353,7 @@ export const createState = (
   walkAway: null,
   wade: null,
   settle: null,
+  settleOwed: false,
   missed: null,
   hurtWatch: null,
   selection: null,

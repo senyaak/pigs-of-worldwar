@@ -20,6 +20,7 @@ import { PLANTED_SECONDS, endsTurn, hurryFor } from '../spend'
 import type { BattleCore } from './core'
 import { pigMayAct } from './mayAct'
 import { endTurnBeat } from './turnEnd'
+import { doorPlaying } from './waits'
 
 /**
  * **`Pig::MayAct` ASKED OF THE CHARGE**, on every frame the gauge fills: the
@@ -99,7 +100,9 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // refuses is dropped — SKIP TURN's included, whose answer is the same press
   // (`Pig::Attack`, 0x46963A). A press that goes to what the pig already has
   // in the world is not the pig's own and is not asked it (0x494829).
-  if (!attack.elsewhere(acting) && !pigMayAct(core)) attack.swallow()
+  // Nor is one read while a door's clip runs (`doorPlaying`): the press handler
+  // runs in mode 6 alone (0x491580..0x49158C).
+  if (doorPlaying(core) || (!attack.elsewhere(acting) && !pigMayAct(core))) attack.swallow()
 
   // What the fire button set going — the whole of it, including WHICH weapon
   // answers (lib/game/attack.ts). SKIP TURN is the one answer this frame has

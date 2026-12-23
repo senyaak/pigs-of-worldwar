@@ -25,15 +25,28 @@ export const outByDeath =
     pig.gone || core.corpses.playingOut(pig)
 
 /**
+ * **Whether this pig's body is out of the physics for its climb in**: the IN arm
+ * raises `[body+0x44]` bit 0 as its last write (building 0x46A3F4, vehicle
+ * 0x46A0ED) and the clip's end keeps it up (0x47CB70), so a blast's sweep never
+ * finds it (0x406A3F, 0x416867; `objects/climb-hit.md` § When the arm can run).
+ * Whoever climbs: the acting pig by a door, a chum the carrier picked up and
+ * EJECT's phantom, one arm for all three (lib/game/ejectPig.ts has the last two).
+ * A thrown climb is back in the physics: 0x470C70 clears the bit (0x470D09).
+ */
+export const climbingIn = (core: BattleCore, pig: Pig): boolean =>
+  (core.state.climbing === pig && !core.state.climbThrown) || core.ejects.climbingIn(pig)
+
+/**
  * Whether this pig's body is OUT of the physics, so no sweep finds it: the
  * candidates come from 0x406660, which drops every body with `[body+0x44] & 1`
  * (0x406A3C..0x406A42, `movement/sweep.md` § The candidates) — a pig inside a
- * mount (0x46A3F4, 0x46A0ED), the one driving or turning it among them, one
- * hidden under a disguise (0x47D3B0), and a dead one (`outByDeath`).
+ * mount, the one driving or turning it among them, and one climbing into it
+ * from its first frame (`climbingIn`: 0x46A3F4, 0x46A0ED), one hidden under a
+ * disguise (0x47D3B0), and a dead one (`outByDeath`).
  */
 export const outOfPhysics = (core: BattleCore): ((pig: Pig) => boolean) => {
   const dead = outByDeath(core)
-  return (pig) => core.indoors.inside(pig) !== null || pig.hidden || dead(pig)
+  return (pig) => core.indoors.inside(pig) !== null || climbingIn(core, pig) || pig.hidden || dead(pig)
 }
 
 /**

@@ -226,6 +226,7 @@ const scene = (z: number, at: number, tile: number = 0): Scene => {
     scenery: { obstacles, remaining: (): never[] => [], counting: () => false },
     airDrops: { live: (): never[] => [] },
     corpses: { playingOut: (): boolean => false },
+    ejects: { climbingIn: (): boolean => false },
     indoors,
     hulls,
     tumbles: { fling: (pig: Pig) => void flung.push(pig.id), has: () => false },

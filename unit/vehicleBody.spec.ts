@@ -244,6 +244,7 @@ test.describe('R1 R2 the battle keeps the body leaned as the hull is', () => {
       scenery: { obstacles: field, remaining: (): never[] => [] },
       airDrops: { live: (): never[] => [] },
       corpses: { playingOut: (): boolean => false },
+      ejects: { climbingIn: (): boolean => false },
       indoors,
       tumbles: { fling: () => {} },
       everyone: () => game.players.flatMap((player) => player.pigs),
