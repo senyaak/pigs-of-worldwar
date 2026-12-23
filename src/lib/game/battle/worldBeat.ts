@@ -6,6 +6,7 @@
 import { payScriptStep } from './aftermathBeat'
 import type { BattleCore } from './core'
 import { inTheDoor } from './doorClip'
+import { midAttack } from './mayAct'
 import { tireEveryone } from './exertion'
 import { runIntoPigs, stepIntoWalkers } from './homeThrow'
 import { leanHulls } from './lean'
@@ -26,6 +27,7 @@ export const worldBeat = (core: BattleCore, delta: number): void => {
     acting: game.currentPig,
     walkAway: walkingAway(state),
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.aloft(pig)),
+    attacking: (pig) => midAttack(core, pig),
     riding: core.indoors.holdsBody
   })
   // …and past the line, the same: on every frame of every pig, in every mode

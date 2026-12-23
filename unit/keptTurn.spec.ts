@@ -241,6 +241,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
       acting: pig,
       walkAway: walkingAway(state),
       aloft: () => state.loco.airborne !== null,
+      attacking: () => false,
       riding: () => false
     })
     steerCanopy(battle)

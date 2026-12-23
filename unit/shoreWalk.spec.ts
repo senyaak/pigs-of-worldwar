@@ -98,7 +98,7 @@ const rig = (pig: Pig): { home: ReturnType<typeof createWalkHome>; worn: Map<num
   const steps = Math.round(FRAME_SECONDS / STEP_SECONDS)
   const frames = (count: number): void => {
     for (let k = 0; k < count * steps; k++) {
-      drowning.update(STEP_SECONDS, { acting: pig, walkAway: false, aloft: () => false, riding: () => false })
+      drowning.update(STEP_SECONDS, { acting: pig, walkAway: false, aloft: () => false, attacking: () => false, riding: () => false })
       home.update(STEP_SECONDS, {
         acting: pig,
         walkAway: false,

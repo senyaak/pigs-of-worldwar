@@ -103,7 +103,7 @@ const CAUSES: Record<Cause, (pig: Pig, emit: Emit) => void> = {
     const poison = createPoison({ training: true }, emit)
     const drowning = createDrowning({ pigs: () => [pig], query, training: true, poison, players: 1 }, emit)
     for (let frame = 0; frame < SOAK_FRAMES; frame++) {
-      drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: () => false, riding: () => false })
+      drowning.update(FRAME_SECONDS, { acting: null, walkAway: false, aloft: () => false, attacking: () => false, riding: () => false })
     }
   },
   // exe: `damage/notes.md`, 0x470413 — cause 3, ten points at the top of a turn.

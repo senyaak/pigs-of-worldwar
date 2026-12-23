@@ -226,7 +226,7 @@ const rig = (
   const run = (where: { acting?: Pig; walkAway?: boolean }): void => {
     const { acting, walkAway = false } = where
     for (; taken < Math.round(asked); taken++) {
-      if (water) drowning.update(STEP_SECONDS, { acting: acting ?? null, walkAway, aloft: () => false, riding: () => false })
+      if (water) drowning.update(STEP_SECONDS, { acting: acting ?? null, walkAway, aloft: () => false, attacking: () => false, riding: () => false })
       home.update(STEP_SECONDS, {
         acting: acting ?? null,
         walkAway,

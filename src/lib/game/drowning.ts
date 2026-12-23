@@ -105,14 +105,23 @@ export interface Drowning {
    * the ONE thing that takes the doubling off: the exe's mode 13, the beat at
    * the end of a turn where nobody is driving. Every other mode, the beat at
    * the top of a turn and the one after a blow included, pays it.
-   * `aloft` is whether a pig is in the air (state 5, 0x47003F), and `riding`
-   * whether it sits in a mount, states 3 and 4: its ground update is not run at
-   * all (`objects/inside-update.md`, 0x46D74F..0x46D761), so the water neither
-   * bites it nor counts, and what it had counted stands.
+   * `aloft` is whether a pig is in the air (state 5, 0x47003F), and `attacking`
+   * whether it is mid-attack, `[pig+0x2FC]`, a door's clip included: either way
+   * the ground update puts the count to nothing before it asks for water
+   * (0x46FE0B, 0x46FE18 → 0x470149). `riding` is whether it sits in a mount,
+   * states 3 and 4: that update is not run at all (`objects/inside-update.md`,
+   * 0x46D74F..0x46D761), so the water neither bites it nor counts, on the
+   * nothing the clip in left (`objects/climb-hit.md`).
    */
   update(
     delta: number,
-    where: { acting: Pig | null; walkAway: boolean; aloft: (pig: Pig) => boolean; riding: (pig: Pig) => boolean }
+    where: {
+      acting: Pig | null
+      walkAway: boolean
+      aloft: (pig: Pig) => boolean
+      attacking: (pig: Pig) => boolean
+      riding: (pig: Pig) => boolean
+    }
   ): void
   /** How long this pig has been in the water — the exe's `[pig+0x384]`, as
    * time. What the shore swim waits on. */
@@ -143,12 +152,13 @@ export function createDrowning(
   }
 
   return {
-    update(delta, { acting, walkAway, aloft, riding }) {
+    update(delta, { acting, walkAway, aloft, attacking, riding }) {
       for (const pig of world.pigs()) {
         if (riding(pig)) continue
         const dry =
           isDead(pig) ||
           aloft(pig) ||
+          attacking(pig) ||
           !inWater(world.query, pig.position.x, pig.position.z, pig.position.y)
         if (dry) {
           wet.delete(pig.id)
