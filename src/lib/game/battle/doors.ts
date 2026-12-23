@@ -25,6 +25,7 @@ import { setWedge } from '../wedge'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
+import { dropAndShove } from './dropAndShove'
 import { glideOn } from './doorClip'
 import { footingAt } from './handover'
 import { stowWeapon } from './weaponOut'
@@ -76,7 +77,7 @@ export const climbInto = (core: BattleCore, acting: Pig, doorway: Building): voi
 
 /** The door asked for, and a climb or a leap finishing; true when the door has the frame. */
 export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
-  const { query, scenery, indoors, anim, everyone, state } = core
+  const { game, query, scenery, indoors, anim, everyone, state } = core
   // It is answered before the walk, because a pig INSIDE is not driven at all —
   // it is not drawn, its whole turn is standing there, and the two things it
   // can do are skip the turn and come back out. The key is ACTION, which is the
@@ -202,12 +203,19 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     state.loco = createLocomotion(query, x, z, heading, { y, obstruction: scenery.obstacles })
     state.loco.y = y
     setWedge(state.loco, wedged)
-    // Out of a vehicle on a tile that is not water, the toggle raises the settle
-    // beat (0x47CA79..0x47CAA0; lib/game/battle/settleBeat.ts). A building's does
-    // only when 0x47D800 has moved a pig (0x47CB3E..0x47CB51), which is not built
-    // (docs/facts/turns.md).
-    if (mount === 'vehicle' && !query.isWater(x, z)) state.settleOwed = true
     if (y !== ground) state.loco.airborne = { vx: 0, vy: 0, vz: 0, bouncing: false, pushIn: null }
+    // Then who is left on nothing or pressed into something, himself among them
+    // (lib/game/battle/dropAndShove.ts), and the settle beat
+    // (lib/game/battle/settleBeat.ts): out of a building when that has moved a pig
+    // (0x47CB3E..0x47CB51); out of a vehicle whatever it answers, and neither of the
+    // two on a water tile (0x47CA79..0x47CAA0).
+    game.moveCurrentPig(x, y, z, heading)
+    if (mount === 'building') {
+      if (dropAndShove(core, acting.id)) state.settleOwed = true
+    } else if (!query.isWater(x, z)) {
+      dropAndShove(core, acting.id)
+      state.settleOwed = true
+    }
     return true
   }
   return false

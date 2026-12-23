@@ -237,9 +237,9 @@ the exe has it ([exe-fixes.md](exe-fixes.md)).
   with everything still and the held hull does not move, so only what the hull
   touched as it turned, just before the press, can open one: a piece of scenery
   knocked loose earlier (0x48EB46..0x48EE0D), and what stood on it.
-- `[gap]` **None of the three that can open it does yet:**
-  - a pig comes down off that piece while another is still in the air
-    (0x470B2F): #908, its R6;
+- `[exe]` Of the three that can open it, a pig that comes down off that piece while
+  another is still in the air does (0x470B2F; [turns.md](turns.md)).
+- `[gap]` **The other two do not yet:**
   - the piece breaks, and its map command makes a crate or a medal (0x4AA2BB,
     0x4AA495, 0x4AA5CB): #1140;
   - a scout disguised on it is un-hidden, his decoy woken and gone

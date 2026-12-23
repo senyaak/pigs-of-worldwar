@@ -8,9 +8,12 @@ import type { Pig } from '../game'
 import { drawnRow } from '../handRow'
 import { DecoyGoes } from '../hide'
 import { SKILL } from '../skills'
+import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
+import { dropAndShove } from './dropAndShove'
 import { listenDoorCut } from './doorCut'
 import { takenFromMenu } from './menuFire'
+import { beginSettle } from './settleBeat'
 import { beginWade, pilotDown } from './wade'
 
 // The battle LISTENS to its own weapons for the two things that stop a turn.
@@ -121,6 +124,15 @@ export const listen = (core: BattleCore): void => {
       },
       crateFreedClock: () => {
         state.clockHold = ClockHold.Down
+      },
+      // **A PLAIN LANDING ASKS WHO IT LEFT ON NOTHING OR PRESSED INTO SOMETHING**,
+      // every pig on the map, and a pig moved opens the settle beat
+      // (0x470B20..0x470B2F; lib/game/battle/dropAndShove.ts). Not the fall a pig
+      // pressed the door in: the IN arm clears its `[pig+0x1FD]` (0x46A292), so it
+      // lands through nothing.
+      landed: ({ pig, dropped }) => {
+        const climber = pig === game.currentPig.id && climbingIn(core, game.currentPig)
+        if (!dropped && !climber && dropAndShove(core, pig)) beginSettle(core)
       },
       // **A JETPACK THE WATER PUT OUT KEEPS THE TURN**: no blast and no
       // `Game::EndTurn` in the douse; mode 13 goes on until the pilot lands

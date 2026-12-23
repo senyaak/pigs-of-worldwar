@@ -243,6 +243,9 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       clanged: ({ at }) => play(BATTLE_SOUNDS.hullClang, at),
       // A turning gun swinging into a pig (lib/game/gunSweep.ts).
       batted: ({ at }) => play(BATTLE_SOUNDS.batted, at),
+      // …and a pig sent off what it was pressed into: the same squeal
+      // (lib/game/battle/dropAndShove.ts).
+      pressedOut: ({ at }) => play(BATTLE_SOUNDS.pressedOut, at),
       // The weapon going away, on ACTION or with the turn (lib/game/battle/mayAct.ts,
       // `stowsAloud`).
       holstered: ({ pig }) => play(BATTLE_SOUNDS.holster, ofPig(pig)),

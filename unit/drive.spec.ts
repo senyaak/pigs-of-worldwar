@@ -1668,6 +1668,7 @@ test.describe('R1..R3 — A HULL MEETS PIGS, CRATES AND OTHER HULLS AS BODIES', 
       fling: (pig: Pig) => void flung.push(pig.id),
       adopt: () => {},
       aloft: () => false,
+      has: () => false,
       flight: () => undefined,
       drop: () => {}
     }

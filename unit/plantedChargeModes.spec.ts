@@ -413,7 +413,7 @@ test.describe('R3 the way out', () => {
     expect(game.timeLeft).toBeGreaterThan(0)
   })
 
-  test('WHEN he gets out of a building and every pig stands clear THEN the pig comes back with the time left', { tag: '@nodata' }, () => {
+  test('WHEN he gets out of a building more than 32 over its roof THEN he tumbles onto it and the turn ends after the blast', { tag: '@nodata' }, () => {
     const one = planted({ name: 'SHELTER' })
     const { game, engine, acting } = one
     seat(one)
@@ -421,10 +421,12 @@ test.describe('R3 the way out', () => {
     one.until('out', () => engine.indoors.inside(acting) === null)
     one.until('the clip has run', () => !engine.anim.animating(acting))
     one.step(2)
-    // exe: 0x47CB3E..0x47CB51 — 0x495420 only when 0x47D800 moved a pig.
-    expect(one.locked()).toBe(false)
+    // exe: 0x47CB3E..0x47CB51 — 0x495420 when 0x47D800 moved a pig, and it moves him:
+    // the roof is 352 up and the way out at least 384 (0x47975F), let go only there
+    // (0x47CB2E..0x47CB34). One let go nearer the roof is unit/dropAndShove.spec.ts's.
+    expect(one.locked()).toBe(true)
     expect(game.timeLeft).toBeGreaterThan(1)
-    expect(game.currentPig).toBe(acting)
+    endsAfterTheBlast(one)
   })
 
   test('WHEN the pig is the computer\'s THEN the same: getting out ends its turn', { tag: '@nodata' }, () => {

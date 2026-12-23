@@ -42,7 +42,7 @@ import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { createIndoors } from '../src/lib/game/indoors'
 import type { Building } from '../src/lib/game/indoors'
-import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import { ANIM, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import { PHASE_UNITS } from '../src/lib/game/melee'
 import { mountCentre } from '../src/lib/game/mountCentre'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
@@ -51,6 +51,7 @@ import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { TerrainTile } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { quietWalk } from './quietWalk'
 
 const FRAME = 1 / 25
 /** BAY's AMLAUNCH, record 16, is stored at yaw 3008 of 4096
@@ -121,9 +122,10 @@ const inside = (
   const heard: BattleEvent[] = []
   bus.on((event) => heard.push(event))
   const core = {
+    ...quietWalk(),
     game,
     query,
-    scenery: { obstacles },
+    scenery: { obstacles, remaining: () => [] },
     indoors,
     anim,
     state,
@@ -249,9 +251,13 @@ test.describe('coming OUT of a BUILDING', () => {
     // past it.
     expect(scene.state.loco.y).toBeCloseTo(-176 - (208 * DOOR_FRAMES) / DOOR_STEPS, 3)
     // exe: objects/getting-inside.md, 0x47CB2E — the clip's end gives him back to
-    // the physics, up there.
+    // the physics, up there, and 0x47D800 finds him more than 32 over the roof
+    // (0x47CB3E, 0x47D9E6 → 0x470C70, clip 0x26): he tumbles down to it, and the
+    // settle beat is owed (0x47CB51).
     expect(scene.state.leaving).toBeNull()
     expect(scene.state.loco.airborne).not.toBeNull()
+    expect(scene.core.anim.wornBy(scene.pig).index).toBe(ANIM.EJECTED)
+    expect(scene.state.settleOwed).toBe(true)
   })
 
   test('…the height, a step at a time', { tag: '@nodata' }, () => {
