@@ -25,12 +25,17 @@ test('#656 R2: the copy is each slot’s skill in slot order, then −1', { tag:
 test('#656 R2: a skill new to the pig is what the compare answers', { tag: '@nodata' }, () => {
   const slots = kit()
   const copy = copySlots(slots)
-  // A crate of a skill the pig did not have takes a new slot after the others
-  // (skills/notes.md, `Pig::GiveSkill`), where the copy holds −1.
+  // A crate of a skill the pig did not have takes a new slot at its place in
+  // rising skill order (skills/slot-resort.md, 0x4657CE): between the two here…
   give(slots, SKILL.SNIPER_RIFLE, 5)
+  expect(slots.map((slot) => slot.skill)).toEqual([SKILL.RIFLE, SKILL.SNIPER_RIFLE, SKILL.GRENADE])
   // exe: 0x449DE0 — the skill of the first slot in use that differs from the
   // copy (0x449E06..0x449E25).
   expect(gainedSkill(copy, slots)).toBe(SKILL.SNIPER_RIFLE)
+  // …and after the last, where the copy holds the −1.
+  const wider = copySlots(slots)
+  give(slots, SKILL.TNT, 1)
+  expect(gainedSkill(wider, slots)).toBe(SKILL.TNT)
 })
 
 test('#656 R2: a crate of a skill already held, or nothing at all, answers none', { tag: '@nodata' }, () => {
