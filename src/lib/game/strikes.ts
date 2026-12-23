@@ -30,6 +30,8 @@ import type { Target } from './targets'
 import type { Pig } from './game'
 import type { Emit } from './events'
 import { HitBy } from './face/hit'
+import type { BlastCamera } from './blastCamera'
+import type { Revival } from './revival'
 
 /**
  * What the last strike actually measured — the ONE thing a miss cannot be
@@ -91,6 +93,12 @@ export interface StrikeWorld {
    * no bodies to move.
    */
   fling?: (pig: Pig, velocity: Velocity, ejected?: boolean) => void
+  /** Get a dead pig up for the throw (lib/game/revival.ts). OPTIONAL as `fling`
+   * is, which it goes with. */
+  revive?: Revival['revive']
+  /** The follow camera, which a hit puts on the pig struck
+   * (lib/game/blastCamera.ts). OPTIONAL: a spec about the blow has no view. */
+  camera?: Pick<BlastCamera, 'open' | 'follow'>
 }
 
 export interface Strikes {
@@ -178,15 +186,22 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
         })
         continue
       }
-      // A body already down is not struck again, nor one this swing has
-      // caught already — the exe's first test in `Pig::TakeDamage` is the
-      // dead state (0x467ac9) and `[pig+0x1b0]` is the once-per-swing guard.
-      const hit = caught(gap) && !already.has(target) && !isDead(target)
+      // Not one this swing has caught already, `[pig+0x1b0]`, nor one whose body
+      // is gone, state 8 (0x475C05). A DEAD one is struck like the living, lying
+      // (6) or with its dying clip on (7): the skip list is states 8, 1, 4 and 3
+      // (0x475C05..0x475C29, `damage/blade-on-corpse.md`).
+      const hit = caught(gap) && !already.has(target) && !target.gone
       report.candidates.push({ name: target.name, gap, degrees: (gap.off * 180) / Math.PI, hit })
       if (!hit) continue
       already.add(target)
-      const outcome = hurtPig(target, weapon.damage, world.training, emit)
-      emit({ kind: 'damaged', at: body, amount: weapon.damage, pig: target.id, blow: true })
+      // The follow camera takes it, unless it is up already (0x4760A2..0x4760BB).
+      if (world.camera !== undefined && !world.camera.open()) world.camera.follow(target)
+      // `TakeDamage` refuses the dead before anything else, the number included
+      // (0x467AC9..0x467AE4); the squeal is the blade's own arm's (0x476097).
+      const corpse = isDead(target)
+      const outcome = corpse ? null : hurtPig(target, weapon.damage, world.training, emit)
+      if (corpse) emit({ kind: 'squealed', at: body, pig: target.id })
+      else emit({ kind: 'damaged', at: body, amount: weapon.damage, pig: target.id, blow: true })
       // …and it WINDS the body by the weapon's knockback, 75 to 200, added
       // right after `HitByHandToHand`'s `TakeDamage` (0x478621..0x478631;
       // lib/game/exertion.ts).
@@ -215,6 +230,9 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       const dx = body.x - from.x
       const dz = body.z - from.z
       const away = Math.hypot(dx, dz) < 1 ? target.heading : Math.atan2(dx, dz)
+      // …and a dead one gets up by it: `HitByHandToHand` tests no state
+      // (0x4785C0), and the throw writes state 5 over a 6 or a 7 (0x470C88).
+      if (corpse) world.revive?.(target)
       world.fling?.(target, flingVelocity(fromExeSpeed(weapon.knockback), away), true)
       // …and the routine's tail sets the face: shut eyes, a yelp's mouth
       // (0x4786D1, 0x4786E9; lib/game/face/hit.ts).

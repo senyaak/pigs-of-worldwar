@@ -33,7 +33,8 @@ import { originY } from './body'
 import type { Charge } from './blast'
 import type { Point } from './pose'
 import type { Anim } from './anim'
-import type { Emit } from './events'
+import type { Emit, PigId } from './events'
+import type { Spin } from './spin'
 import type { Game, Pig } from './game'
 import type { Slot } from './inventory'
 import { insideDropBox, spillOf } from './deathSpill'
@@ -349,6 +350,17 @@ export interface Corpses {
    * back to state 0 before it has no blast, no boots and no crates of this death.
    */
   forget(pig: Pig): void
+  /**
+   * **THE SPIN A BLAST LEAVES ON A CORPSE** (`[pig+0x220]`, 0x40A3EB..0x40A414):
+   * the sweep adds it to any pig it pushes, but only a FLYING pig is turned by it
+   * (0x46EACA) and only a flying one's contacts halve it, so a corpse's stays as
+   * it is, one blast's added to another's, unseen, its dying and its end
+   * included (`movement/flight-spin.md` § A dead pig's spin).
+   */
+  keepSpin(pig: Pig, amount: Spin): void
+  /** …until something gets the pig up and flying: that flight's (0x46EACA), whose
+   * settle ends it (0x471600). None left after. */
+  takeSpin(pig: Pig): Spin
   /** Burn the deaths down; once a step, after the tumbles — a corpse a blast
    * threw finishes its flight before it finishes its death. */
   update(delta: number): void
@@ -470,6 +482,8 @@ export function createCorpses(
   emit: Emit
 ): Corpses {
   const dying: Corpse[] = []
+  /** What `keepSpin` keeps. */
+  const spins = new Map<PigId, Spin>()
 
   /**
    * The end of it: the crates and the boots on land, the bang, and the pig is off the map — for good
@@ -558,7 +572,11 @@ export function createCorpses(
     // crate turn like a broken carrier's (lib/game/crateTurn.ts).
     world.runScript(pig, pig.position.y)
     // …and in the score game it comes back (0x468B0A..0x468B29).
-    if (world.scoreGame !== null) world.respawn(pig)
+    if (world.scoreGame !== null) {
+      world.respawn(pig)
+      // …with no spin (0x4673E2).
+      spins.delete(pig.id)
+    }
     // The blast sweeps only now, on its first update: what it breaks goes after
     // this death is over, the building that gets this very pig up again among it
     // (`objects/dead-pig-put-out.md` § The pass's own pig; lib/game/revival.ts).
@@ -695,6 +713,16 @@ export function createCorpses(
       return true
     },
 
+    keepSpin(pig, amount) {
+      spins.set(pig.id, (spins.get(pig.id) ?? 0) + amount)
+    },
+
+    takeSpin(pig) {
+      const kept = spins.get(pig.id) ?? 0
+      spins.delete(pig.id)
+      return kept
+    },
+
     mark(pig) {
       const one = dying.find((corpse) => corpse.pig === pig)
       if (one === undefined) console.warn(`corpses: pig ${pig.id} marked with no corpse of its own`)
@@ -719,6 +747,7 @@ export function createCorpses(
     },
     clear: () => {
       dying.length = 0
+      spins.clear()
     }
   }
 }
