@@ -345,7 +345,7 @@ test.describe('R1 a button held through', () => {
   })
 
   test('…and with the computer to open it is a press', { tag: '@nodata' }, async () => {
-    // exe: 0x48F1AE — the player's own last word starts at 0 (0x490C04).
+    // exe: 0x48F1A8 — the player's own word starts at 0 (read at 0x490C04).
     const { pad, pass } = await rig({ dropping: true, computerTurn: true })
     pad.hold(FIRE)
     expect(has(pass(), 'cutCanopies')).toBe(true)
@@ -361,6 +361,23 @@ test.describe('R1 a button held through', () => {
     stand.dropping = true
     expect(has(pass(), 'cutCanopies')).toBe(true)
     expect(has(pass(), 'cutCanopies')).toBe(false)
+  })
+
+  test('…but not from one computer\'s turn into the next', { tag: '@nodata' }, async () => {
+    // exe: 0x48FB70..0x48FB7E — `NextTurn` clears the player's own word only
+    // when the player's side is next, and 0x4901FC measures against what it
+    // held.
+    const { pad, pass, stand, game } = await rig({ computerTurn: true })
+    pass()
+    pad.hold(FIRE)
+    pass()
+    game.handovers++
+    stand.dropping = true
+    expect(has(pass(), 'cutCanopies')).toBe(false)
+    pad.hold()
+    pass()
+    pad.hold(FIRE)
+    expect(has(pass(), 'cutCanopies')).toBe(true)
   })
 
   test('the waits any key ends: held is enough, and PAUSE is no key', { tag: '@nodata' }, async () => {

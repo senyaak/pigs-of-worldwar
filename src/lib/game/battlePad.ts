@@ -13,7 +13,8 @@
 // - a turn starts with it empty, so a button held over the handover is pressed
 //   afresh on the new turn's first pass (0x48FBAD);
 // - the player's own word, read while the computer acts, is empty before the
-//   computer's first pass, the battle's opening included (0x48F1AE).
+//   computer's first pass, the battle's opening included (0x48F1A8, 0x490208),
+//   but goes on from one computer's turn into the next (0x48FB7E).
 //
 // Pure: words in, words out.
 
@@ -55,7 +56,7 @@ export class BattlePad {
   pass(pad: InputWord, keys: InputWord, turn: PadTurn): PadPass {
     const before = this.turn
     if (before === null || before.battle !== turn.battle) this.last = turn.computer ? 0 : EVERY_BIT
-    else if (before.handovers !== turn.handovers) this.last = 0
+    else if (before.handovers !== turn.handovers && !(before.computer && turn.computer)) this.last = 0
     this.turn = turn
     const fresh = pad & ~this.last
     this.last = pad | keys

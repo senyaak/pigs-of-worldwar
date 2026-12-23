@@ -106,9 +106,15 @@ press. Specs `unit/battlePad.spec.ts`, `e2e/002/pad-battle.spec.ts`.
   - Last pass's word, in play.
   - A word with every bit up on a battle's first pass (0x48F19C), so FIRE still
     down off the page before cuts no canopy. With the computer to open it is an
-    empty one, and the same FIRE cuts them (0x48F1AE).
-  - An empty word on the first pass of every turn (0x48FBAD), so a button held
-    over the handover is pressed again there.
+    empty one, and the same FIRE cuts them (0x48F1A8).
+  - An empty word on the first pass of a turn (0x48FBAD, 0x490208), so a button
+    held over the handover is pressed again there. From one computer's turn to
+    the next it is last pass's as in play (0x48FB7E), and the same button is no
+    press.
+  - `[gap]` With two players at one machine the waiting one's word is read too,
+    off the same pad (0x490429..0x490491), and the canopy cut asks it: FIRE held
+    off the page before cuts the canopies there, and held into the computer's
+    turn does not. Here it is as with one player.
 - `[exe]` **A wait on any key ends on a button HELD** as much as on one pressed,
   and not while PAUSE is down (0x490FBF, 0x491085, 0x4912E0, 0x491966,
   0x491A37).
