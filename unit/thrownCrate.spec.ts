@@ -22,7 +22,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { die } from '../src/lib/game/health'
-import { ObstacleField } from '../src/lib/game/obstacles'
+import { ObstacleField, orientedOf } from '../src/lib/game/obstacles'
 import type { Vec } from '../src/lib/game/orientedBox'
 import { pigBoxOn } from '../src/lib/game/pigBox'
 import type { Point } from '../src/lib/game/pose'
@@ -229,7 +229,7 @@ test('#1075 R2: the blast that throws a crate leaves the one under its canopy be
 
 test("#1075 R3: a crate made at a pig hangs with its centre at the pig's, and is taken like any other", { tag: '@nodata' }, () => {
   const one = field([])
-  one.engine.scenery.handOut(SKILL.BAZOOKA, 1, { x: 512, y: 0, z: -512 })
+  one.engine.scenery.handOut(SKILL.BAZOOKA, 1, { x: 512, y: 0, z: -512 }, 0)
   const [crate] = one.engine.scenery.remaining()
   // exe: 0x4684F7, 0x479878 (damage/remains.md) — the body's centre, 160 over the
   // ground; the box's half-height 96 leaves its bottom 64 over it.
@@ -250,7 +250,7 @@ test("#1075 R4: a corpse's own blast throws the crates it has just spilled", { t
   const [charlie] = one.game.players[1].pigs
   charlie.position.x = 0
   charlie.position.z = 0
-  charlie.carrying.push({ skill: SKILL.BAZOOKA, amount: 2, gained: true }, { skill: SKILL.TNT, amount: 1, gained: true })
+  charlie.carrying.push(...[9, 20, SKILL.BAZOOKA, SKILL.TNT].map((skill) => ({ skill, amount: 1, gained: true })))
   die(charlie)
   one.engine.corpses.claim(charlie, null)
   // Marked as the turn-end pass marks it (exe: damage/dying-body.md, 0x49778A).
@@ -261,19 +261,37 @@ test("#1075 R4: a corpse's own blast throws the crates it has just spilled", { t
   // height (0x4684F7), before the blast (0x4688AD).
   expect(made.map((event) => event.at)).toEqual([
     { x: 132, y: -160, z: 0 },
-    { x: 0, y: -160, z: 131 }
+    { x: 0, y: -160, z: 131 },
+    { x: -131, y: -160, z: 0 },
+    { x: 0, y: -160, z: -131 }
   ])
+  // exe: 0x4684DA, 0x46443A..0x46444D (damage/remains.md § Kind 0 only) — each is
+  // turned about the vertical by the bearing it lies along: none, a quarter, a half
+  // and three quarters. The art is stood on the scene with it.
+  const quarters = made.map((event) => (2 * Math.atan2(event.turn.y, event.turn.w)) / (Math.PI / 2))
+  expect(quarters.map((turn) => Math.round(turn * 1e6) / 1e6)).toEqual([0, 1, 2, 3])
+  for (const { turn } of made) expect([turn.x, turn.z]).toEqual([0, 0])
   // exe: 0x4688AD — id 0x56, range 0x400, force 0xCB2.
   const [blast] = blasts(one.events)
   expect(blast).toMatchObject({ effect: 0x56, radius: 0x400, force: 0xcb2 })
+  // The body the blast throws is turned the same, and a blow through its centre does
+  // not turn it (0x40A3B1).
+  expect(one.engine.wokenCrates.live().map(({ id, body }) => [id, body.turn])).toEqual(made.map(({ id, turn }) => [id, turn]))
   one.until(() => one.engine.snapshot().loose.length === 0)
-  for (const { id, at } of made) {
+  for (const [i, { id, at }] of made.entries()) {
     const flight = flightOf(at, pushOf(blast, at))
     const rest = placeOf(one, id)
     expect(Math.hypot(rest.x - at.x, rest.z - at.z)).toBeGreaterThan(500)
     expect(rest.x).toBeCloseTo(flight.x, 6)
     expect(rest.z).toBeCloseTo(flight.z, 6)
     expectOnTheGround(rest)
+    // exe: 0x4643AF (objects/pickup-box.md) — 192 along its own x, 256 along its own
+    // z: the second and the fourth lie crosswise, to whatever walks into them.
+    const lying = one.engine.scenery.remaining().find((crate) => crate.id === id)
+    if (lying === undefined) throw new Error(`crate ${id} is not there`)
+    const { axes, half } = orientedOf(lying.body)
+    const across = axes.reduce((sum, axis, k) => sum + Math.abs(axis.x) * half[k], 0)
+    expect(across).toBeCloseTo(i % 2 === 0 ? 96 : 128, 6)
   }
 })
 
@@ -394,6 +412,25 @@ test('a crate thrown onto a box lies on it, put to sleep by the rest rule', { ta
   const later = placeOf(one, CRATE)
   for (let step = 0; step < 60; step++) one.engine.update(STEP_SECONDS)
   expect(placeOf(one, CRATE)).toEqual(later)
+})
+
+test('a crate that lies on a roof is taken from the roof, not from the ground under it', { tag: '@nodata' }, () => {
+  // A block 640 high, its near side 512 off, and the crate thrown onto its edge.
+  const block = record('STW02_', 7, { type: 200, x: 1280, y: 320, z: 0, box: [24, 10, 24] })
+  const one = field([crateAt(CRATE, 0, 0), block])
+  shoved(one, CRATE, 30, -130, 0)
+  const rest = restOf(one, CRATE)
+  expect(rest.y + HALF).toBeLessThan(-512)
+  const [able] = one.game.players[0].pigs
+  // Against the wall: the pig's half-width 80 and the crate's 96 overlap across.
+  able.position = { x: 431, y: 0, z: 0 }
+  expect(rest.x - able.position.x).toBeLessThan(80 + HALF)
+  // exe: 0x402610 (movement/collision-box.md) — the two boxes must meet, and the pig's
+  // is 320 tall from its feet (0x466F19): its head is under the crate's bottom.
+  expect(one.engine.scenery.collect(able)).toBeNull()
+  // …and one standing on the roof beside it takes it.
+  able.position = { x: rest.x + 170, y: -640, z: 0 }
+  expect(one.engine.scenery.collect(able)).not.toBeNull()
 })
 
 test("a crate thrown over the map's line is held on it", { tag: '@nodata' }, () => {

@@ -170,9 +170,16 @@ test('R4 two pigs are in each other\'s way as two boxes 160 across', { tag: '@no
 test('R4 a crate is taken, and a turning gun bats, by the pig\'s box', { tag: '@nodata' }, () => {
   // exe: movement/collision-box.md, 0x466F19, box against box 0x402610.
   const crate = { body: POST } as unknown as Pickup
-  expect(reached(crate, 50 + 79, 0)).toBe(true)
-  expect(reached(crate, 50 + 81, 0)).toBe(false)
-  expect(reached(crate, 50 + 79, 50 + 79)).toBe(true)
+  const { bottom, top } = POST
+  expect(reached(crate, { x: 50 + 79, y: bottom, z: 0 })).toBe(true)
+  expect(reached(crate, { x: 50 + 81, y: bottom, z: 0 })).toBe(false)
+  expect(reached(crate, { x: 50 + 79, y: bottom, z: 50 + 79 })).toBe(true)
+  // …up and down as well: its head, 320 over its feet, under the crate, and its feet
+  // on top of it.
+  expect(reached(crate, { x: 0, y: bottom + 319, z: 0 })).toBe(true)
+  expect(reached(crate, { x: 0, y: bottom + 321, z: 0 })).toBe(false)
+  expect(reached(crate, { x: 0, y: top + 1, z: 0 })).toBe(true)
+  expect(reached(crate, { x: 0, y: top - 1, z: 0 })).toBe(false)
   expect(batReaches(POST, pigAt(50 + 79, 0))).toBe(true)
   expect(batReaches(POST, pigAt(50 + 81, 0))).toBe(false)
   expect(batReaches(POST, pigAt(50 + 79, 50 + 79))).toBe(true)

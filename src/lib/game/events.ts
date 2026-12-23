@@ -15,6 +15,7 @@
 
 import type { Point } from './pose'
 import type { PropPose } from './propBody'
+import type { Quat } from './quaternion'
 import type { Order } from './orders'
 import type { ExeFault } from './exeFault'
 import type { Thought } from './ai'
@@ -447,9 +448,9 @@ export type BattleEvent =
   /** …or MADE one that no record placed: an object of opcode 1, 2, 13 or 14
    * finished (lib/game/scriptDrop.ts). `id` is the pickup's own, past every
    * record's; `name` its model out of the map's archive, CRATE1, CRATE2 or
-   * PROPOINT; `at` the centre of its box, standing on the ground. From here on
-   * it is a pickup like any other — `taken` when it is collected. */
-  | { kind: 'crateMade'; id: number; name: string; at: Point }
+   * PROPOINT; `at` the centre of its box and `turn` how it is turned, as its body
+   * is. From here on it is a pickup like any other — `taken` when it is collected. */
+  | { kind: 'crateMade'; id: number; name: string; at: Point; turn: Quat }
   /** …and the one a pig's arrival at its drop point made holds the turn clock
    * until it is down or touched: the move-to-objective arms raise the game's
    * hold beside the pickup's own flag (0x4A7A5F, 0x4A7CB1; lib/game/crateClock.ts). */

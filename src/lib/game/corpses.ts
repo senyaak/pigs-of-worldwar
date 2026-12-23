@@ -36,6 +36,7 @@ import type { Emit } from './events'
 import type { Game, Pig } from './game'
 import type { Slot } from './inventory'
 import { insideDropBox, spillOf } from './deathSpill'
+import type { Spilled } from './deathSpill'
 import { QUIET_STEPS } from './restRule'
 import { SWAMP_TILE } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -424,10 +425,10 @@ export function createCorpses(
     blast: (at: Point, charge: Charge) => void
     /**
      * Put a crate holding `amount` of `skill` on the field at `at` (game
-     * space, `y` the body's soles) — the scenery's `handOut`
+     * space, `y` the body's soles), turned by `bearing` — the scenery's `handOut`
      * (lib/game/scenery.ts): what a land death spills (lib/game/deathSpill.ts).
      */
-    handOut: (skill: Slot['skill'], amount: Slot['amount'], at: Point) => void
+    handOut: (skill: Slot['skill'], amount: Slot['amount'], at: Point, bearing: Spilled['bearing']) => void
     /**
      * Stand a land death's BOOTS on the field at `at`, their box's centre
      * (`bootsAt`), as the breakable prop they are, and answer with the id the
@@ -498,11 +499,11 @@ export function createCorpses(
     // filled in the battle — the kind-0 block, before the shared tail and the
     // blast (`damage/remains.md` § Kind 0 only, 0x468335..0x468504;
     // lib/game/deathSpill.ts). Each has its centre at the body's own, the way the
-    // skip-turn ladder's has at the pig's (lib/game/battle/handover.ts), and hangs
-    // there until the corpse's own blast below throws it (lib/game/blast.ts).
+    // skip-turn ladder's has at the pig's (lib/game/battle/handover.ts), is turned
+    // by the bearing it lies along (0x4684DA), and hangs there until the corpse's own blast below throws it (lib/game/blast.ts).
     if (kind === DeathKind.Land) {
       for (const crate of spillOf(pig.carrying, pig.position.x, pig.position.z)) {
-        world.handOut(crate.skill, crate.amount, { x: crate.x, y: pig.position.y, z: crate.z })
+        world.handOut(crate.skill, crate.amount, { x: crate.x, y: pig.position.y, z: crate.z }, crate.bearing)
       }
     }
     // …then the BOOTS, still inside the kind-0 block and before the blast: the

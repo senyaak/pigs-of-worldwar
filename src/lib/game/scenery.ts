@@ -27,7 +27,8 @@ import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
 import { pigMiddle } from './pigBox'
 import { filedBox, placedBody } from './propBox'
-import { aboutY } from './quaternion'
+import { NO_TURN, aboutY } from './quaternion'
+import type { Quat } from './quaternion'
 import { pickupModelOf } from './shadow'
 import { MAX_SLOTS, amountOf, clearSlots, give } from './inventory'
 import type { GiveResult } from './inventory'
@@ -53,6 +54,9 @@ export const restingPlaceOf = (object: MapObject): Point => ({
   y: -object.y * HEIGHT_SCALE,
   z: object.z
 })
+
+/** The exe's angles, 4096ths of a circle, in radians. */
+const BEARING_UNIT = (2 * Math.PI) / 4096
 
 /**
  * A crate the acting pig has just walked into, as the briefing bar needs it —
@@ -162,9 +166,12 @@ export interface Scenery {
    * `[exe]` Its CENTRE is put at the pig's body centre, 160 over the soles
    * (0x4684F7, `damage/remains.md`; 0x497084, `objects/pickup-height.md` § The
    * height), and it is born asleep: its bottom hangs 64 over the ground until
-   * something wakes it (lib/game/wokenCrates.ts).
+   * something wakes it (lib/game/wokenCrates.ts). It is turned about the vertical by
+   * `bearing`, 4096ths of a circle: the one a land death's lies along (0x4684DA),
+   * 0 for the ladder's (0x496F64). `[gap]` The ladder's is held back and comes down
+   * under a canopy (docs/facts/thrown-crate.md).
    */
-  handOut(skill: number, amount: number, at: Point): void
+  handOut(skill: number, amount: number, at: Point, bearing: number): void
   /** …and one made in the AIR, its centre at `at`: the downed ambient airship's
    * (lib/game/ambientWreck.ts), the same CRATE1 holding `amount` of `skill`, which
    * is woken as it is made (`objects/airship-crate-fall.md`). Its id. */
@@ -339,30 +346,34 @@ export function createScenery(
     obstacles.moveTo(id, box)
   }
 
-  /** A pickup the battle has made, on the field at `centre`: not turned, its maker
-   * handing the constructor an angle of 0 (0x46444D; 0x4AA215), as its art is not
-   * (three/props.ts, `add`). */
-  const field = (record: MapObject, centre: Point, pickup: Pickup): void => {
+  /** A pickup the battle has made, on the field at `centre`, its body and its art
+   * turned as `turn`: the angle its maker hands the constructor (0x46443A..0x46444D),
+   * which is a bearing for a land death's alone (`handOut`) and 0 for the script's
+   * (0x4AA215, 0x4AA274), the arrival's, the skip-turn ladder's (0x496F64) and the
+   * downed airship's (`objects/airship-crate-fall.md`). */
+  const field = (record: MapObject, centre: Point, turn: Quat, pickup: Pickup): void => {
     const { half } = placedBody(record)
-    const at = { ...centre, turn: aboutY(0) }
+    const at = { ...centre, turn }
     bodies.set(record.id, { id: record.id, at, half })
     places.set(record.id, centre)
     pickups.push({ ...pickup, body: { ...pickup.body, ...filedBox(at, half) } })
-    emit({ kind: 'crateMade', id: record.id, name: record.name, at: centre })
+    emit({ kind: 'crateMade', id: record.id, name: record.name, at: centre, turn })
   }
 
   /**
    * A CRATE1 the battle makes out of nothing, holding `amount` of `skill`, its
-   * centre at `at` — the art's record, never a crate byte for 0x4D9DC8 to turn
-   * into something else, so the record's own contents are left empty. Its id.
+   * centre at `at`, turned by `bearing` — the art's record, never a crate byte for
+   * 0x4D9DC8 to turn into something else, so the record's own contents are left
+   * empty. Its id.
    */
-  const madeCrate = (skill: number, amount: number, at: Point): MapObject['id'] => {
+  const madeCrate = (skill: number, amount: number, at: Point, bearing: number): MapObject['id'] => {
     const crate = CRATE_RECORDS.supply
     const x = Math.round(at.x)
     const z = Math.round(at.z)
     // The record gives the model and the box; the centre is the maker's.
     const record = crateRecord({ name: crate.name, fields: crateFields(crate, x, z, 0, 0) }, nextId++, at.y)
-    field(record, { x, y: at.y, z }, { id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
+    const turn = aboutY(bearing * BEARING_UNIT)
+    field(record, { x, y: at.y, z }, turn, { id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
     return record.id
   }
 
@@ -386,7 +397,7 @@ export function createScenery(
    */
   const make = (drop: ScriptDrop, hold: MadeHold): MapObject['id'] => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
-    for (const pickup of pickupsOf([record])) field(record, restingPlaceOf(record), pickup)
+    for (const pickup of pickupsOf([record])) field(record, restingPlaceOf(record), NO_TURN, pickup)
     if (hold === MadeHold.CrateTurn) turn.hold(record.id)
     else countdown.hold(record.id, ARRIVAL_COUNT)
     // Not drawn (`[obj+0x30]` = 0, 0x464559) until 0x466010 draws it again.
@@ -620,14 +631,14 @@ export function createScenery(
     alive: () => pickups.length,
     medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id)),
     claimId: () => nextId++,
-    handOut(skill, amount, at) {
+    handOut(skill, amount, at, bearing) {
       // What it holds is a skill id as the ladder pushes it (0x496FD5).
-      madeCrate(skill, amount, pigMiddle(at))
+      madeCrate(skill, amount, pigMiddle(at), bearing)
     },
     fallFrom(skill, amount, at) {
       // `[exe]` 0x464150 with the wreck's skill and an amount of 1 (0x49AD93,
       // 0x49AE4A, 0x49AF0A; `objects/airship-crate-fall.md`).
-      return madeCrate(skill, amount, at)
+      return madeCrate(skill, amount, at, 0)
     },
     bodyOf: (id) => bodies.get(id) ?? null,
     lying: () =>
@@ -711,7 +722,7 @@ export function createScenery(
         if (waits(pickup.id)) continue
         // …nor one awake, which meets a pig by its body (lib/game/wokenCrates.ts).
         if (aloft.has(pickup.id)) continue
-        if (!reached(pickup, pig.position.x, pig.position.z)) continue
+        if (!reached(pickup, pig.position)) continue
         // The pig touches it: the contact slot's head lets the clock go before
         // it asks anything else — what the crate is, whether the kit is full
         // (0x46650E..0x46651C, `objects/vehicle-touch.md`).

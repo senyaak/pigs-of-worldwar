@@ -137,7 +137,7 @@ test("#1075 R3: the crate is born with its centre at the pig's body centre, a cr
     false,
     () => pig,
     () => {
-      throw new Error('the ladder drops nothing in under a canopy')
+      throw new Error('the ladder's crate is not let down by parachute here, a [gap] of docs/facts/thrown-crate.md')
     },
     () => {
       throw new Error("the ladder's crate stands where the pig does, not on a sampled ground")
@@ -147,14 +147,14 @@ test("#1075 R3: the crate is born with its centre at the pig's body centre, a cr
     () => false
   )
   expect(scenery.alive()).toBe(0)
-  scenery.handOut(29, UNLIMITED, pig.position)
+  scenery.handOut(29, UNLIMITED, pig.position, 0)
 
   // exe: 0x496FD9 — model 0x14, the art of CRATE1 (`skills/crate-makers.md`).
   const made = heard.find((event) => event.kind === 'crateMade')
   if (made?.kind !== 'crateMade') throw new Error('no crate was made')
   expect(made.name).toBe('CRATE1')
   // exe: 0x496F65..0x496FC3 — the constructor is handed the pig's body centre, 160
-  // over its soles (0x479878), and the crate stays there: its bottom hangs 64 over
+  // over its soles (0x479878), and that is where it is born: its bottom 64 over
   // the ground (objects/pickup-height.md § The height, 96 its half-height).
   expect(made.at).toEqual({ x: 1200, y: -300 - 160, z: -800 })
   expect(scenery.remaining()[0].body.bottom).toBe(-300 - 64)

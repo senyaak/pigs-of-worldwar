@@ -110,7 +110,8 @@ build is `lib/game/corpses.ts` (`DeathKind`, `deathKind`, `DEATH_CHARGES`).
   `unit/deathSpill.spec.ts`.
 - `[exe]` **Where a spilled crate ends up: the corpse's own blast throws it.**
   It is made asleep with its centre at the body's centre, 160 over the ground
-  (0x4684F7), and the land death's blast, set off after the spill (0x4688AD)
+  (0x4684F7), turned about the vertical by its own bearing, so every second one
+  lies crosswise (0x4684DA), and the land death's blast, set off after the spill (0x4688AD)
   132 units away, wakes it and throws it like any pickup with no canopy
   (0x40A2C8, 0x40A309, 0x40A500): out along its own bearing, up twice as hard,
   to stop dead where it first touches the ground

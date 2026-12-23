@@ -109,7 +109,7 @@ const die = (
       sideOf: () => 0,
       poisoned: () => false,
       blast: (_at, charge) => charges.push(charge),
-      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
+      handOut: (skill, amount, at, bearing) => scenery.handOut(skill, amount, at, bearing),
       leaveBoots: () => scenery.claimId(),
       runScript: () => order.push('command'),
       scoreGame,
@@ -131,7 +131,7 @@ const die = (
 
 /** Put a crate of `skill` × `amount` under the pig and walk it in. */
 const pickUp = (pig: Pig, scenery: Scenery, skill: number, amount: number): void => {
-  scenery.handOut(skill, amount, pig.position)
+  scenery.handOut(skill, amount, pig.position, 0)
   expect(scenery.collect(pig), `the crate of ${skill} is taken`).toBe(skill)
 }
 

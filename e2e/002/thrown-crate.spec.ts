@@ -1,5 +1,6 @@
 // PHASE 002 (app) — A BLAST THROWS A CRATE, in the app: up into the air, and down
-// to lie in its new place (#1075).
+// to lie in its new place (#1075); and the four a land death spills, every second one
+// crosswise.
 //
 // `[exe]` `weapons/fire/phantom-sweep.md` (the disasm repo): a blast wakes every
 // pickup with no canopy that it reaches and throws it (0x40A2C8, 0x40A309,
@@ -18,6 +19,7 @@ import { existsSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
+import { warp } from '../controller'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
@@ -25,6 +27,7 @@ import { picture, withAndWithout, world } from '../recordLook'
 import type { Spot } from '../recordLook'
 import { pickupsOf } from '../../src/lib/game/pickups'
 import { crateAt, PROVING_GROUND, provingGroundObjects } from '../../src/lib/game/provingGround'
+import { SKILL } from '../../src/lib/game/skills'
 
 interface Woken extends Spot {
   id: number
@@ -35,6 +38,7 @@ interface Debug {
   squads(): { pigs: { id: number }[] }[]
   standPig(id: number, x: number, z: number): void
   fell(id: number): void
+  propDrawn(id: number): boolean
   wokenCrates(): Woken[]
   props(): { at: { name: string; x: number; y: number; z: number; visible: boolean }[] }
 }
@@ -66,6 +70,43 @@ const drawnAt = (page: Page, at: { x: number; z: number }): Promise<Spot | null>
       .at.find((one) => one.name === 'CRATE1' && one.visible && Math.hypot(one.x - at.x, one.z - at.z) < 1)
     return found ? { x: found.x, y: found.y, z: found.z } : null
   }, at)
+
+/** The drawn CRATE1 nearest (x, z), game space. */
+const drawnNear = (page: Page, at: { x: number; z: number }): Promise<Spot> =>
+  page.evaluate(
+    ({ x, z }) => {
+      const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+      const near = debug.props().at.filter((one) => one.name === 'CRATE1' && one.visible)
+      const [first] = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
+      return { x: first.x, y: first.y, z: first.z }
+    },
+    { x: at.x, z: at.z }
+  )
+
+/** Every crate awake, in the order they were made. */
+const everyWoken = async (page: Page): Promise<Woken[]> => {
+  const all = await page.evaluate(() => (window as unknown as { pow: { debug: Debug } }).pow.debug.wokenCrates())
+  return all.sort((a, b) => a.id - b.id)
+}
+
+/** Open flat ground behind the acting pig's mark, three thousand from the row. */
+const CLEAR = { x: -4096, z: 0 }
+/** Four skills no kit of the proving pig's holds, in the order the exe spills them:
+ * rising (`damage/remains.md`). */
+const TAKEN = [9, 20, SKILL.BAZOOKA, SKILL.TNT]
+/** Between CRATE1's half along its own x, 96, and along its own z, 128
+ * (`objects/pickup-box.md`, 0x4643AF). */
+const PAST_THE_SHORT = 112
+
+/** Whether crate `id` at rest at `at`, game space, is drawn this far off its middle,
+ * at the height of its top, seen from over it. */
+const coversOff = async (page: Page, at: Spot, id: number, off: { x: number; z: number }): Promise<boolean> => {
+  const middle = world(at)
+  const eye = { x: middle.x, y: middle.y + 900, z: middle.z + 60 }
+  const spot = { x: middle.x + off.x, y: middle.y + HALF, z: middle.z + off.z }
+  const seen = await withAndWithout(page, eye, spot, id, 1)
+  return seen.changed > seen.spots / 2
+}
 
 /** A look at `at`, world space, from the acting pig's side of the row. */
 const eyeOn = (at: Spot): Spot => ({ x: at.x - 1200, y: at.y + 500, z: at.z })
@@ -131,15 +172,7 @@ test("#1075 R1: a corpse's blast throws the crate beside it, and it lies where i
     return now === null
   })
   // Its last step is not in `last`: no more than a step of its speed away.
-  const rest = await page.evaluate(
-    ({ x, z }) => {
-      const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
-      const near = debug.props().at.filter((one) => one.name === 'CRATE1' && one.visible)
-      const [first] = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
-      return { x: first.x, y: first.y, z: first.z }
-    },
-    { x: last.x, z: last.z }
-  )
+  const rest = await drawnNear(page, last)
   expect(Math.hypot(rest.x - last.x, rest.z - last.z)).toBeLessThan(100)
   expect(rest.x, 'thrown clear of where it stood').toBeLessThan(stood.x - 4 * HALF)
   // The ground is flat here: down on it, its own height over it but the 1 to 2 the
@@ -148,6 +181,60 @@ test("#1075 R1: a corpse's blast throws the crate beside it, and it lies where i
   expect(await share(page, rest, crate.id), 'the crate at rest, drawn where it lies').toBeGreaterThan(1 / 8)
   expect(await share(page, stood, crate.id), 'still none where it stood').toBe(0)
   await picture(page, eyeOn(world(rest)), world(rest), 'thrown-crate/at-rest.png')
+
+  await letClockGo(page)
+  expect(app.errors()).toEqual([])
+})
+
+test('#1075 R4: the four crates a land death spills are thrown out, and lie turned a quarter round from one another', async ({
+  app
+}) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page, PROVING_GROUND)
+  await holdClock(page)
+  for (const skill of TAKEN) {
+    const crate = pickupsOf(provingGroundObjects()).find((one) => one.skill === skill)
+    if (!crate) throw new Error(`no crate of ${skill} on the proving ground`)
+    await warp(page, crate.x, crate.z, 0)
+    await advanceUntil(page, `the crate of ${skill} taken`, () =>
+      page.evaluate((id) => !(window as unknown as { pow: { debug: Debug } }).pow.debug.propDrawn(id), crate.id)
+    )
+  }
+  await warp(page, CLEAR.x, CLEAR.z, 0)
+  await page.evaluate(() => {
+    const { debug } = (window as unknown as { pow: { debug: Debug } }).pow
+    debug.fell(debug.squads()[0].pigs[0].id)
+  })
+
+  let air: Woken[] = []
+  await advanceUntil(
+    page,
+    'the four crates in the air',
+    async () => {
+      air = await everyWoken(page)
+      return air.length === TAKEN.length && air.every((one) => one.y < -5 * HALF)
+    },
+    20_000
+  )
+  const over = { x: CLEAR.x, y: air[0].y / 2, z: CLEAR.z }
+  await picture(page, { ...world(over), y: 1900, z: 1100 }, world(over), 'thrown-crate/spill-flying.png')
+
+  const last = new Map(air.map((one) => [one.id, one]))
+  await advanceUntil(page, 'the four crates down', async () => {
+    const now = await everyWoken(page)
+    for (const one of now) last.set(one.id, one)
+    return now.length === 0
+  })
+  await picture(page, { x: CLEAR.x, y: 3600, z: 2000 }, { x: CLEAR.x, y: 0, z: 0 }, 'thrown-crate/spill-at-rest.png')
+  for (const [made, { id, x, z }] of [...last.values()].entries()) {
+    const rest = await drawnNear(page, { x, z })
+    // exe: 0x4684DA (damage/remains.md) - turned by its bearing, 0, a quarter, a half
+    // and three quarters: the second and the fourth lie with their length along x.
+    const crosswise = made % 2 === 1
+    expect(await coversOff(page, rest, id, { x: PAST_THE_SHORT, z: 0 }), `crate ${made} reaches along x`).toBe(crosswise)
+    expect(await coversOff(page, rest, id, { x: 0, z: -PAST_THE_SHORT }), `crate ${made} reaches along z`).toBe(!crosswise)
+  }
 
   await letClockGo(page)
   expect(app.errors()).toEqual([])

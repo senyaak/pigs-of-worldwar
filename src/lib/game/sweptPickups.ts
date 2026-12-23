@@ -6,9 +6,9 @@
 // and one of the two sight lines to its centre open. Then:
 //
 // - one still under its canopy is passed over: the push half goes on only when
-//   `[obj+0x89]` is 0 (0x40A2BD's switch), the middle byte of the pointer to the
-//   canopy. So the exe throws one crate in 256 from under its canopy, by where the
-//   heap put it; here none is (docs/facts/exe-fixes.md);
+//   `[obj+0x89]` is 0 (0x40A2BD's switch), a byte of the pointer to the canopy. So
+//   whether the exe throws one from under its canopy is the heap's; here none is
+//   (docs/facts/exe-fixes.md);
 // - the gases' and the heal's sweep wakes nothing and pushes nothing (0x489AAA:
 //   `[ph+0x50]` and `[ph+0x51]` clear; `pushes` in lib/game/blastSweep.ts);
 // - any other wakes it, whatever its force (0x40A309 → 0x4A9720), and ADDS the

@@ -906,7 +906,7 @@ export function createEngine(parts: EngineParts): Engine {
         burst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
-      handOut: (skill, amount, at) => scenery.handOut(skill, amount, at),
+      handOut: (skill, amount, at, bearing) => scenery.handOut(skill, amount, at, bearing),
       // …and its BOOTS are a breakable prop like any the map placed, numbered
       // in the order the battle makes things and in the one target list the
       // barrel, the blade and the blast share (lib/game/targets.ts,

@@ -37,8 +37,10 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
 - `[exe]` **The first touch of the ground stops it dead** (0x466407, 0x46640E;
   `objects/pickup-height.md`): no bounce, no slide, no sound, no dust. It lies as
   it came down, its deepest corner 1 to 2 under the ground.
-- `[exe]` **In water it splashes and sinks**, and is gone after 25 frames
-  (0x46642F..0x4664C6, 0x464956).
+- `[exe]` **In water it splashes and sinks**, and after 25 frames is gone
+  (0x46642F..0x4664C6, 0x464956). `[gap]` In a death match it comes back some
+  turns later (0x464947..0x46497D, `objects/vehicle-touch.md` § Gone, or back);
+  here it is gone there too: #1653.
 - `[exe]` **A pig it runs into takes it**, whoever's turn it is, as if it had
   walked into it (0x4664F0, `objects/vehicle-touch.md` § On the ground). One with
   a full kit does not, and the crate comes off it: on its feet it is a wall, in the
@@ -53,6 +55,12 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
   frame it is awake, its speed left alone (0x464ADC..0x464B60,
   `objects/pickup-bounds.md`).
 - `[exe]` **The turn waits for it**, flying (0x415428) and sinking (0x4648F2).
+- `[exe]` **A pig takes it when the two boxes meet, up and down as well as
+  across** (0x402610, `movement/collision-box.md`; the pig's reaches 320 over its
+  feet, 0x466F19): one that lies on a roof is taken from the roof, never from the
+  ground under it. `reached` in `lib/game/pickups.ts`, the same for a crate no
+  blast has moved. `[gap]` The computer's walk still goes to a crate by where it
+  lies across the ground: #1655.
 - Wherever it lies is where everything else has it: what a pig walks into, the
   computer's search and its collision copy (`ObstacleField.changes`), the
   dashboard's marker, 34 HOMING MISSILE's snap. `[play]` The proving ground's
@@ -66,9 +74,19 @@ Specs `unit/sweptPickups.spec.ts`, `unit/thrownCrate.spec.ts`,
   (`objects/pickup-height.md` § The height; 0x4684F7 a land death's, 0x496F65 the
   skip-turn ladder's). `Scenery.handOut`; `unit/skipLadder.spec.ts`. A land
   death's crates are thrown at once by its own blast ([remains.md](remains.md)).
+- `[exe]` **It is turned about the vertical by the angle its maker hands it**
+  (0x46443A..0x46444D; `skills/crate-makers.md` § How a crate is turned at birth):
+  a land death's four by the bearing each lies at from the body, none, a quarter, a
+  half and three quarters (0x4684DA), so the second and the fourth lie crosswise;
+  every other one the battle makes by 0. The art, the box and the flight all take
+  it. `unit/thrownCrate.spec.ts`, `e2e/002/thrown-crate.spec.ts`.
 
 ## Not built yet
 
+- `[gap]` The skip-turn ladder's crate does not hang at the pig in the exe: it is
+  lifted 2560 over it and let down by parachute at the top of the same turn, the
+  camera on it (0x496FC8, 0x46450D, 0x497376; `skills/crate-makers.md` § The
+  skip-turn ladder).
 - `[gap]` Past z +12288 the exe sends it to the far edge: #813.
 - `[gap]` What a blast takes off it, and its own fireball past ±15871 or at no
   points left: #754.

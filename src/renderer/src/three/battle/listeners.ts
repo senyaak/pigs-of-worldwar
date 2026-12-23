@@ -79,7 +79,7 @@ export const listen = (scene: SceneListeners): void => {
       },
       // A crate the script MADE out of nothing (lib/game/scriptDrop.ts): stood
       // like a record, and taken like one.
-      crateMade: ({ id, name, at }) => props.add(id, name, at),
+      crateMade: ({ id, name, at, turn }) => props.add(id, name, { ...at, turn }),
       // A pig from off the field comes back on the scene, ahead of its canopy
       // (lib/game/dropIn.ts, `arrive`).
       arrived: ({ pig }) => squad.raise(pig),
