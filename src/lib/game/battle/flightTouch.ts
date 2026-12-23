@@ -52,13 +52,29 @@ export const touchObject = (
     answerPlain(pig, { speed, flying: false, onObject: true, surface: query.tileType(x, z) }, emit)
     return InTheAir.Dropped
   }
+  const arm = answerInTheAir(flight, airborne)
+  if (arm === InTheAir.Flying && approach !== Approach.Grazing) slamOnObject(pig, speed, training, emit)
+  return arm
+}
+
+/**
+ * …and with a PROJECTILE: the same arms, but the fall damage is passed over for
+ * that toucher (0x4776EF), so whatever its speed the pig takes nothing.
+ */
+export const touchProjectile = (flight: LocomotionState): void => {
+  if (flight.airborne !== null) answerInTheAir(flight, flight.airborne)
+}
+
+const answerInTheAir = (
+  flight: LocomotionState,
+  airborne: NonNullable<LocomotionState['airborne']>
+): InTheAir.Falling | InTheAir.Flying => {
   if (!isFlying(airborne)) {
     airborne.pushIn = null
     airborne.counted = JUMP_TOUCHED
     return InTheAir.Falling
   }
   flight.spin = halveSpin(flight.spin)
-  if (approach !== Approach.Grazing) slamOnObject(pig, speed, training, emit)
   flight.bounciness = touched(flight.bounciness, false)
   return InTheAir.Flying
 }

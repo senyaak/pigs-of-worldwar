@@ -32,10 +32,6 @@ import { terrain } from './fixture'
 import { block, fieldOf } from './roundWorld'
 import { earsThat, noted } from './listening'
 
-/** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
- * 0x466F19, 0x40568F). */
-const PIG_SIDE = 80
-
 /** 19 GRENADE: id 412, kind 24 (lib/game/grenade.ts). */
 const GRENADE = 19
 /** 33 MEDICINE BALL: id 425, kind 37. */
@@ -121,6 +117,7 @@ const lobbed = (sinceClick: number): Lobbed => ({
   sinceClick,
   weightless: false,
   gravityCount: 0,
+  launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
   resting: false,
   unturned: false,
@@ -233,7 +230,7 @@ test('R1: a grenade skipping off water clicks after the skim', { tag: '@nodata' 
   expect(clicked(heard)[0].volume).toBe(40)
 })
 
-test('R1: a grenade going through a pig makes no click', { tag: '@nodata' }, () => {
+test('R1: a grenade that comes off a pig makes no click', { tag: '@nodata' }, () => {
   // exe: anim/moment-sounds.md, 0x4382D6 — the object contact sends a pig's body
   // (type 0x1357) to 0x438462 before the switch, so no bounce arm runs.
   const pig = new Game({
@@ -244,11 +241,9 @@ test('R1: a grenade going through a pig makes no click', { tag: '@nodata' }, () 
     ground: -20000,
     pigs: [pig]
   })
-  let inside = false
-  framesOf(lobs, 8, () => {
-    if (Math.abs(shot.x - pig.position.x) < PIG_SIDE) inside = true
-  })
-  expect(inside, 'it went through the pig').toBe(true)
+  framesOf(lobs, 8)
+  // exe: weapons/fire/lob-pig-touch.md, 0x414010.
+  expect(shot.vx, 'it came off the pig').toBeLessThan(0)
   expect(clicked(heard)).toEqual([])
 })
 

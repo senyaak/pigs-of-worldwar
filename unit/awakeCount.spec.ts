@@ -333,6 +333,8 @@ test('R1: a lob, a missile and a jetpack the water puts out each leave the list 
   const lobs = world(lob.game, lob.pigs, true).parts
   lob.pigs[0].holding = SKILL.GRENADE
   expect(lobs.grenades.throwOne(lob.pigs[0], DOWN, GAUGE_FULL)).toBe(true)
+  // Down clear of its thrower, which it would come off (lib/game/lobs.ts, `pigsStruck`).
+  lobs.grenades.all()[0].x += 1000
   expect(awakeCount(lobs)).toBe(1)
   const sunk = (): boolean => lobs.grenades.all().some((one) => one.doused)
   expect(atDouse(lobs, sunk, () => lobs.grenades.update(FRAME_SECONDS))).toBe(0)

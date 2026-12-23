@@ -219,14 +219,18 @@ function initSlotScreen(
     // No sound: nothing in this family plays one.
   }
 
-  const choose = (): void => {
-    if (phase !== 'here') return
+  const choose = (): boolean => {
+    if (phase !== 'here') return false
     const press = pressSlot(screen, filled(), selection)
-    if (press === SlotPress.Back) leaveBy(handlers.onBack)
-    if (press !== SlotPress.Take) return
+    if (press === SlotPress.Back) {
+      leaveBy(handlers.onBack)
+      return true
+    }
+    if (press !== SlotPress.Take) return false
     const [slot, army] = [SLOTS[selection], entries[selection]?.save ?? null]
     leavingTo = () => handlers.onTaken(slot, army)
     phase = 'leaving'
+    return true
   }
 
   const leaveBy = (go: () => void): void => {
@@ -239,7 +243,7 @@ function initSlotScreen(
     if (!visible) return
     if (action === 'menuUp') step(-1)
     else if (action === 'menuDown') step(1)
-    else if (action === 'menuSelect') choose()
+    else if (action === 'menuSelect') return choose()
     else if (action === 'menuBack') {
       // Refused until the screen stands (`[0x512E48]`).
       if (phase === 'here') leaveBy(handlers.onBack)

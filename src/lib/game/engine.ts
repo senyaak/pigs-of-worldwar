@@ -1115,10 +1115,7 @@ export function createEngine(parts: EngineParts): Engine {
    * everything that flies but the jetpack's own pack, which is
    * senyaak/pigs-of-worldwar#776. */
   const canopies: Canopies = {
-    touched(pig) {
-      dropIn.touched(pig)
-      jetpack.touched(pig)
-    }
+    touched: (pig) => dropIn.touched(pig) || jetpack.touched(pig)
   }
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
@@ -1227,6 +1224,7 @@ export function createEngine(parts: EngineParts): Engine {
         landed: (shot) => hangs.landed(lobCarrier(shot))
       },
       canopies,
+      pigBody: (pig, lostCanopy) => battle.pigMetByLob(pig, lostCanopy),
       fling,
       spin,
       sight,

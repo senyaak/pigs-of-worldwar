@@ -17,7 +17,7 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { boxesMet, contactOn } from '../src/lib/game/boxesMet'
 import type { BoxesMet, SolidBody } from '../src/lib/game/boxesMet'
-import { ObstacleField } from '../src/lib/game/obstacles'
+import { ObstacleField, orientedOf } from '../src/lib/game/obstacles'
 import type { Vec } from '../src/lib/game/orientedBox'
 import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
 import type { ProjectileBody } from '../src/lib/game/projectileBody'
@@ -75,7 +75,7 @@ test('#393 a box is met by its corner where it stands, and set back on the way i
   // (0x402210), short of the face it went in by (0x4071A5..0x407242).
   const { boxes, body } = step(MISSILE, off(80), off(-80))
   expect(boxes, 'through it').toHaveLength(1)
-  const contact = contactOn(solid(body), boxes[0])
+  const contact = contactOn(solid(body), orientedOf(boxes[0]))
   if (contact === null || !('box' in body)) throw new Error('no contact')
   expect(outOf(body.box.centre)).toBeCloseTo(HALF_THICK + 32, 6)
   // exe: 0x403320 — pushed back out of the top it came in by.
@@ -92,7 +92,7 @@ test('#393 a sphere is met by its radius where it stands, and on the way in when
   for (const side of [1, -1]) {
     const { boxes, body } = step(GRENADE, off(100 * side), off(-100 * side))
     expect(boxes, 'through it').toHaveLength(1)
-    const contact = contactOn(solid(body), boxes[0])
+    const contact = contactOn(solid(body), orientedOf(boxes[0]))
     if (contact === null || !('sphere' in body)) throw new Error('no contact')
     // exe: 0x407083..0x40762E — left on the side it came from, a radius short of
     // the face or half that, and pushed back out that way.
