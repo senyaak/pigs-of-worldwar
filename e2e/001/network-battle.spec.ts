@@ -10,22 +10,33 @@
 // own (docs/netplay.md § Transport).
 
 import { copyFileSync, existsSync } from 'node:fs'
+import path from 'node:path'
 import type { Page } from '@playwright/test'
 
 import { expect, leaveBattle, test } from '../app'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
-import { PHASE_ENV, launchApp } from '../launch'
+import { GAME_DIR, PHASE_ENV, launchApp } from '../launch'
 import type { Launched } from '../launch'
 import { tap } from '../controller'
-import { choose, engineSound, labels, voices } from '../menu'
+import { choose, engineSound, labels, openGenerate, voices } from '../menu'
 import { createNetwork } from '../../src/main/net/network'
 import type { Network } from '../../src/main/net/network'
 import { Provider, SaidKind } from '../../src/lib/game/network/wire'
-import type { NetEvent } from '../../src/lib/game/network/wire'
+import type { NetEvent, StartBlock } from '../../src/lib/game/network/wire'
 import type { FrameRecord } from '../../src/lib/game/network/frameRecord'
 import { freshSender, putRecord } from '../../src/lib/game/network/records'
 import type { SetUpSide } from '../../src/lib/game/multiPlayerSetup'
 import type { VolumeSettings } from '../../src/lib/game/volumeControl'
+import { buildQuery } from '../../src/lib/game/engine'
+import { FIRST_FIELD_STATES, FieldRow } from '../../src/lib/game/fieldConditions'
+import { DEFAULT_STATES } from '../../src/lib/game/generated/customLevel'
+import { CrtRand } from '../../src/lib/game/generated/crtRand'
+import { fieldGenerated } from '../../src/lib/game/generated/fielding'
+import { LevelSource, launchFromStart } from '../../src/lib/game/generated/launch'
+import { cellsOf } from '../../src/lib/game/mapCells'
+import { pigsPerSide } from '../../src/lib/game/multiPlayerFielding'
+import { fielded } from '../../src/lib/game/muster'
+import { loadGeneratedLevel } from '../../src/main/generatedLevel'
 
 /** A port of the spec's own, away from e2e/001/network.spec.ts's 47811. */
 const PORT = 47812
@@ -48,7 +59,7 @@ type NetPow = {
     chatLine: { shown(): string | null; type(char: string): void }
     battle: { pause(wanted?: boolean): boolean }
     debug: {
-      squads(): { name: string; pigs: { id: number }[] }[]
+      squads(): { name: string; pigs: { id: number; x: number; z: number }[] }[]
       bodies(): { id: number }[]
     }
   }
@@ -83,9 +94,17 @@ const link = (page: Page): Promise<{ role: string; holding: boolean } | null> =>
  * STEREO. */
 const FIRST_SOUND: VolumeSettings = { mode: 2, master: 4, sfx: 6, voices: 1 }
 
+/** PLAY PEN picked off the host's list. */
+const LISTED: StartBlock = {
+  map: 'PLAY1',
+  deathMatch: false,
+  seed: 7,
+  level: { source: LevelSource.Listed, code: '', states: DEFAULT_STATES }
+}
+
 /** The app joins the peer's game and is started into the battle by it, the
  * peer's side 0 first to act. */
-async function intoBattle(page: Page, other: ReturnType<typeof peer>): Promise<void> {
+async function intoBattle(page: Page, other: ReturnType<typeof peer>, start: StartBlock = LISTED): Promise<void> {
   await choose(page, 'MULTI-PLAYER')
   await choose(page, 'NETWORK', 'multiPlayer')
   await choose(page, '- IPX -', 'netConnect')
@@ -103,7 +122,7 @@ async function intoBattle(page: Page, other: ReturnType<typeof peer>): Promise<v
   // carry the peer's army, which its once-a-second refresh reads.
   await expect
     .poll(async () => {
-      other.network.say({ kind: SaidKind.Start, start: { map: 'PLAY1', deathMatch: false, seed: 7 } })
+      other.network.say({ kind: SaidKind.Start, start })
       return page.locator('#battle').isVisible()
     }, { timeout: 15_000 })
     .toBe(true)
@@ -310,5 +329,103 @@ test('#719: Page Up on another player\'s turn opens a line; RETURN shuts it and 
   } finally {
     other.network.leave()
     await launched.app.close()
+  }
+})
+
+/** CUSTOM LEVEL OPTIONS' values as they are drawn. */
+const optionValues = (page: Page): Promise<(string | null)[]> =>
+  page.evaluate(() => (window as unknown as { pow: { levelSelect: { values(): (string | null)[] } } }).pow.levelSelect.values())
+
+/** Out of the battle and the game, into CUSTOM LEVEL OPTIONS. */
+async function leaveForOptions(page: Page, other: ReturnType<typeof peer>): Promise<void> {
+  await leaveBattle(page)
+  other.network.leave()
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#menu')).toBeVisible()
+  await openGenerate(page)
+  await tap(page, 'menuSelect')
+  await choose(page, 'SURVIVAL-CUSTOM', 'levelSelect')
+}
+
+test('#925 R5: after the host\'s level from a code the joiner\'s THEME is the code\'s set, the other rows the host\'s', async () => {
+  test.setTimeout(120_000)
+  // The cold start's rows but for LOTS of land: THEME SNOWY at the host.
+  const level = { source: LevelSource.Code, code: 'MUDLEVELCDX', states: [1, 0, 1, 2, 1, 0, 0, 1] }
+  const other = peer()
+  expect(await other.network.host(), 'the peer hosts on the loopback').toBe(true)
+  const { app, page, errors } = await launch()
+  try {
+    await intoBattle(page, other, { map: 'GENMUD', deathMatch: false, seed: 1, level })
+    await leaveForOptions(page, other)
+    // measured: the code's set is 3, MUDDY. exe: 0x41A756 — the joiner's own
+    // launch writes it into THEME; 0x42EC0D..0x42EC5C — the rest are the host's.
+    await expect.poll(() => optionValues(page)).toEqual(['LOTS', 'MUDDY', 'SOME', 'HIGH', 'SOME', 'OFF', 'SUNNY', 'SOME', null])
+    expect(errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await app.close()
+  }
+})
+
+test('#925 R5: the host\'s custom level is the joiner\'s: the same ground, objects and pig spots, and its rows the joiner\'s own', async () => {
+  test.setTimeout(150_000)
+  // Every row off the cold start's own.
+  const level = { source: LevelSource.Custom, code: 'ABCDEFGHIJK', states: [1, 3, 2, 0, 2, 1, 2, 2] }
+  const seed = 0xfedcba98
+  const launched = launchFromStart(level, seed)
+  if (launched === null) throw new Error('no generated level')
+
+  const other = peer()
+  expect(await other.network.host(), 'the peer hosts on the loopback').toBe(true)
+  const { app, page, errors } = await launch()
+  try {
+    await intoBattle(page, other, { map: launched.map, deathMatch: false, seed, level })
+    await expect.poll(() => link(page), { timeout: 30_000 }).toEqual({ role: 'Waiting', holding: true })
+    // exe: 0x41A4F3 — the THEME row's set, MUDDY.
+    expect(await page.evaluate(() => (window as unknown as { pow: { map(): string } }).pow.map())).toBe('GENMUD')
+
+    // The host's own level, built in this process out of the same block and the
+    // same files: every pig is dropped on the ground off the stream its making
+    // left (0x45398A..0x4539A2), so a tile or a draw apart is another spot.
+    const sides = await page.evaluate(() => (window as unknown as NetPow).pow.sideScreen.sides())
+    const pigs = FIRST_FIELD_STATES[FieldRow.Pigs]
+    const made = await loadGeneratedLevel(path.join(GAME_DIR, 'Maps'), {
+      parameters: launched.parameters,
+      seed: launched.seed,
+      pigsOnField: pigsPerSide(2, pigs) * 2
+    })
+    const { squads } = fieldGenerated(
+      cellsOf(buildQuery(made.terrain.blocks, made.terrain.textures)),
+      fielded(made.objects.objects, 2),
+      { sides: [sides[0], sides[0]], pigs },
+      true,
+      new CrtRand(made.generator)
+    )
+    const spots = await page.evaluate(() =>
+      (window as unknown as NetPow).pow.debug.squads().map((squad) => squad.pigs.map(({ x, z }) => [x, z]))
+    )
+    expect(spots).toEqual(squads.map((squad) => squad.spawns.map(({ x, z }) => [x, z])))
+
+    // exe: 0x48F351..0x48F370 — no pregame card in a network game: the peer's
+    // HERE and the first turn is on.
+    other.network.say({ kind: SaidKind.Here })
+    await expect.poll(() => link(page)).toEqual({ role: 'Remote', holding: true })
+    // …and once the peer has left and its wait is over (0x48CF5F, above), the
+    // battle runs and is drawn: the picture is for Play.
+    other.network.say({ kind: SaidKind.Left })
+    await expect.poll(async () => (await link(page))?.holding, { timeout: 12_000, intervals: [100] }).toBe(false)
+    await shoot(page, 'net-battle-generated.png')
+
+    // exe: 0x42EC0D..0x42EC5C — the host's rows are this machine's own now.
+    await leaveForOptions(page, other)
+    await expect
+      .poll(() => optionValues(page))
+      // exe: custom-generated-level.md § The rows — the words of those states.
+      .toEqual(['LOTS', 'MUDDY', 'LOTS', 'LOW', 'LOTS', 'ON', 'NIGHT', 'LOTS', null])
+    expect(errors).toEqual([])
+  } finally {
+    other.network.leave()
+    await app.close()
   }
 })
