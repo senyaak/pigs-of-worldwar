@@ -36,6 +36,7 @@ import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { weaponOf } from '../src/lib/game/weapons'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
+import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
 import { earsThat, noted } from './listening'
@@ -85,6 +86,7 @@ const shellAt = (age: number): Lobbed => ({
   gravityCount: 0,
   launchHold: 0,
   spin: { x: 0, y: 0, z: 0 },
+  axes: UNTURNED,
   resting: false,
   unturned: false,
   doused: false,

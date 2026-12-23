@@ -76,6 +76,29 @@ export function birthAxes(pose: BirthPose): Axes {
   return [down({ x: cy, y: sp * sy, z: -cp * sy }), down({ x: 0, y: cp, z: sp }), down({ x: sy, y: -sp * cy, z: cp * cy })]
 }
 
+/**
+ * `axes` turned by one frame of `spin`, radians a frame about the world's axes:
+ * the physics step's own turn, `2·atan(|ω| / 2)` about it (0x4147D0;
+ * `weapons/fire/projectile-spin.md`). Game space, right-handed there as the
+ * contact's response is (lib/game/contactResponse.ts).
+ */
+export function spunAxes(axes: Axes, spin: Vec): Axes {
+  const size = Math.hypot(spin.x, spin.y, spin.z)
+  if (size === 0) return axes
+  const about = { x: spin.x / size, y: spin.y / size, z: spin.z / size }
+  const angle = 2 * Math.atan(size / 2)
+  const [c, s] = [Math.cos(angle), Math.sin(angle)]
+  const turned = (v: Vec): Vec => {
+    const along = (about.x * v.x + about.y * v.y + about.z * v.z) * (1 - c)
+    return {
+      x: v.x * c + (about.y * v.z - about.z * v.y) * s + about.x * along,
+      y: v.y * c + (about.z * v.x - about.x * v.z) * s + about.y * along,
+      z: v.z * c + (about.x * v.y - about.y * v.x) * s + about.z * along
+    }
+  }
+  return [turned(axes[0]), turned(axes[1]), turned(axes[2])]
+}
+
 /** A box of these sides about `centre`, turned by `axes`: each side halved
  * into a half-extent (0x405650 at 0x4AA990). */
 const boxAt = (centre: Vec, axes: Axes, sides: readonly [number, number, number]): Oriented => ({

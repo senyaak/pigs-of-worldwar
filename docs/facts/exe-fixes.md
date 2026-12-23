@@ -597,7 +597,9 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x4182A0). That is right only for a pure yaw. Source: PR #460,
   senyaak/pigs-disasm#310.
 - **The corner table does not advance at the map's edge**: in 0x40E6D0, a
-  corner outside ±16384 skips `add esi,0xc` (0x40E85A). Source:
+  corner outside −16384..16383 skips `add esi,0xc` (0x40E85A), so it and every
+  corner after it are never asked. Built as the exe has it: `groundBox` in
+  `lib/game/boxGround.ts`, pinned by `unit/lobMapEdge.spec.ts`. Source:
   senyaak/pigs-disasm#251.
 - **The effect after a swamp death can start on another's particles.** The death's
   thrower of streamers, effect 0x03, leaves its slot marked (0x48838B), and the next

@@ -50,7 +50,8 @@
   0x2C, 0x2D and 0x2E, and the rows whose `+0x1C` low byte is 3 or 4 (rows 34
   and 35) all douse. In skills: the rounds of 6..14, 45 and 46, the 15 ROCKET,
   and the 16 GUIDED and 34 HOMING MISSILES. The 29 BAZOOKA (kind 10, `+0x1C`
-  of 0) is not among them and skims like a grenade. `dousedWhateverTheSpeed`
+  of 0) is not among them and skims, by its box and not as a grenade's sphere does
+  ([weapons/bazooka-on-water.md](weapons/bazooka-on-water.md)). `dousedWhateverTheSpeed`
   in `lib/game/waterContact.ts`. `[exe]` weapons/fire/water-skip.md § Which
   rows skip, 0x437C9D..0x437CC8.
 
