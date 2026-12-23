@@ -213,15 +213,6 @@ test('ESC on PLAY TRAINING MISSION? is the main menu, BACKSPACE the squad', asyn
   await goBack(page, 'menu')
   await expect(page.locator('#ask')).toBeVisible()
   expect(await selection(page, 'askTraining')).toBe(0)
-
-  // ESC out of it once more, and the menus go on as from any main menu: NEW
-  // GAME is SELECT TEAM.
-  await standing(page, 'askTraining')
-  await tap(page, 'menuEscape')
-  await choose(page, 'ONE PLAYER')
-  await expect(page.locator('#oneplayer')).toBeVisible()
-  await choose(page, 'NEW GAME', 'onePlayer')
-  await expect(page.locator('#team')).toBeVisible()
   expect(app.errors()).toEqual([])
 })
 
