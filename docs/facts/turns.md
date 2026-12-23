@@ -454,6 +454,10 @@
   the canopy up**: #1310. (A gun's round has no blast: its touch is all there
   is, and it is built.) **The jetpack's own pack** that runs into one bursts and
   takes no canopy: #776.
+- `[gap]` **A thrown mine or TNT that comes down on the head of a pig under a
+  canopy takes the canopy**: in the exe the charge is stilled first, so its
+  touch from above is a landing and the pig counts as landed in mid-air
+  (0x4384E8, 0x4717D0). #1682.
 - `[gap]` **Which of two bodies touched in one frame counts is not read.** The
   engine takes the one that is a landing. senyaak/pigs-disasm#939.
 
