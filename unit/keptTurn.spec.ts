@@ -56,6 +56,7 @@ import { endsTurn } from '../src/lib/game/spend'
 import type { Strikes } from '../src/lib/game/strikes'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
+import { quietWalkHome, stepAshore } from './ashore'
 import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
 import { quietGate } from './quietGate'
@@ -199,7 +200,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     blastCamera: { open: () => false },
     swings: { running: () => false, swinging: () => false, update: () => {}, hurt: () => {} },
     tumbles: { live: () => 0, has: () => false, aloft: () => false, flight: () => undefined },
-    walkHome: { walking: () => false, outside: () => false, waiting: () => 0, struck: () => {}, hurt: () => {} },
+    walkHome: quietWalkHome({ everyone: () => pigs, query, drowning, emit: bus.emit }),
     madRun: { holding: () => false, watching: () => null, running: () => false },
     madness: { settle: () => {} },
     reaction: { settle: () => null },
@@ -246,6 +247,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
       attacking: () => false,
       riding: () => false
     })
+    stepAshore(battle, STEP_SECONDS)
     steerCanopy(battle)
     const had =
       walkAwayBeat(battle, STEP_SECONDS) ||

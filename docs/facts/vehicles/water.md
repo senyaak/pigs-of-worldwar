@@ -25,8 +25,8 @@ is `objects/vehicles.md` § Water; where it can happen is
 - `[exe]` **The water takes nothing from a pig sitting in one**, nor sends it to the
   shore: a pig in state 3 or 4 skips the whole ground update, the bite with it
   (`objects/inside-update.md`, 0x46D74F..0x46D761; 0x470012). `riding` in
-  `lib/game/drowning.ts` and `lib/game/walkAway.ts`; spec
-  `unit/dyingInside.spec.ts`.
+  `lib/game/drowning.ts` and `lib/game/walkHome.ts`; specs
+  `unit/dyingInside.spec.ts`, `unit/swimAshore.spec.ts`.
 - `[exe]` **One that gets in out of the water is dry from the press on.** The door's
   clip is an attack, and through an attack the ground update puts the frames in the
   water, `[pig+0x384]`, to nothing and asks no water (0x46FE18 → 0x470149;

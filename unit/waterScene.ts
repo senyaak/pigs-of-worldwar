@@ -2,6 +2,8 @@
 // specs of a pig at the water: the keys pressed the way the input layer presses
 // them, no installation.
 
+import { expect } from '@playwright/test'
+
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { NO_BODY } from '../src/lib/game/body'
@@ -12,7 +14,7 @@ import type { BattleBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
-import { createLocomotion } from '../src/lib/game/locomotion'
+import { createLocomotion, inWater } from '../src/lib/game/locomotion'
 import { terrain, terrainBlocks } from './fixture'
 
 /** Type 4 under the water bit. */
@@ -137,3 +139,26 @@ export const seat = (one: Scene): void => {
 
 export const swimming = ({ engine }: Scene): boolean => engine.battle.view().loco.swimming
 export const drawn = (one: Scene): void => one.until(() => one.engine.battle.view().readying <= 0, 'the weapon is out')
+
+/** On dry ground, well away from the water. */
+export const INLAND = SHORE + 3000
+
+export const enemyOf = ({ game }: Scene): Pig => game.players[1].pigs[0]
+
+export const wet = ({ engine }: Scene, pig: Pig): boolean =>
+  inWater(engine.query, pig.position.x, pig.position.z, pig.position.y)
+
+/** `pig` stood on the shore and thrown off it, as a blast throws, and stepped until
+ * it is down in the water. It faces the shore, so its first steps are the swim's. */
+export const throwIn = (one: Scene, pig: Pig, z = 1200): void => {
+  pig.position = { x: SHORE + 60, y: 0, z }
+  pig.heading = Math.PI / 2
+  one.engine.battle.fling(pig, { vx: -900, vy: -900, vz: 0 })
+  one.step(2)
+  one.until(() => !one.engine.battle.aloft(pig), 'it is down')
+  expect(wet(one, pig), 'in the water').toBe(true)
+}
+
+export const runOut = ({ game }: Scene): void => {
+  while (game.timeLeft > STEP_SECONDS) game.tick(STEP_SECONDS)
+}
