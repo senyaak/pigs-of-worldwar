@@ -41,6 +41,7 @@ import { startSink } from './waterSink'
 import type { Sink } from './waterSink'
 import type { Fan } from './bulletFan'
 import { PIG_CORNER_RADIUS } from './pigBox'
+import type { Obstacle } from './obstacles'
 
 /**
  * What a burst throws out — the shape every scattering destructor shares.
@@ -1183,6 +1184,9 @@ export interface Lobbed {
    * passes out through (lib/game/barrel.ts, `clearsCarrier`). A lob out of a
    * pig's own hand has none. */
   carrier?: number
+  /** The hull a pig in a seat threw it inside of, until it stands clear of it
+   * (lib/game/lobs.ts, `meetSeat`). None for any other lob. */
+  within?: Obstacle['id']
 }
 
 // A thrown thing does NOT tumble in the air. The constructor turns it to

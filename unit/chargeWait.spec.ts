@@ -18,6 +18,7 @@ import type { Engine } from '../src/lib/game/engine'
 import type { Pig } from '../src/lib/game/game'
 import { HandRow } from '../src/lib/game/handRow'
 import { createHiddenBarrel } from '../src/lib/game/hiddenBarrel'
+import { createOwnAim } from '../src/lib/game/ownAim'
 import { SKILL } from '../src/lib/game/skills'
 import { quietGate, standing } from './quietGate'
 import { CAP, plantTnt, twoSappers } from './twoSappers'
@@ -53,7 +54,8 @@ const press = (state: BattleState, skill: number): number | null => {
     attack: { swallow: () => {}, begin: () => 'used', elsewhere: () => false, striking: () => false },
     state,
     hiddenBarrel: createHiddenBarrel(),
-    skipLadder: { used: () => {} }
+    skipLadder: { used: () => {} },
+    ownAim: createOwnAim()
   } as unknown as BattleCore
   fireButton(core, acting)
   return hurried
