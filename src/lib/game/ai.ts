@@ -263,7 +263,7 @@ export interface AiFacts {
    * family (lib/game/drowning.ts, `SWIMMERS`). Play's rule on what that
    * buys: water is TRANSIT, never a destination — "в воде делать нечего,
    * максимум сократить путь". The route may cross it; nothing is ever done
-   * in it, because the engine empties swimming hands. */
+   * in it, because no press is answered there (0x467A88, lib/game/mayAct.ts). */
   swims: boolean
   /** How many PLAYERS the game is for, the exe's `[0x5206F0]`: 1 in the
    * campaign and a one-player skirmish (lib/game/game.ts, `playerCount`). */

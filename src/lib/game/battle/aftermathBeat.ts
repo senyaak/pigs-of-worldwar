@@ -11,6 +11,7 @@ import { isDead } from '../health'
 import { ANIM } from '../locomotion'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
+import { restHands } from './hands'
 import { syncRider } from './ride'
 import { settling } from './waits'
 
@@ -100,6 +101,8 @@ export const aftermathBeat = (
     // Frozen here, a pig hung in the air for the length of the beat and only
     // then moved, which is what play watched: "сначала взрыв… а потом толчёк."
     flyOn(core, delta)
+    // …its weapon in its hand, into the water too.
+    restHands(core, acting, delta)
     // …and a JETPACK's pilot still on its canopy when the pack it let go of
     // comes down (lib/game/battle/ride.ts).
     syncRider(core)

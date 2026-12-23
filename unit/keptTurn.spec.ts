@@ -187,6 +187,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     scenery: { obstacles: NO_OBSTACLES, remaining: () => [], holding: () => false, crateTurn: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
     attack,
+    sights: { angle: () => AIM_45, handed: () => 0 },
     heals: quiet,
     pockets: quiet,
     hides: { ...quiet, decoys: () => [] },
