@@ -224,6 +224,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     // no opening drop, no machine.
     dropIn: { running: () => false },
     computerTurn: () => false,
+    computer: () => false,
     training: false,
     hiddenBarrel: createHiddenBarrel(),
     scoreboard: createScoreboard()
