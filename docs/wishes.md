@@ -67,6 +67,7 @@ game's. After rc1 is played, each is wanted still or not.
 ### Screens
 
 - **Damage numbers over pigs and buildings only.** #1341
+- **GET READY stays up for a full second** before a press ends it. #1768
 - **Name plates come up after half a second of standing still**, and for two seconds after a hurt. #717
 - **The battle's keys on WASD.** #697
 - **The corner scanner keeps one size.** #641

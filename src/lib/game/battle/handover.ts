@@ -34,6 +34,7 @@ import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 import { nationAtTurnStart } from './sargeMultiplayer'
 import { openSelection, seatSelected } from './selection'
+import { sargeUp } from './sargeVoice'
 import { dryInside } from './swimmer'
 import { endTurnBeat } from './turnEnd'
 import { turnPass } from './turnPass'
@@ -98,7 +99,7 @@ export const announceTurn = (core: BattleCore): void => {
   // (`0x43BB10() == 3`, 0x497FDC). So a hint owed waits for a turn he is
   // quiet at, its latch with it, and the stream is not touched.
   const own = sideCount(game.currentPlayer.pigs)
-  if (own.standing === 0 || !state.speechOn || state.sargeSpeaking) return
+  if (own.standing === 0 || !state.speechOn || sargeUp(state)) return
   // **A game of more than one player has an arm of its own** (0x497FF6): the
   // acting side praised in its own nation's file, and neither hint nor goad
   // (lib/game/battle/sargeMultiplayer.ts).

@@ -68,8 +68,10 @@ import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
+import { sargeUp } from './battle/sargeVoice'
 import { clockBeat, plantAfterShot, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
+import { offerTurnStart } from './battle/turnStart'
 import { wadeBeat } from './battle/wade'
 import { settleBeat } from './battle/settleBeat'
 import { departSide, handleLeavers } from './battle/departure'
@@ -487,9 +489,14 @@ export interface Battle {
    * and the same reason as the one above.
    */
   setSargeSpeaking(saying: boolean): void
-  /** …as last told: a line of his still playing, `0x43BB10() == 3` — what a
-   * made crate's line is skipped on (lib/game/scenery.ts, `make`). */
+  /** …as last told, or asked for in this very frame: a line of his is up,
+   * `0x43BB10() == 3` — what a made crate's line is skipped on
+   * (lib/game/scenery.ts, `make`; lib/game/battle/sargeVoice.ts). */
   sargeSpeaking(): boolean
+  /** A frame's steps are about to run, the sound's flags told: what was asked
+   * for in the last one is the sound's to answer for now (lib/game/engine.ts,
+   * `update`, `advance`). */
+  frameBegins(): void
   /**
    * …and whether SPEECH is switched on in the pause menu: with it off the
    * sergeant's turn-start arm says nothing and latches nothing (0x497FCE,
@@ -562,8 +569,8 @@ export interface Battle {
   /**
    * End the beat at the top of a turn: any input does — and it only OFFERS the
    * press, the way `leaveMission` does. Nothing happens for the beat's first
-   * second (`TURN_START_FLOOR_SECONDS`, lib/game/game.ts): the card has to be
-   * on screen long enough to read.
+   * half second (`TURN_START_FLOOR_SECONDS`, lib/game/game.ts), nor while the
+   * sergeant's line plays (lib/game/battle/turnStart.ts).
    */
   beginTurn(): void
   /** The players' words this pass while the PREGAME CARD stands
@@ -861,7 +868,10 @@ export function createBattle(parts: BattleParts): Battle {
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
     },
-    sargeSpeaking: () => state.sargeSpeaking,
+    sargeSpeaking: () => sargeUp(state),
+    frameBegins() {
+      state.sargeAsked = false
+    },
     setLens: core.blastCamera.setLens,
     setSpeechOn(on) {
       state.speechOn = on
@@ -872,7 +882,7 @@ export function createBattle(parts: BattleParts): Battle {
     charging: () => attack.gauge(game.currentPig.holding),
     aim: () => (weaponOf(state.holding).aims ? sights.angle() : null),
     situation: () => situationOf(core),
-    beginTurn: () => game.beginTurn(),
+    beginTurn: () => offerTurnStart(core),
     pregamePass: (input) => takePregamePass(core, input),
     selectPass: (input) => offerSelection(core, input),
     cutMissedTurn: () => offerMissedTurnKey(core),

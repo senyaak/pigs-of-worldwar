@@ -19,6 +19,7 @@ import { stowsAloud } from './mayAct'
 import { plantFalling } from './plantPass'
 import { beginStillness } from './stillness'
 import { dryInside, swims } from './swimmer'
+import { turnStartHeld } from './turnStart'
 import { committed, pressHoldsTurn, settling } from './waits'
 import { stowWeapon } from './weaponOut'
 
@@ -268,7 +269,7 @@ const handBack = ({ attack, state }: BattleCore): void => {
  */
 export const runClock = (core: BattleCore, delta: number, held: boolean): boolean => {
   const { game, emit, state } = core
-  const ranOut = !held && game.tick(delta)
+  const ranOut = !held && game.tick(delta, turnStartHeld(core))
   // The end of a mine's four seconds after a run-out in its clip: the turn's
   // run-out has been, and its arm is once a turn (`[game+0x4F9]`, 0x48FFFF).
   if (!ranOut || state.clockOut) return ranOut

@@ -140,7 +140,8 @@ export interface HudState {
   plates: number
   /** Whether the turn has not begun yet (lib/game/game.ts). */
   starting: boolean
-  /** Whether that beat takes an answer yet: false for its first second. */
+  /** Whether that beat takes an answer yet: false for its first half
+   * second and while the sergeant's line plays (docs/facts/turn-start-card.md). */
   startingSettled: boolean
   /** Whether a side is missing its turn, the card ">S MISSES A TURN!" up
    * (lib/game/battle/missedTurn.ts). */

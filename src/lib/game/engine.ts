@@ -2178,6 +2178,7 @@ export function createEngine(parts: EngineParts): Engine {
 
   return {
     update(delta, beforeStep, stop) {
+      battle.frameBegins()
       carry += delta
       let steps = 0
       while (carry >= STEP_SECONDS && steps < MAX_CATCHUP) {
@@ -2196,6 +2197,7 @@ export function createEngine(parts: EngineParts): Engine {
       return steps
     },
     advance(steps, beforeStep, stop) {
+      battle.frameBegins()
       let ran = 0
       while (ran < steps) {
         beforeStep?.()

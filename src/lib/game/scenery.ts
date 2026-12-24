@@ -299,7 +299,8 @@ export function createScenery(
   roll: () => number,
   emit: Emit,
   /** Whether a line of the sergeant's is still playing, `0x43BB10() == 3` —
-   * the scene's poll (lib/game/battle/state.ts, `sargeSpeaking`). */
+   * the scene's poll, or one asked for this very frame
+   * (lib/game/battle/sargeVoice.ts). */
   speaking: () => boolean
 ): Scenery {
   const obstacles = new ObstacleField(objects)
