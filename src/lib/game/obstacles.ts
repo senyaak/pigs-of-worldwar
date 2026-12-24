@@ -166,13 +166,14 @@ export type ObstaclePose = Pick<Obstacle, 'x' | 'z' | 'turn' | 'top' | 'bottom' 
 export interface Obstruction {
   /**
    * The top a pig with its feet at `footY` may step onto here — the highest
-   * one that is no more than `reach` above those feet — or null for nothing
+   * one that is less than `reach` above those feet, or level with them when there
+   * is none (`tooTall`) — or null for nothing
    * to stand on.
    */
   standOn(x: number, z: number, footY: number, reach: number): number | null
   /**
    * Something in the way: a box the pig's body would be inside, whose top
-   * is further than `reach` above its feet. Below that it is a step, not a
+   * is `reach` or further above its feet. Below that it is a step, not a
    * wall, and `standOn` has it.
    */
   blocks(x: number, z: number, footY: number, reach: number): boolean
@@ -780,7 +781,7 @@ export class ObstacleField implements Obstruction {
     let best: { box: Obstacle; top: number } | null = null
     for (const box of among) {
       const top = heldAt(box, x, z)
-      if (top === null || top < footY - reach) continue // too tall to step onto
+      if (top === null || tooTall(top, footY, reach)) continue
       if (best === null || top < best.top) best = { box, top }
     }
     return best
@@ -843,9 +844,21 @@ export function holds(obstacle: Obstacle, x: number, y: number, z: number): bool
 }
 
 /**
+ * Whether a top is too tall for feet at `footY` to step onto. One EXACTLY `reach` over
+ * them is: the exe's boxes touch when faces only meet, an edge ending on the other's
+ * face counting (0x401000, `t` over 0 and up to 1, 0x4010F0..0x401114), so the step
+ * up's probe with its bottom on that top hits it (0x478F6C, 0x479053). Only a pig
+ * whose whole footprint is over the top is let past there, and no step or slide ends
+ * so: a step is shorter than the pig's box. With no reach
+ * the question is what the feet are ON, and a top level with them holds them.
+ */
+const tooTall = (top: number, footY: number, reach: number): boolean =>
+  reach > 0 ? top <= footY - reach : top < footY
+
+/**
  * Whether a box is a WALL to a pig whose step ends at (x, z) with its feet at
- * `footY`: the pig's box (lib/game/pigBox.ts) is in it, and its top there is more
- * than `reach` over the feet; a lower one is a step onto it (`standOn`).
+ * `footY`: the pig's box (lib/game/pigBox.ts) is in it, and its top there is
+ * `tooTall`; a lower one is a step onto it (`standOn`).
  *
  * A tilted piece overhead is a wall like any box: the pig's head meets its
  * underside (`movement/sweep.md`, 0x406BB0: every box is tested, and nothing is
@@ -854,14 +867,14 @@ export function holds(obstacle: Obstacle, x: number, y: number, z: number): bool
 function inTheWay(obstacle: Obstacle, x: number, z: number, footY: number, reach: number): boolean {
   const { tilt } = obstacle
   if (tilt === undefined) {
-    if (obstacle.top >= footY - reach) return false // a step, not a wall
+    if (!tooTall(obstacle.top, footY, reach)) return false // a step, not a wall
     if (obstacle.bottom <= footY - PIG_HEIGHT) return false // the pig walks under
     return bodyIn(obstacle, x, z, footY)
   }
   if (obstacle.sloped) {
     const rest = restingOn(obstacle, tilt, x, z)
-    if (rest === null || rest >= footY - reach - HAIR) return false
-  } else if (topAt(obstacle, x, z) >= footY - reach) return false
+    if (rest === null || !tooTall(reach > 0 ? rest : rest + HAIR, footY, reach)) return false
+  } else if (!tooTall(topAt(obstacle, x, z), footY, reach)) return false
   return overlap(pigBoxOn({ x, y: footY, z }), bodyBox(obstacle, tilt))
 }
 

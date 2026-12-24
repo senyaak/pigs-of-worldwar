@@ -1427,6 +1427,28 @@ and a mistake in it stops it. The remake handles every defect the same way
   the rustle were meant for the plants, which is a guess. Source: `objects/prop-thud.md`; #813. Built as
   the exe has it: `rustles` in `lib/game/pieceThud.ts`, pinned by
   `unit/pieceThud.spec.ts` ([loose-scenery.md](loose-scenery.md)). No patch is written.
+- **A pig keeps pushing at a corner with the way out clear.** The sidestep
+  remembers its side and tries no other while it does (0x479383..0x4793A8). When that
+  side closes, into an inner corner, the pig stands with the other side clear until 26
+  tries have been refused (0x4794F8..0x47950C), about a second. Source:
+  `movement/sidestep.md` § Which way, § Refused; #941. Built as the exe has it:
+  `sideToTake` and `refuse` in `lib/game/sidestep.ts`, pinned by
+  `unit/sidestep.spec.ts` R3 ([walls-and-slopes.md](walls-and-slopes.md)). A patch
+  would take the clear side on the first refusal. None is written.
+- **A pig sliding along a wall on a slope leaves the ground.** The sidestep moves x and
+  z and never asks for the ground's height (0x4793BC..0x4794E1), where every other step
+  does. So the pig hovers or sinks by what the ground falls or rises under its slide,
+  until its next plain step. Source: `movement/sidestep.md` § How far; #941. Built as
+  the exe has it: `keptAt` in `lib/game/sidestep.ts`, read by `lib/game/locomotion.ts`,
+  pinned by `unit/sidestep.spec.ts` R4. A patch would put the pig on `GetGroundY` there,
+  as the plain step does (0x478EF1). None is written.
+- **Once in 256 frames a pig walking into an object stands for one.** The step up is
+  left out while its frame counter is 0 (0x478F02), and the counter is a byte that every
+  update raises (0x46CBED), so it comes round to 0 by itself 10.24 seconds after the
+  last try, and again every 10.24 after that. Source: `movement/sidestep.md` § When it
+  is tried; #941. Built as the exe has it: `raiseStepCount` in `lib/game/sidestep.ts`,
+  pinned by `unit/sidestep.spec.ts` R5. A patch would hold the counter at 255. None is
+  written.
 - **A pig in the water inside the end of a bridge holds the turn's end, for ever unless it
   is shoved out.** A step an object refuses ends the walk ashore (0x46B8CC..0x46B8DB), and
   the count in the water sends the pig off again (0x47004A), to be refused every second
@@ -1449,11 +1471,11 @@ and a mistake in it stops it. The remake handles every defect the same way
   when none of the three comes, or none throws it clear. Source: `terrain/boundary.md`
   § How it walks, `turns/drop-and-shove.md`; #1357. Built as the exe has it: `stride` in
   `lib/game/walkHome.ts` and `lib/game/battle/dropAndShove.ts`, pinned by
-  `unit/swimHold.spec.ts` ([water.md](water.md)). `[gap]` The spots to either side are
-  asked 13 away here and not 32, which holds a pig in a few spots more, until #941.
+  `unit/swimHold.spec.ts` ([water.md](water.md)).
   `[measured]` in the remake, a pig alone put down at each spot of water inside an object,
-  on a grid of 10 units: held at 2 of LAKE's 128 and 25 of ONEWAY's 132, in the bridge
-  ends BRID2_S and BRIDGE_S, and on no other map. None of 586 pigs thrown into the water at
+  on a grid of 10 units: held at 6 of LAKE's 128, 22 of ONEWAY's 132 and 4 of
+  ISLAND's 48, in the bridge ends BRID2_S and BRIDGE_S, and on no other map (RUMBLE's
+  5208 a quarter of them). None of 586 pigs thrown into the water at
   one of ONEWAY's came down so deep. A patch would let a walk refused so many
   times running go through the piece; the exe's own rescue of a pig stuck in a wall
   passes this walk over (0x46FE24). None is written.

@@ -100,11 +100,12 @@ test('R2: a pig walking into a lamp post is stopped and sidesteps round it', { t
   expect(last.z, 'and on').toBeGreaterThan(away)
 })
 
-test('R2: a one-unit box no taller than the step up is stepped onto', { tag: '@nodata' }, () => {
-  const steps = walk(upright('CHIM', WALL_CLIMB, 0, 600), 120)
+test('R2: a one-unit box lower than the step up is stepped onto', { tag: '@nodata' }, () => {
+  const top = WALL_CLIMB - 1
+  const steps = walk(upright('CHIM', top, 0, 600), 120)
   // exe: movement/step.md, 0x478E8E — the step up comes first, and it moves the
   // pig forward and up: it never leaves its line. Game space is Y-down.
-  expect(Math.min(...steps.map((one) => one.y))).toBeCloseTo(-WALL_CLIMB, 3)
+  expect(Math.min(...steps.map((one) => one.y))).toBeCloseTo(-top, 3)
   expect(steps.every((one) => Math.abs(one.x) < 1e-6)).toBe(true)
   expect(steps[steps.length - 1].z).toBeGreaterThan(600)
 })
