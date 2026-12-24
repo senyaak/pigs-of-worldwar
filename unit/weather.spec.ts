@@ -283,8 +283,19 @@ test('R6: each layer is depth-tested at its own fixed distance', { tag: '@nodata
     const depth = sprite.position.clone().sub(eye).dot(forward)
     expect(depth, `flake ${i}`).toBeCloseTo(((i & 7) + 1) * 1388.889, 2)
     expect(sprite.material.depthTest).toBe(true)
-    expect(sprite.material.depthWrite).toBe(false)
+    // exe: _d3d.dll 0x1000638C, 0x10006540..0x10006565 — depth is written by all that the
+    // alpha test at 8 passes, and the flake's draw arm sets neither (0x1000EB16..0x1000EBF2).
+    expect(sprite.material.depthWrite).toBe(true)
+    expect(sprite.material.alphaTest).toBe(8 / 255)
   })
+  // exe: 0x100090DE, 0x100090FD — each is put at the head of bucket 8, so the last filed is
+  // drawn first.
+  sprites.slice(1).forEach((sprite, i) => expect(sprite.renderOrder).toBeLessThan(sprites[i].renderOrder))
+  // The remake's own: under a faded prop none hides anything (three/battle.ts).
+  weather.cut(false)
+  for (const { material } of sprites) expect(material.depthWrite).toBe(false)
+  weather.cut(true)
+  for (const { material } of sprites) expect(material.depthWrite).toBe(true)
 })
 
 test('R7: the layers’ brightness, and only four speeds', { tag: '@nodata' }, () => {

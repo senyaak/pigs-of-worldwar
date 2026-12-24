@@ -28,8 +28,8 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { liveMotes } from '../src/lib/game/particleSlots'
 import type { Pose } from '../src/lib/game/pose'
 import type { Random } from '../src/lib/game/random'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { createStepMemory } from '../src/lib/game/sidestep'
-import { gasSprite } from '../src/renderer/src/three/gasSprite'
 import { terrain } from './fixture'
 
 /** `rand() % 1024 · 5 >> 9 − 5` at a draw of exactly half is no nudge. */
@@ -309,7 +309,7 @@ test('R1 R2 R3 out 10 a frame, up faster and faster, swelling to 237.5 or 225', 
     let updates = 0
     for (const [update, out, up, size] of rows) {
       for (; updates < update; updates++) field.update(FRAME_SECONDS)
-      expect([first.x - AT.x, AT.y - first.y, gasSprite(first, 480).width], `update ${update}`).toEqual([out, up, size])
+      expect([first.x - AT.x, AT.y - first.y, moteSprite(first, 480).width], `update ${update}`).toEqual([out, up, size])
     }
     // …and no bigger after: the next update is its last.
     expect(moteSize(first)).toBe(puff === PuffId.EarSteam ? 19 : 18)
@@ -329,9 +329,8 @@ test('R1 R2 R3 it is added to the picture, dim from the first and fading to noth
     field.puff(puff, AT, AHEAD)
     const first = puffsUp(field)[0].slots[0]
     field.update(FRAME_SECONDS)
-    const sprite = gasSprite(first, 480)
+    const sprite = moteSprite(first, 480)
     expect(sprite.colour.map((c) => Math.round(c * 255))).toEqual(shade)
-    expect(sprite.opacity).toBe(1)
   }
 })
 

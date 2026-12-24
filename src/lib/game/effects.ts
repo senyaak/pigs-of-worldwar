@@ -11,7 +11,7 @@
 // scene's job (`three/effects.ts`).
 
 import type { Random } from './random'
-import { CLOUD_DEAD, CLOUD_STEP, advanceCloud, cloudChannel, cloudSpent, spawnCloud } from './cloud'
+import { CLOUD_DEAD, CLOUD_STEP, advanceCloud, cloudSpent, spawnCloud } from './cloud'
 import type { Blob, Cloud, CloudStage } from './cloud'
 import { spawnJet } from './smokeJets'
 import type { JetStage } from './smokeJets'
@@ -117,6 +117,13 @@ export interface BurstStage {
   /** `param(base+5)` → `[+0x18]`, and the gate: a particle lives `100 / this`
    * frames. */
   step: number
+  /** The setter's a1 and a2, the size at birth and what it grows by:
+   * `param(base+6)` and `param(base+7)` for I and J, `param(base+9)` and
+   * `param(base+10)` for K and L (0x48c350..0x48c3b6, 0x48caa6..0x48caf7). */
+  size: number
+  growth: number
+  /** …and its a10, the brightness, the parameter after those. */
+  brightness: number
 }
 
 /** What one weapon's hit looks like. */
@@ -194,7 +201,7 @@ const HITS: Record<number, HitEffect> = {
       ring(4, 0, 50, 0, 0, 20, 3, [11, 6, 15]),
       ring(6, 0, 50, 0, 0, 10, 3, [15, 6, 15])
     ],
-    bursts: [{ at: 1, count: 15, colour: [11, 7, 15], out: 0, up: 0, jitter: 50, gravity: 0, step: 6 }]
+    bursts: [{ at: 1, count: 15, colour: [11, 7, 15], out: 0, up: 0, jitter: 50, gravity: 0, step: 6, size: 3, growth: -3, brightness: 15 }]
   }
 }
 
@@ -243,9 +250,9 @@ export const ROW_ZERO: HitEffect = {
     { at: 2, count: 70, colour: [4, 3, 0], up: 5, out: 4, gravity: 20, size: 4 }
   ],
   bursts: [
-    { at: 2, count: 4, colour: [16, 16, 16], out: 10, up: 0, jitter: 25, gravity: 0, step: 10 },
-    { at: 3, count: 4, colour: [16, 16, 16], out: 10, up: 20, jitter: 25, gravity: 0, step: 6 },
-    { at: 3, count: 6, colour: [16, 16, 16], out: 10, up: 10, jitter: 0, gravity: 0, step: 3 }
+    { at: 2, count: 4, colour: [16, 16, 16], out: 10, up: 0, jitter: 25, gravity: 0, step: 10, size: 12, growth: 15, brightness: 10 },
+    { at: 3, count: 4, colour: [16, 16, 16], out: 10, up: 20, jitter: 25, gravity: 0, step: 6, size: 10, growth: 15, brightness: 10 },
+    { at: 3, count: 6, colour: [16, 16, 16], out: 10, up: 10, jitter: 0, gravity: 0, step: 3, size: 10, growth: 15, brightness: 8 }
   ]
 }
 
@@ -285,8 +292,8 @@ export const BAZOOKA_EFFECT: HitEffect = {
   clouds: [{ at: 1, count: 70, colour: [3, 2, 0], up: 3, out: 7, gravity: 10, size: 4 }],
   jets: [{ at: 3, count: 5, up: 200, out: 200, gravity: 20, colour: [8, 8, 8], size: 3, roll: 2 }],
   bursts: [
-    { at: 3, count: 4, colour: [16, 16, 16], out: 10, up: 10, jitter: 45, gravity: 0, step: 3 },
-    { at: 1, count: 10, colour: [16, 16, 16], out: 10, up: 10, jitter: 35, gravity: 0, step: 3 }
+    { at: 3, count: 4, colour: [16, 16, 16], out: 10, up: 10, jitter: 45, gravity: 0, step: 3, size: 13, growth: 13, brightness: 15 },
+    { at: 1, count: 10, colour: [16, 16, 16], out: 10, up: 10, jitter: 35, gravity: 0, step: 3, size: 8, growth: 16, brightness: 16 }
   ]
 }
 
@@ -315,8 +322,8 @@ export const GUIDED_EFFECT: HitEffect = {
   rings: [],
   jets: [{ at: 1, count: 7, up: 200, out: 200, gravity: 20, colour: [17, 8, 3], size: 3, roll: 2 }],
   bursts: [
-    { at: 3, count: 6, colour: [16, 16, 16], out: 20, up: 20, jitter: 45, gravity: 18, step: 11 },
-    { at: 9, count: 6, colour: [5, 5, 5], out: 10, up: 30, jitter: 35, gravity: 4, step: 2 }
+    { at: 3, count: 6, colour: [16, 16, 16], out: 20, up: 20, jitter: 45, gravity: 18, step: 11, size: 13, growth: 13, brightness: 15 },
+    { at: 9, count: 6, colour: [5, 5, 5], out: 10, up: 30, jitter: 35, gravity: 4, step: 2, size: 6, growth: 23, brightness: 12 }
   ]
 }
 
@@ -352,9 +359,9 @@ export const ROCKET_EFFECT: HitEffect = {
     ring(6, 2, 70, -2, 0, 30, 4, [15, 10, 5])
   ],
   bursts: [
-    { at: 1, count: 6, colour: [16, 16, 16], out: 0, up: 0, jitter: 25, gravity: 0, step: 5 },
-    { at: 1, count: 4, colour: [12, 9, 0], out: 0, up: 0, jitter: 30, gravity: 0, step: 7 },
-    { at: 1, count: 3, colour: [16, 16, 16], out: 0, up: 0, jitter: 15, gravity: 0, step: 10 }
+    { at: 1, count: 6, colour: [16, 16, 16], out: 0, up: 0, jitter: 25, gravity: 0, step: 5, size: 4, growth: 10, brightness: 13 },
+    { at: 1, count: 4, colour: [12, 9, 0], out: 0, up: 0, jitter: 30, gravity: 0, step: 7, size: 7, growth: -4, brightness: 20 },
+    { at: 1, count: 3, colour: [16, 16, 16], out: 0, up: 0, jitter: 15, gravity: 0, step: 10, size: 5, growth: -4, brightness: 16 }
   ]
 }
 
@@ -456,8 +463,8 @@ export const MINE_EFFECT: HitEffect = {
   ],
   clouds: [{ at: 1, count: 70, colour: [5, 2, 0], up: 3, out: 2, gravity: 30, size: 4 }],
   bursts: [
-    { at: 1, count: 10, colour: [16, 16, 16], out: 0, up: 60, jitter: 30, gravity: 18, step: 6 },
-    { at: 1, count: 8, colour: [16, 16, 16], out: 0, up: 60, jitter: 30, gravity: 18, step: 6 }
+    { at: 1, count: 10, colour: [16, 16, 16], out: 0, up: 60, jitter: 30, gravity: 18, step: 6, size: 2, growth: 14, brightness: 15 },
+    { at: 1, count: 8, colour: [16, 16, 16], out: 0, up: 60, jitter: 30, gravity: 18, step: 6, size: 2, growth: 14, brightness: 10 }
   ]
 }
 
@@ -498,9 +505,9 @@ export const TNT_EFFECT: HitEffect = {
   ],
   clouds: [{ at: 1, count: 70, colour: [5, 2, 0], up: 5, out: 3, gravity: 30, size: 4 }],
   bursts: [
-    { at: 1, count: 5, colour: [16, 16, 16], out: 0, up: 90, jitter: 45, gravity: 32, step: 13 },
-    { at: 4, count: 4, colour: [16, 16, 16], out: 0, up: 90, jitter: 45, gravity: 32, step: 12 },
-    { at: 3, count: 2, colour: [13, 13, 6], out: 0, up: 90, jitter: 45, gravity: 32, step: 12 }
+    { at: 1, count: 5, colour: [16, 16, 16], out: 0, up: 90, jitter: 45, gravity: 32, step: 13, size: 10, growth: -8, brightness: 15 },
+    { at: 4, count: 4, colour: [16, 16, 16], out: 0, up: 90, jitter: 45, gravity: 32, step: 12, size: 10, growth: -8, brightness: 16 },
+    { at: 3, count: 2, colour: [13, 13, 6], out: 0, up: 90, jitter: 45, gravity: 32, step: 12, size: 10, growth: 10, brightness: 8 }
   ]
 }
 
@@ -568,7 +575,7 @@ export const SPLASH_EFFECT: HitEffect = {
   ],
   clouds: [{ at: 3, count: 60, colour: [15, 15, 15], up: 3, out: 1, gravity: 30, size: 4 }],
   bursts: [
-    { at: 3, count: 10, colour: [8, 8, 8], out: 20, up: 90, jitter: 25, gravity: 26, step: 3 }
+    { at: 3, count: 10, colour: [8, 8, 8], out: 20, up: 90, jitter: 25, gravity: 26, step: 3, size: 0, growth: 2, brightness: 20 }
   ]
 }
 
@@ -633,8 +640,8 @@ export const HEAL_EFFECT: HitEffect = {
     { at: 1, radius: 20, growth: 75, drift: 0, width: 20, spread: 60, step: 1, colour: [4, 2, 10], lift: -100 }
   ],
   bursts: [
-    { at: 1, count: 10, colour: [4, 1, 16], out: 10, up: 10, jitter: 15, gravity: 2, step: 1 },
-    { at: 1, count: 10, colour: [4, 1, 9], out: 10, up: 20, jitter: 10, gravity: 2, step: 1 }
+    { at: 1, count: 10, colour: [4, 1, 16], out: 10, up: 10, jitter: 15, gravity: 2, step: 1, size: 9, growth: 30, brightness: 31 },
+    { at: 1, count: 10, colour: [4, 1, 9], out: 10, up: 20, jitter: 10, gravity: 2, step: 1, size: 8, growth: 19, brightness: 16 }
   ]
 }
 
@@ -652,8 +659,8 @@ export const BOMBLET_EFFECT: HitEffect = {
   kind: 6,
   rings: [],
   bursts: [
-    { at: 2, count: 6, colour: [16, 16, 16], out: 10, up: 10, jitter: 25, gravity: 0, step: 7 },
-    { at: 3, count: 6, colour: [20, 16, 16], out: 10, up: 10, jitter: 0, gravity: 0, step: 3 }
+    { at: 2, count: 6, colour: [16, 16, 16], out: 10, up: 10, jitter: 25, gravity: 0, step: 7, size: 10, growth: 15, brightness: 15 },
+    { at: 3, count: 6, colour: [20, 16, 16], out: 10, up: 10, jitter: 0, gravity: 0, step: 3, size: 10, growth: 15, brightness: 8 }
   ]
 }
 
@@ -685,10 +692,10 @@ export const MORTAR_EFFECT: HitEffect = {
   kind: 3,
   rings: [],
   bursts: [
-    { at: 1, count: 7, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 0, step: 4 },
-    { at: 1, count: 7, colour: [16, 16, 16], out: 20, up: 0, jitter: 20, gravity: 4, step: 4 },
-    { at: 5, count: 5, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 0, step: 4 },
-    { at: 5, count: 5, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 4, step: 4 }
+    { at: 1, count: 7, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 0, step: 4, size: 15, growth: 20, brightness: 16 },
+    { at: 1, count: 7, colour: [16, 16, 16], out: 20, up: 0, jitter: 20, gravity: 4, step: 4, size: 15, growth: 20, brightness: 16 },
+    { at: 5, count: 5, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 0, step: 4, size: 15, growth: 20, brightness: 16 },
+    { at: 5, count: 5, colour: [16, 16, 16], out: 20, up: 20, jitter: 20, gravity: 4, step: 4, size: 15, growth: 20, brightness: 16 }
   ]
 }
 
@@ -761,21 +768,18 @@ export interface Ring {
 export const BURST_TYPE = 3
 
 /** What a burst's setter makes of a puff (`effects/burst.md`): the stage's colour, the
- * row's own for K and L and the hard-coded 0x4210 grey for I and J. Its size and its
- * growth are the row's too, and the renderer has its own instead (three/effects.ts,
- * `drape`), so they are not carried (#1005). */
-const burstKind = (stage: BurstStage, brightness: MoteKind['brightness']): MoteKind => ({
+ * row's own for K and L and the hard-coded 0x4210 grey for I and J, and the rest the
+ * row's. */
+const burstKind = (stage: BurstStage): MoteKind => ({
   type: BURST_TYPE,
-  size: 0,
-  growth: 0,
+  size: stage.size,
+  growth: stage.growth,
   ageStep: stage.step,
   jitter: stage.jitter,
   gravity: stage.gravity,
   colour: stage.colour,
-  brightness
+  brightness: stage.brightness
 })
-/** How brightly one is drawn: for the renderer's own look, that it is at all. */
-const BURST_BRIGHTNESS = 0x10
 
 /** When the counter reads this, a parameter row's own effect gives its one particle, which
  * is never drawn, an age step as great (0x48BF05..0x48BF17): it is put out in that update,
@@ -1114,7 +1118,6 @@ function ringEffect(stage: RingStage, at: Effect['at'], berth: Berth): Effect {
  * its number, whether that is the one it got or not (0x48C1D3..0x48C3E0). */
 function burstEffect(
   stage: BurstStage,
-  brightness: MoteKind['brightness'],
   at: Effect['at'],
   berth: Berth,
   random: Random
@@ -1123,7 +1126,7 @@ function burstEffect(
   if (particles.room === 0) return entry(berth, at, {})
   layEmber(particles, at)
   retire(particles, 0)
-  const kind = burstKind(stage, brightness)
+  const kind = burstKind(stage)
   for (let n = 0; n < stage.count; n++) {
     // Fanned round the horizontal, each one a random nudge off its share
     // — the exe steps a whole 0x648 per particle and divides by the
@@ -1215,9 +1218,8 @@ function launch(effect: Effect, row: HitEffect, random: Random, raise: Raise): E
   for (const [i, stage] of (row.bursts ?? []).entries()) {
     if (stage.at !== frame) continue
     make(stage.count, (berth) => {
-      if (berth.slot !== slot) return burstEffect(stage, BURST_BRIGHTNESS, at, berth, random)
-      const own = BURSTS[stageLetters(row.kind).bursts[i]]
-      return burstEffect({ ...stage, ...own }, own.brightness, at, berth, random)
+      const own = berth.slot === slot ? { ...stage, ...BURSTS[stageLetters(row.kind).bursts[i]] } : stage
+      return burstEffect(own, at, berth, random)
     })
     if (heir !== null) return heir
   }
@@ -1315,18 +1317,4 @@ export function ringColour({ colour, age }: Pick<Ring, 'colour' | 'age'>): [numb
   const packed = (((red << 8) | green) << 8) | blue
   const channel = (from: number): number => ((packed >> from) & 0xff) / 255
   return [channel(16), channel(8), channel(0)]
-}
-
-/**
- * What a burst's puff is painted, 0..1 per channel: its OWN stage's colour, each
- * five-bit channel through the flat law the fireball's sprites go through
- * (`cloudChannel`, `c * 400 >> 6`). The colour is the exe's: 0x48C860 takes a K or
- * L particle's out of the row, `param(base+6..8)`, and only 0x48C160 hard-codes
- * I's and J's 0x4210 (`effects/burst.md`; `effects/rows.md`, row 16's K (5,5,5),
- * row 15's (13,13,6)). The law is the remake's choice for a puff, and so is its
- * size (three/effects.ts, `drape`).
- */
-export function puffColour({ kind }: Pick<Mote, 'kind'>): [number, number, number] {
-  const [r, g, b] = kind.colour.map((c) => cloudChannel(c) / 255)
-  return [r, g, b]
 }

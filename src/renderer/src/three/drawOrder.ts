@@ -12,7 +12,7 @@
 //
 // The remake's order: the see-through faces are blended in three's OPAQUE
 // pass, so every model's faces are down before the transparent pass draws what
-// is blended and writes no depth — the effects' puffs, rings and trails — and
+// is added to the picture — the effects' squares (three/squareList.ts) and rings — and
 // that lands over a fir in front of which it stands, as the original's does.
 // (The water grid goes first of all, as the exe's does: three/waterGrid.ts.)
 // In three's transparent pass the

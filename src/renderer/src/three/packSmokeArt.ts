@@ -3,20 +3,19 @@
 // decoy goes or a dropped crate first touches (lib/game/darkPuff.ts) — the entries of the engine's list that have one (the
 // snapshot's `effects`).
 //
-// Each particle goes through `moteSprite` (three/moteSprite.ts), laid over the picture
-// in the soft blob (three/effects.ts, `buildPuffTexture`).
+// Each particle is drawn as every one is (three/puffPool.ts), in the soft blob
+// (three/softBlob.ts).
 //
 // Game space (Y-down), under the battle's converted root.
 
-import * as THREE from 'three'
-import { setByteColour } from './byteColour'
 import { DARK_PUFF_ID } from '../../../lib/game/darkPuff'
 import type { Effect } from '../../../lib/game/effects'
 import type { Mote } from '../../../lib/game/motes'
 import { liveMotes } from '../../../lib/game/particleSlots'
 import type { Point } from '../../../lib/game/pose'
-import { buildPuffTexture } from './effects'
-import { moteSprite } from './moteSprite'
+import { createPuffPool } from './puffPool'
+import { softBlob } from './softBlob'
+import type { SquareParts } from './squarePool'
 
 /** One particle as the last layout left it: the effect it is of, where its sprite
  * stands, game space, its age and its drawn width. */
@@ -43,48 +42,17 @@ const smokeOf = ({ dark, hung }: Effect): { id: number; motes: Mote[] } => {
   return { id: DARK_PUFF_ID, motes: dark }
 }
 
-export function createPackSmokeArt(root: THREE.Object3D): PackSmokeArt {
-  const sprites: THREE.Sprite[] = []
-  const texture = buildPuffTexture()
+export function createPackSmokeArt(parts: SquareParts): PackSmokeArt {
+  const pool = createPuffPool(parts, softBlob())
   let drawn: DrawnPackSmoke[] = []
-
-  const spriteAt = (i: number): THREE.Sprite => {
-    while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
-      root.add(sprite)
-      sprites.push(sprite)
-    }
-    return sprites[i]
-  }
-
   return {
     draw(effects) {
-      let n = 0
-      drawn = []
-      for (const effect of effects) {
-        const { id, motes } = smokeOf(effect)
-        for (const one of motes) {
-          const shown = moteSprite(one)
-          const at = { x: shown.x, y: shown.y, z: shown.z }
-          const sprite = spriteAt(n++)
-          sprite.visible = true
-          sprite.position.set(at.x, at.y, at.z)
-          sprite.scale.setScalar(shown.width)
-          setByteColour(sprite.material.color, shown.colour)
-          sprite.material.opacity = shown.opacity
-          drawn.push({ effect: id, at, age: one.age, width: shown.width })
-        }
-      }
-      for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
+      pool.draw(effects, (one) => smokeOf(one).motes)
+      drawn = pool.drawn().map(({ effect, at, age, width }) => ({ effect: smokeOf(effects[effect]).id, at, age, width }))
     },
     drawn: () => drawn,
     dispose() {
-      for (const sprite of sprites) {
-        root.remove(sprite)
-        sprite.material.dispose()
-      }
-      texture.dispose()
-      sprites.length = 0
+      pool.dispose()
       drawn = []
     }
   }

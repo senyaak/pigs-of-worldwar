@@ -1,25 +1,30 @@
-// THE SPRITES that wear one of the original's own puffs, `ptp0` or `ptp1`: a pool of
-// them, one for every particle it is handed, tinted and added as the library does it
-// (three/puffSprite.ts).
+// THE PARTICLES of the effects, DRAWN: a pool of squares (three/squarePool.ts), one for every
+// setter particle of the effects it is handed, tinted and added as the library does it.
 //
-// What a particle is, and how wide and how bright, is its caller's: the target marker's
-// (three/targetMarkerArt.ts), a chimney's smoke (three/chimneySmokeArt.ts), the gas
-// (three/effects.ts), the coloured puffs (three/colouredPuffArt.ts), the fire-rain flame
-// (three/dropletFlames.ts) and the flame throwers' trail (three/trailArt.ts).
+// Which particles, and what they wear, is its caller's: the target marker's
+// (three/targetMarkerArt.ts), a chimney's smoke (three/chimneySmokeArt.ts), the bursts, the
+// jets, the streamers and the gas (three/effects.ts), the coloured puffs
+// (three/colouredPuffArt.ts), the fire-rain flame (three/dropletFlames.ts), the trails
+// (three/trailArt.ts), the grey smoke (three/hurtSmokeArt.ts) and the jetpack's
+// (three/packSmokeArt.ts).
 //
 // Game space (Y-down), under the battle's converted root.
 
-import * as THREE from 'three'
+import type { Effect } from '../../../lib/game/effects'
 import type { Mote } from '../../../lib/game/motes'
 import type { Point } from '../../../lib/game/pose'
 import type { TimImage } from '../api'
+import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
-import { buildPuffMap, buildPuffMaterial, tintPuff } from './puffSprite'
+import { createSquarePool, filedAt } from './squarePool'
+import type { SquareParts } from './squarePool'
 
-/** One particle as the last layout left it: its type, where its sprite stands, game
- * space, its age, its drawn width and the colour it was drawn in, 0..1. */
+/** One particle as the last layout left it: its type, the effect it is of, by its place in
+ * the list handed over, where its sprite stands, game space, its age, its drawn width and
+ * the colour it was drawn in, 0..1. */
 export interface DrawnPuff {
   kind: Mote['kind']
+  effect: number
   at: Point
   age: Mote['age']
   width: number
@@ -27,64 +32,49 @@ export interface DrawnPuff {
 }
 
 export interface PuffPool {
-  /** Lay out exactly these, each as `look` has it, and hide the rest. */
-  draw(motes: readonly Mote[], look: (one: Mote) => MoteSprite): void
-  /** Take what the last layout put up off the picture, until the next one. */
-  hide(): void
+  /** Lay out exactly the particles `motesOf` finds on these effects, the whole of the
+   * engine's list in its order, and hide the rest. */
+  draw(effects: readonly Effect[], motesOf: (effect: Effect) => readonly Mote[]): void
+  /** Of what the last layout put up, show the particles that pass and hide the rest, until
+   * the next one. */
+  show(which: (one: DrawnPuff) => boolean): void
   /** Every particle the last layout put up. */
   drawn(): readonly DrawnPuff[]
   dispose(): void
 }
 
 /** `art` is the puff out of `EXPLTIMS.MAD`; null is a battle that failed to load
- * it, which draws nothing rather than anything standing in for one. */
-export function createPuffPool(root: THREE.Object3D, art: TimImage | null): PuffPool {
-  const sprites: THREE.Sprite[] = []
-  const map = art ? buildPuffMap(art) : null
+ * it, which draws nothing rather than anything standing in for one. `look` is how one
+ * is laid out: the draw's own law, unless said otherwise. */
+export function createPuffPool(
+  parts: SquareParts,
+  art: TimImage | null,
+  look: (one: Mote, height: number, effect: Effect) => MoteSprite = moteSprite
+): PuffPool {
+  const pool = art === null ? null : createSquarePool(parts, art)
   let drawn: DrawnPuff[] = []
 
-  const spriteAt = (map: THREE.Texture, i: number): THREE.Sprite => {
-    while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(buildPuffMaterial(map))
-      root.add(sprite)
-      sprites.push(sprite)
-    }
-    return sprites[i]
-  }
-
-  // One stands hidden from the start, so that its shader is compiled with the battle's
-  // others and not at the first puff (three/laterLooks.ts): a chimney smokes from the
-  // battle's first frame.
-  if (map !== null) spriteAt(map, 0).visible = false
-
   return {
-    draw(motes, look) {
-      drawn = []
-      if (map !== null) {
-        motes.forEach((one, i) => {
-          const shown = look(one)
-          const at = { x: shown.x, y: shown.y, z: shown.z }
-          const sprite = spriteAt(map, i)
-          sprite.visible = true
-          sprite.position.set(at.x, at.y, at.z)
-          sprite.scale.setScalar(shown.width)
-          tintPuff(sprite.material, shown.colour)
-          drawn.push({ kind: one.kind, at, age: one.age, width: shown.width, colour: shown.colour })
-        })
-      }
-      for (let rest = drawn.length; rest < sprites.length; rest++) sprites[rest].visible = false
+    draw(effects, motesOf) {
+      if (pool === null) return
+      const height = parts.squares.height()
+      const laid = effects.flatMap((effect, e) =>
+        motesOf(effect).map((one, n) => ({ one, effect: e, place: filedAt(e, n), ...look(one, height, effect) }))
+      )
+      pool.draw(laid)
+      drawn = laid.map(({ one, effect, x, y, z, width, colour }) => ({
+        kind: one.kind,
+        effect,
+        at: { x, y, z },
+        age: one.age,
+        width,
+        colour
+      }))
     },
-    hide() {
-      for (const sprite of sprites) sprite.visible = false
-    },
+    show: (which) => pool?.show((nth) => which(drawn[nth])),
     drawn: () => drawn,
     dispose() {
-      for (const sprite of sprites) {
-        root.remove(sprite)
-        sprite.material.dispose()
-      }
-      map?.dispose()
-      sprites.length = 0
+      pool?.dispose()
       drawn = []
     }
   }

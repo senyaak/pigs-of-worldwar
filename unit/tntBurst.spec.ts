@@ -63,9 +63,9 @@ test('row 15 is A F G H I J K, to the number', { tag: '@nodata' }, () => {
   // 12, colour 13,13,6 out of the row.
   const puff = { out: 0, up: 90, jitter: 45, gravity: 32 }
   expect(TNT_EFFECT.bursts).toEqual([
-    { ...puff, at: 1, count: 5, colour: [16, 16, 16], step: 13 },
-    { ...puff, at: 4, count: 4, colour: [16, 16, 16], step: 12 },
-    { ...puff, at: 3, count: 2, colour: [13, 13, 6], step: 12 }
+    { ...puff, at: 1, count: 5, colour: [16, 16, 16], step: 13, size: 10, growth: -8, brightness: 15 },
+    { ...puff, at: 4, count: 4, colour: [16, 16, 16], step: 12, size: 10, growth: -8, brightness: 16 },
+    { ...puff, at: 3, count: 2, colour: [13, 13, 6], step: 12, size: 10, growth: 10, brightness: 8 }
   ])
   // B, C, D, E and L are off (effects/parameters.md, the stage table).
   expect(TNT_EFFECT.jets).toBeUndefined()

@@ -21,7 +21,7 @@ import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { picture } from '../picture'
-import { drawnColour, puffArt, shareOffTheArt } from '../puffLight'
+import { drawnColour, noWeather, puffArt, shareOffTheArt } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -125,8 +125,8 @@ const lookAt = (page: Page, puffs: Puff[]): Promise<{ eye: Spot; at: Spot; spots
     { puffs, grid: GRID }
   )
 
-/** How many of these pixels the trails change, with no frame between the two
- * draws. */
+/** How many of these pixels the trails light, with no frame between the two draws: a puff
+ * adds light and takes none (exe: effects/particle-sprite.md, 0x489D9D). */
 const changed = async (page: Page, { eye, at, spots }: { eye: Spot; at: Spot; spots: Pixel[] }): Promise<number> => {
   const { lit, bare } = await page.evaluate(
     ({ eye, at, spots }) => {
@@ -140,7 +140,11 @@ const changed = async (page: Page, { eye, at, spots }: { eye: Spot; at: Spot; sp
     },
     { eye, at, spots }
   )
-  return lit.filter((pixel, i) => pixel.reduce((sum, channel, c) => sum + Math.abs(channel - bare[i][c]), 0) >= MOVED).length
+  return lit.filter(
+    (pixel, i) =>
+      pixel.every((channel, c) => channel >= bare[i][c]) &&
+      pixel.reduce((sum, channel, c) => sum + channel - bare[i][c], 0) >= MOVED
+  ).length
 }
 
 test.beforeAll(() => {
@@ -165,6 +169,7 @@ for (const { name, skill, effect } of ROUNDS) {
     test.setTimeout(90_000)
     const { page } = app
     await openBattle(page, 'CAMP')
+    await noWeather(page)
     expect(await trails(page), 'no trail before a round').toEqual([])
 
     await holdClock(page)
@@ -208,6 +213,7 @@ test('#910: the flame throwers\' trail wears ptp0, added to the picture', async 
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page, 'CAMP')
+  await noWeather(page)
   await holdClock(page)
   expect(await loose(page, 14)).toBe(true)
   await advanceUntil(page, 'the trail half grown', async () => (await trails(page)).some((one) => one.age >= GROWN))

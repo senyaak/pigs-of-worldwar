@@ -37,8 +37,8 @@ test('R1: row 4 is F, K and L, to the number, and nothing else', { tag: '@nodata
   // step 1, colour (4,1,16); L: when 0, 10, up 20, out 10, jitter 10, gravity 2, step 1,
   // colour (4,1,9), the row's own through 0x48C860.
   expect(HEAL_EFFECT.bursts).toEqual([
-    { at: 1, count: 10, colour: [4, 1, 16], out: 10, up: 10, jitter: 15, gravity: 2, step: 1 },
-    { at: 1, count: 10, colour: [4, 1, 9], out: 10, up: 20, jitter: 10, gravity: 2, step: 1 }
+    { at: 1, count: 10, colour: [4, 1, 16], out: 10, up: 10, jitter: 15, gravity: 2, step: 1, size: 9, growth: 30, brightness: 31 },
+    { at: 1, count: 10, colour: [4, 1, 9], out: 10, up: 20, jitter: 10, gravity: 2, step: 1, size: 8, growth: 19, brightness: 16 }
   ])
   // exe: effects/rows.md, § Row 4 — "no clouds, no fireball": A and B are off, and so
   // are the authored G, D, E, C, I and J.

@@ -115,10 +115,8 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   puff's first frame and 180 on a drop's, so it brightens what is behind it and darkens
   nothing. `three/trailArt.ts`, `three/puffPool.ts`; the paint check is
   `e2e/002/trail-paint.spec.ts`.
-- `[gap]` The smoke of the other four is laid over the picture in a soft blob, where
-  the exe adds a puff of `expltims.mad`
-  ([#1568](https://github.com/senyaak/pigs-of-worldwar/issues/1568),
-  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803)).
+- `[gap]` The smoke of the other four wears a soft blob, where the exe's wears a puff of
+  `expltims.mad` ([#1568](https://github.com/senyaak/pigs-of-worldwar/issues/1568)).
 - Not kept: the setter's `[+0x1F]` byte of a type-0x1A puff, which the draw
   does not read (`effects/fire-rain-flame.md`); its roll is taken
   (0x487005..0x487011).

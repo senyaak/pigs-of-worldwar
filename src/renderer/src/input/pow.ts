@@ -162,11 +162,14 @@ export interface DebugHooks {
    * the rest, and nothing else (three/effects.ts). */
   paintJets(types: readonly number[]): void
   /** …and each puff of a burst as last drawn: WORLD space, with its stage's
-   * authored colour and its age (three/effects.ts). */
-  puffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+   * authored colour, its age and drawn width (three/effects.ts). */
+  puffs(): { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Show only the burst puffs of the listed authored colours as last laid out,
    * and hide every other effect (three/effects.ts). */
   paintPuffs(colours: readonly [number, number, number][]): void
+  /** The rings of the effects alone, every sprite of theirs hidden, until a
+   * `paintEffects`. */
+  paintRings(): void
   /** Show a swamp death's streamers as last laid out, or hide them, and nothing
    * else (three/effects.ts). */
   paintStreamers(live: boolean): void
@@ -321,6 +324,8 @@ export interface DebugHooks {
   paintActing(live: boolean): void
   /** …and every pig, the same way. */
   paintPigs(live: boolean): void
+  /** …and the pointer over the acting pig, the same way. */
+  paintPointer(live: boolean): void
   /** Where a pig's head bone is drawn, world space; null for a pig with no
    * soldier. */
   headAt(id: number): Spot | null
@@ -560,6 +565,8 @@ export interface DebugHooks {
   /** Snow or rain and how much of it, or null on a map whose mood draws
    * neither (three/weather.ts). */
   weather(): { kind: string; flakes: number; layers: number; onScreen: number; fallen: number } | null
+  /** Where each flake of it was last drawn, world space. */
+  weatherDrawn(): { x: number; y: number; z: number }[]
   /** Take the snow or rain off the picture, or put it back: a paint check's
    * with and without (three/weather.ts). */
   paintWeather(live: boolean): void

@@ -16,6 +16,8 @@ export interface ActiveMarker {
   moveTo(x: number, groundY: number, z: number): void
   /** Off the picture: whoever is acting is off the field. */
   hide(): void
+  /** Back where it was parked. */
+  show(): void
   /** The bob, once a frame. */
   bob(time: number): void
   dispose(): void
@@ -37,6 +39,9 @@ export function buildMarker(root: THREE.Object3D): ActiveMarker {
     },
     hide() {
       mesh.visible = false
+    },
+    show() {
+      mesh.visible = true
     },
     bob(time) {
       mesh.position.y = base.y - Math.sin(time * 3) * BOB

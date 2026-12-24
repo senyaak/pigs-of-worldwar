@@ -31,7 +31,7 @@
   0x489D9D): it lightens what is behind it and darkens nothing. A cloud is seen
   for 30 pictures and gone in its 31st step. The shiver
   rolls the battle's stream, as the exe's rolls its one `rand`.
-  `lib/game/gasPuffs.ts`, `three/gasSprite.ts`; `unit/gasCloud.spec.ts`,
+  `lib/game/gasPuffs.ts`, `three/moteSprite.ts`; `unit/gasCloud.spec.ts`,
   `e2e/002/gas-cloud.spec.ts`. The puff wears `ptp1` (0x4870E3), a
   neutral grey that takes the gas's colour: 0.68 of it at its brightest texel
   (`effects/particle-sprite.md` § The puff textures; [../effects.md](../effects.md)).

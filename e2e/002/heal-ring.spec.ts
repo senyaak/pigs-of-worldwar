@@ -11,8 +11,9 @@
 // of it that is drawn, and from over it, where it shows nothing (exe: effects/ring.md
 // § Only one side of it is drawn, _d3d.dll 0x10006404).
 //
-// Frozen, nothing else moves, and the same look drawn with the effects and without
-// them differs by the effects and nothing else (e2e/002/tnt-burst.spec.ts).
+// Frozen, nothing else moves. The row's motes are light as the ring is, and by then lie
+// over the whole band and saturate most of it, so they are out of both looks: the same
+// look drawn with the ring alone and with no effect differs by the ring and nothing else.
 
 import { existsSync } from 'node:fs'
 
@@ -60,8 +61,8 @@ const FREEZE_RADIUS = 20 + 75 * 7
  * levels on every channel is the band (e2e/002/landing-dust.spec.ts). */
 const MEANS_LIT = 5
 
-/** Spots of the 64 that must show the band. The ball's own model and the motes
- * rising out of its middle hide part of it. */
+/** Spots of the 64 that must show the band. The ball's own model hides part of it. The
+ * motes are light and hide nothing; they are out of the look. */
 const BAND_FLOOR = 8
 
 /** How full the gauge is, 0 when nothing is charging (lib/game/gauge.ts). */
@@ -151,9 +152,9 @@ const lookAtTheRing = (page: Page, colour: Rgb, up: Height): Promise<RingLook> =
     { colour, up }
   )
 
-/** The same look over the same frozen world, drawn with the effects and without,
- * with no frame between the two, and with the map — ground, water and sky — out of
- * both. */
+/** The same look over the same frozen world, drawn with the ring alone and with no
+ * effect at all, with no frame between the two, and with the map — ground, water and
+ * sky — out of both. */
 const withAndWithout = (page: Page, look: RingLook, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots }) => {
@@ -161,11 +162,19 @@ const withAndWithout = (page: Page, look: RingLook, spots: Pixel[]): Promise<{ l
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
       debug.paintMap(false)
-      debug.paintEffects(true)
+      // The ball's trail, its count and a hurt pig's smoke out of every draw: a square in front of one of them cuts it (exe:
+      // effects/particle-sprite.md § What a square hides).
+      debug.paintTrails(false)
+      debug.paintMarks(false)
+      debug.paintHurtSmoke(false)
+      debug.paintRings()
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
+      debug.paintHurtSmoke(true)
+      debug.paintMarks(true)
+      debug.paintTrails(true)
       debug.paintMap(true)
       return { lit, bare }
     },

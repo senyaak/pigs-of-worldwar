@@ -36,10 +36,12 @@ import { existsSync } from 'node:fs'
 
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { expect, test } from '../app'
+import { throwArmed } from '../armedGrenade'
 import { press, release, warp, weaponOut } from '../controller'
-import { advanceUntil, holdClock } from '../heldClock'
+import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { noWeather } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -67,6 +69,9 @@ interface Debug {
   speakers(): number[]
   smoking(): { pig: number; left: number }[]
   paintHurtSmoke(live: boolean): void
+  paintEffects(live: boolean): void
+  paintTrails(live: boolean): void
+  paintMarks(live: boolean): void
   paintPigs(live: boolean): void
   lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
@@ -232,29 +237,36 @@ const lookAtThePuff = (page: Page, grey: Rgb, side: [number, number, number]): P
   )
 
 /** The same look over the same frozen world, drawn with the puffs and without,
- * with no frame between the two, and the pigs off the picture for both. */
+ * with no frame between the two, and off the picture for both the pigs and the blast's
+ * own effects, trail and count: a puff in front of one of them cuts it (exe:
+ * effects/particle-sprite.md § What a square hides). */
 const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots }) => {
       const { debug } = (window as unknown as { pow: Pow }).pow
       debug.paintPigs(false)
+      debug.paintEffects(false)
+      debug.paintTrails(false)
+      debug.paintMarks(false)
       debug.paintHurtSmoke(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintHurtSmoke(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintHurtSmoke(true)
+      debug.paintMarks(true)
+      debug.paintTrails(true)
+      debug.paintEffects(true)
       debug.paintPigs(true)
       return { lit, bare }
     },
     { eye, at, spots }
   )
 
-/** Whether the puff is what moved a pixel: the two draws differ by the puffs
- * alone, so a pixel that moved this far moved under one. Its shade is the
- * particle law's (unit/hurtPuff.spec.ts) carried into the remake's blend
- * (three/particleLook.ts), as the jetpack's exhaust is (e2e/002/jetpack-art.spec.ts). */
+/** Whether a pixel shows the puff: the two draws differ by the puffs alone, and a puff
+ * adds light and takes none (exe: effects/hurt-smoke.md, the flags 0x5A at 0x489D9D).
+ * Its shade is the particle law's (unit/hurtPuff.spec.ts). */
 const smoky = (lit: Rgb, bare: Rgb): boolean =>
-  Math.abs(lit[0] - bare[0]) + Math.abs(lit[1] - bare[1]) + Math.abs(lit[2] - bare[2]) >= MOVED
+  lit.every((c, i) => c >= bare[i]) && lit.reduce((sum, c, i) => sum + c - bare[i], 0) >= MOVED
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
   page.evaluate((wanted) => {
@@ -292,19 +304,12 @@ test('a pig a grenade hurts lets grey puffs go, on the canvas', async ({ app }) 
   await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
   await weaponOut(page)
 
-  // A bare tap drops it at the pig's feet, and a second press sets it off where
-  // it lies (e2e/002/grenade.spec.ts).
-  await press(page, 'fire')
-  await release(page, 'fire')
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.grenades().length), {
-      timeout: 4000,
-      message: 'the grenade to leave the hand'
-    })
-    .toBeGreaterThan(0)
+  // The press sets it off just out of the hand (e2e/armedGrenade.ts).
+  await throwArmed(page)
   await watchForAPuff(page, PUFF_GREY)
   await press(page, 'fire')
   await release(page, 'fire')
+  await letClockGo(page)
   const outcome = await puffOutcome(page)
   expect(outcome, `${spot.caught + 1} pig(s) in the blast`).toBe('puff')
 
@@ -340,6 +345,7 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   // CAMP, the training ground: mood 0, one of the maps `[game+0x328]` is set on
   // (lib/game/sky.ts, `idleColdFor`).
   await openBattle(page, 'CAMP')
+  await noWeather(page)
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
   await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
   await weaponOut(page)

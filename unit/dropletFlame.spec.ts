@@ -19,7 +19,7 @@ import {
   flamePuffStep
 } from '../src/lib/game/dropletFlame'
 import { liveMotes } from '../src/lib/game/particleSlots'
-import { moteGlow } from '../src/renderer/src/three/moteSprite'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
 
 /** No jitter: `rand() % 1024 · j >> 9 − j` at a draw of exactly half is 0. */
 const STILL = (): number => 0.5
@@ -105,12 +105,12 @@ test('R1 each puff swells from 112..400 across and fades over 3..12 frames, as t
   ]
   for (const [step, frames, widthFirst, widthLast, greyFirst, greyLast] of table) {
     const flame = beginDropletFlame(AT, stepOf(step))
-    const seen: { width: number; grey: number[]; opacity: number }[] = []
+    const seen: { width: number; grey: number[] }[] = []
     while (flame.live > 0) {
       advanceDropletFlame(flame, null, STILL)
       for (const one of liveMotes(flame.slots)) {
-        const shown = moteGlow(one)
-        seen.push({ width: shown.width, grey: shown.colour.map((c) => Math.round(c * 255)), opacity: shown.opacity })
+        const shown = moteSprite(one, 480)
+        seen.push({ width: shown.width, grey: shown.colour.map((c) => Math.round(c * 255)) })
       }
     }
     expect(seen, `step ${step}`).toHaveLength(frames)
@@ -118,9 +118,6 @@ test('R1 each puff swells from 112..400 across and fades over 3..12 frames, as t
     expect(seen[frames - 1].width, `step ${step}`).toBe(widthLast)
     expect(seen[0].grey, `step ${step}`).toEqual([greyFirst, greyFirst, greyFirst])
     expect(seen[frames - 1].grey, `step ${step}`).toEqual([greyLast, greyLast, greyLast])
-    // exe: flags 0x5A, additive (0x489D9D): the fade is the colour's, the
-    // quad itself whole.
-    for (const one of seen) expect(one.opacity).toBe(1)
   }
 })
 

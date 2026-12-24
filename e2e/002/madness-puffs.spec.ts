@@ -77,11 +77,14 @@ interface Look {
   height: number
   lit: Rgb[]
   bare: Rgb[]
+  /** Whether a puff of another colour is over the pixel. */
+  shared: boolean[]
 }
 
 /** Madden the acting pig — the touch and the canister's end, staged
- * (`pow.debug.madden`) — freeze the battle once so many particles of this colour
- * are up, and read the same pixels with the puffs and without. It is left frozen. */
+ * (`pow.debug.madden`) — freeze the battle once so many fresh particles of this
+ * colour are up, and read the same pixels with the puffs and without. It is left frozen,
+ * without the pointer over the pig: from up there it stands before a fart. */
 const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> =>
   page.evaluate(
     ({ colour, waitFor, freshAge, reach }) =>
@@ -100,10 +103,10 @@ const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> 
         const ofColour = () => debug.colouredPuffs().filter((one) => one.colour.every((c, i) => c === colour[i]))
         const deadline = performance.now() + 20_000
         const sample = (): void => {
-          const puffs = ofColour()
+          const puffs = ofColour().filter((one) => one.age <= freshAge)
           if (puffs.length < waitFor) {
             if (performance.now() >= deadline) {
-              reject(new Error(`${puffs.length} particles of ${colour} up after 20 s`))
+              reject(new Error(`${puffs.length} fresh particles of ${colour} up after 20 s`))
               return
             }
             requestAnimationFrame(sample)
@@ -132,14 +135,32 @@ const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> 
               }
             }
           }
+          const others = debug
+            .colouredPuffs()
+            .filter((one) => one.colour.some((c, i) => c !== colour[i]))
+            .map((one) => {
+              const clip = through(projection, through(view, [one.x, one.y, one.z, 1]))
+              return {
+                x: ((clip[0] / clip[3] + 1) / 2) * width,
+                y: ((1 - clip[1] / clip[3]) / 2) * height,
+                // Two pixels more, for the square is cut to whole ones.
+                reach: ((one.width / 2) * projection[5] * height) / 2 / clip[3] + 2
+              }
+            })
+          const shared = spots.map(([x, y]) =>
+            others.some((one) => Math.abs(x - one.x) <= one.reach && Math.abs(y - one.y) <= one.reach)
+          )
+          debug.paintPointer(false)
           debug.paintPigs(false)
+          debug.paintHurtSmoke(false)
           debug.paintColouredPuffs(true)
           const lit = debug.pixelsFrom(eye, at, spots)
           debug.paintColouredPuffs(false)
           const bare = debug.pixelsFrom(eye, at, spots)
           debug.paintColouredPuffs(true)
+          debug.paintHurtSmoke(true)
           debug.paintPigs(true)
-          resolve({ all: debug.colouredPuffs(), eye, at, puffs: frozen.map(({ age, width: wide }) => ({ age, width: wide })), height, lit, bare })
+          resolve({ all: debug.colouredPuffs(), eye, at, puffs: frozen.map(({ age, width: wide }) => ({ age, width: wide })), height, lit, bare, shared })
         }
         requestAnimationFrame(sample)
       }),
@@ -166,7 +187,11 @@ for (const { name, colour, growsTo, waitFor } of PUFFS) {
       expect(one.width).toBeLessThanOrEqual(growsTo)
     }
     // Without the pigs: a fart of one facing along z goes through its body.
-    await page.evaluate(() => window.pow!.debug!.paintPigs(false))
+    await page.evaluate(() => {
+      const { debug } = window.pow!
+      debug!.paintPigs(false)
+      debug!.paintPointer(false)
+    })
     await picture(page, look.eye, look.at, `${name}.png`)
     const art = puffArt(1)
     const worn = await shareOffTheArt(
@@ -183,17 +208,18 @@ for (const { name, colour, growsTo, waitFor } of PUFFS) {
     const rises = look.lit.map((pixel, i) => pixel.map((channel, c) => channel - look.bare[i][c]))
     const lit = rises.filter((rise) => rise[strongest] >= LIT).length
     console.log(
-      `${name}: ${look.puffs.length} particles, ${lit} of ${rises.length} pixels lit; bare ${look.bare[4]}, lit ${look.lit[4]}`
+      `${name}: ${look.puffs.length} particles, ${lit} of ${rises.length} pixels lit, ${look.shared.filter((one) => one).length} shared; bare ${look.bare[4]}, lit ${look.lit[4]}`
     )
     expect(rises.length, 'the particles are in the picture').toBeGreaterThanOrEqual(waitFor * 9 * LIT_SHARE)
     expect(lit, `pixels the puff lights: ${JSON.stringify(rises)}`).toBeGreaterThanOrEqual(LIT_SHARE * rises.length)
     // exe: 0x489D9D, flags 0x5A — dest + src: no channel falls, and one the colour
-    // has nothing in stays what it was.
-    for (const rise of rises) {
+    // has nothing in stays what it was. The ears' steam over a fart adds its own red:
+    // such a pixel is held by `shareOffTheArt` above, which counts every puff.
+    rises.forEach((rise, i) => {
       rise.forEach((by, channel) => {
         expect(by, `channel ${channel} fell: ${rise}`).toBeGreaterThanOrEqual(-ROUNDING)
-        if (colour[channel] === 0) expect(by, `channel ${channel} rose: ${rise}`).toBeLessThanOrEqual(ROUNDING)
+        if (colour[channel] === 0 && !look.shared[i]) expect(by, `channel ${channel} rose: ${rise}`).toBeLessThanOrEqual(ROUNDING)
       })
-    }
+    })
   })
 }

@@ -10,9 +10,9 @@
 // three.js takes a bare `setRGB` in its working space, which is LINEAR, and
 // encodes it to sRGB on the way to the canvas: 50 of 255 handed over bare lands
 // as about 124. Said to be sRGB, it comes back out as the byte it went in as.
-// Every effect's colour goes through here, `three/fog.ts`'s fog the same way,
-// but for a particle in the original's own art, whose shader encodes nothing
-// (three/puffSprite.ts).
+// A ring's colour goes through here, `three/fog.ts`'s fog the same way, but not a
+// particle's or a cloud record's, whose shader encodes nothing
+// (three/squareMaterial.ts).
 
 import * as THREE from 'three'
 

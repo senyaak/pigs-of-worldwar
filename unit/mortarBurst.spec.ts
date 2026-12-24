@@ -62,7 +62,7 @@ test('row 3 is I J K L, to the number', { tag: '@nodata' }, () => {
   // out 20, jitter 20, gravity 4, step 4 — both in 0x48C160's hard-coded grey 0x4210
   // (effects/burst.md). K and L: when 4, 5 each, up 20, out 20, jitter 20, step 4,
   // gravity 0 and 4, colour 16,16,16 out of the row.
-  const puff = { colour: [16, 16, 16], out: 20, jitter: 20, step: 4 }
+  const puff = { colour: [16, 16, 16], out: 20, jitter: 20, step: 4, size: 15, growth: 20, brightness: 16 }
   expect(MORTAR_EFFECT.bursts).toEqual([
     { ...puff, at: 1, count: 7, up: 20, gravity: 0 },
     { ...puff, at: 1, count: 7, up: 0, gravity: 4 },

@@ -64,6 +64,7 @@ export const exposeDebug = (core: SceneCore): void => {
     grenadeArt,
     mineArt,
     markArt,
+    marker,
     mineGround,
     remainsArt,
     decoyArt,
@@ -183,6 +184,7 @@ export const exposeDebug = (core: SceneCore): void => {
     // which is what `follow` was given.
     sky: () => sky?.state(state.eyeInGame) ?? null,
     weather: () => weather?.state() ?? null,
+    weatherDrawn: () => weather?.drawn() ?? [],
     paintWeather: (live) => weather?.paint(live),
     sounds: () => sounds.played(),
     heard: () => sounds.heard(),
@@ -220,11 +222,12 @@ export const exposeDebug = (core: SceneCore): void => {
       }),
     paintJets: (types) => effectArt.paintJets(types),
     puffs: () =>
-      effectArt.puffs().map(({ at, colour, age }) => {
+      effectArt.puffs().map(({ at, colour, age, width }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
-        return { x, y, z, colour, age }
+        return { x, y, z, colour, age, width }
       }),
     paintPuffs: (colours) => effectArt.paintPuffs(colours),
+    paintRings: () => effectArt.paintRings(),
     paintStreamers: (live) => effectArt.paintStreamers(live),
     streamers: () =>
       effectArt.streamers().map(({ at, child, type, age, width }) => {
@@ -427,6 +430,7 @@ export const exposeDebug = (core: SceneCore): void => {
       const soldier = squad.of(game.currentPig.id)
       if (soldier) soldier.node.visible = live
     },
+    paintPointer: (live) => (live ? marker.show() : marker.hide()),
     paintPigs: (live) => {
       for (const soldier of squad.members) soldier.node.visible = live
     },

@@ -33,7 +33,7 @@ import { holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { picture } from '../picture'
-import { drawnColour, puffArt, shareOffTheArt } from '../puffLight'
+import { drawnColour, noWeather, puffArt, shareOffTheArt } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -239,6 +239,7 @@ test('R1 a fire-rain droplet burns where it lies, on the canvas, and goes out wi
   const { page } = app
   // CAMP, the training ground: one pig, on open ground.
   await openBattle(page, 'CAMP')
+  await noWeather(page)
   expect(await puffsUp(page), 'no flame before a droplet').toBe(0)
 
   await holdClock(page)

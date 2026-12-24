@@ -11,6 +11,8 @@
 
 import * as THREE from 'three'
 import type { Texture } from '../api'
+import { flakeOrder } from './addedOrder'
+import { ALPHA_CUT } from './modelMesh'
 import type { DisplayMode } from '../../../lib/game/launchSettings'
 import { SHIPPED_PATCHES } from '../../../lib/game/patches'
 import type { Patches } from '../../../lib/game/patches'
@@ -38,8 +40,12 @@ export interface Weather {
   /** Take the field off the picture, or put it back: a paint check's with and
    * without (three/debug.ts). */
   paint(live: boolean): void
+  /** Whether a flake hides what is drawn after it and stands behind it. */
+  cut(hides: boolean): void
   /** What a spec can hold it to (three/debug.ts). */
   state(): { kind: Falling; flakes: number; layers: number; onScreen: number; fallen: number }
+  /** Where each flake was last drawn, in the field's order, world space: layer `i & 7`. */
+  drawn(): { x: number; y: number; z: number }[]
   dispose(): void
 }
 
@@ -80,7 +86,10 @@ function skin(texture: Texture): THREE.DataTexture {
  * The grey is a byte of the picture, so it is set as an sRGB colour.
  *
  * Each layer is depth-tested at its own distance (§ The depth): the flake is
- * hidden wherever something nearer than that was drawn. Fog never reaches it.
+ * hidden wherever something nearer than that was drawn. It writes that depth
+ * where the alpha test passes it, as everything does (0x1000638C; the draw arm
+ * 0x1000EB16..0x1000EBF2 sets no depth state), and so hides a mark behind it.
+ * Fog never reaches it.
  */
 function layerMaterial(kind: Falling, phase: number, maps: THREE.DataTexture[]): THREE.SpriteMaterial {
   const material = new THREE.SpriteMaterial({
@@ -91,7 +100,8 @@ function layerMaterial(kind: Falling, phase: number, maps: THREE.DataTexture[]):
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneFactor,
     depthTest: true,
-    depthWrite: false,
+    depthWrite: true,
+    alphaTest: ALPHA_CUT,
     sizeAttenuation: false,
     fog: false
   })
@@ -114,10 +124,10 @@ export function buildWeather({ scene, camera, kind, images, screen, seed, patche
   const field: Flake[] = layField(screen, rand)
 
   const group = new THREE.Group()
-  group.renderOrder = 10
   const sprites = field.map((_, i) => {
     const sprite = new THREE.Sprite(materials[phaseOf(i)])
-    sprite.renderOrder = 10
+    // Its own and not the group's: a group's comes before every sprite's in three's sort.
+    sprite.renderOrder = flakeOrder(i)
     sprite.frustumCulled = false
     group.add(sprite)
     return sprite
@@ -188,6 +198,9 @@ export function buildWeather({ scene, camera, kind, images, screen, seed, patche
     paint(live) {
       group.visible = live
     },
+    cut(hides) {
+      for (const material of materials) material.depthWrite = hides
+    },
     state: () => ({
       kind,
       flakes: field.length,
@@ -197,6 +210,7 @@ export function buildWeather({ scene, camera, kind, images, screen, seed, patche
       ).length,
       fallen
     }),
+    drawn: () => sprites.map(({ position: { x, y, z } }) => ({ x, y, z })),
     dispose() {
       scene.remove(group)
       for (const material of materials) material.dispose()

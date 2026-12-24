@@ -81,6 +81,9 @@ interface Seen {
   changed: number
   /** The least of the three channels of the whitest of them. */
   white: number
+  /** Pixels of it the splash made darker, and how far it is from the eye. */
+  hidden: number
+  away: number
 }
 
 /** The eye over a point of the pond, off to the side of it, world space. */
@@ -95,7 +98,7 @@ const look = (page: Page, at: { x: number; z: number }): Promise<Seen> =>
       const [shot] = debug.grenades()
       const lob = shot === undefined ? null : -shot.y
       const [mark] = debug.marks()
-      if (mark === undefined) return { text: null, y: 0, lob, changed: 0, white: 0 }
+      if (mark === undefined) return { text: null, y: 0, lob, changed: 0, white: 0, hidden: 0, away: 0 }
       const eye = { x: at.x + 220, y: high, z: -at.z + 220 }
       const { view, projection, width, height } = debug.lensFrom(eye, mark)
       const through = (m: number[], v: number[]): number[] =>
@@ -109,19 +112,26 @@ const look = (page: Page, at: { x: number; z: number }): Promise<Seen> =>
         for (let x = Math.floor(cx - 2 * k); x <= cx + 10 * k; x++) spots.push([x, y])
       }
       debug.paintMarks(true)
+      const splashed = debug.pixelsFrom(eye, mark, spots)
+      // The splash's light can take the water behind the mark to white, and a white
+      // mark then changes nothing: the mark is read without it.
+      debug.paintEffects(false)
       const lit = debug.pixelsFrom(eye, mark, spots)
       debug.paintMarks(false)
       const bare = debug.pixelsFrom(eye, mark, spots)
       debug.paintMarks(true)
+      debug.paintEffects(true)
       let changed = 0
       let white = 0
+      let hidden = 0
       lit.forEach((pixel, i) => {
         const gap = Math.abs(pixel[0] - bare[i][0]) + Math.abs(pixel[1] - bare[i][1]) + Math.abs(pixel[2] - bare[i][2])
         if (gap <= 30) return
         changed++
         white = Math.max(white, Math.min(pixel[0], pixel[1], pixel[2]))
+        if (pixel.some((channel, k) => splashed[i][k] < channel - 1)) hidden++
       })
-      return { text: mark.text, y: mark.y, lob, changed, white }
+      return { text: mark.text, y: mark.y, lob, changed, white, hidden, away: clip[3] }
     },
     { at, high: eyeOver({ x: 0, y: 0, z: 0 }).y }
   )
@@ -203,9 +213,14 @@ for (const [what, skill, up, reads] of [
         // exe: 0x45E2B0..0x45E2C2 — 0xFF in all three, under the surface as over
         // it: neither the water nor the sink tints it.
         expect(one.white, where).toBeGreaterThanOrEqual(240)
+        // exe: weapons/fire/mark-over-projectile.md § What is drawn after it — the
+        // squares nearer than 808 come after the mark and add to it, so the splash
+        // in front of one that near hides nothing of it. One further off cuts it.
+        if (one.away < 808) expect(one.hidden, where).toBe(0)
       } else if (one.y < GRID - CUT) expect(one.changed, where).toBe(0)
     }
     expect(marked.some((one) => one.y < water && one.y > GRID + CUT), 'seen under the surface').toBe(true)
+    expect(marked.some((one) => one.away < 808 && one.changed > 20), 'seen from near by').toBe(true)
     expect(app.errors()).toEqual([])
   })
 }

@@ -1,11 +1,13 @@
-// WHAT AN EFFECT PARTICLE IN THE ORIGINAL'S OWN ART ADDS TO THE PICTURE, worked out
-// from the art itself: the puffs of `EXPLTIMS.MAD`, read out of the player's own
-// installation, and the draw's law. A paint check holds the canvas to it, texel by texel,
-// so a puff in anything else, a soft blob above all, is off by dozens.
+// WHAT AN EFFECT PARTICLE ADDS TO THE PICTURE, worked out from its art and the draw's law:
+// the puffs of `EXPLTIMS.MAD`, read out of the player's own installation, or the soft blob
+// that stands for them until #1568 (three/softBlob.ts). A paint check holds the canvas to it, texel by texel,
+// so a puff in any other image is off by dozens.
 //
 // exe: effects/particle-sprite.md in the disasm repo — a square facing the screen at its
-// centre's one depth, each texel times the particle's colour, added whole (0x1000ECD3), no
-// fog; the colour by 0x489CD7..0x489D90.
+// centre's one depth, a whole and even number of pixels a side (0x1000F1B4..0x1000F2BE),
+// each texel times the particle's colour, added whole (0x1000ECD3), no fog; the colour by
+// 0x489CD7..0x489D90. One hides, transparent texels and all, what is on a farther value
+// of the depth buffer and is drawn after it (§ What a square hides).
 //
 // The sum is right while a particle is young and dim ones are few: the card rounds each
 // one to a byte as it lays it.
@@ -57,6 +59,17 @@ export interface LitPuff extends Spot {
 export const drawnColour = (colour: Rgb, brightness: number, age: number): Rgb =>
   colour.map((c) => ((c * ((brightness * (100 - age)) >> 4)) >> 4) / 255) as Rgb
 
+/** Take the snow and the rain off the picture for the rest of the battle. The flakes are
+ * drawn after the squares far from the eye, which cut those behind them (exe:
+ * sky/snow-rain.md § The depth, effects/particle-sprite.md § What a square hides), so a look
+ * with an effect and one without differ by the flakes too. */
+export const noWeather = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    pow.debug.paintWeather(false)
+  })
+
 export interface Lens {
   view: number[]
   projection: number[]
@@ -81,34 +94,61 @@ function texelAt({ width, height, rgba }: Puff, across: number, down: number): R
   ) as Rgb
 }
 
-/** The light the puffs should add to the pixel at `x`, `y`: each one's texel times its
- * colour, a whole byte at a time, as each is blended in turn. With `upperOnly`, null
- * where a puff shows its LOWER half: there the ground may stand in front of it. */
-export function lightAt(
-  puffs: readonly LitPuff[],
-  { view, projection, width, height }: Lens,
-  [x, y]: Pixel,
-  upperOnly = false
-): Rgb | null {
-  // The pixel's ray at a depth of one, in the view.
-  const right = (((x + 0.5) / width) * 2 - 1 + projection[8]) / projection[0]
-  const up = (1 - ((y + 0.5) / height) * 2 + projection[9]) / projection[5]
+/** A puff's square in one view: its left and top edge and its side, whole pixels, and its
+ * depth, a whole number of the buffer's steps. */
+export interface PuffSquare {
+  puff: LitPuff
+  left: number
+  top: number
+  side: number
+  step: number
+}
+
+/** The squares of `puffs`, given in the order they are filed, in the order they are drawn:
+ * by their bucket of the sort list, 8 units deep and a hundred nearer than they stand (exe:
+ * 0x10009193..0x100091A7), far to near, and the last filed first in it (0x1000926A). */
+export function squaresOf(puffs: readonly LitPuff[], { view, projection, width, height }: Lens): PuffSquare[] {
+  return puffs
+    .map((puff, place) => {
+      const [cx, cy, cz] = [0, 1, 2].map(
+        (row) => view[row] * puff.x + view[row + 4] * puff.y + view[row + 8] * puff.z + view[row + 12]
+      )
+      const depth = -cz
+      // The size over the depth, cut, and its half cut again; the centre's pixel cut from
+      // the top left (exe: 0x1000F1B4..0x1000F2BE, 0x1000F177, 0x1000F19C).
+      const half = depth > 0 ? Math.floor(Math.floor((puff.width * height) / depth) / 2) : 0
+      const across = Math.floor((((projection[0] * cx) / depth - projection[8] + 1) / 2) * width)
+      const down = Math.floor(((1 - (projection[5] * cy) / depth + projection[9]) / 2) * height)
+      const bucket = Math.max(0, Math.floor(Math.floor(depth) / 8) - 100)
+      // z is the depth × 2e-6 in 16 bits (exe: library/coplanar-faces.md § Depth).
+      const step = Math.round(depth * 2e-6 * 0xffff)
+      return { puff, left: across - half, top: down - half, side: 2 * half, step, bucket, place }
+    })
+    .filter(({ side }) => side > 0)
+    .sort((a, b) => b.bucket - a.bucket || b.place - a.place)
+}
+
+/** The light the squares should add to the pixel at `x`, `y`: each one's texel times its
+ * colour, a whole byte at a time, as each is blended in turn, where no nearer one was drawn
+ * before it. With `upperOnly`, null where a puff shows its LOWER half: there the ground may
+ * stand in front of it. */
+export function lightAt(squares: readonly PuffSquare[], [x, y]: Pixel, upperOnly = false): Rgb | null {
   const light: Rgb = [0, 0, 0]
-  for (const one of puffs) {
-    const [cx, cy, cz] = [0, 1, 2].map(
-      (row) => view[row] * one.x + view[row + 4] * one.y + view[row + 8] * one.z + view[row + 12]
-    )
-    const across = (right * -cz - cx) / one.width + 0.5
-    const down = 0.5 - (up * -cz - cy) / one.width
-    if (cz >= 0 || across < 0 || across > 1 || down < 0 || down > 1) continue
+  let nearest = Infinity
+  for (const { puff, left, top, side, step } of squares) {
+    const across = (x + 0.5 - left) / side
+    const down = (y + 0.5 - top) / side
+    if (across < 0 || across > 1 || down < 0 || down > 1) continue
     if (upperOnly && down > 0.5) return null
-    const texel = texelAt(one.art, across, down)
-    for (let i = 0; i < 3; i++) light[i] += Math.round(texel[i] * one.colour[i])
+    if (step > nearest) continue
+    nearest = step
+    const texel = texelAt(puff.art, across, down)
+    for (let i = 0; i < 3; i++) light[i] += Math.round(texel[i] * puff.colour[i])
   }
   return light
 }
 
-/** Every `step`th pixel the puffs should light by `least` or more in some channel, and
+/** `puffs`, in the order they are filed: every `step`th pixel they should light by `least` or more in some channel, and
  * the light. */
 export function litPixels(
   puffs: readonly LitPuff[],
@@ -116,9 +156,10 @@ export function litPixels(
   { step, least, upperOnly }: Omit<Reading, 'within'>
 ): { spot: Pixel; light: Rgb }[] {
   const found: { spot: Pixel; light: Rgb }[] = []
+  const squares = squaresOf(puffs, lens)
   for (let y = 0; y < lens.height; y += step) {
     for (let x = 0; x < lens.width; x += step) {
-      const light = lightAt(puffs, lens, [x, y], upperOnly)
+      const light = lightAt(squares, [x, y], upperOnly)
       if (light !== null && Math.max(...light) >= least) found.push({ spot: [x, y], light })
     }
   }
@@ -149,14 +190,21 @@ export function offTheArt(
   return { off, added, expected }
 }
 
+/** Whether a pixel is the bare one with `light` added, cut at white as the card cuts it,
+ * each channel within `within`. */
+export const litBy = (light: Rgb, lit: Rgb, bare: Rgb, within: number): boolean =>
+  light.every((one, c) => Math.abs(Math.min(255, bare[c] + one) - lit[c]) <= within)
+
 /** How the light is read: every `step`th pixel the puffs should give `least` or more in
  * some channel; `within`, how far a channel may be off; and `upperOnly`, whether the ground
- * may stand in front of a puff's lower half, so that half is not read. */
+ * may stand in front of a puff's lower half, so that half is not read; and `without`, the
+ * map's records left off both draws, by their ids: a model a puff can be behind. */
 export interface Reading {
   step: number
   least: number
   within: number
   upperOnly?: boolean
+  without?: readonly number[]
 }
 
 /** The debug surface's own switch for one kind of effect: laid out as it is, or as if
@@ -165,9 +213,9 @@ type Switch = 'paintEffects' | 'paintTrails' | 'paintDropletFlame' | 'paintColou
 
 interface Looks {
   pow: {
-    debug: Record<Switch | 'paintPigs' | 'paintLobs' | 'paintMarks', (live: boolean) => void> & {
+    debug: Record<Switch | 'paintPigs' | 'paintLobs' | 'paintMarks' | 'paintHurtSmoke', (live: boolean) => void> & {
       lensFrom(eye: Spot, at: Spot): Lens
-      pixelsFrom(eye: Spot, at: Spot, spots: readonly Pixel[]): Rgb[]
+      pixelsFrom(eye: Spot, at: Spot, spots: readonly Pixel[], without?: readonly number[]): Rgb[]
     }
   }
 }
@@ -177,37 +225,39 @@ const READ = 200
 
 /**
  * Hold a frozen picture to the art: from `eye` at `at`, drawn with the effect and without
- * it, no frame between the two and the pigs, the lobs, their trails and their counts off
- * both, the light added is `puffs`' own. The share of the channels off by more than `within`, and what to say of it.
+ * it, no frame between the two and the pigs, their smoke, the lobs, their trails and
+ * their counts off both, the light added is `puffs`' own. The share of the channels off by more than `within`, and what to say of it.
  */
 export async function shareOffTheArt(
   page: Page,
   paint: Switch,
   puffs: readonly LitPuff[],
   { eye, at }: { eye: Spot; at: Spot },
-  { within, ...where }: Reading
+  { within, without = [], ...where }: Reading
 ): Promise<{ share: number; said: string }> {
   const lens = await page.evaluate(({ eye, at }) => (window as unknown as Looks).pow.debug.lensFrom(eye, at), { eye, at })
   const pixels = litPixels(puffs, lens, where)
   const { lit, bare } = await page.evaluate(
-    ({ paint, eye, at, spots }) => {
+    ({ paint, eye, at, spots, without }) => {
       const { debug } = (window as unknown as Looks).pow
       debug.paintPigs(false)
+      debug.paintHurtSmoke(false)
       debug.paintLobs(false)
       debug.paintMarks(false)
       debug.paintTrails(false)
       debug[paint](true)
-      const lit = debug.pixelsFrom(eye, at, spots)
+      const lit = debug.pixelsFrom(eye, at, spots, without)
       debug[paint](false)
-      const bare = debug.pixelsFrom(eye, at, spots)
+      const bare = debug.pixelsFrom(eye, at, spots, without)
       debug[paint](true)
       debug.paintTrails(true)
       debug.paintMarks(true)
       debug.paintLobs(true)
+      debug.paintHurtSmoke(true)
       debug.paintPigs(true)
       return { lit, bare }
     },
-    { paint, eye, at, spots: pixels.map(({ spot }) => spot) }
+    { paint, eye, at, spots: pixels.map(({ spot }) => spot), without }
   )
   const { off, added, expected } = offTheArt(
     pixels.map(({ light }) => light),

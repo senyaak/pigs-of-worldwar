@@ -278,26 +278,23 @@ test('R3 the puff of a let-go is five dark particles that rise together and are 
 test('R2 R3 the exhaust and the puff are drawn the exe size, in their shade, fading out', { tag: '@nodata' }, () => {
   const mote = (kind: MoteKind, age: number): Mote => ({ x: 10, y: -20, z: 30, dx: 0, dy: 0, dz: 0, age, kind })
   // exe: 0x489D01..0x489D16 — `(a1·10 + a2·age/10) × 6000`, in the size unit,
-  // a 480th of a world unit (library/notes.md, § The SIZE unit): 12.5 world
+  // at 640x480 a 480th of a world unit (library/notes.md, § The SIZE unit): 12.5 world
   // units for each of the law's. Type 0x18 (a1 2, a2 4) is 250 across at birth
   // and 725 at its last frame, age 95, against a pig of 320.
-  expect(moteWidth(mote(EXHAUST_SMOKE, 0))).toBe(250)
-  expect(moteWidth(mote(EXHAUST_SMOKE, 95))).toBe(725)
+  expect(moteWidth(mote(EXHAUST_SMOKE, 0), 480)).toBe(250)
+  expect(moteWidth(mote(EXHAUST_SMOKE, 95), 480)).toBe(725)
   // Type 0x17 (a1 2, a2 −2) shrinks: 250 at birth, 25 at age 90, its last.
-  expect(moteWidth(mote(EXHAUST_SPARK, 0))).toBe(250)
-  expect(moteWidth(mote(EXHAUST_SPARK, 90))).toBe(25)
+  expect(moteWidth(mote(EXHAUST_SPARK, 0), 480)).toBe(250)
+  expect(moteWidth(mote(EXHAUST_SPARK, 90), 480)).toBe(25)
   // Type 8 (a1 3, a2 4): 375 at birth.
-  expect(moteWidth(mote(DARK_MOTE, 0))).toBe(375)
+  expect(moteWidth(mote(DARK_MOTE, 0), 480)).toBe(375)
   // exe: 0x489CD7..0x489D90 — each channel `c × a10 × (100 − age) / 256`, a10
-  // 16: the grey (16) is 100 of 255 at birth, the dark (5) 31. Held at birth's
-  // and the linear fade put onto the opacity, as a smoke jet's is
-  // (docs/facts/effects.md, the bazooka's row 1).
-  const grey = moteSprite(mote(EXHAUST_SPARK, 50))
-  grey.colour.forEach((channel) => expect(channel).toBeCloseTo(100 / 255, 9))
-  expect(grey.opacity).toBeCloseTo(0.5, 9)
-  const dark = moteSprite(mote(EXHAUST_SMOKE, 0))
-  dark.colour.forEach((channel) => expect(channel).toBeCloseTo(31 / 255, 9))
-  expect(dark.opacity).toBe(1)
+  // 16: the grey (16) is 100 of 255 at birth and half that at age 50, the dark (5) 31
+  // at birth.
+  const grey = moteSprite(mote(EXHAUST_SPARK, 50), 480)
+  expect(grey.colour).toEqual([50 / 255, 50 / 255, 50 / 255])
+  const dark = moteSprite(mote(EXHAUST_SMOKE, 0), 480)
+  expect(dark.colour).toEqual([31 / 255, 31 / 255, 31 / 255])
   expect(dark.width).toBe(250)
   // Drawn where it is: the effect is on the pack, no model scale on it.
   expect([dark.x, dark.y, dark.z]).toEqual([10, -20, 30])

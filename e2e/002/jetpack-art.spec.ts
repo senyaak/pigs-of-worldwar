@@ -43,6 +43,10 @@ interface Drawn {
 }
 
 interface Debug extends PackSmokeDebug {
+  paintPigs(live: boolean): void
+  paintTrails(live: boolean): void
+  paintHurtSmoke(live: boolean): void
+  paintEffects(live: boolean): void
   jetpackDrawn(): Drawn
   paintJetpack(part: Exclude<Part, 'exhaust'>, live: boolean): void
   view(): string
@@ -100,15 +104,30 @@ const withAndWithout = (page: Page, part: Part, at: Spot, radius: number): Promi
           if (part === 'exhaust') debug.paintPackSmoke(live)
           else debug.paintJetpack(part, live)
         }
+        // Every puff adds light, and under enough of it a pixel is white with the pack or
+        // without: the pack's own pictures are read without the smoke and the trails. And the
+        // pack let go is beside its pilot, who hides it from some sides.
+        const others = (live: boolean): void => {
+          debug.paintHurtSmoke(live)
+          if (part === 'exhaust') return
+          debug.paintPackSmoke(live)
+          debug.paintTrails(live)
+          debug.paintEffects(live)
+          if (part === 'pack') debug.paintPigs(live)
+        }
+        others(false)
         paint(true)
         const lit = debug.pixelsFrom(eye, at, spots)
         paint(false)
         const bare = debug.pixelsFrom(eye, at, spots)
         paint(true)
+        others(true)
         let changed = 0
         for (let i = 0; i < spots.length; i++) {
-          const gap = Math.abs(lit[i][0] - bare[i][0]) + Math.abs(lit[i][1] - bare[i][1]) + Math.abs(lit[i][2] - bare[i][2])
-          if (gap > 30) changed++
+          const gap = lit[i].map((channel, c) => channel - bare[i][c])
+          // Smoke is light added, and takes none (exe: 0x489D9D, flags 0x5A).
+          if (part === 'exhaust' && Math.min(...gap) < 0) continue
+          if (gap.reduce((sum, by) => sum + Math.abs(by), 0) > 30) changed++
         }
         if (best.spots === 0 || changed > best.changed) best = { spots: spots.length, changed }
       }

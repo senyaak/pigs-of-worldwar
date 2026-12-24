@@ -54,11 +54,5 @@ A frame is 40 ms, up is up, and a heading is counted in 4096ths of a turn.
   exe has both and no shipped map or `.gen` list places either (`[measured]`
   `effects/chimney-smoke.py`).
 
-## Open
-
-- `[gap]` A puff under two pixels wide is still drawn, and what hides one is the remake's
-  own depth and not one depth for the whole square:
-  [#803](https://github.com/senyaak/pigs-of-worldwar/issues/803).
-
 Specs: `unit/chimneySmoke.spec.ts`, `unit/chimneys.spec.ts`, and
 `e2e/002/chimney-smoke.spec.ts` for the picture.

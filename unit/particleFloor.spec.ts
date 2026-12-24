@@ -88,7 +88,7 @@ test('R1: a burst\'s puff that falls under exe y −5000 is retired that step', 
   // same pass (effects/system.md, 0x48A6AB..0x48A790), so the floor (0x48A75A)
   // retires them as it does any other. One puff, no climb, no jitter, falling
   // under a gravity of 10 a frame; an age step of 1, so a hundred frames of life.
-  const stage: BurstStage = { at: 1, count: 1, colour: [16, 16, 16], out: 0, up: 0, jitter: 0, gravity: 10, step: 1 }
+  const stage: BurstStage = { at: 1, count: 1, colour: [16, 16, 16], out: 0, up: 0, jitter: 0, gravity: 10, step: 1, size: 1, growth: 0, brightness: 16 }
   const row: HitEffect = { id: 0x1a, kind: 0, rings: [], bursts: [stage] }
   // 15 over the floor: the frame after it is made (effects/child-first-update.md) it
   // falls 10, the next 20 more.

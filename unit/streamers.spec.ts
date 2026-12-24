@@ -14,7 +14,7 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createEffectField } from '../src/lib/game/effectField'
 import { STREAMERS_EFFECT } from '../src/lib/game/effects'
 import { MOTE_FLOOR, moteWidth } from '../src/lib/game/motes'
-import { particleWidth } from '../src/lib/game/particleDraw'
+import { particleWidthOn } from '../src/lib/game/particleDraw'
 import type { Random } from '../src/lib/game/random'
 import {
   STREAMER_HEAD,
@@ -191,15 +191,14 @@ test('as drawn: a head is 40 across in the size law and a puff swells to 79', { 
   // growth·age/10: the head 40 throughout, a puff 40 growing to 79 by age 98 —
   // 4·98/10 is 39.2, and the draw's division by ten is a whole one, cut toward
   // zero (0x489CDA..0x489CF3, `effects/fire-rain-flame.md` § Particle type 0x1C).
-  expect(moteWidth(head)).toBe(particleWidth(40))
-  expect(moteWidth({ ...puff, age: 98 })).toBe(particleWidth(79))
+  expect(moteWidth(head, 480)).toBe(particleWidthOn(40, 480))
+  expect(moteWidth({ ...puff, age: 98 }, 480)).toBe(particleWidthOn(79, 480))
   // exe: 0x489CD7..0x489CFE — a channel is c × brightness·(100 − age)/16 / 16: the
   // head 16·100/16 = 100 at birth, a puff 12·100/16 = 75, grey on every channel.
-  expect(moteSprite({ ...head, age: 0 }).colour).toEqual([100 / 255, 100 / 255, 100 / 255])
-  expect(moteSprite({ ...puff, age: 0 }).colour).toEqual([75 / 255, 75 / 255, 75 / 255])
-  // …and it fades in a straight line to nothing at 100 (the remake carries the
-  // fade on the opacity, three/particleLook.ts).
-  expect(moteSprite({ ...head, age: 50 }).opacity).toBe(0.5)
+  expect(moteSprite({ ...head, age: 0 }, 480).colour).toEqual([100 / 255, 100 / 255, 100 / 255])
+  expect(moteSprite({ ...puff, age: 0 }, 480).colour).toEqual([75 / 255, 75 / 255, 75 / 255])
+  // …and it fades in a straight line to nothing at 100.
+  expect(moteSprite({ ...head, age: 50 }, 480).colour).toEqual([50 / 255, 50 / 255, 50 / 255])
 })
 
 test('the field runs effect 0x03 until its last child is finished', { tag: '@nodata' }, () => {

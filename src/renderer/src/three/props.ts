@@ -10,6 +10,7 @@
 
 import * as THREE from 'three'
 import type { MapObject, MapProp } from '../api'
+import { FADE_ORDER } from './addedOrder'
 import { sharingAPlane } from './coplanar'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { createPlaneLift } from './planeLift'
@@ -52,9 +53,10 @@ const OWN_Z = new THREE.Vector3(0, 0, 1)
 /**
  * Where the fade draws in the transparent queue: every faded record's DEPTH
  * MASK first, then every faded record's art, after everything else that
- * blends: far above the weather's 10.
+ * blends, so that a flake or a mark behind it shows through it as the ground
+ * does (three/addedOrder.ts).
  */
-const FADE_MASK_ORDER = 10000
+const FADE_MASK_ORDER = FADE_ORDER
 const FADE_ART_ORDER = FADE_MASK_ORDER + 1
 
 export interface MapProps {

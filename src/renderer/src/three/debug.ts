@@ -211,12 +211,15 @@ export interface DebugParts {
    * or trail and without it (three/effects.ts). */
   paintJets: (types: readonly number[]) => void
   /** …and each puff of a burst as last drawn: WORLD space, with its stage's
-   * authored colour and its age (e2e/002/mortar-burst.spec.ts). */
-  puffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
+   * authored colour, its age and drawn width (e2e/002/mortar-burst.spec.ts). */
+  puffs: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Show only the burst puffs of the listed authored colours as the last draw
    * laid them, and hide every other effect: in a pause, the same frozen world with
    * those puffs and with no effect at all (e2e/002/burst-colour.spec.ts). */
   paintPuffs: (colours: readonly [number, number, number][]) => void
+  /** Show the effects' rings as the last draw laid them, and hide every sprite of the
+   * effects (three/effects.ts). A `paintEffects` puts them back. */
+  paintRings: () => void
   /** Show a swamp death's streamers as the last draw laid them, or hide them: in
    * a pause, the same frozen world with them and without them
    * (three/effects.ts). */
@@ -386,6 +389,9 @@ export interface DebugParts {
   /** …and EVERY pig's, the same way: what a puff born inside a body is read
    * against (e2e/002/hurt-smoke.spec.ts). */
   paintPigs: (live: boolean) => void
+  /** …and the pointer over the acting pig (three/marker.ts), the same way: from above it
+   * stands before what the pig lets go (e2e/002/madness-puffs.spec.ts). */
+  paintPointer: (live: boolean) => void
   /** Where a pig's HEAD bone is drawn, world space, where a lens stands
    * (`lensFrom`); null for a pig no soldier was built for. */
   headAt: (id: number) => { x: number; y: number; z: number } | null
@@ -570,6 +576,8 @@ export interface DebugParts {
     onScreen: number
     fallen: number
   } | null
+  /** Where each flake of it was last drawn, world space (three/weather.ts). */
+  weatherDrawn: () => { x: number; y: number; z: number }[]
   /** Take the snow or rain off the picture, or put it back: in a pause, the
    * same frozen world with it and without it (three/weather.ts). */
   paintWeather: (live: boolean) => void
@@ -799,6 +807,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
        * grenade's (lib/game/effects.ts). */
       puffs: () => parts.puffs(),
       paintPuffs: (colours) => parts.paintPuffs(colours),
+      paintRings: () => parts.paintRings(),
       /** A swamp death's streamers: three to seven children, a head of three
        * and a trail of up to thirty particles each (lib/game/streamers.ts). */
       paintStreamers: (live) => parts.paintStreamers(live),
@@ -873,6 +882,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintHull: (id: number, live: boolean) => parts.paintHull(id, live),
       paintActing: (live: boolean) => parts.paintActing(live),
       paintPigs: (live: boolean) => parts.paintPigs(live),
+      paintPointer: (live) => parts.paintPointer(live),
       headAt: (id) => parts.headAt(id),
       pinFaceRolls: (roll) => parts.pinFaceRolls(roll),
       paintFace: (id, eyes, mouth) => parts.paintFace(id, eyes, mouth),
@@ -947,6 +957,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       propDrawn: (id: number) => props.drawn(id),
       sky: () => parts.sky(),
       weather: () => parts.weather(),
+      weatherDrawn: () => parts.weatherDrawn(),
       paintWeather: (live) => parts.paintWeather(live),
       frame: () => parts.frame(),
       clock: () => parts.clock(),

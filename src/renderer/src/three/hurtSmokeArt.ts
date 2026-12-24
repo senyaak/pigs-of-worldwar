@@ -2,23 +2,22 @@
 // and a clip raises at a hand: the entries of effects 0x26 and 0x10 in the engine's
 // list, five particles each (lib/game/hurtPuff.ts, the snapshot's `effects`).
 //
-// Each particle goes through `moteSprite` (three/moteSprite.ts), laid over the picture
-// in the soft blob (three/effects.ts, `buildPuffTexture`).
+// Each particle is drawn as every one is (three/puffPool.ts), in the soft blob
+// (three/softBlob.ts).
 //
 // Game space (Y-down), under the battle's converted root.
 
-import * as THREE from 'three'
-import { setByteColour } from './byteColour'
 import type { Effect } from '../../../lib/game/effects'
 import { PuffId } from '../../../lib/game/hurtPuff'
 import type { Mote } from '../../../lib/game/motes'
 import { liveMotes } from '../../../lib/game/particleSlots'
 import type { Point } from '../../../lib/game/pose'
-import { buildPuffTexture } from './effects'
-import { moteSprite } from './moteSprite'
+import { createPuffPool } from './puffPool'
+import { softBlob } from './softBlob'
+import type { SquareParts } from './squarePool'
 
-/** One particle as the last layout left it: where its sprite stands, game space,
- * and its authored colour, age and drawn width. */
+/** One particle as the last layout left it: where its sprite stands, game space, its
+ * authored colour, age and drawn width. */
 export interface DrawnHurtSmoke {
   at: Point
   colour: Mote['kind']['colour']
@@ -36,53 +35,14 @@ export interface HurtSmokeArt {
   dispose(): void
 }
 
-/** The effects drawn grey, laid over the picture. */
+/** The effects drawn grey. */
 const GREY: readonly PuffId[] = [PuffId.Hurt, PuffId.Breath]
 
-export function createHurtSmokeArt(root: THREE.Object3D): HurtSmokeArt {
-  const sprites: THREE.Sprite[] = []
-  const texture = buildPuffTexture()
-  let drawn: DrawnHurtSmoke[] = []
-
-  const spriteAt = (i: number): THREE.Sprite => {
-    while (sprites.length <= i) {
-      const sprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false })
-      )
-      root.add(sprite)
-      sprites.push(sprite)
-    }
-    return sprites[i]
-  }
-
+export function createHurtSmokeArt(parts: SquareParts): HurtSmokeArt {
+  const pool = createPuffPool(parts, softBlob())
   return {
-    draw(effects) {
-      let n = 0
-      drawn = []
-      for (const { puff } of effects) {
-        if (puff === null || !GREY.includes(puff.id)) continue
-        for (const one of liveMotes(puff.slots)) {
-          const shown = moteSprite(one)
-          const sprite = spriteAt(n++)
-          sprite.visible = true
-          sprite.position.set(shown.x, shown.y, shown.z)
-          sprite.scale.setScalar(shown.width)
-          setByteColour(sprite.material.color, shown.colour)
-          sprite.material.opacity = shown.opacity
-          drawn.push({ at: { x: shown.x, y: shown.y, z: shown.z }, colour: one.kind.colour, age: one.age, width: shown.width })
-        }
-      }
-      for (let rest = n; rest < sprites.length; rest++) sprites[rest].visible = false
-    },
-    drawn: () => drawn,
-    dispose() {
-      for (const sprite of sprites) {
-        root.remove(sprite)
-        sprite.material.dispose()
-      }
-      texture.dispose()
-      sprites.length = 0
-      drawn = []
-    }
+    draw: (effects) => pool.draw(effects, ({ puff }) => (puff !== null && GREY.includes(puff.id) ? liveMotes(puff.slots) : [])),
+    drawn: () => pool.drawn().map(({ kind, at, age, width }) => ({ at, colour: kind.colour, age, width })),
+    dispose: pool.dispose
   }
 }

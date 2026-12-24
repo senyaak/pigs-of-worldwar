@@ -31,7 +31,7 @@ import { chooseSkill, hold, holding, tap } from '../controller'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { picture } from '../picture'
-import { lightAt, puffArt } from '../puffLight'
+import { lightAt, puffArt, squaresOf } from '../puffLight'
 import type { Lens } from '../puffLight'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
 import { PROVING_GROUND } from '../../src/lib/game/provingGround'
@@ -62,6 +62,7 @@ interface Debug {
   targetMarker(): Particle[]
   paintTargetMarker(live: boolean): void
   paintPigs(live: boolean): void
+  paintHurtSmoke(live: boolean): void
   lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
 }
@@ -204,11 +205,13 @@ const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promis
     ({ eye, at, spots }) => {
       const { debug } = (window as unknown as { pow: Pow }).pow
       debug.paintPigs(false)
+      debug.paintHurtSmoke(false)
       debug.paintTargetMarker(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintTargetMarker(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintTargetMarker(true)
+      debug.paintHurtSmoke(true)
       debug.paintPigs(true)
       return { lit, bare }
     },
@@ -320,11 +323,14 @@ test('R1 R2 the placed target wears the marker on the canvas for four seconds; t
   const over = { x: middle.x + SIDES[0][0], y: middle.y + SIDES[0][1], z: middle.z + SIDES[0][2] }
   await picture(page, over, middle, 'marker.png')
   const lens = await lensOn(page, over, middle)
-  const worn = puffs.map((one) => ({ ...one, art: PTP1 }))
+  const worn = squaresOf(
+    puffs.map((one) => ({ ...one, art: PTP1 })),
+    lens
+  )
   const rim: { spot: Pixel; light: Rgb }[] = []
   for (let y = 0; y < lens.height; y += RIM_STEP) {
     for (let x = 0; x < lens.width; x += RIM_STEP) {
-      const light = lightAt(worn, lens, [x, y], true)
+      const light = lightAt(worn, [x, y], true)
       if (light !== null && Math.min(...light) >= RIM_LEAST) rim.push({ spot: [x, y], light })
     }
   }

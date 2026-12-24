@@ -31,6 +31,8 @@ import { MARK_LIFT } from '../../../lib/game/projectileMark'
 import type { ProjectileMark } from '../../../lib/game/projectileMark'
 import type { Point } from '../../../lib/game/pose'
 import type { MarkLetters } from '../contracts/overlay'
+import { MARK_ORDER } from './addedOrder'
+import { ALPHA_CUT } from './modelMesh'
 
 /** The lines of the battle screen the exe's sizes are in: 640×480
  * (`library/notes.md`), so a glyph of 24 is a twentieth of the view's height. */
@@ -39,12 +41,6 @@ export const MARK_SCREEN_LINES = 480
 /** How far above the anchor's projection the glyph's top edge is, in those
  * lines: the extra −8.0 in the projected arm's y (dll 0x1000DE2C). */
 export const MARK_PEN_RISE = 8
-
-/** Drawn after everything else: every text record goes in sort bucket 1, whatever
- * its depth, and the flush walks far to near (dll 0x10008F5F..0x10008F87,
- * 0x10003BEF; the same note § The order), so no smoke or snow in front of a mark
- * dims it. The depth test still hides it. */
-const MARK_ORDER: THREE.Object3D['renderOrder'] = Number.MAX_SAFE_INTEGER
 
 /**
  * A sprite's scale that draws `lines` of the 480-line screen, under a
@@ -144,14 +140,20 @@ export function createMarkArt(root: THREE.Object3D, letters: MarkLetters): MarkA
       sizeAttenuation: false,
       transparent: true,
       depthTest: true,
-      // Blended over what is behind it, and tested against it, but it writes
-      // no depth of its own: nothing is drawn after it that it should hide.
-      depthWrite: false,
+      // Round its glyphs a mark hides nothing.
+      alphaTest: ALPHA_CUT,
+      // Blended over what is behind it, and tested against it. The depth it writes
+      // hides the near squares that stand behind it (§ What is drawn after it).
+      depthWrite: true,
       fog: false,
       // White is the texel times 0xFF (0x45E2A8), not a tone-mapped white.
       toneMapped: false
     })
     const sprite = new THREE.Sprite(material)
+    // After everything but the effects' squares near the eye: every text record goes in
+    // sort bucket 1, whatever its depth, and the flush walks far to near (dll
+    // 0x10008F5F..0x10008F87, 0x10003BEF; the same note § The order). The depth test still
+    // hides it, a flake nearer than it included (three/weather.ts).
     sprite.renderOrder = MARK_ORDER
     // Its size is the camera's to say (`markScale`), and the camera drawing it
     // is not always the battle's own — a spec's lens is another. Set here, just

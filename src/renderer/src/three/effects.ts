@@ -12,39 +12,24 @@
 // Everything here is game space (Y-down), under the battle's converted root,
 // the same as the pigs and the props.
 
-import * as THREE from 'three'
-import { setByteColour } from './byteColour'
-import { RING_DEAD, puffColour } from '../../../lib/game/effects'
 import type { Effect } from '../../../lib/game/effects'
 import type { Cloud } from '../../../lib/game/cloud'
+import type { Mote } from '../../../lib/game/motes'
+import { liveMotes } from '../../../lib/game/particleSlots'
 import { MODEL_SCALE } from '../../../lib/game/scale'
+import type { Streamer } from '../../../lib/game/streamers'
+import { streamerMotes } from '../../../lib/game/streamers'
 import type { TimImage } from '../api'
-import { cloudSprite } from './cloudSprite'
-import type { CloudSprite } from './cloudSprite'
-import { buildFlatSquare } from './flatSquare'
-import { gasSprite } from './gasSprite'
+import { createCloudPool } from './cloudPool'
 import { jetSprite } from './jetSprite'
 import { moteSprite } from './moteSprite'
 import type { MoteSprite } from './moteSprite'
 import { createPuffPool } from './puffPool'
+import type { DrawnPuff as PoolPuff } from './puffPool'
 import { buildRing, shapeRing } from './ringMesh'
 import type { RingMesh } from './ringMesh'
-import { streamerMotes } from '../../../lib/game/streamers'
-import type { Mote } from '../../../lib/game/motes'
-import { liveMotes } from '../../../lib/game/particleSlots'
-
-/**
- * How big one puff of smoke is drawn, and how much bigger it gets over its
- * life.
- *
- * **The remake's own.** The engine's 40-byte particle record is decoded down
- * to its velocity and its age, but the half of the system that DRAWS one
- * (0x48a570, the vtable's `+0x40`) is not read at all, so nothing is known
- * about its size or its art. A pig is 320 tall; this starts at about a third
- * of one and doubles.
- */
-const PUFF_SIZE = 640 * MODEL_SCALE
-const PUFF_GROWTH = 1
+import { softBlob } from './softBlob'
+import type { SquareParts } from './squarePool'
 
 /**
  * How far a burst's puff has drifted is drawn at the model scale, and that halving
@@ -54,6 +39,18 @@ const PUFF_GROWTH = 1
  * puff's own flight is left to #1005.
  */
 const PUFF_DRIFT = MODEL_SCALE
+
+/** One puff of a burst: as every setter particle is (three/moteSprite.ts), but for how
+ * far it stands off the burst. */
+const burstSprite = (one: Mote, height: number, { at }: Effect): MoteSprite => {
+  const shown = moteSprite(one, height)
+  return {
+    ...shown,
+    x: at.x + (shown.x - at.x) * PUFF_DRIFT,
+    y: at.y + (shown.y - at.y) * PUFF_DRIFT,
+    z: at.z + (shown.z - at.z) * PUFF_DRIFT
+  }
+}
 
 /** A point in game space, Y-down. */
 type Spot = { x: number; y: number; z: number }
@@ -67,11 +64,12 @@ export interface DrawnBlob {
 }
 
 /** One puff of a burst as the last draw left it: where its sprite stands, game
- * space under the battle's root, its stage's authored colour and its age. */
+ * space under the battle's root, its stage's authored colour, its age and drawn width. */
 export interface DrawnPuff {
   at: Spot
   colour: Mote['kind']['colour']
   age: Mote['age']
+  width: number
 }
 
 /** One of a smoke jet's particles as the last draw left it: where its node
@@ -130,6 +128,10 @@ export interface EffectArt {
    * frozen world with those puffs and with no effect at all, and nothing else
    * changed (e2e/002/burst-colour.spec.ts). */
   paintPuffs(colours: readonly DrawnPuff['colour'][]): void
+  /** Show the rings the last draw laid out and hide every sprite of the effects, until
+   * the next draw: a burst's puffs are light as its ring is and lie over it
+   * (e2e/002/heal-ring.spec.ts). */
+  paintRings(): void
   /** …and every streamer particle it put up (e2e/002/swamp-streamers.spec.ts). */
   streamers(): readonly DrawnStreamer[]
   /** Show the streamers the last draw laid out, or hide them: in a pause, the
@@ -140,58 +142,45 @@ export interface EffectArt {
   dispose(): void
 }
 
-/**
- * The blob a puff is painted with: a soft radial fade on a canvas.
- *
- * The remake's own, for the particles that do not wear the exe's puffs yet
- * (senyaak/pigs-of-worldwar#1568); the rest are three/puffPool.ts's.
- */
-export function buildPuffTexture(): THREE.CanvasTexture {
-  const size = 64
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const context = canvas.getContext('2d')
-  if (context) {
-    const half = size / 2
-    const fade = context.createRadialGradient(half, half, 0, half, half, half)
-    fade.addColorStop(0, 'rgba(255,255,255,1)')
-    fade.addColorStop(0.5, 'rgba(255,255,255,0.55)')
-    fade.addColorStop(1, 'rgba(255,255,255,0)')
-    context.fillStyle = fade
-    context.fillRect(0, 0, size, size)
-  }
-  return new THREE.CanvasTexture(canvas)
+/** The type, the authored colour, the age and the drawn width of what a pool put up, and
+ * where. */
+const drawnAt = ({ kind, at, age, width }: PoolPuff): DrawnGas & { type: Mote['kind']['type'] } => ({
+  at,
+  type: kind.type,
+  colour: kind.colour,
+  age,
+  width
+})
+
+/** …of the smoke jets or the streamers, each with which one it is of, counted over the
+ * list. An entry has one at the most. */
+const ofChild = (
+  drawn: readonly PoolPuff[],
+  effects: readonly Effect[],
+  had: (effect: Effect) => readonly Streamer[]
+): (DrawnJet & DrawnStreamer)[] => {
+  const before = effects.map((_, e) => effects.slice(0, e).reduce((n, one) => n + had(one).length, 0))
+  return drawn.map((one) => ({ ...drawnAt(one), child: before[one.effect] }))
 }
 
-/** The effects under `root`, on a screen `height()` pixels tall: a gas puff's
- * size goes by it (`three/gasSprite.ts`). A gas puff wears `ptp1`, the texture its
- * setter names (0x4870E3; `effects/gas-cloud.md`). */
-export function createEffectArt(root: THREE.Object3D, height: () => number, ptp1: TimImage | null): EffectArt {
+const motesOf = (streamers: readonly Streamer[]): Mote[] => streamers.flatMap((one) => streamerMotes(one))
+
+/** The effects' art. A gas puff wears `ptp1`, the texture its setter names (0x4870E3;
+ * `effects/gas-cloud.md`); the bursts, the jets and the streamers the soft blob
+ * (three/softBlob.ts). */
+export function createEffectArt(parts: SquareParts, ptp1: TimImage | null): EffectArt {
+  const { root } = parts
   /** One band per ring on screen, kept and reused: a hit makes two or three
    * and a battle never has many at once. */
   const bands: RingMesh[] = []
-  /** …and one sprite per puff, the same way. */
-  const puffs: THREE.Sprite[] = []
-  /** …and one per sprite of a fireball, of which there are a hundred and
-   * forty at once, so these are worth keeping rather than rebuilding. */
-  const blobs: THREE.Sprite[] = []
-  /** …and what the last draw put on them. */
-  let drawn: DrawnBlob[] = []
-  /** …and one per particle of a smoke jet, its head's and its trail's: up to
-   * thirty a jet, five or seven jets a fan. */
-  const jetPuffs: THREE.Sprite[] = []
+  const blobs = createCloudPool(parts)
+  const blob = softBlob()
+  const puffs = createPuffPool(parts, blob, burstSprite)
+  const jets = createPuffPool(parts, blob, jetSprite)
+  const streamers = createPuffPool(parts, blob)
+  const gas = createPuffPool(parts, ptp1)
   let drawnJets: DrawnJet[] = []
-  let drawnPuffs: DrawnPuff[] = []
-  /** …and one per particle of a swamp death's streamers: up to thirty a child,
-   * three to seven children. */
-  const streamerPuffs: THREE.Sprite[] = []
   let drawnStreamers: DrawnStreamer[] = []
-  /** …and one per puff of a gas cloud: up to seventeen a cloud, six clouds a
-   * stream. */
-  const gasPuffs = createPuffPool(root, ptp1)
-  let drawnGas: DrawnGas[] = []
-  const puffTexture = buildPuffTexture()
 
   const bandAt = (i: number): RingMesh => {
     while (bands.length <= i) {
@@ -202,227 +191,51 @@ export function createEffectArt(root: THREE.Object3D, height: () => number, ptp1
     return bands[i]
   }
 
-  const newSprite = (): THREE.Sprite => {
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: puffTexture,
-        transparent: true,
-        depthWrite: false
-      })
-    )
-    root.add(sprite)
-    return sprite
-  }
-
-  const puffAt = (i: number): THREE.Sprite => {
-    while (puffs.length <= i) puffs.push(newSprite())
-    return puffs[i]
-  }
-
-  /** A jet's particle is laid over the map like every one in the soft blob
-   * (`three/jetSprite.ts`, `three/particleLook.ts`). */
-  const jetAt = (i: number): THREE.Sprite => {
-    while (jetPuffs.length <= i) jetPuffs.push(newSprite())
-    return jetPuffs[i]
-  }
-
-  /** A streamer's particle is laid over the map like every one in the soft blob
-   * (`three/moteSprite.ts`, `three/particleLook.ts`). */
-  const streamerAt = (i: number): THREE.Sprite => {
-    while (streamerPuffs.length <= i) streamerPuffs.push(newSprite())
-    return streamerPuffs[i]
-  }
-
-  /** One of a fireball's sprites: a cloud's flat square, added whatever its
-   * colour (`three/flatSquare.ts`). */
-  const blobAt = (i: number): THREE.Sprite => {
-    while (blobs.length <= i) {
-      const sprite = new THREE.Sprite(buildFlatSquare())
-      root.add(sprite)
-      blobs.push(sprite)
-    }
-    return blobs[i]
-  }
-
-  /** Lay one puff out, in its own stage's colour (`puffColour`): row 0's is
-   * 0x4210 — sixteen of thirty-one on every channel, the particle setter's own
-   * default, which reads as the dark smoke play remembers — and a row's K and L
-   * are the row's own. */
-  const drape = (sprite: THREE.Sprite, one: Mote, at: Spot): void => {
-    const age = one.age / RING_DEAD
-    // The drift is halved (`PUFF_DRIFT`); the point it started from is not.
-    sprite.position.set(
-      at.x + (one.x - at.x) * PUFF_DRIFT,
-      at.y + (one.y - at.y) * PUFF_DRIFT,
-      at.z + (one.z - at.z) * PUFF_DRIFT
-    )
-    const size = PUFF_SIZE * (1 + PUFF_GROWTH * age)
-    sprite.scale.set(size, size, size)
-    // **BLACK, and the fireball's own colour law says how black.** Play, twice:
-    // "чёрного дыма нет на взрыве", and then "всё ещё нет чёрного дыма от
-    // взрывов" — because a puff was 55 units across (a sixth of a pig) in mid
-    // grey, which next to a fireball is nothing at all. The colour now goes
-    // through `cloudChannel`, the engine's own flat law (`c * 400 >> 6`), which
-    // takes row 0's sixteen to 100 of 255 rather than 132 — and the SIZE is the
-    // remake's, like every particle size here (`docs`: the half of the engine that
-    // draws a particle is not read), set where fourteen puffs read as a rolling
-    // cloud instead of a handful of beads. Each puff is its own stage's colour
-    // (`effects/burst.md`): it was the one grey for all of them (#411).
-    setByteColour(sprite.material.color, puffColour(one))
-    sprite.material.opacity = 1 - age
-  }
-
-  /** Lay one of a fireball's sprites out, as `cloudSprite` has it. */
-  const kindle = (sprite: THREE.Sprite, shown: CloudSprite): void => {
-    sprite.position.set(shown.x, shown.y, shown.z)
-    sprite.scale.set(shown.width, shown.width, shown.width)
-    setByteColour(sprite.material.color, shown.colour)
-  }
-
-  /** Lay one setter particle out, a streamer's as `moteSprite` has it or a smoke
-   * jet's as `jetSprite` has it. */
-  const streak = (sprite: THREE.Sprite, shown: MoteSprite): void => {
-    sprite.position.set(shown.x, shown.y, shown.z)
-    sprite.scale.set(shown.width, shown.width, shown.width)
-    setByteColour(sprite.material.color, shown.colour)
-    sprite.material.opacity = shown.opacity
-  }
-
-  const redraw = (live: readonly Effect[]): void => {
-    let i = 0
-    let p = 0
-    let b = 0
-    let j = 0
-    let s = 0
-    let child = 0
-    let jet = 0
-    drawn = []
-    drawnJets = []
-    drawnPuffs = []
-    drawnStreamers = []
-    for (const effect of live) {
-      for (const one of effect.rings) {
-        const band = bandAt(i++)
+  return {
+    draw(live) {
+      const rings = live.flatMap((effect) => effect.rings)
+      rings.forEach((one, i) => {
+        const band = bandAt(i)
         band.mesh.visible = true
         shapeRing(band, one)
-      }
-      for (const one of effect.smoke) {
-        const sprite = puffAt(p++)
-        sprite.visible = true
-        drape(sprite, one, effect.at)
-        const { x, y, z } = sprite.position
-        drawnPuffs.push({ at: { x, y, z }, colour: one.kind.colour, age: one.age })
-      }
-      for (const cloud of effect.clouds) {
-        for (const blob of cloud.blobs) {
-          const shown = cloudSprite(cloud, blob)
-          const sprite = blobAt(b++)
-          sprite.visible = true
-          kindle(sprite, shown)
-          const { x, y, z } = sprite.position
-          drawn.push({ at: { x, y, z }, colour: cloud.colour, age: cloud.age })
-        }
-      }
-      for (const streamer of effect.jets) {
-        for (const one of streamerMotes(streamer)) {
-          const shown = jetSprite(one, effect.at)
-          const sprite = jetAt(j++)
-          sprite.visible = true
-          streak(sprite, shown)
-          drawnJets.push({
-            at: { x: shown.x, y: shown.y, z: shown.z },
-            child: jet,
-            type: one.kind.type,
-            colour: one.kind.colour,
-            age: one.age,
-            width: shown.width
-          })
-        }
-        jet++
-      }
-      for (const streamer of effect.streamers) {
-        for (const one of streamerMotes(streamer)) {
-          const shown = moteSprite(one)
-          const sprite = streamerAt(s++)
-          sprite.visible = true
-          streak(sprite, shown)
-          drawnStreamers.push({
-            at: { x: shown.x, y: shown.y, z: shown.z },
-            child,
-            type: one.kind.type,
-            age: one.age,
-            width: shown.width
-          })
-        }
-        child++
-      }
-    }
-    gasPuffs.draw(
-      live.flatMap(({ gas }) => (gas === null ? [] : liveMotes(gas.slots))),
-      (one) => gasSprite(one, height())
-    )
-    drawnGas = gasPuffs.drawn().map(({ kind, at, age, width }) => ({ at, colour: kind.colour, age, width }))
-    for (let rest = i; rest < bands.length; rest++) bands[rest].mesh.visible = false
-    for (let rest = p; rest < puffs.length; rest++) puffs[rest].visible = false
-    for (let rest = b; rest < blobs.length; rest++) blobs[rest].visible = false
-    for (let rest = j; rest < jetPuffs.length; rest++) jetPuffs[rest].visible = false
-    for (let rest = s; rest < streamerPuffs.length; rest++) streamerPuffs[rest].visible = false
-  }
-
-  return {
-    draw: redraw,
-    fireball: () => drawn,
-    paintFireball(live) {
-      blobs.forEach((sprite, n) => {
-        sprite.visible = live && n < drawn.length
       })
+      for (let rest = rings.length; rest < bands.length; rest++) bands[rest].mesh.visible = false
+      blobs.draw(live, ({ clouds }) => clouds.map((cloud) => ({ records: cloud, colourOf: () => cloud.colour })))
+      puffs.draw(live, ({ smoke }) => smoke)
+      jets.draw(live, (one) => motesOf(one.jets))
+      streamers.draw(live, (one) => motesOf(one.streamers))
+      gas.draw(live, (one) => (one.gas === null ? [] : liveMotes(one.gas.slots)))
+      drawnJets = ofChild(jets.drawn(), live, (one) => one.jets)
+      drawnStreamers = ofChild(streamers.drawn(), live, (one) => one.streamers)
     },
+    fireball: blobs.drawn,
+    paintFireball: blobs.show,
     jets: () => drawnJets,
-    paintJets(types) {
-      jetPuffs.forEach((sprite, n) => {
-        sprite.visible = n < drawnJets.length && types.includes(drawnJets[n].type)
-      })
-    },
-    puffs: () => drawnPuffs,
+    paintJets: (types) => jets.show(({ kind }) => types.includes(kind.type)),
+    puffs: () => puffs.drawn().map(drawnAt),
     paintPuffs(colours) {
-      const listed = (colour: DrawnPuff['colour']): boolean =>
-        colours.some((one) => one.every((c, k) => c === colour[k]))
-      puffs.forEach((sprite, n) => {
-        sprite.visible = n < drawnPuffs.length && listed(drawnPuffs[n].colour)
-      })
+      puffs.show(({ kind }) => colours.some((one) => one.every((c, k) => c === kind.colour[k])))
       for (const band of bands) band.mesh.visible = false
-      for (const sprite of [...blobs, ...jetPuffs, ...streamerPuffs]) sprite.visible = false
-      gasPuffs.hide()
+      blobs.show(false)
+      for (const pool of [jets, streamers, gas]) pool.show(() => false)
+    },
+    paintRings() {
+      blobs.show(false)
+      for (const pool of [puffs, jets, streamers, gas]) pool.show(() => false)
     },
     streamers: () => drawnStreamers,
-    paintStreamers(live) {
-      streamerPuffs.forEach((sprite, n) => {
-        sprite.visible = live && n < drawnStreamers.length
-      })
-    },
-    gas: () => drawnGas,
+    paintStreamers: (live) => streamers.show(() => live),
+    gas: () => gas.drawn().map(drawnAt),
     dispose() {
       for (const band of bands) {
         root.remove(band.mesh)
         band.geometry.dispose()
         band.material.dispose()
       }
-      for (const sprite of [...puffs, ...blobs, ...jetPuffs, ...streamerPuffs]) {
-        root.remove(sprite)
-        sprite.material.dispose()
-      }
-      gasPuffs.dispose()
-      puffTexture.dispose()
+      for (const pool of [blobs, puffs, jets, streamers, gas]) pool.dispose()
       bands.length = 0
-      puffs.length = 0
-      blobs.length = 0
-      jetPuffs.length = 0
-      streamerPuffs.length = 0
-      drawn = []
       drawnJets = []
-      drawnPuffs = []
       drawnStreamers = []
-      drawnGas = []
     }
   }
 }
