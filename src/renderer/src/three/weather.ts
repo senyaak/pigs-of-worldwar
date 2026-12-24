@@ -11,6 +11,7 @@
 
 import * as THREE from 'three'
 import type { Texture } from '../api'
+import { FLAKE_ORDER } from './addedOrder'
 import type { DisplayMode } from '../../../lib/game/launchSettings'
 import { SHIPPED_PATCHES } from '../../../lib/game/patches'
 import type { Patches } from '../../../lib/game/patches'
@@ -114,10 +115,10 @@ export function buildWeather({ scene, camera, kind, images, screen, seed, patche
   const field: Flake[] = layField(screen, rand)
 
   const group = new THREE.Group()
-  group.renderOrder = 10
   const sprites = field.map((_, i) => {
     const sprite = new THREE.Sprite(materials[phaseOf(i)])
-    sprite.renderOrder = 10
+    // Its own and not the group's: a group's comes before every sprite's in three's sort.
+    sprite.renderOrder = FLAKE_ORDER
     sprite.frustumCulled = false
     group.add(sprite)
     return sprite

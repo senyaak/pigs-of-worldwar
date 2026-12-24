@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import { squareBucket, squareDepth, squareSide } from '../src/lib/game/librarySquare'
 import { particleWidthOn } from '../src/lib/game/particleDraw'
 import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
+import { FLAKE_ORDER, MARK_ORDER } from '../src/renderer/src/three/addedOrder'
 import { createSquareList } from '../src/renderer/src/three/squareList'
 import type { SquareList } from '../src/renderer/src/three/squareList'
 import { createSquarePool } from '../src/renderer/src/three/squarePool'
@@ -130,9 +131,9 @@ test('#803 R2: far to near by the bucket, the one filed last first in it, each h
   // exe: 0x1000926A, 0x10009286 — a node goes in at the head of its bucket, so 700 goes
   // before 300 here and 1001 before 1000.
   expect(order).toEqual([2, 4, 1, 3, 0])
-  // After every ring, shadow and mark, and the weather, which has 10 (three/weather.ts).
+  // After every ring and shadow, which have none of their own.
   for (const one of sprites) {
-    expect(one.renderOrder).toBeGreaterThan(10)
+    expect(one.renderOrder).toBeGreaterThan(0)
     expect(one.material.depthWrite).toBe(true)
     expect(one.material.depthTest).toBe(true)
   }
@@ -142,6 +143,20 @@ test('#803 R2: far to near by the bucket, the one filed last first in it, each h
   expect(Math.fround(edges(sprites[1]).depth)).toBe(Math.fround(edges(sprites[4]).depth))
   // …and with a prop faded, none cuts (three/battle.ts).
   for (const one of laid([{}, {}], false).sprites) expect(one.material.depthWrite).toBe(false)
+})
+
+test('#803 R2: a square near the eye comes after the flakes and the marks, and one afar before them', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/mark-over-projectile.md § What is drawn after it — a text is in bucket
+  // 1, and every square nearer than 808 in bucket 0 (_d3d.dll 0x1000919B..0x100091A7), so
+  // one between the eye and a mark near by adds its light to it and hides nothing of it.
+  const [mark, between, afar] = laid([{ z: -807 }, { z: -863 }, { z: -872 }]).sprites.map((one) => one.renderOrder)
+  expect(mark).toBeGreaterThan(MARK_ORDER)
+  // exe: sky/snow-rain.md § The depth — every flake is in bucket 8, which is a square's at 864.
+  expect(between).toBeGreaterThan(FLAKE_ORDER)
+  expect(between).toBeLessThan(MARK_ORDER)
+  expect(afar).toBeLessThan(FLAKE_ORDER)
+  // …and before them all with a prop faded, which goes down after every square (three/props.ts).
+  for (const one of laid([{ z: -300 }], false).sprites) expect(one.renderOrder).toBeLessThan(FLAKE_ORDER)
 })
 
 test('#803 R2: two squares cut each other by the value their depths come to, not by how near they are', { tag: '@nodata' }, () => {

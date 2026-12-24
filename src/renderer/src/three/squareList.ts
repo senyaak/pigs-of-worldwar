@@ -15,12 +15,7 @@
 import * as THREE from 'three'
 import type { DisplayMode } from '../../../lib/game/launchSettings'
 import { squareBucket, squareDepth, squareSide } from '../../../lib/game/librarySquare'
-
-/** The squares' first place in the transparent pass: after the rings, the shadows, the
- * marks and the weather, which has 10 (three/weather.ts). Rings and flakes add light and
- * write no depth, so before or after makes no difference to them, but a square drawn first
- * would cut them. */
-const FIRST = 11
+import { squareOrder, squareOrderUnderFade } from './addedOrder'
 
 /** How much of the camera's near distance over it the nearest square stands: the library has
  * no near cut on them (`effects/particle-sprite.md` § What hides it). */
@@ -89,7 +84,7 @@ export function createSquareList(picture: () => DisplayMode): SquareList {
       }
       filed.sort((a, b) => b.bucket - a.bucket || b.place - a.place)
       filed.forEach((one, i) => {
-        one.sprite.renderOrder = FIRST + i
+        one.sprite.renderOrder = cut ? squareOrder(one.bucket, i) : squareOrderUnderFade(i)
         one.sprite.material.depthWrite = cut
         at.setFromMatrixPosition(one.sprite.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
         const side = squareSide(one.sprite.scale.x, height, one.depth)
