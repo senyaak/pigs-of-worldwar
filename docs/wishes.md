@@ -42,6 +42,7 @@ game's. After rc1 is played, each is wanted still or not.
 - **A pig puts its weapon away at the end of its turn.** #1009
 - **A pig puts its weapon away in the water.** #970
 - **A pig that skips its turn looks thoughtful.** #599
+- **A pig with nothing to aim walks on while the view key is held**, the camera only coming in over its shoulder. #1434
 - **A slower battle clock**, fifteen steps a second. #412
 - **Pigs walk a third faster.** #388
 - **The beats after a blow wait in seconds**, the boots of a dead pig standing one second more. #477, #547
@@ -66,10 +67,12 @@ game's. After rc1 is played, each is wanted still or not.
 
 ### Screens
 
+- **A pig's portrait lies on a plain backing**, not on its nation's uniform. #1364
 - **Damage numbers over pigs and buildings only.** #1341
 - **GET READY stays up for a full second** before a press ends it. #1768
 - **Name plates come up after half a second of standing still**, and for two seconds after a hurt. #717
 - **The battle's keys on WASD.** #697
+- **The blip on the corner scanner blinks once in two seconds**, one second lit and one dark. #1519
 - **The corner scanner keeps one size.** #641
 - **The debrief lists only the pigs that fought.** #637
 - **The pause menu in the big, readable font.** #640
