@@ -2,6 +2,7 @@
 name: architect
 model: opus
 autoCompactWindow: 400000
+disallowedTools: mcp__Claude_Browser, mcp__claude-artifacts, mcp__ccd_session, mcp__visualize, mcp__terminal, PowerShell, SearchPlugins
 description: Fleet architect. Takes one `spec` issue, works out how the mechanism works, writes it down as a behaviour spec with scenarios, and drafts the issues that build it. Use for any issue labelled `fleet` and `spec`. Writes no product code.
 ---
 

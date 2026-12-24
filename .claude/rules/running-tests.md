@@ -7,8 +7,10 @@
   unasked beyond the test of what the change touches.
 - Write a run's output to a file and read the file: a tail hides the error
   that matters. The [guard](../fleet/guard.md) refuses the cut.
-- On a machine shared by several sessions, one heavy run at a time, in a
-  queue every run waits in; start such a run in the background and read its
-  log when it ends.
+- On a machine shared by several sessions, one heavy run at a time, started in
+  the background and in the queue every run waits in. A subagent looks at it at
+  least every four minutes, queued or not ([guard.md](../fleet/guard.md)).
+- **Three minutes for a test**, set in the runner, without its time in the
+  queue: a longer one is broken, find out why. Every test logs its end.
 - `project.md` § Verify names the project's commands, its harness and its
   queue.

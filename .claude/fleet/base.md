@@ -12,7 +12,7 @@ project's own part is [docs/fleet/project.md](../../docs/fleet/project.md).
 
 ## Guards
 
-- [guard.md](guard.md) — what the hooks refuse or ask about: commits, cut test runs, secrets, locked specs; the version check
+- [guard.md](guard.md) — what the hooks refuse or ask about: commits, cut test runs, long waits in a subagent, secrets, locked specs; the version check
 
 ## Commands
 

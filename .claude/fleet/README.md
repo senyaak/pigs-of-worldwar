@@ -13,7 +13,7 @@ folder: [../rules/README.md](../rules/README.md).
 - [lifecycle.md](lifecycle.md) — the roles, an issue's way from the work list to the base branch, labels, guard rails
 - [starting.md](starting.md) — slots, a slot in the owner's checkout, and the prompt each session is started with
 - [strangers.md](strangers.md) — only the owner's account is ever acted on
-- [workflow.md](workflow.md) — the work mark, the models, claiming, waiting, three strikes, branching, committing, opening a PR, hot files
+- [workflow.md](workflow.md) — the work mark, the models, claiming, waiting, handing over, three strikes, branching, committing, opening a PR, hot files
 
 ## Roles
 

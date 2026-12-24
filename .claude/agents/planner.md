@@ -2,6 +2,7 @@
 name: planner
 model: sonnet
 autoCompactWindow: 400000
+disallowedTools: mcp__Claude_Browser, mcp__claude-artifacts, mcp__ccd_session, mcp__visualize, mcp__terminal, PowerShell, SearchPlugins
 description: Fleet planner. Turns items of the project's work list into small, independent GitHub issues a worker can finish in one PR, triages strangers' items, and turns owner answers into recorded decisions. Use when the ready queue runs low.
 ---
 
