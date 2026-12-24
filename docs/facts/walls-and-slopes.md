@@ -68,20 +68,98 @@
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep
-  0x4790d9..0x47956c (`movement/step.md`). The sidestep probes both right
-  angles at twice the step and scrapes 8 units a frame along whichever side is
-  clear. Nothing on that path reads the object's record type, its size, its
+  0x4790d9..0x47956c (`movement/step.md`). Nothing on that path reads the
+  object's record type, its size, its
   health or whether it stands alone; the one question put to what a probe hit
   is whether it is the landscape. So a pig walked into a training dummy
   scrapes to its corner and walks on, exactly as it does along a pillbox, and
   there is no wall-only rule that would stop it at a small box. The wedge
   counter has no part in it: it runs only while the pig stands on a tile that
-  is not walkable, so a box cannot start it. `sidestep()` in
-  `lib/game/locomotion.ts`; pinned in `unit/obstacles.spec.ts`, where a pig
+  is not walkable, so a box cannot start it. Pinned in
+  `unit/obstacles.spec.ts`, where a pig
   rounds the end of a box 256 thick and carries on. `[play]` saw the same
   thing in the remake and called it right: "это потому что постепенно сдвиг в
   бок идёт и обход цели — не проход насквозь." That corrects "passes through"
   to "goes round"; it does not say the original stops.
+- `[gap]` **A pig can stand for good at a corner the exe's pig brushes past** (#1801).
+  With the feet down the exe looks a whole request ahead, 64, and with that spot clear
+  takes the step whatever stands where it ends; the step up, the sides and the refusal
+  are asked only when it is not (0x46AB36..0x46AC1B, 0x46B3E3..0x46B52C;
+  `movement/pig-ground-step.md` § In the walk). Here only the walk home asks that
+  (`wayIsFree`, `lib/game/locomotion.ts`). A driven or mad pig is asked at the end of its
+  own step, so where that meets a corner, a tree's or a bridge end's mostly, and both
+  sides twice the step out are blocked too, it pushes on one spot until it is turned.
+  `[measured]` over every object of 61 maps from 16 sides, 53942 walks of 4 s: 41 end
+  so, none of them where the pig stood before the sidestep (#941).
+  The rule by itself is no cure: this engine's step is a sixtieth's, 22, against the
+  exe's 52, and with the look left at 64 the pig goes through a corner in 73 walks of
+  100, where whole frames of the exe's do in 28.
+  The short step shows in the slide as well: a pig stops 0 to 22 short of an object where
+  the exe's stops 0 to 52 short, and from nearer it slides into a corner more often.
+  `[measured]` on six maps, eight starts a walk, 60 and more through an object: 1.8 walks
+  of 100, against 0.9 with whole frames.
+- `[exe]` **It goes to its left first, and keeps to the side it took.** Both sides
+  are probed from where it stands, at the height it has, twice the step out,
+  square to the way it faces, walking backwards too (0x47911A..0x47912C). With no
+  side remembered it takes the left if that is clear, else the right; with one
+  remembered, that side or none (0x479383..0x4793A8). When the kept side closes
+  and the other is clear it stands pushing for 26 tries, about a second, and goes
+  the other way on the next (0x4794F8..0x47950C); with both blocked it stands for as
+  long as it pushes. A plain step, a step up or down, a fall and the world's limit
+  forget the side (0x46B535, 0x479649, 0x47967A, 0x478DCB); standing about and the
+  turn's end do not. The left is a quarter more in the exe's angle, which its left
+  key raises (0x492C46, 0x46AFA8): a pig facing +z goes to −x. For the acting pig in
+  its turn a side whose probe is past ±12288 is blocked (0x4791A9, 0x4792EC).
+  `movement/sidestep.md`; `lib/game/sidestep.ts`, spec `unit/sidestep.spec.ts`
+  (#941).
+- `[exe]` **The slide is 8 a frame, sideways only**, each axis cut to a whole number
+  (0x4793F4, 0x44E620): 8 along an axis, 5 and 5 on a diagonal. The product is rounded
+  to 24 bits before the cut, the precision the battle's x87 stands at (0x4820A0,
+  `library/device-teardown.md`), which is `alongInSingle` in `lib/game/sidestep.ts`.
+  The other rules that cut such a product still reckon it in double, one short along
+  three of the axes (#1790). The spot is
+  not probed and not held at the edge of the world (0x4794C4, 0x4794D1).
+- `[exe]` **So a pig slides into a corner and through it.** Only the spot twice the step
+  out is asked about, 104 for a grunt, and past that corner it is clear; the pig then
+  goes 8 at a time through what lies between. It is seen where a face stands at a slant
+  to the way the pig faces: at a tree's, a sign's or a wall end's corner it goes in by its
+  side and comes out behind, mostly within 90 of slide, along a wall's end in some hundreds.
+- `[exe]` **A sliding pig keeps the height it had** (0x4793BC..0x4794E1), so beside a
+  wall on a slope it hovers over ground that falls away and sinks into ground that
+  rises, and stays so when it stops, turns or its turn ends. Its next plain step puts
+  it on the ground (0x46B52C, 0x478EF1); 32 or more over it, that step is a fall
+  (0x479B30, 0x47956F), and so is the end of the turn
+  ([turns.md](turns.md), 0x47D9CD).
+- `[exe]` **At the water the height kept is the feet's on the bed**, where a swimmer
+  stands as a walker does (0x479860, 0x46B511; `water/notes.md` § The height a pig
+  swims at), and the step up and both sides are probed from it (0x478F6C, 0x47913A,
+  0x47927E): a swimmer gets onto a top less than 128 over the bed. A pig left 32 or
+  more over a wet tile does not swim, for the swim asks for the feet down first
+  (0x46AD7A, 0x46C39B): it runs at its full step. The remake's own sink
+  (`SWIM_SINK`) is put on only while the pig is in the water, and is no part of the
+  height it carries across the edge (`Kept.foot`, `lib/game/sidestep.ts`; the sink
+  itself is #793).
+- `[exe]` **One frame in 256 a pig that walks into an object stands.** Each pig
+  counts its updates in a byte, walking or not (0x46CBED), and a try at the step up
+  puts it to 0 (0x478F81). An object met with the byte come round to 0 stops the pig
+  for that frame, with neither step up nor slide (0x478F02..0x478F4F), the side kept.
+  A pig that goes on pushing tries every frame and never stands for it, and a pig new
+  on the field has 1 there before its first step.
+- `[exe]` **A top exactly 128 over the feet is gone round, not stepped onto.** The step
+  up's first probe has its bottom at 128 (0x478F6C), and in the exe two boxes that only
+  touch are met: an edge that ends on the other's face counts
+  (0x4010F0..0x401114, 0x401227..0x401291; `movement/box-box.md`). 127 is stepped onto. A
+  top narrower than the pig is a hit too, by its own upright edges (0x4BC020..0x4BC03C).
+  With the pig's whole footprint over a wider top the exe has none and steps up; here
+  that is a wall like the rest, for no walk or slide gets there: a step is shorter than
+  the pig's box, so its outline is across the top's first.
+  `tooTall` in `lib/game/obstacles.ts`, spec `unit/sidestep.spec.ts`.
+- `[gap]` The exe's pig stands on whole numbers, x and z cut before the slide is added
+  (0x4794C4); this one's position keeps its fractions, on the slide as in the walk
+  (#1791).
+- `[gap]` The exe's step up tries heights 32 apart and leaves the pig on the last clear
+  one, up to 32 over the top it stepped onto (0x478F9A..0x47904A, `movement/step.md`);
+  this one's pig stands on the top itself (#1795).
 
 - `[exe]` **A dead pig is in a walker's way only until its dying starts.** The
   walk's sweep takes its candidates off the map's grid and drops every body

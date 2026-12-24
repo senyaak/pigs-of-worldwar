@@ -14,7 +14,8 @@
 import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
-import { FRAME_SECONDS } from '../src/lib/game/ballistics'
+import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
+import { SIDESTEP } from '../src/lib/game/sidestep'
 import { driveHull } from '../src/lib/game/battle/hull'
 import { leanHulls } from '../src/lib/game/battle/lean'
 import type { BattleCore } from '../src/lib/game/battle/core'
@@ -25,7 +26,7 @@ import type { HullTilt } from '../src/lib/game/hullFrame'
 import { colliderBox } from '../src/lib/game/hullCollider'
 import { setDownInPlace } from '../src/lib/game/hullSetDown'
 import { createIndoors } from '../src/lib/game/indoors'
-import { SIDESTEP_SPEED, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
+import { createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { walkSpeed } from '../src/lib/game/movement'
 import { ObstacleField } from '../src/lib/game/obstacles'
@@ -136,7 +137,7 @@ test.describe('R1 a pig meets a vehicle at its own kind\'s box', () => {
     const speed = walkSpeed(GRUNT_WALK_GRANT)
     // Long enough to reach the face and scrape a quarter of the way round its
     // end (192 of box and a pig, at the sidestep's own speed) — never round it.
-    const seconds = face / speed + (192 + PIG_SIDE) / SIDESTEP_SPEED / 4
+    const seconds = face / speed + (192 + PIG_SIDE) / fromExeSpeed(SIDESTEP) / 4
     for (let i = 0; i < Math.round(seconds / FRAME_SECONDS); i++) {
       updateLocomotion(state, query, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS, field)
     }

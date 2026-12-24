@@ -31,6 +31,7 @@ import type { Random } from '../src/lib/game/random'
 import { createTumbles } from '../src/lib/game/tumble'
 import { walkGrantFor } from '../src/lib/game/walkGrant'
 import { createWalkHome } from '../src/lib/game/walkHome'
+import { createStepMemory } from '../src/lib/game/sidestep'
 import { terrain } from './fixture'
 
 const pigAt = (x: number, z: number, id = 1): Pig =>
@@ -47,6 +48,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     pigClass: 8,
     record: 8,
     exertion: 0,
+    steps: createStepMemory(),
     gone: false,
     hidden: false,
     drop: null

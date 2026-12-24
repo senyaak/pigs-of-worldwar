@@ -14,6 +14,8 @@ import { NORMAL_HEALTH, isDead, startingHealth } from './health'
 import type { HealthFactor } from './health'
 import { NO_BODY } from './body'
 import type { BodyExtent } from './body'
+import { createStepMemory } from './sidestep'
+import type { StepMemory } from './sidestep'
 import { NO_FALLBACK, turnEnded } from './fallbackSpot'
 import type { Fallback } from './fallbackSpot'
 import type { DropLift } from './parachute'
@@ -121,6 +123,9 @@ export interface Pig {
    * (lib/game/landing.ts).
    */
   exertion: number
+  /** What it remembers of its steps into objects: the side it goes round by and the
+   * step up's count, both its own from turn to turn (lib/game/sidestep.ts). */
+  steps: StepMemory
   /**
    * Its MEDAL TALLY this battle: the exe's word at `[pig+0x1DE]`, nought when
    * it steps in (0x466BE5). One up for a PROPOINT walked into, a record's
@@ -466,6 +471,7 @@ export class Game {
             // `record hp × [0x4D1008] / 2` (0x466A6F..0x466AAB): HEALTH's.
             health: startingHealth(record, this.healthFactor),
             exertion: 0,
+            steps: createStepMemory(),
             medals: 0,
             carrying: outfit(record),
             holding: null,

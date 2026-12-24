@@ -63,6 +63,7 @@ import {
   stepAhead,
   swimClip,
   updateLocomotion,
+  strideOut,
   wayIsFree
 } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
@@ -448,11 +449,11 @@ export function createWalkHome(world: {
       : { walk: Math.max(own.walk, asked.walk), turn: own.turn + asked.turn, jump: own.jump || asked.jump }
 
   /**
-   * With the way ahead not free (`wayIsFree`), a refused step tried again as long as the
-   * exe's, a whole frame's at once (16 in water, 0x46ADF7): `TryMove` refuses it by what
-   * is where it ENDS (0x478E73), so a pig shallow inside a piece is out of it in one,
-   * where a stroke of this engine's shorter step ends inside it for ever. Whether it was
-   * taken.
+   * A refused step tried again as long as the exe's, a whole frame's at once (16 in
+   * water, 0x46ADF7): `TryMove` refuses it by what is where it ENDS, at the pig's height
+   * (`strideOut`) and then 128 up (0x478F6C), so a pig inside the edge of a piece
+   * may climb it in one, where a stroke of this engine's shorter step ends inside it for
+   * ever. Whether it was taken.
    */
   const wholeStep = (loco: LocomotionState, intent: Intent, inTheWay: Obstruction): boolean => {
     const to = stepAhead(loco, query, world.obstacles, intent.walk, FRAME_SECONDS)
@@ -479,6 +480,7 @@ export function createWalkHome(world: {
     loco.z = pig.position.z
     const asked = world.asks(pig)
     const intent = withMadness(wanted, asked)
+    loco.steps = pig.steps
     loco.wounded = woundBand(pig.health)
     // Madness asks for a step only of a released pig (0x46D46B).
     loco.loose = asked !== null && asked.walk !== 0
@@ -489,9 +491,17 @@ export function createWalkHome(world: {
     // arm neither asks nor queues a contact (0x46B3E3..0x46B52C). It only nudges what rests
     // over the pig, as any walk does (0x46B647, `movement/walk-nudge.md`): not built, #939.
     const free = wayIsFree(loco, query, aheadOf(pig), intent.walk)
-    const ahead = free ? null : stepAhead(loco, query, world.obstacles, intent.walk, delta)
+    // …and where it is not, one whole frame's step may still take it out, before any
+    // sidestep (`strideOut`).
+    const out = free ? null : strideOut(loco, query, inTheWay, intent.walk, delta)
+    const ahead = free || out !== null ? null : stepAhead(loco, query, world.obstacles, intent.walk, delta)
     if (ahead !== null) stepsTo(pig, { ...ahead, y: loco.y })
-    updateLocomotion(loco, query, intent, delta, free ? NO_OBSTACLES : inTheWay)
+    updateLocomotion(loco, query, intent, delta, free || out !== null ? NO_OBSTACLES : inTheWay)
+    if (out !== null) {
+      loco.x = out.x
+      loco.y = restingY(query, out.x, out.z)
+      loco.z = out.z
+    }
     const refused = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
     const stopped = refused && !wholeStep(loco, intent, inTheWay)
     pig.position = { x: loco.x, y: loco.y, z: loco.z }

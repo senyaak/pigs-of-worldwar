@@ -29,6 +29,7 @@ import { liveMotes } from '../src/lib/game/particleSlots'
 import type { Pose } from '../src/lib/game/pose'
 import type { Random } from '../src/lib/game/random'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
+import { createStepMemory } from '../src/lib/game/sidestep'
 import { terrain } from './fixture'
 
 /** `rand() % 1024 · 5 >> 9 − 5` at a draw of exactly half is no nudge. */
@@ -63,6 +64,7 @@ const pigAt = (x: number, z: number, heading = FACING_Z, id = 1): Pig =>
     pigClass: 8,
     record: 8,
     exertion: 0,
+    steps: createStepMemory(),
     gone: false,
     hidden: false,
     drop: null

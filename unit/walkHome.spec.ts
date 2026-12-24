@@ -42,6 +42,7 @@ import { THROWN_LIMIT, WORLD_LIMIT } from '../src/lib/game/terrain'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { createTumbles, flingVelocity } from '../src/lib/game/tumble'
 import { createWalkHome, homeFrom, insideTheBox, pastTheBound } from '../src/lib/game/walkHome'
+import { createStepMemory } from '../src/lib/game/sidestep'
 import { terrain } from './fixture'
 
 /** The pig under test is a grunt: its record grants 13 (lib/game/walkGrant.ts). */
@@ -77,6 +78,7 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
     heading: 0,
     pigClass: 0,
     record: 0,
+    steps: createStepMemory(),
     gone: false,
     drop: null
   }) as unknown as Pig
