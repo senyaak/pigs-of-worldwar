@@ -565,6 +565,8 @@ export interface DebugHooks {
   /** Snow or rain and how much of it, or null on a map whose mood draws
    * neither (three/weather.ts). */
   weather(): { kind: string; flakes: number; layers: number; onScreen: number; fallen: number } | null
+  /** Where each flake of it was last drawn, world space. */
+  weatherDrawn(): { x: number; y: number; z: number }[]
   /** Take the snow or rain off the picture, or put it back: a paint check's
    * with and without (three/weather.ts). */
   paintWeather(live: boolean): void

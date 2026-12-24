@@ -13,7 +13,8 @@ import * as THREE from 'three'
 import { squareBucket, squareDepth, squareSide } from '../src/lib/game/librarySquare'
 import { particleWidthOn } from '../src/lib/game/particleDraw'
 import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
-import { FLAKE_ORDER, MARK_ORDER } from '../src/renderer/src/three/addedOrder'
+import { FADE_ORDER, MARK_ORDER, flakeOrder } from '../src/renderer/src/three/addedOrder'
+import { FLAKES } from '../src/renderer/src/three/weatherField'
 import { createSquareList } from '../src/renderer/src/three/squareList'
 import type { SquareList } from '../src/renderer/src/three/squareList'
 import { createSquarePool } from '../src/renderer/src/three/squarePool'
@@ -149,14 +150,17 @@ test('#803 R2: a square near the eye comes after the flakes and the marks, and o
   // exe: weapons/fire/mark-over-projectile.md § What is drawn after it — a text is in bucket
   // 1, and every square nearer than 808 in bucket 0 (_d3d.dll 0x1000919B..0x100091A7), so
   // one between the eye and a mark near by adds its light to it and hides nothing of it.
-  const [mark, between, afar] = laid([{ z: -807 }, { z: -863 }, { z: -872 }]).sprites.map((one) => one.renderOrder)
+  const [mark, between, afar] = laid([{ z: -807 }, { z: -871 }, { z: -872 }]).sprites.map((one) => one.renderOrder)
   expect(mark).toBeGreaterThan(MARK_ORDER)
-  // exe: sky/snow-rain.md § The depth — every flake is in bucket 8, which is a square's at 864.
-  expect(between).toBeGreaterThan(FLAKE_ORDER)
+  // exe: sky/snow-rain.md § The depth — every flake is in bucket 8, which is a square's from
+  // 864 to 871, and the last filed goes first in it (_d3d.dll 0x100090FD): the weather is
+  // filed after the effects (0x44E577).
+  const flakes = Array.from({ length: FLAKES }, (_, i) => flakeOrder(i))
+  expect(between).toBeGreaterThan(Math.max(...flakes))
   expect(between).toBeLessThan(MARK_ORDER)
-  expect(afar).toBeLessThan(FLAKE_ORDER)
-  // …and before them all with a prop faded, which goes down after every square (three/props.ts).
-  for (const one of laid([{ z: -300 }], false).sprites) expect(one.renderOrder).toBeLessThan(FLAKE_ORDER)
+  expect(afar).toBeLessThan(Math.min(...flakes))
+  // …and the remake's faded prop goes down after them all (three/addedOrder.ts).
+  expect(mark).toBeLessThan(FADE_ORDER)
 })
 
 test('#803 R2: two squares cut each other by the value their depths come to, not by how near they are', { tag: '@nodata' }, () => {

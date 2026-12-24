@@ -93,7 +93,15 @@
   - **The depth**: layer `phase` is depth-tested at `(phase + 1) × 1389`
     world units (0x4500FA): the brightest layer is hidden behind anything
     within about 1400 of the camera, the faintest within 11,111. Fog never
-    reaches it.
+    reaches it. It **writes** that depth where the alpha test passes it: the
+    states are set once for all that is drawn (dll 0x1000638C, 0x10006540) and
+    the flake's draw arm sets none of them (0x1000EB16..0x1000EBF2). So it
+    hides a mark behind it ([weapons/projectile-mark.md](weapons/projectile-mark.md))
+    and a flake of a farther layer drawn after it, which would add to it
+    otherwise. All 128 are in bucket 8 of the sort list (0x10009050), the last
+    filed drawn first (0x100090DE, 0x100090FD); the squares of effects under 872
+    from the eye come after them and add to them ([effects.md](effects.md)).
+    `three/addedOrder.ts`.
   - **The brightness**: the quad's texture times a grey, snow `(8 − phase) ×
     8` (0x45010A), rain `128 − 10 × phase` (0x44FD30). The rain's art is
     darker than the snow's, grey 8..132 against 115..206

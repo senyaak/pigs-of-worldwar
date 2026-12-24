@@ -15,7 +15,7 @@
 import * as THREE from 'three'
 import type { DisplayMode } from '../../../lib/game/launchSettings'
 import { squareBucket, squareDepth, squareSide } from '../../../lib/game/librarySquare'
-import { squareOrder, squareOrderUnderFade } from './addedOrder'
+import { squareOrder } from './addedOrder'
 
 /** How much of the camera's near distance over it the nearest square stands: the library has
  * no near cut on them (`effects/particle-sprite.md` § What hides it). */
@@ -84,7 +84,7 @@ export function createSquareList(picture: () => DisplayMode): SquareList {
       }
       filed.sort((a, b) => b.bucket - a.bucket || b.place - a.place)
       filed.forEach((one, i) => {
-        one.sprite.renderOrder = cut ? squareOrder(one.bucket, i) : squareOrderUnderFade(i)
+        one.sprite.renderOrder = squareOrder(one.bucket, i)
         one.sprite.material.depthWrite = cut
         at.setFromMatrixPosition(one.sprite.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
         const side = squareSide(one.sprite.scale.x, height, one.depth)

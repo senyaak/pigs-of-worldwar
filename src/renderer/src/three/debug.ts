@@ -576,6 +576,8 @@ export interface DebugParts {
     onScreen: number
     fallen: number
   } | null
+  /** Where each flake of it was last drawn, world space (three/weather.ts). */
+  weatherDrawn: () => { x: number; y: number; z: number }[]
   /** Take the snow or rain off the picture, or put it back: in a pause, the
    * same frozen world with it and without it (three/weather.ts). */
   paintWeather: (live: boolean) => void
@@ -955,6 +957,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       propDrawn: (id: number) => props.drawn(id),
       sky: () => parts.sky(),
       weather: () => parts.weather(),
+      weatherDrawn: () => parts.weatherDrawn(),
       paintWeather: (live) => parts.paintWeather(live),
       frame: () => parts.frame(),
       clock: () => parts.clock(),

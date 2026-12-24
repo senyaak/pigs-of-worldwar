@@ -54,11 +54,15 @@
   (SMALL's widths, the note's script). The exe's horizontal units are the
   remake's. `markShift` in `three/projectileMarks.ts`;
   `unit/projectileMark.spec.ts`.
-- `[exe]` **It is drawn after everything but the effects' squares near the eye**, so
-  no snow in front of it dims it: every text goes in sort bucket 1, whatever its
-  depth, and the flush walks the buckets far to near (dll 0x10008F5F..0x10008F87,
-  0x10003BEF..0x10003C24, the same note § The order). `MARK_ORDER` in
-  `three/addedOrder.ts`; `e2e/002/doused-mark.spec.ts`.
+- `[exe]` **It is drawn after everything but the effects' squares near the eye**: every
+  text goes in sort bucket 1, whatever its depth, and the flush walks the buckets far to
+  near (dll 0x10008F5F..0x10008F87, 0x10003BEF..0x10003C24, the same note § The order).
+  `MARK_ORDER` in `three/addedOrder.ts`; `e2e/002/doused-mark.spec.ts`.
+- `[exe]` **A flake in front of it leaves a hole in it, its own shape.** A flake goes down
+  first and writes its depth, 1389 for the nearest layer and up to 11,111
+  ([../sky.md](../sky.md)), so a mark farther off than that shows the flake on the
+  ground behind there and not white. One nearer than 1389 is whole in any snow.
+  `three/weather.ts`; `e2e/002/weather-paint.spec.ts`.
 - `[exe]` **A puff or a splash hides it only from afar.** A square under 808 from the
   eye is in bucket 0 and comes after the mark: nearer than the mark it adds its light
   to it, farther it is hidden by it. One farther off has written its depth already,

@@ -388,12 +388,15 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
    * them are made. */
   const squares = createSquareList(() => host.canvas)
   const effectParts: SquareParts = { root, squares }
-  // A prop faded out of the camera's way is drawn after the squares, so one that hid what
-  // is behind it would cut a hole in the prop (three/props.ts): none does while one is.
+  // A prop faded out of the camera's way is drawn after the squares and the flakes, so one
+  // that hid what is behind it would cut a hole in the prop (three/addedOrder.ts): none does
+  // while one is.
   made.keep(
     orderEachView(host.scene, (camera) => {
       props.order(camera)
-      squares.lay(camera, props.faded() === 0)
+      const cut = props.faded() === 0
+      squares.lay(camera, cut)
+      weather?.cut(cut)
     })
   )
   // What could stand between the camera and the pig (`battle/seeThrough.ts`).

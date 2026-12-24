@@ -184,6 +184,7 @@ export const exposeDebug = (core: SceneCore): void => {
     // which is what `follow` was given.
     sky: () => sky?.state(state.eyeInGame) ?? null,
     weather: () => weather?.state() ?? null,
+    weatherDrawn: () => weather?.drawn() ?? [],
     paintWeather: (live) => weather?.paint(live),
     sounds: () => sounds.played(),
     heard: () => sounds.heard(),
