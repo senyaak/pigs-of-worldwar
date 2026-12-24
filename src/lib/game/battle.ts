@@ -68,6 +68,7 @@ import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
+import { sargeUp } from './battle/sargeVoice'
 import { clockBeat, plantAfterShot, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
 import { offerTurnStart } from './battle/turnStart'
@@ -488,9 +489,14 @@ export interface Battle {
    * and the same reason as the one above.
    */
   setSargeSpeaking(saying: boolean): void
-  /** …as last told: a line of his still playing, `0x43BB10() == 3` — what a
-   * made crate's line is skipped on (lib/game/scenery.ts, `make`). */
+  /** …as last told, or asked for in this very frame: a line of his is up,
+   * `0x43BB10() == 3` — what a made crate's line is skipped on
+   * (lib/game/scenery.ts, `make`; lib/game/battle/sargeVoice.ts). */
   sargeSpeaking(): boolean
+  /** A frame's steps are about to run, the sound's flags told: what was asked
+   * for in the last one is the sound's to answer for now (lib/game/engine.ts,
+   * `update`, `advance`). */
+  frameBegins(): void
   /**
    * …and whether SPEECH is switched on in the pause menu: with it off the
    * sergeant's turn-start arm says nothing and latches nothing (0x497FCE,
@@ -862,7 +868,10 @@ export function createBattle(parts: BattleParts): Battle {
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
     },
-    sargeSpeaking: () => state.sargeSpeaking,
+    sargeSpeaking: () => sargeUp(state),
+    frameBegins() {
+      state.sargeAsked = false
+    },
     setLens: core.blastCamera.setLens,
     setSpeechOn(on) {
       state.speechOn = on

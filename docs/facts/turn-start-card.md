@@ -18,6 +18,14 @@ turn brings its pig once the card is over is in [turns.md](turns.md).
   training instructor's do not hold it (0x43BB75, 0x43BB67,
   `speech/sarge-builder.md`), nor does anything with SPEECH off, when he has no
   line. `lib/game/battle/turnStart.ts`; `unit/turnStartCard.spec.ts`. `[exe]`
+  `[gap]` Ours still starts his line about a made crate with SPEECH off,
+  unheard, and the card waits it out (senyaak/pigs-of-worldwar#1743).
+
+- **His line is up from the moment it is asked for until the one last asked for
+  is over**: the exe has one current line, cut by the next one (0x43BAAD,
+  0x43BAEF; 0x43BB10 looks at that one alone). One cut, failed, or stopped by
+  SPEECH, an aborted mission or the battle's end is up for nobody, its file still
+  loading or not. `audio/sarge.ts`; `unit/sargeLineUp.spec.ts`. `[exe]`
 
 - **In a network battle he never holds it**: SPEECH is off at every machine for
   the whole of it ([network-battle.md](network-battle.md) § The sound). `[exe]`

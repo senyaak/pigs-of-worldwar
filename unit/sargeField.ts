@@ -4,6 +4,7 @@
 
 import { expect } from '@playwright/test'
 
+import type { MapObject } from '../src/lib/formats/pog'
 import { NO_BODY } from '../src/lib/game/body'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
@@ -33,6 +34,8 @@ interface Options {
   pond?: boolean
   /** The other side is the computer's. */
   computer?: boolean
+  /** What stands on the ground; nothing without it. */
+  objects?: MapObject[]
 }
 
 /** The middle of the pond, clear of every pig's spot. */
@@ -73,7 +76,7 @@ export interface Field {
 /** Three pigs a side, each side alone in its corner and every pig out of the
  * others' reach: ours British and first to play, theirs French, their first turn on
  * their second pig (docs/facts/turns.md, 0x499370). Every pig on 50 points. */
-export const field = (players: number, seed: number, { selectPig = false, pond = false, computer = false }: Options = {}): Field => {
+export const field = (players: number, seed: number, { selectPig = false, pond = false, computer = false, objects = [] }: Options = {}): Field => {
   const game = new Game(
     {
       players: [
@@ -93,7 +96,7 @@ export const field = (players: number, seed: number, { selectPig = false, pond =
     (x, z) => (pond && inPond(x, z) ? OPEN_WATER : {})
   )
   const engine = createEngine({
-    world: { game, blocks, terrainArt: [], objects: [], clips: CLIPS, skeleton: [], map: 'SPEC', parachutes: false },
+    world: { game, blocks, terrainArt: [], objects, clips: CLIPS, skeleton: [], map: 'SPEC', parachutes: false },
     bus,
     seed,
     computer: (side) => computer && side === 1,

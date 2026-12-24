@@ -320,8 +320,12 @@ export interface BattleState {
    */
   sarge: { floor: number; reacting: Pig | null } | null
   /** Whether the SERGEANT is still talking — the scene's poll, the same road
-   * the firing bark's takes (contracts/sound.ts). */
+   * the firing bark's takes (contracts/sound.ts). The rules ask `sargeUp`
+   * (lib/game/battle/sargeVoice.ts). */
   sargeSpeaking: boolean
+  /** …and whether a line of his was asked for since this frame began, which
+   * the poll cannot know yet (lib/game/battle/sargeVoice.ts). */
+  sargeAsked: boolean
   /** Whether SPEECH is switched on — the pause menu's switch, the sound
    * manager's byte `[[0x51BBD4]+0x18]` (written 0 and 1 by the pause's two arms,
    * 0x4923E1 and 0x492529, `frontend/escape-and-pause.md`). The scene's poll,
@@ -425,6 +429,7 @@ export const createState = (
   menuBuilt: 0,
   sarge: null,
   sargeSpeaking: false,
+  sargeAsked: false,
   speechOn: true,
   riding: false,
   press: null,

@@ -15,6 +15,7 @@ import type { NationLines, NationRemark } from '../sargeMultiplayer'
 import type { SargeLine } from '../sergeant'
 import type { BattleCore } from './core'
 import { normalMode } from './normalMode'
+import { sargeUp } from './sargeVoice'
 
 /** The acting side's two line bytes, made as the side is (0x498C97, 0x498CA4). */
 const linesOf = (core: BattleCore): NationLines => {
@@ -85,7 +86,7 @@ export const clockLine = (core: BattleCore): void => {
       menu: state.skillMenu,
       charging: attack.charging(),
       held: state.clockHold !== ClockHold.Down,
-      speaking: state.sargeSpeaking
+      speaking: sargeUp(state)
     },
     state.sargeClock,
     core.random

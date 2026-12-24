@@ -24,7 +24,8 @@ export interface Sarge {
   /** Say a line. Silent and harmless if the install has no Speech folder.
    * Settles once the line has started or been given up, not at its end. */
   play(section: number, line: number): Promise<void>
-  /** Cut whatever he is saying, a line the pause holds included. */
+  /** Cut whatever he is saying, a line the pause holds or one still loading
+   * included. */
   stop(): void
   /** The pause opens: the line he is saying stops dead, its place kept, and a
    * line still loading waits (0x43CFC0(1) at 0x43A69F; audio/holdable.ts). */
@@ -33,8 +34,9 @@ export interface Sarge {
    * at (0x43CFC0(0) at 0x43A754). */
   resume(): void
   /**
-   * Whether a line is in the air — what the END-OF-TURN beat holds on
-   * (lib/game/battle.ts), the way the shot holds on a pig's own.
+   * Whether a line of his is up, loading or playing — what the turn's card and
+   * the END-OF-TURN beat hold on (lib/game/battle/sargeVoice.ts), the way the
+   * shot holds on a pig's own. The exe's `0x43BB10() == 3`.
    *
    * Raised the moment a line is ASKED for rather than when its buffer is
    * ready: a file still loading is a sergeant about to speak, and letting the
@@ -130,65 +132,73 @@ export function installSargeConsole(): void {
   }
 }
 
+/** One line asked for, and its sound once its file has landed. */
+interface Line {
+  source: Holdable | null
+}
+
 export function createSarge(): Sarge {
   const buffers = new Map<string, AudioBuffer | null>()
   const heard: string[] = []
-  let source: Holdable | null = null
-  let saying = 0
+  /** THE line that is up, loading or playing, and null with none: the exe's one
+   * current line (`[mgr+0x148]`). Never a count: a line asked for over another
+   * takes its place, whichever file lands first, and nothing brings the older
+   * one back. */
+  let current: Line | null = null
   let disposed = false
   /** The pause holds his line, and one whose file lands meanwhile waits. */
   let held = false
   let started: Promise<void> = Promise.resolve()
 
-  const stop = (): void => {
-    const going = source
-    source = null
-    if (going) going.stop()
+  /** Whatever is up is up no more, its file still on the way or not. */
+  const cut = (): void => {
+    const going = current
+    current = null
+    if (going !== null && going.source !== null) going.source.stop()
   }
 
-  const start = (path: string): void => {
+  const start = (path: string, line: Line): void => {
+    // Cut while its file loaded, by a newer line or for good.
+    if (current !== line) return
     const ctx = context()
     const buffer = buffers.get(path)
     // His line is tied to nothing: its level is the master as it starts
     // (0x43D060; audio/mixer.ts, `lineOut`).
     const out = lineOut()
-    if (!ctx || !buffer || !out || disposed) {
-      saying = Math.max(0, saying - 1)
+    if (!ctx || !buffer || !out) {
+      // No device or no file: −1 for the current line (0x43BAEF).
+      current = null
       return
     }
     // Chromium keeps the context suspended until the page has been clicked.
     wakeAudio()
-    stop()
-    const going: Holdable = playHoldable(
+    line.source = playHoldable(
       ctx,
       buffer,
       out,
       () => {
-        if (source !== going) return
-        source = null
-        saying = Math.max(0, saying - 1)
+        if (current === line) current = null
       },
       held
     )
-    source = going
   }
 
   const load = async (path: string): Promise<void> => {
     if (buffers.has(path)) return
-    const file = await window.api.loadSound(path)
-    if (!file.ok) {
-      reportFailure('loading a sarge line', file.error)
-      buffers.set(path, null)
-      return
-    }
-    const ctx = context()
-    if (!ctx || disposed) return
     try {
+      const file = await window.api.loadSound(path)
+      if (!file.ok) {
+        reportFailure('loading a sarge line', file.error)
+        buffers.set(path, null)
+        return
+      }
+      const ctx = context()
+      if (!ctx || disposed) return
       // decodeAudioData detaches the buffer it is given, so it gets a copy.
       const bytes = new Uint8Array(file.data)
       buffers.set(path, await ctx.decodeAudioData(bytes.buffer as ArrayBuffer))
     } catch (error) {
-      reportFailure(`decoding the sarge line ${path}`, error)
+      reportFailure(`loading the sarge line ${path}`, error)
       buffers.set(path, null)
     }
   }
@@ -198,41 +208,35 @@ export function createSarge(): Sarge {
       if (disposed) return Promise.resolve()
       const path = sargeFile(section, line)
       heard.push(path)
-      // A new line CUTS the old one, and the count goes with it: the exe stops
-      // the previous handle rather than queueing.
-      if (source) {
-        stop()
-        saying = Math.max(0, saying - 1)
-      }
-      saying++
+      // A new line CUTS the old one, and is up from the ask: the exe stops the
+      // previous handle rather than queueing (0x43BAAD..0x43BAEF).
+      cut()
+      const asked: Line = { source: null }
+      current = asked
       if (buffers.has(path)) {
-        start(path)
+        start(path, asked)
         started = Promise.resolve()
-      } else started = load(path).then(() => start(path))
+      } else started = load(path).then(() => start(path, asked))
       return started
     },
     stop() {
       held = false
-      if (source) {
-        stop()
-        saying = Math.max(0, saying - 1)
-      }
+      cut()
     },
     hold() {
       held = true
-      if (source) source.hold()
+      if (current !== null && current.source !== null) current.source.hold()
     },
     resume() {
       held = false
-      if (source) source.resume()
+      if (current !== null && current.source !== null) current.source.resume()
     },
-    saying: () => saying > 0,
+    saying: () => current !== null,
     spoken: () => [...heard],
     started: () => started,
     dispose() {
       disposed = true
-      saying = 0
-      stop()
+      cut()
       buffers.clear()
     }
   }

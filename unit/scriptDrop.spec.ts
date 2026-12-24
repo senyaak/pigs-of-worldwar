@@ -8,7 +8,6 @@
 
 import { test, expect } from '@playwright/test'
 
-import { FIELD_COUNT, objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { NO_BODY } from '../src/lib/game/body'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -20,28 +19,7 @@ import { createScript } from '../src/lib/game/script'
 import { dropOf, tileCentre } from '../src/lib/game/scriptDrop'
 import { sargeFile } from '../src/lib/game/sergeant'
 import { skillFromCrate } from '../src/lib/game/skills'
-
-/** A breakable record carrying one command: field 14 the opcode, field 15 the
- * wait label low and the value high, field 16 the amount, 25/27 the drop point
- * (the layout 0x4A7130 builds from — `script/notes.md`). */
-const carrier = (
-  id: number,
-  opcode: number,
-  waits: number,
-  value: number,
-  amount: number,
-  at: { x: number; z: number }
-): MapObject => {
-  const fields = new Int16Array(FIELD_COUNT)
-  fields[0] = 1000 * id
-  fields[3] = id
-  fields[14] = opcode
-  fields[15] = (value << 8) | waits
-  fields[16] = amount
-  fields[25] = at.x
-  fields[27] = at.z
-  return objectFromFields('BRIDGE_C', fields)
-}
+import { carrier } from './scriptCarrier'
 
 /** MASHED's bridge pieces carry 0x43 = 67 for 1 and their drop point at
  * (10001, 505); 67 is the crate byte of 38 SUPER TNT (0x4D9DC8, lib/game/skills.ts). */
