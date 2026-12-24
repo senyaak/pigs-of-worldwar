@@ -122,6 +122,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
 - [thrown-crate.md](thrown-crate.md) — how a dropped crate comes down, 45 frames under its canopy and then free; a crate, medal or drum a blast throws: who, how hard, the flight, where it stops, and where a crate the battle makes is born
 - [time.md](time.md) — the battle's step: 40 ms, 25 a second, one clock
+- [turn-start-card.md](turn-start-card.md) — what ends GET READY at the top of a turn: a key past half a second, or the time-out; neither while the sergeant's line plays
 - [turning-scenery.md](turning-scenery.md) — a windmill's sails, a pump's arm and a radar dish turn every frame, their boxes with them, until they are knocked loose or broken
 - [turns.md](turns.md) — the second pig opens, a kept turn counts no uses, the skip-turn ladder hands a passing computer pig crates, the computer's one side, FINAL's IZZY and five ACEs, who drops in and from how high, the off-field computer pigs who arrive later, one FIRE cuts every canopy on every side, a battle ends only at a handover, with nobody left too
 - [tutorial.md](tutorial.md) — clip 22's building is no building in particular

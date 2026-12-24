@@ -56,6 +56,13 @@ object is finished.
   `takeBack`), on the scene's poll `sargeSpeaking`; `unit/scriptDrop.spec.ts`,
   `unit/medalTally.spec.ts`. `[exe]`
 
+- **So two crates made in one step have one line between them**: the first
+  line is up as its builder returns (0x43BCC5, 0x43BAEF). The poll comes once a
+  frame, so for the rest of the frame the engine goes by its own asking
+  (`lib/game/battle/sargeVoice.ts`), alike on every machine.
+  `unit/sargeOneVoice.spec.ts`; on BOOM, whose two nearest walls one burst
+  breaks, `e2e/002/two-crates-one-line.spec.ts`. `[exe]`
+
 - **A made crate or medal waits, hidden, for the beat after the blow.** The
   six makers of opcodes 1, 2, 13 and 14 build it with the "just placed" byte
   (the pickup constructor's seventh argument, 0x46422D), so it is put 0xA00

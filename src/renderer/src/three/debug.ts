@@ -150,6 +150,9 @@ export interface DebugParts {
   /** Whether a side is MISSING its turn — the card ">S MISSES A TURN!" is up
    * (lib/game/battle/missedTurn.ts). */
   missing: () => boolean
+  /** Whether the battle takes a line of the sergeant's for still playing: it
+   * holds the card at a turn's top (lib/game/battle/turnStart.ts). */
+  sargeSpeaking: () => boolean
   /** Whether PIG SELECTION stands, under the SELECT PIG option
    * (lib/game/battle/selection.ts). */
   selecting: () => boolean
@@ -734,7 +737,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
         ),
         plates: parts.platesUp(),
         starting: game.starting,
-        startingSettled: game.startingSettled,
+        startingSettled: game.startingSettled && !parts.sargeSpeaking(),
         missing: parts.missing(),
         selecting: parts.selecting(),
         pregame: parts.pregame()

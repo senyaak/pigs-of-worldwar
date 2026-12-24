@@ -364,6 +364,60 @@ test.describe('two machines', () => {
     })
   }
 
+  // In the exe no line of the sergeant's plays in a network battle, SPEECH being
+  // off at every machine for all of it (exe: turns/start-waits.md § The sergeant's
+  // hold, 0x430810, 0x43B85F, 0x4924F9), so no machine's own sound holds the turn's
+  // card. Were a line playing at one machine only, the card would still end on the
+  // same step at both: the acting machine's flag holds it.
+  for (const [who, actingSays, otherSays] of [
+    ['at the acting machine alone', true, false],
+    ['at the other machine alone', false, true]
+  ] as const) {
+    test(`#1768: with a line of the sergeant's ${who}, the turn's card ends on the same step at both`, { tag: '@nodata' }, () => {
+      const LINE_FRAMES = 120
+      const clock = { now: 0 }
+      const wire = transport()
+      /** His line up for so many of its machine's frames from the guest's card on. */
+      const sergeant = (says: boolean): MachineSound => {
+        let left = 0
+        return {
+          flags: () => ({ speaking: false, sargeSpeaking: left > 0 && left-- > 0, speechOn: true }),
+          hear: (event) => {
+            if (event.kind === 'turnBegan' && event.player === 1 && says) left = LINE_FRAMES
+          }
+        }
+      }
+      const host = machine(wire.channel(1), clock, sergeant(otherSays))
+      const guest = machine(wire.channel(2), clock, sergeant(actingSays))
+      const card = (one: Machine): boolean => one.engine.snapshot().starting
+      const step = (one: Machine): number => one.engine.snapshot().step
+      const frame = (drive: (battle: Engine['battle']) => void): void => {
+        host.frame(idle)
+        guest.frame(drive)
+        clock.now += FRAME_MS
+      }
+      // The host's turn runs out, and the guest's card is up at both.
+      for (let at = 0; at < 60 * 30 && !(card(host) && card(guest)); at++) frame(idle)
+      expect(guest.link.role()).toBe(Role.Local)
+      const up = guest.firstAt('turnBegan')
+      expect(host.firstAt('turnBegan')).toBe(up)
+      const cardUp = step(guest)
+      // A key on every frame of the guest's, which is the acting one now.
+      let stood = 0
+      for (let at = 0; at < 60 * 30 && card(guest); at++) {
+        frame((battle) => battle.beginTurn())
+        stood = step(guest) - cardUp
+      }
+      // The turn begun plays its two seconds at both, so a card ended a step
+      // apart leaves two battles.
+      frame(idle)
+      if (actingSays) expect(stood).toBeGreaterThan(LINE_FRAMES - 5)
+      else expect(stood).toBeLessThan(LINE_FRAMES / 2)
+      while (step(host) < step(guest)) expect(host.frame(idle)).toBe(false)
+      expect(looks(host)).toBe(looks(guest))
+    })
+  }
+
   test('#719 R3, R4: the chat line is its machine\'s alone, and shuts as that machine\'s turn starts', { tag: '@nodata' }, () => {
     const clock = { now: 0 }
     const wire = transport()

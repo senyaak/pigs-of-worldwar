@@ -66,8 +66,8 @@ test('the turn does not begin at once — the clock waits out a beat first', () 
   expect(game.timeLeft).toBe(9)
 
   // ...and every later turn gets its own, which any input can cut short —
-  // but NOT AT ONCE. Play wants the card on screen at least a second before a
-  // press moves the game on, so the first second of the beat answers nothing
+  // but NOT AT ONCE. exe: 0x4912D7, 0x4912DA — a key counts only past half a
+  // second, so at the half itself it still answers nothing
   // (TURN_START_FLOOR_SECONDS).
   game.endTurn()
   expect(game.starting).toBe(true)
@@ -76,6 +76,8 @@ test('the turn does not begin at once — the clock waits out a beat first', () 
   expect(game.timeLeft, 'and the clock has still not moved').toBe(10)
 
   game.tick(TURN_START_FLOOR_SECONDS)
+  expect(game.beginTurn(), 'not past the half second yet').toBe(false)
+  game.tick(0.01)
   expect(game.beginTurn(), 'and now it takes the press').toBe(true)
   expect(game.starting).toBe(false)
   game.tick(2)

@@ -13,6 +13,7 @@ import type { BattleCore } from './core'
 import { dropAndShove } from './dropAndShove'
 import { listenDoorCut } from './doorCut'
 import { takenFromMenu } from './menuFire'
+import { listenSarge } from './sargeVoice'
 import { beginSettle } from './settleBeat'
 import { beginWade, pilotDown } from './wade'
 
@@ -23,6 +24,7 @@ export const listen = (core: BattleCore): void => {
   const { game, scenery, effects, walkHome, emit, everyone, state } = core
   // …and a door clip a hurt or a landing cuts short (lib/game/battle/doorCut.ts).
   listenDoorCut(core)
+  listenSarge(core)
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   /** A death at a death site, `[0x537F18]` on the acting side and `[0x537F14]` on any
    * other. */

@@ -126,7 +126,7 @@ test.beforeEach(() => {
 test('R4: a madness canister at the thrower\'s feet sets it running, and no turn starts until it has stopped', async () => {
   test.setTimeout(120_000)
   const { engine, game, heard } = await build()
-  // The turn begun: the beat at its top takes any key past its first second.
+  // The turn begun: the beat at its top takes any key past its first half second.
   for (let f = 0; f < 5 / FRAME && game.starting; f++) {
     engine.battle.beginTurn()
     engine.update(FRAME)

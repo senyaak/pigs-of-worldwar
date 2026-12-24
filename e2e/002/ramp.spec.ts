@@ -21,14 +21,13 @@ import path from 'node:path'
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { beginTurn, debugState, hold, hud, releaseAll, skipTurn, tap, warp } from '../controller'
-import { advance, advanceUntil, holdClock } from '../heldClock'
+import { advanceUntil, holdClock } from '../heldClock'
 import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
 import type { MapObject } from '../../src/lib/formats/pog'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
-import { TURN_START_FLOOR_SECONDS } from '../../src/lib/game/game'
 import { createLocomotion, inWater, updateLocomotion } from '../../src/lib/game/locomotion'
 import { NO_OBSTACLES, ObstacleField, PIG_HOLD } from '../../src/lib/game/obstacles'
 import { isTilted, tiltRadians } from '../../src/lib/game/ramps'
@@ -434,11 +433,10 @@ test('…and the APP hands the turn over on the deck, which is where play watche
   const waiting = await debugState(page)
   expect(Math.abs(waiting.nodeY - deck.nodeY), 'the beat left it where it stood').toBeLessThan(32)
 
-  // ANY BUTTON — once the card has been up its first second, which is the
-  // floor under the beat (`TURN_START_FLOOR_SECONDS`, lib/game/game.ts). The
+  // ANY BUTTON — once the card takes one (docs/facts/turn-start-card.md). The
   // beat ends and the turn is played, and this is the frame the pig used to be
   // written back to the ground under the bridge — 512 down.
-  await advance(page, (TURN_START_FLOOR_SECONDS + STEP_SECONDS) * 1000)
+  await advanceUntil(page, 'the card to take a press', async () => (await hud(page)).startingSettled)
   await tap(page, 'turnRight')
   expect((await hud(page)).starting, 'the press ended the beat').toBe(false)
   const driven = await debugState(page)

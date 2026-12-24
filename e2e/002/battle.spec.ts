@@ -131,7 +131,7 @@ test.beforeAll(() => {
 test('New Game: squads on the map, turns rotate, the scene draws', async ({ app }) => {
   // The longest test in the phase: a whole battle, TWO map swaps, and a turn
   // the MACHINE plays out at its own pace — its card, its walk to shoot, the
-  // shot — with a second of GET READY floor on every beat besides. It sat
+  // shot — with the GET READY card on every beat besides. It sat
   // over the suite's 30 s for a while behind an assertion that failed before
   // any of it ran (`e2e/002/pause.spec.ts` takes its own for the same kind of
   // reason), and the machine's turn below may take its whole clock.
@@ -281,10 +281,8 @@ test('a turn waits a beat before it starts, and any input cuts it short', async 
   expect((await hud(page)).starting).toBe(true)
   const before = await debugState(page)
 
-  // A press in the beat's FIRST SECOND does nothing at all. Play wants the
-  // card readable before it can be dismissed — the floor is a rule about the
-  // turn and lives in `lib/game/game.ts`, so the timeout and the pad both wait
-  // it out. This press lands a moment in, well inside it.
+  // A press in the beat's first half second does nothing at all (exe: 0x4912D7,
+  // docs/facts/turn-start-card.md). This one lands a moment in, well inside it.
   await hold(page, 'walkForward', 120)
   expect((await hud(page)).starting, 'too early to dismiss the card').toBe(true)
   const early = await debugState(page)
@@ -293,10 +291,10 @@ test('a turn waits a beat before it starts, and any input cuts it short', async 
     'and nothing drives yet either'
   ).toBeLessThan(1)
 
-  // …and once the floor is out, a press ends the beat AND is acted on —
+  // …and once that is out, a press ends the beat AND is acted on —
   // nothing a player does is swallowed, which is the whole risk in putting a
   // pause here.
-  await advanceUntil(page, "the card's first second out", async () => (await hud(page)).startingSettled)
+  await advanceUntil(page, "the card to take a press", async () => (await hud(page)).startingSettled)
   await hold(page, 'walkForward', 400)
   expect((await hud(page)).starting).toBe(false)
   const walked = await debugState(page)

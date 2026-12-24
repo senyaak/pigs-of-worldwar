@@ -14,6 +14,7 @@ import { bodyPoint } from '../aiGround'
 import { executorCall, offWords } from '../replan'
 import { onField } from '../targetPick'
 import { detonatorShot, factsFor } from './machineFacts'
+import { offerTurnStart } from './turnStart'
 
 /**
  * **PICK UP A DECISION THAT HAS COME BACK** — the second half of the ask
@@ -170,9 +171,9 @@ export const machineStep = (core: BattleCore, acting: Pig, delta: number): void 
   const called = (): boolean => state.askedOn === null || executorCall(state.clock) > state.askedOn
   if (game.starting) {
     // The card is read out by the SEAT, not decided by the brain —
-    // pacing is theatre (lib/game/ai.ts). `beginTurn` only OFFERS the
+    // pacing is theatre (lib/game/ai.ts). It only OFFERS the
     // press, same as a player's key.
-    if ((state.cardSeconds += delta) >= AI_START_SECONDS) game.beginTurn()
+    if ((state.cardSeconds += delta) >= AI_START_SECONDS) offerTurnStart(core)
   } else if (state.blowAnswered) {
     // **Its blow from a vehicle is pressed: the computer answers nothing more
     // this turn** (`[ai+0x460]`, 0x44152E; lib/game/battle/vehicleBlow.ts).

@@ -64,7 +64,7 @@ import { SKILL } from '../../src/lib/game/skills'
 import { DAMAGE_UNIT } from '../../src/lib/game/projectile'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
-import { Game, TURN_START_FLOOR_SECONDS } from '../../src/lib/game/game'
+import { Game } from '../../src/lib/game/game'
 import { NO_BODY } from '../../src/lib/game/body'
 import { createBus } from '../../src/lib/game/events'
 import type { BattleEvent } from '../../src/lib/game/events'
@@ -444,8 +444,8 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   await press(page, 'fire')
   await release(page, 'fire')
   await advanceUntil(page, 'SKIP TURN to end the turn', async () => (await hud(page)).turn > turnBefore, 6000)
-  // The next turn's card takes no press for its first second.
-  await advance(page, (TURN_START_FLOOR_SECONDS + STEP_SECONDS) * 1000)
+  // The next turn's card takes no press at first (docs/facts/turn-start-card.md).
+  await advanceUntil(page, 'the card to take a press', async () => (await hud(page)).startingSettled)
 
   // **AND OUT OF THE MIDDLE, STRAIGHT UP.** Play: "должен … выпрыгивать из центра
   // строения наверх", and the exe says the same thing in one line: the leave arm
