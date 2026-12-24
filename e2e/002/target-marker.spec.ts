@@ -62,6 +62,7 @@ interface Debug {
   targetMarker(): Particle[]
   paintTargetMarker(live: boolean): void
   paintPigs(live: boolean): void
+  paintHurtSmoke(live: boolean): void
   lensFrom(eye: Spot, at: Spot): { view: number[]; projection: number[]; width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
 }
@@ -204,11 +205,13 @@ const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promis
     ({ eye, at, spots }) => {
       const { debug } = (window as unknown as { pow: Pow }).pow
       debug.paintPigs(false)
+      debug.paintHurtSmoke(false)
       debug.paintTargetMarker(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintTargetMarker(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintTargetMarker(true)
+      debug.paintHurtSmoke(true)
       debug.paintPigs(true)
       return { lit, bare }
     },

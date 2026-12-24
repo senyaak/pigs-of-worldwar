@@ -18,6 +18,7 @@ import { parsePmg } from '../../src/lib/formats/pmg'
 import { cloudChannel } from '../../src/lib/game/cloud'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { expect, test } from '../app'
+import { throwArmed } from '../armedGrenade'
 import { beginTurn, holding, press, release, weaponOut } from '../controller'
 import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { GAME_DIR, PHASE_ENV } from '../launch'
@@ -46,13 +47,15 @@ interface Blob extends Spot {
 interface Pow {
   debug: {
     currentPig(): { x: number; z: number }
-    grenades(): unknown[]
     looseRound(skill: number, at: Spot, aim: number): boolean
     trails(): Trail[]
     fireball(): Blob[]
     paintFireball(live: boolean): void
     paintPuffs(colours: readonly Rgb[]): void
     paintEffects(live: boolean): void
+    paintTrails(live: boolean): void
+    paintMarks(live: boolean): void
+    paintHurtSmoke(live: boolean): void
     paintPigs(live: boolean): void
     lensFrom(eye: Spot, at: Spot): Lens
     pixelsFrom(eye: Spot, at: Spot, spots: readonly Pixel[]): Rgb[]
@@ -140,22 +143,32 @@ const GONE_AT = 2625
  * read between its own corners. */
 const CLEAR = 8
 
+/** Frames past its arming in which the least of a throw is down on CAMP's ground. */
+const DOWN = 18
+
 const fireball = (page: Page): Promise<Blob[]> =>
   page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.fireball())
 
-/** One look drawn with the fireball and without it, the pigs and the blast's other effects
- * off both: a record in front of a puff cuts it (exe: § What a square hides). */
+/** One look drawn with the fireball and without it, the pigs, the blast's other effects,
+ * the grenade's trail and count and a hurt pig's smoke off both: a record in front of any
+ * of them cuts it (exe: § What a square hides). */
 const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: readonly Pixel[]): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
   page.evaluate(
     ({ eye, at, spots }) => {
       const { debug } = (window as unknown as { pow: Pow }).pow
       debug.paintPigs(false)
+      debug.paintTrails(false)
+      debug.paintMarks(false)
+      debug.paintHurtSmoke(false)
       debug.paintPuffs([])
       debug.paintFireball(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintFireball(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
+      debug.paintHurtSmoke(true)
+      debug.paintMarks(true)
+      debug.paintTrails(true)
       debug.paintPigs(true)
       return { lit, bare }
     },
@@ -171,18 +184,9 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
   await expect.poll(() => holding(page)).toBe(GRENADE)
   await weaponOut(page)
-  // A bare tap drops it at the pig's feet, and a second press sets it off where it lies
-  // (e2e/002/grenade.spec.ts).
-  await press(page, 'fire')
-  await release(page, 'fire')
-  await expect
-    .poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.grenades().length), {
-      timeout: 4000,
-      message: 'the grenade to leave the hand'
-    })
-    .toBeGreaterThan(0)
-  // The last age lasts one step, so the clock is held and stepped to it.
-  await holdClock(page)
+  // The press sets it off on the ground, so that the records fall under it. The last age
+  // lasts one frame, so the clock stays held and is stepped to it.
+  await throwArmed(page, DOWN)
   await press(page, 'fire')
   await release(page, 'fire')
   await advanceUntil(page, "the fireball's last frame", async () => {

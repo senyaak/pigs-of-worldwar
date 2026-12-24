@@ -294,6 +294,10 @@ const watchTheJets = (page: Page): Promise<void> =>
           const fireSpots = fire.map(pixelOf).filter((one): one is Pixel => one !== null)
           // Everything, all but the fireball, then the heads alone, the trail alone and
           // no jet.
+          // The rocket's trail and a hurt pig's smoke out of every draw: a square in front of one of them cuts it (exe:
+          // effects/particle-sprite.md § What a square hides).
+          debug.paintTrails(false)
+          debug.paintHurtSmoke(false)
           const all = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
           debug.paintFireball(false)
           const noFire = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
@@ -305,6 +309,8 @@ const watchTheJets = (page: Page): Promise<void> =>
           debug.paintJets([])
           const noJet = debug.pixelsFrom(eye, at, [...headSpots, ...trailSpots])
           debug.paintEffects(true)
+          debug.paintHurtSmoke(true)
+          debug.paintTrails(true)
           battle.pause(false)
 
           const red = all.filter((lit, i) => {

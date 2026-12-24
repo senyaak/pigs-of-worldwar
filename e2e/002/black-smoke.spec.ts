@@ -23,20 +23,16 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
+import { throwArmed } from '../armedGrenade'
 import { beginTurn, press, release, weaponOut } from '../controller'
-import { advance, advanceUntil, holdClock } from '../heldClock'
-import { chargeAndFire } from '../gauge'
+import { advance, advanceUntil } from '../heldClock'
 import { openBattle } from '../load'
 import { noWeather } from '../puffLight'
 import { fromExeFrames } from '../../src/lib/game/ballistics'
-import { GAUGE_STEP } from '../../src/lib/game/gauge'
 
 type Page = import('@playwright/test').Page
 
 const GRENADE = 19
-
-/** The frames it is in the air before a press may set it off: row 24's +0x14. */
-const ARMING_FRAMES = 3
 
 /** One frozen frame of the blast. */
 interface Frame {
@@ -86,16 +82,6 @@ const LAST_AGE = 95
 
 const give = (page: Page, skill: number): Promise<boolean> =>
   page.evaluate((s) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(s), skill)
-
-/** Step the held clock to the step the grenade is born in: as many as it takes, for
- * the throw waits for the pig's line to be over (e2e/002/grenade.spec.ts). */
-const stepToBirth = (page: Page): Promise<void> =>
-  page.evaluate(async () => {
-    const { heldClock, pow } = window
-    if (!heldClock || !heldClock.held()) throw new Error('the clock is running: hold it before the throw')
-    if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    while (pow.debug.grenades().length === 0) await heldClock.frame()
-  })
 
 const holding = (page: Page): Promise<number | null> =>
   page.evaluate(() => {
@@ -236,15 +222,8 @@ test("a grenade's near-black cloud lightens the picture and darkens nothing", as
   await expect.poll(() => holding(page)).toBe(GRENADE)
   await weaponOut(page)
 
-  // The least of a throw, and a second press sets it off where it is
-  // (e2e/002/grenade.spec.ts). It flies and rolls for seconds, so the clock is held from
-  // the throw: the blast is at one place in every run.
-  await holdClock(page)
-  await chargeAndFire(page, GAUGE_STEP)
-  await stepToBirth(page)
-  // exe: weapons/fire/grenade-state-machine.md, 0x4369E3 — a press in its first three
-  // frames is turned away.
-  await advance(page, fromExeFrames(ARMING_FRAMES + 1) * 1000)
+  // The press sets it off in the air (e2e/armedGrenade.ts).
+  await throwArmed(page)
   await press(page, 'fire')
   await release(page, 'fire')
   await advanceUntil(page, 'the grenade goes off', async () => (await viewOfTheBlast(page)) !== null)

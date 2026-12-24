@@ -135,11 +135,13 @@ const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> 
           }
           debug.paintPointer(false)
           debug.paintPigs(false)
+          debug.paintHurtSmoke(false)
           debug.paintColouredPuffs(true)
           const lit = debug.pixelsFrom(eye, at, spots)
           debug.paintColouredPuffs(false)
           const bare = debug.pixelsFrom(eye, at, spots)
           debug.paintColouredPuffs(true)
+          debug.paintHurtSmoke(true)
           debug.paintPigs(true)
           resolve({ all: debug.colouredPuffs(), eye, at, puffs: frozen.map(({ age, width: wide }) => ({ age, width: wide })), height, lit, bare })
         }

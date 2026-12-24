@@ -57,6 +57,8 @@ type Page = import('@playwright/test').Page
 const mapFile = (name: string): Buffer => readFileSync(path.join(GAME_DIR, 'Maps', name))
 const CAMP = parsePog(mapFile('CAMP.POG'))
 
+const GRENADE = 19
+
 /** Inside CAMP's house: the middle of its floor, record 48's own spot. */
 const INDOORS = { x: -7680, z: -1024 }
 
@@ -145,6 +147,64 @@ test('the app fades the house round a pig inside it, and nothing in the open', a
   // …and inside the house, where the camera has nowhere to swing to.
   await warp(page, INDOORS.x, INDOORS.z, 0)
   await advanceUntil(page, 'the house see-through', async () => (await fadedCount(page)) > 0)
+
+  // The fade is over everything (three/addedOrder.ts): a grenade's figure beside the pig
+  // shows through the wall as the pig does. The remake's own, as the fade is.
+  expect(
+    await page.evaluate(
+      ({ skill, x, z }) => window.pow!.debug!.letFall(skill, x, z, 60),
+      { skill: GRENADE, x: INDOORS.x, z: INDOORS.z - 250 }
+    )
+  ).not.toBeNull()
+  await advanceUntil(page, 'its figure', () => page.evaluate(() => window.pow!.debug!.marks().length > 0))
+  expect(await fadedCount(page), 'the house still see-through').toBeGreaterThan(0)
+  const { camera, mark } = await page.evaluate(() => {
+    const debug = window.pow!.debug!
+    return { camera: debug.camera(), mark: debug.marks()[0] }
+  })
+  // The faded ones are among those between this camera and the pig. An eye with one of them
+  // alone before the figure looks at it through that one; the boxes are in the
+  // game's space, Y down and z the other way.
+  const blockers = sightBlockers(CAMP)
+  const down = (at: { x: number; y: number; z: number }): typeof at => ({ x: at.x, y: -at.y, z: -at.z })
+  const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
+  const body = { x: INDOORS.x, y: query.height(INDOORS.x, INDOORS.z), z: INDOORS.z }
+  const faded = crossedTowards(blockers, down(camera), silhouetteOf(down(camera), body, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2))
+  const around = Array.from({ length: 32 }, (_, i) => (i * Math.PI) / 16)
+  const eyes = [0, 100, 300, 600, 1000]
+    .flatMap((up) =>
+      around.map((turn) => ({
+        x: mark.x + Math.cos(turn) * 1700,
+        y: mark.y + up,
+        z: mark.z + Math.sin(turn) * 1700
+      }))
+    )
+    .filter((eye) => {
+      const between = crossedBy(blockers, down(eye), down(mark))
+      return between.length === 1 && faded.includes(between[0])
+    })
+  expect(eyes.length, 'no eye has only the faded wall before the figure').toBeGreaterThan(0)
+  const through = await page.evaluate(
+    ({ eyes, mark }) => {
+      const debug = window.pow!.debug!
+      let best = 0
+      for (const eye of eyes) {
+        const { width, height } = debug.lensFrom(eye, mark)
+        const spots: [number, number][] = []
+        for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) spots.push([width / 2 + x, height / 2 + y])
+        const on = debug.pixelsFrom(eye, mark, spots)
+        debug.paintMarks(false)
+        const off = debug.pixelsFrom(eye, mark, spots)
+        debug.paintMarks(true)
+        const changed = on.filter((one, i) => one.reduce((sum, c, k) => sum + Math.abs(c - off[i][k]), 0) > 10)
+        best = Math.max(best, changed.length)
+      }
+      return best
+    },
+    { eyes, mark }
+  )
+  console.log(`${through} pixels of the figure through the wall`)
+  expect(through, 'the wall hides the figure').toBeGreaterThan(20)
 
   // Back out, and it goes solid again — the fade is per frame, not a one-way door.
   await warp(page, 3000, 3000, 0)

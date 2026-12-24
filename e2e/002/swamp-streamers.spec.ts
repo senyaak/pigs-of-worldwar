@@ -228,11 +228,15 @@ const watchTheStreamers = (page: Page): Promise<void> =>
           const headSpots = leads.map(pixelOf).filter((one): one is [number, number] => one !== null)
           const puffSpots = puffs.map(pixelOf).filter((one): one is [number, number] => one !== null)
           const spots = [...headSpots, ...puffSpots]
+          // The dying pig's smoke out of every draw: a square in front of one of them cuts it (exe:
+          // effects/particle-sprite.md § What a square hides).
+          debug.paintHurtSmoke(false)
           debug.paintStreamers(true)
           const lit = debug.pixelsFrom(eye, at, spots)
           debug.paintStreamers(false)
           const bare = debug.pixelsFrom(eye, at, spots)
           debug.paintStreamers(true)
+          debug.paintHurtSmoke(true)
           battle.pause(false)
 
           const reads = spots.map((spot, i) => ({ spot, lit: lit[i], bare: bare[i] }))

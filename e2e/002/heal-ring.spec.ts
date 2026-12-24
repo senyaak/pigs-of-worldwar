@@ -162,11 +162,19 @@ const withAndWithout = (page: Page, look: RingLook, spots: Pixel[]): Promise<{ l
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
       debug.paintMap(false)
+      // The ball's trail, its count and a hurt pig's smoke out of every draw: a square in front of one of them cuts it (exe:
+      // effects/particle-sprite.md § What a square hides).
+      debug.paintTrails(false)
+      debug.paintMarks(false)
+      debug.paintHurtSmoke(false)
       debug.paintRings()
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintEffects(true)
+      debug.paintHurtSmoke(true)
+      debug.paintMarks(true)
+      debug.paintTrails(true)
       debug.paintMap(true)
       return { lit, bare }
     },

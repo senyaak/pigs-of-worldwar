@@ -169,10 +169,16 @@ const watchTheBurst = (page: Page): Promise<void> =>
               }
             }
           }
+          // The shell's trail and a hurt pig's smoke out of every draw: a square in front of one of them cuts it (exe:
+          // effects/particle-sprite.md § What a square hides).
+          debug.paintTrails(false)
+          debug.paintHurtSmoke(false)
           const lit = debug.pixelsFrom(eye, at, spots)
           debug.paintEffects(false)
           const bare = debug.pixelsFrom(eye, at, spots)
           debug.paintEffects(true)
+          debug.paintHurtSmoke(true)
+          debug.paintTrails(true)
           const red = spots.filter((_, i) => {
             const [r, g, b] = lit[i]
             return r - bare[i][0] >= redGain && r >= g + redGain && r >= b + redGain

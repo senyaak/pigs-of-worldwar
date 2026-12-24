@@ -188,11 +188,13 @@ const withAndWithout = (page: Page, eye: Spot, at: Spot, spots: Pixel[]): Promis
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
       debug.paintPigs(false)
+      debug.paintHurtSmoke(false)
       debug.paintHoofPuffs(true)
       const lit = debug.pixelsFrom(eye, at, spots)
       debug.paintHoofPuffs(false)
       const bare = debug.pixelsFrom(eye, at, spots)
       debug.paintHoofPuffs(true)
+      debug.paintHurtSmoke(true)
       debug.paintPigs(true)
       return { lit, bare }
     },

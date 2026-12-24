@@ -213,7 +213,7 @@ type Switch = 'paintEffects' | 'paintTrails' | 'paintDropletFlame' | 'paintColou
 
 interface Looks {
   pow: {
-    debug: Record<Switch | 'paintPigs' | 'paintLobs' | 'paintMarks', (live: boolean) => void> & {
+    debug: Record<Switch | 'paintPigs' | 'paintLobs' | 'paintMarks' | 'paintHurtSmoke', (live: boolean) => void> & {
       lensFrom(eye: Spot, at: Spot): Lens
       pixelsFrom(eye: Spot, at: Spot, spots: readonly Pixel[], without?: readonly number[]): Rgb[]
     }
@@ -225,8 +225,8 @@ const READ = 200
 
 /**
  * Hold a frozen picture to the art: from `eye` at `at`, drawn with the effect and without
- * it, no frame between the two and the pigs, the lobs, their trails and their counts off
- * both, the light added is `puffs`' own. The share of the channels off by more than `within`, and what to say of it.
+ * it, no frame between the two and the pigs, their smoke, the lobs, their trails and
+ * their counts off both, the light added is `puffs`' own. The share of the channels off by more than `within`, and what to say of it.
  */
 export async function shareOffTheArt(
   page: Page,
@@ -241,6 +241,7 @@ export async function shareOffTheArt(
     ({ paint, eye, at, spots, without }) => {
       const { debug } = (window as unknown as Looks).pow
       debug.paintPigs(false)
+      debug.paintHurtSmoke(false)
       debug.paintLobs(false)
       debug.paintMarks(false)
       debug.paintTrails(false)
@@ -252,6 +253,7 @@ export async function shareOffTheArt(
       debug.paintTrails(true)
       debug.paintMarks(true)
       debug.paintLobs(true)
+      debug.paintHurtSmoke(true)
       debug.paintPigs(true)
       return { lit, bare }
     },

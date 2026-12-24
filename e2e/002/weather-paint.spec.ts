@@ -21,6 +21,7 @@ import { expect, test } from '../app'
 import { openBattle } from '../load'
 import { swapMap } from '../controller'
 import type { DebugHooks } from '../../src/renderer/src/input/pow'
+import { advanceUntil, holdClock } from '../heldClock'
 
 /** What the field did to the picture. */
 interface Change {
@@ -84,6 +85,80 @@ const fieldDrawn = async (page: Page): Promise<void> => {
     )
     .toBeGreaterThan(0)
 }
+
+/** The plain grenade's row (weapons/skills.md). */
+const GRENADE = 19
+
+/** A mark looked at past a flake: how many pixels the mark has alone on the picture and a
+ * flake is on too, and on how many of those the flake is seen and no mark. The rest have the
+ * mark, over a flake beyond it. */
+interface Crossed {
+  crossed: number
+  cut: number
+}
+
+/** The mark and each flake of the brightest layer in turn, looked at along the line through
+ * both, from 300 this side of the nearer: the flake, or the mark. The eye is raised and
+ * lowered a little too, for the text is not at the middle of its place. Every look is one
+ * held picture drawn four times, with the field and the mark and without. */
+const crossTheMark = (page: Page, flakeFirst: boolean): Promise<Crossed> =>
+  page.evaluate((flakeFirst) => {
+    const { debug } = (window as unknown as { pow: { debug: DebugHooks } }).pow
+    const [mark] = debug.marks()
+    if (mark === undefined) throw new Error('no mark is up')
+    const seen = { crossed: 0, cut: 0 }
+    const gap = (a: number[], b: number[]): number => a.reduce((sum, c, k) => sum + Math.abs(c - b[k]), 0)
+    // The nearest layer is every eighth.
+    const flakes = debug.weatherDrawn().filter((_, i) => i % 8 === 0)
+    for (const [flake, up] of flakes.flatMap((one) => [-15, -10, -5, 0, 5, 10, 15].map((up) => [one, up] as const))) {
+      const [front, back] = flakeFirst ? [flake, mark] : [mark, flake]
+      const away = Math.hypot(front.x - back.x, front.y - back.y, front.z - back.z)
+      const out = (a: number, b: number): number => a + ((a - b) / away) * 300
+      const eye = { x: out(front.x, back.x), y: out(front.y, back.y) + up, z: out(front.z, back.z) }
+      const { width, height } = debug.lensFrom(eye, mark)
+      const spots: [number, number][] = []
+      for (let y = -12; y <= 24; y++) for (let x = -12; x <= 12; x++) spots.push([width / 2 + x, height / 2 + y])
+      const draw = (field: boolean, marks: boolean): [number, number, number][] => {
+        debug.paintWeather(field)
+        debug.paintMarks(marks)
+        return debug.pixelsFrom(eye, mark, spots)
+      }
+      const [bare, marked, flaked, both] = [draw(false, false), draw(false, true), draw(true, false), draw(true, true)]
+      spots.forEach((_, i) => {
+        if (gap(marked[i], bare[i]) <= 60) return
+        if (gap(flaked[i], bare[i]) === 0) return
+        seen.crossed++
+        if (gap(both[i], flaked[i]) === 0) seen.cut++
+      })
+    }
+    return seen
+  }, flakeFirst)
+
+test('#803 a flake before a mark leaves its shape in it, and one behind it does not', async ({ app }) => {
+  const { page } = app
+  // The rain's dark map, for a white mark to stand out on.
+  await openBattle(page, 'TRENCH')
+  await fieldDrawn(page)
+  await holdClock(page)
+  const at = await page.evaluate(() => (window as unknown as { pow: { debug: DebugHooks } }).pow.debug.currentPig())
+  // A grenade wears its count from the first (weapons/projectile-mark.md), here at some 600 up.
+  await page.evaluate(
+    ({ skill, x, z }) => (window as unknown as { pow: { debug: DebugHooks } }).pow.debug.letFall(skill, x, z, 600),
+    { skill: GRENADE, x: at.x, z: at.z }
+  )
+  await advanceUntil(page, 'the mark up', () =>
+    page.evaluate(() => (window as unknown as { pow: { debug: DebugHooks } }).pow.debug.marks().length > 0)
+  )
+  // exe: _d3d.dll 0x1000638C, 0x1000EB16..0x1000EBF2 — a flake writes its depth and goes down
+  // before the mark, in bucket 8 to its 1 (0x10009050, 0x10008F87).
+  const before = await crossTheMark(page, true)
+  const behind = await crossTheMark(page, false)
+  console.log(`flake before the mark ${JSON.stringify(before)}, behind it ${JSON.stringify(behind)}`)
+  expect(before.cut, 'pixels a flake leaves in the mark').toBeGreaterThanOrEqual(100)
+  expect(behind.crossed, 'no flake is behind a mark').toBeGreaterThanOrEqual(20)
+  expect(behind.cut, 'the flake is over the mark').toBe(0)
+  expect(app.errors()).toEqual([])
+})
 
 test('snow and rain only lighten the picture, each by its own greys', async ({ app }) => {
   const { page } = app

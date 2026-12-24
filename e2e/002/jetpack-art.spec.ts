@@ -45,6 +45,7 @@ interface Drawn {
 interface Debug extends PackSmokeDebug {
   paintPigs(live: boolean): void
   paintTrails(live: boolean): void
+  paintHurtSmoke(live: boolean): void
   paintEffects(live: boolean): void
   jetpackDrawn(): Drawn
   paintJetpack(part: Exclude<Part, 'exhaust'>, live: boolean): void
@@ -107,6 +108,7 @@ const withAndWithout = (page: Page, part: Part, at: Spot, radius: number): Promi
         // without: the pack's own pictures are read without the smoke and the trails. And the
         // pack let go is beside its pilot, who hides it from some sides.
         const others = (live: boolean): void => {
+          debug.paintHurtSmoke(live)
           if (part === 'exhaust') return
           debug.paintPackSmoke(live)
           debug.paintTrails(live)
