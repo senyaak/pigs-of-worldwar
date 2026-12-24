@@ -79,7 +79,8 @@ never appended to.
 ## Verify
 
 Every check a developer runs before a PR and a reviewer runs again, as
-commands with their log files; which of them CI already runs; locks and order.
+commands with their log files; which of them CI already runs; locks and order;
+the tests that may take longer than three minutes, each with its limit.
 
 ## Review
 

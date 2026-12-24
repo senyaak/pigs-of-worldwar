@@ -18,10 +18,16 @@ the process; a real clash is a process problem (§ Process problems).
   `fleet-process` report, not a reason to wait. The guard refuses PowerShell
   in a fleet session ([guard.md](guard.md)).
 - **A foreground `sleep` is refused in the desktop app.** To wait for time to
-  pass or for something to change, use the **Monitor** tool with an
+  pass or for something to change, a session uses the **Monitor** tool with an
   until-loop over the condition — `until [ $(date +%s) -ge <deadline> ]`,
   `until gh pr checks <n> | grep -qv pending`, a label appearing. Do the
   read-only work first and wait only for what is left.
+- **A subagent waits four minutes at most, then looks, and waits again in its
+  next message: one wait a message.** Its prompt cache lives for five minutes
+  after each request; past that the whole context is paid for again, about
+  twenty times what the look costs. Several waits in one message mostly run one
+  after another and are one long wait. How to write one, and what is refused, is
+  [guard.md](guard.md) § Waiting in a subagent.
 - **Never `cd`.** The Bash tool keeps the directory between calls, so the
   next command, and one run beside it, start in the wrong place. Name the
   directory in the command instead: `git -C <dir>`, `npm --prefix <dir>`,
@@ -107,6 +113,13 @@ A session's own model is the one it was opened with.
 in its front matter: past that, Claude Code compacts the conversation. A role of
 the project's own has the same line; a session has it from its slot's settings
 ([starting.md](starting.md)).
+
+**The tools** a role has no use for are left out by `disallowedTools` in its
+front matter: the desktop app gives every subagent their descriptions, some
+23,000 tokens that each request reads again. The reviewer keeps the browser, to
+look at what `## Play` describes. A role of the project's own has the same line,
+and a role that needs one of them in this project says so in a `fleet-process`
+report.
 
 ## Claim
 
@@ -231,7 +244,12 @@ progress in the tree. The guard refuses the commands that break these rules.
    the fleet's several sessions, not from subagents sharing a working tree.
 2. **The split is fixed**: the subagent writes, runs the checks, commits and
    pushes the branch, then reports. The **dispatcher** owns everything on
-   GitHub — claims, labels, opening the PR, waiting for CI.
+   GitHub — claims, labels, opening the PR, waiting for CI — and the **last
+   long run** before the PR: it starts the command the note names in the
+   background, output to a file, on the pushed head, and reads its result when
+   it ends. Green → the PR, with the counts. Red → a new subagent, with the
+   note and the log's path (§ Handing over to a new subagent); the dispatcher
+   does not look for the cause itself.
 3. While a subagent works, the dispatcher does not touch the working tree. A
    Stop-hook warning about uncommitted changes while a subagent runs is not a
    reason to commit.
@@ -254,6 +272,34 @@ progress in the tree. The guard refuses the commands that break these rules.
    file the drafted `bug` issue `ready` and close the `spec` issue with its
    number; everything waits on a question → the `spec` issue goes `blocked`,
    the question under its `Depends on`.
+
+## Handing over to a new subagent
+
+A subagent woken five minutes or more after its last answer pays for its whole
+context again. A new one with a good note starts for a fraction of that, and
+each of its requests costs less.
+
+1. **Every subagent ends with a note**, a file `_tmp/handover-<number>.md` whose
+   path is in its report, written for somebody who knows nothing of the work:
+   - what is done, with the branch and its head;
+   - what is left, or what it waits for and how to see that it came;
+   - what was decided and why, and what was tried and did not work;
+   - how it was checked, with the paths of the logs.
+2. **A wait of more than half an hour is not sat out.** The subagent commits and
+   pushes what it has, writes the note and ends. The dispatcher waits, whose
+   cache lives for an hour, and starts a new subagent when the wait is over. A
+   shorter one is waited out ([guard.md](guard.md) § Waiting in a subagent).
+3. **A later round goes to a new subagent**: a verdict on a PR, a red CI, a base
+   that moved. Its prompt holds the issue or PR, the verdict and the note's path;
+   it reads the note first and marks its own work (§ Work mark). The old one is
+   woken with SendMessage only within five minutes of its end, or while it runs.
+4. **No run outlives its subagent.** Claude Code tells the end of a background
+   command to the agent that started it, so one left behind wakes the old
+   subagent with its whole context. It waits for its own runs or stops them
+   before it ends; what is still to run stands in the note.
+5. **The note is a help, not a proof.** The new subagent checks the head and the
+   state of the tree before it goes on, and brings the note up to date at its
+   own end. The note is never committed.
 
 ## Open the PR
 

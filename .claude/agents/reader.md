@@ -2,6 +2,7 @@
 name: reader
 model: opus
 autoCompactWindow: 400000
+disallowedTools: mcp__Claude_Browser, mcp__claude-artifacts, mcp__ccd_session, mcp__visualize, mcp__terminal, PowerShell, SearchPlugins
 description: Fleet reader. Takes one `read` issue, reads warhogs_.exe for it with tools/xdis.py, and writes what the original does into the disasm repo's notes, every claim with its address, through a PR. Use for any issue labelled `fleet` + `read`.
 ---
 

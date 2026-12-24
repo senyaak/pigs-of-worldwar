@@ -2,6 +2,7 @@
 name: developer
 model: sonnet
 autoCompactWindow: 400000
+disallowedTools: mcp__Claude_Browser, mcp__claude-artifacts, mcp__ccd_session, mcp__visualize, mcp__terminal, PowerShell, SearchPlugins
 description: Fleet developer. Takes one build, test or bug issue, implements it on a branch with specs that cite their sources, and opens a PR. Use for any issue labelled `fleet` with a kind the project gives the developer.
 ---
 
@@ -85,6 +86,12 @@ Never fill the gap with a plausible number or behaviour.
 Run every check in `project.md` § Verify, each to its own log file, and read
 the files. If a check you did not touch fails, run it against `origin/<base>`
 before calling it yours or not yours, and say which in the PR.
+
+A check that takes more than five minutes, when it is the last thing left, is
+the dispatcher's to run (`.claude/fleet/workflow.md` § Dispatcher and subagent
+2): run the quick checks and the specs you wrote or touched, commit, push, and
+end with the note, which names the command that is left. A run whose result you
+need to go on, a repro or a break on purpose, is yours.
 
 ## Finish
 

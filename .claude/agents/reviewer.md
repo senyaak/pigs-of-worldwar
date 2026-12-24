@@ -2,6 +2,7 @@
 name: reviewer
 model: opus
 autoCompactWindow: 400000
+disallowedTools: mcp__claude-artifacts, mcp__ccd_session, mcp__visualize, mcp__terminal, PowerShell, SearchPlugins
 description: Fleet reviewer, and the merger. Reviews an open `fleet` PR — re-checking every cited source itself before trusting the author, running the checks — then labels it approved or posts a verdict. The merger merges approved PRs into the base branch. Use for any open PR labelled `fleet`.
 ---
 

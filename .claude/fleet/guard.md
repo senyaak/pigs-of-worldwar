@@ -52,6 +52,36 @@ A command matches when the pattern's words stand in it in that order, with
 others between them or not; `*` is anything inside one word. An entry holds no
 comma. Without the key nothing is queued.
 
+## Waiting in a subagent
+
+In a subagent, of any kind and in any session, the guard lets no wait
+end later than four minutes after its message ([guard-waits.mjs](guard-waits.mjs)):
+
+| refused | why |
+| - | - |
+| one Bash call that may wait longer than four minutes: a `sleep`, a loop that sleeps, `gh run watch`, `gh pr checks --watch` or a script named `wait…`, with a `timeout` that lets it | after five minutes without a request the prompt cache is gone, and the next request pays for the whole context again, about twenty times what a look in between costs |
+| a wait that would end more than four minutes after its message was written | waits of one message mostly run one after another, with no request in between |
+
+A wait under 30 seconds and a command in the background are none. A session's own
+waits are left alone: its cache lives for an hour.
+
+How to wait: the long run goes to the background with its output in a file;
+then one loop a message with an end of its own, a look at what it gave, and the
+next one in the next message. This holds for a run in the queue as for one at
+work: the look shows its place in the line, or the tests that ended since, and
+one that failed is worked on at once. Never end the turn to be told of the end:
+the cache is gone by then. What takes more than half an hour is not sat out
+either: write down what is done, what is left and what it waits for, and end; a
+new subagent takes over from the note.
+
+A test that takes more than three minutes is not waited for again with a longer
+limit. One that is long on purpose is named in `docs/fleet/project.md` § Verify
+with its own.
+
+```sh
+for i in $(seq 45); do grep -q "^exit" _tmp/run.log && break; sleep 5; done; tail -5 _tmp/run.log
+```
+
 ## Secrets and locked specs
 
 [guard-files.mjs](guard-files.mjs) is a `PreToolUse` hook of its own on

@@ -7,8 +7,8 @@
 // execute bit. The rules are listed in guard.md beside this file.
 //
 // Two scopes. EVERY session in a project that has the fleet installed keeps the
-// commit rules and the rules about runs (guard-runs.mjs): they are the owner's
-// rules wherever the fleet is. A FLEET
+// commit rules and the rules about runs (guard-runs.mjs) and about waiting in a
+// subagent (guard-waits.mjs): they are the owner's rules wherever the fleet is. A FLEET
 // session also pushes nothing forced, leaves master to the merger's GitHub
 // merge, throws away no work in the tree, and stays off PowerShell. A
 // session is a fleet session when FLEET_SLOT is set, when it runs in a slot
@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url'
 import { frontMatter, PROJECT_FILE } from './doctor.mjs'
 import { answer, secretInCommand, secretReason } from './guard-files.mjs'
 import { runReasons } from './guard-runs.mjs'
+import { waitReason } from './guard-waits.mjs'
 import { simpleCommands, splitEnv } from './shell.mjs'
 
 const BASES = new Set(['master', 'main'])
@@ -254,7 +255,7 @@ export function isFleetSession(input, processEnv) {
 
 // The decision for one hook input: null to let the call through, or the reason
 // it is refused.
-export function decide(input, processEnv = process.env) {
+export function decide(input, processEnv = process.env, now = Date.now()) {
   const fleet = isFleetSession(input, processEnv)
   const powershell = input.tool_name === 'PowerShell'
   if (powershell && fleet) {
@@ -265,6 +266,8 @@ export function decide(input, processEnv = process.env) {
   if (typeof command !== 'string') return null
   const reasons = runReasons(command, processEnv.CLAUDE_PROJECT_DIR || input.cwd)
   if (!powershell) reasons.push(...bashReasons(command, input.cwd, fleet, processEnv))
+  const wait = waitReason(input, processEnv, now)
+  if (wait) reasons.push(wait)
   return reasons.length ? [...new Set(reasons)].join(' ') : null
 }
 

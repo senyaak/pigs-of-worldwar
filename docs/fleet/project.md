@@ -289,7 +289,9 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
   and the waiting line of the log says the run's place in it; a waiter that is
   gone holds nobody up, and a slot whose branch still has the script from
   before #1542 waits for the same lock but keeps no order.
-  Run it with `run_in_background` and read its log when notified; never
+  Run it with `run_in_background`. A session reads its log when notified; a
+  subagent looks at the log at least every four minutes, in the line too
+  (`.claude/fleet/guard.md` § Waiting in a subagent). Never
   `npx playwright test --project=e2e` directly.
   Every argument after `--` reaches Playwright whole, with no shell between
   (`scripts/playwright.mjs`), so `-g "a|b"` or a title with spaces works.
@@ -299,6 +301,15 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
   before every run, so `e2e/000/foundation.spec.ts` is not put in front of
   other specs: it runs when the app's start, the welcome screen or the archive
   list changed.
+- **A test has three minutes at most**, and 30 seconds unless it sets more
+  (`playwright.config.ts`). Long on purpose, each with its own limit in the
+  spec:
+  - `e2e/002/campaign-lap.spec.ts`: 5 minutes for R1 R2, 4 for R6;
+  - `e2e/002/first-award.spec.ts` and `e2e/002/skip-ladder.spec.ts`: 4 minutes;
+  - `e2e/harness.spec.ts`, the planted failures: 3.5 minutes;
+  - `e2e/002/machine-soak.spec.ts`: 5.5 minutes for each map and seed;
+  - `e2e/002/load-blocks.spec.ts`: 30 seconds a load, so past three minutes only
+    with a `POW_LOADS` over 6.
 - **Each spec runs once to be seen red and once green at the end**, by the
   developer and again by the reviewer: no `--repeat-each`, no rerun "to be sure",
   no wider set of neighbouring specs, unless the issue is about a test that fails
