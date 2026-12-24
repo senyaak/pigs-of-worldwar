@@ -80,8 +80,8 @@ interface Look {
 }
 
 /** Madden the acting pig — the touch and the canister's end, staged
- * (`pow.debug.madden`) — freeze the battle once so many particles of this colour
- * are up, and read the same pixels with the puffs and without. It is left frozen,
+ * (`pow.debug.madden`) — freeze the battle once so many fresh particles of this
+ * colour are up, and read the same pixels with the puffs and without. It is left frozen,
  * without the pointer over the pig: from up there it stands before a fart. */
 const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> =>
   page.evaluate(
@@ -101,10 +101,10 @@ const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> 
         const ofColour = () => debug.colouredPuffs().filter((one) => one.colour.every((c, i) => c === colour[i]))
         const deadline = performance.now() + 20_000
         const sample = (): void => {
-          const puffs = ofColour()
+          const puffs = ofColour().filter((one) => one.age <= freshAge)
           if (puffs.length < waitFor) {
             if (performance.now() >= deadline) {
-              reject(new Error(`${puffs.length} particles of ${colour} up after 20 s`))
+              reject(new Error(`${puffs.length} fresh particles of ${colour} up after 20 s`))
               return
             }
             requestAnimationFrame(sample)

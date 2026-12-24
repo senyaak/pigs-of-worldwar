@@ -181,6 +181,10 @@ const watchTheBlast = (page: Page): Promise<void> =>
             shown.push({ red: isRed(sprite.colour), pixel: [x, y] })
           }
           const spots = shown.map((one) => one.pixel)
+          // …nor the grenade's own trail and count, nor a hurt pig's smoke.
+          debug.paintTrails(false)
+          debug.paintMarks(false)
+          debug.paintHurtSmoke(false)
           debug.paintPuffs([])
           debug.paintFireball(true)
           const lit = debug.pixelsFrom(eye, at, spots)
@@ -202,6 +206,9 @@ const watchTheBlast = (page: Page): Promise<void> =>
           }
           const whole =
             ageOf(false) === lastAge ? sprites.filter((one) => !isRed(one.colour)).filter(alone).length : null
+          debug.paintHurtSmoke(true)
+          debug.paintMarks(true)
+          debug.paintTrails(true)
           battle.pause(false)
 
           const frame: Frame = {
