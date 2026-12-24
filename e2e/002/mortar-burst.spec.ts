@@ -28,7 +28,7 @@ import { expect, test } from '../app'
 import { beginTurn, holding, tap, warp } from '../controller'
 import { openBattle } from '../load'
 import { picture } from '../picture'
-import { drawnColour, shareOffTheArt } from '../puffLight'
+import { drawnColour, noWeather, shareOffTheArt } from '../puffLight'
 import { softBlob } from '../../src/renderer/src/three/softBlob'
 
 type Page = import('@playwright/test').Page
@@ -202,6 +202,7 @@ test("a mortar shell bursts in grey puffs, and no red fireball", async ({ app })
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page)
+  await noWeather(page)
   expect(await give(page, MORTAR)).toBe(true)
   await expect.poll(() => holding(page)).toBe(MORTAR)
 

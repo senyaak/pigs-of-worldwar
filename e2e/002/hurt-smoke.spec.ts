@@ -40,6 +40,7 @@ import { press, release, warp, weaponOut } from '../controller'
 import { advanceUntil, holdClock } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
+import { noWeather } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -339,6 +340,7 @@ test('R3 a pig throwing on a cold map breathes a grey puff, on the canvas', asyn
   // CAMP, the training ground: mood 0, one of the maps `[game+0x328]` is set on
   // (lib/game/sky.ts, `idleColdFor`).
   await openBattle(page, 'CAMP')
+  await noWeather(page)
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
   await expect.poll(() => page.evaluate(() => (window as unknown as { pow: Pow }).pow.debug.holding())).toBe(GRENADE)
   await weaponOut(page)

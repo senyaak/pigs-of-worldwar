@@ -27,6 +27,7 @@ import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { beginTurn, press, release, weaponOut } from '../controller'
 import { openBattle } from '../load'
+import { noWeather } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 
@@ -253,6 +254,7 @@ test("a grenade's near-black cloud lightens the picture and darkens nothing", as
   const { page } = app
   // CAMP's snow: a pale floor, so anything laid over it can only darken it.
   await openBattle(page)
+  await noWeather(page)
   await beginTurn(page)
   expect(await give(page, GRENADE)).toBe(true)
   await expect.poll(() => holding(page)).toBe(GRENADE)

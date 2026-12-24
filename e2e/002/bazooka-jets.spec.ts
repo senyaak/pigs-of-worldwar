@@ -40,7 +40,7 @@ import { expect, test } from '../app'
 import { beginTurn, warp, weaponOut } from '../controller'
 import { chargeAndFire } from '../gauge'
 import { openBattle } from '../load'
-import { drawnColour, lightAt, litBy, squaresOf } from '../puffLight'
+import { drawnColour, lightAt, litBy, noWeather, squaresOf } from '../puffLight'
 import type { Lens, Rgb } from '../puffLight'
 import { softBlob } from '../../src/renderer/src/three/softBlob'
 
@@ -379,6 +379,7 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page)
+  await noWeather(page)
   expect(await give(page, BAZOOKA)).toBe(true)
   await expect.poll(() => holding(page)).toBe(BAZOOKA)
 

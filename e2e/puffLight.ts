@@ -59,6 +59,17 @@ export interface LitPuff extends Spot {
 export const drawnColour = (colour: Rgb, brightness: number, age: number): Rgb =>
   colour.map((c) => ((c * ((brightness * (100 - age)) >> 4)) >> 4) / 255) as Rgb
 
+/** Take the snow and the rain off the picture for the rest of the battle. The flakes are
+ * drawn after the squares far from the eye, which cut those behind them (exe:
+ * sky/snow-rain.md § The depth, effects/particle-sprite.md § What a square hides), so a look
+ * with an effect and one without differ by the flakes too. */
+export const noWeather = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const { pow } = window
+    if (!pow || !pow.debug) throw new Error('no battle scene is up')
+    pow.debug.paintWeather(false)
+  })
+
 export interface Lens {
   view: number[]
   projection: number[]

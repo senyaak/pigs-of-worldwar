@@ -143,9 +143,10 @@ const lookAtTheClouds = (page: Page): Promise<Look> =>
               ])
             }
           }
-          // The canister's own trail too: a puff in front of it cuts its squares
+          // The canister's own trail and its count too: a puff in front of them cuts them
           // (exe: effects/particle-sprite.md § What a square hides).
           debug.paintPigs(false)
+          debug.paintMarks(false)
           debug.paintTrails(false)
           debug.paintEffects(true)
           const lit = debug.pixelsFrom(eye, at, spots)
@@ -153,6 +154,7 @@ const lookAtTheClouds = (page: Page): Promise<Look> =>
           const bare = debug.pixelsFrom(eye, at, spots)
           debug.paintEffects(true)
           debug.paintTrails(true)
+          debug.paintMarks(true)
           debug.paintPigs(true)
           battle.pause(false)
           resolve({ puffs: puffs.map(({ colour, age, width }) => ({ colour, age, width })), height, lit, bare })

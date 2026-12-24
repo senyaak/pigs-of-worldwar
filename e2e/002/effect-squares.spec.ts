@@ -23,7 +23,7 @@ import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { picture } from '../picture'
-import { drawnColour, lightAt, puffArt, shareOffTheArt, squaresOf } from '../puffLight'
+import { drawnColour, lightAt, noWeather, puffArt, shareOffTheArt, squaresOf } from '../puffLight'
 import type { Lens, Pixel, Puff, Rgb } from '../puffLight'
 
 interface Spot {
@@ -166,6 +166,7 @@ test("#803: a fireball's last records are hidden by the ground, and are nothing 
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page, 'CAMP')
+  await noWeather(page)
   await beginTurn(page)
   expect(await page.evaluate((s) => (window as unknown as { pow: Pow }).pow.give(s), GRENADE)).toBe(true)
   await expect.poll(() => holding(page)).toBe(GRENADE)

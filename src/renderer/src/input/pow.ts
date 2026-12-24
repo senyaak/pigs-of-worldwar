@@ -323,6 +323,8 @@ export interface DebugHooks {
   paintActing(live: boolean): void
   /** …and every pig, the same way. */
   paintPigs(live: boolean): void
+  /** …and the pointer over the acting pig, the same way. */
+  paintPointer(live: boolean): void
   /** Where a pig's head bone is drawn, world space; null for a pig with no
    * soldier. */
   headAt(id: number): Spot | null

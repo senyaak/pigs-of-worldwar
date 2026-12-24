@@ -21,7 +21,7 @@ import { advanceUntil, holdClock, letClockGo } from '../heldClock'
 import { PHASE_ENV } from '../launch'
 import { openBattle } from '../load'
 import { picture } from '../picture'
-import { drawnColour, puffArt, shareOffTheArt } from '../puffLight'
+import { drawnColour, noWeather, puffArt, shareOffTheArt } from '../puffLight'
 
 type Page = import('@playwright/test').Page
 type Rgb = [number, number, number]
@@ -169,6 +169,7 @@ for (const { name, skill, effect } of ROUNDS) {
     test.setTimeout(90_000)
     const { page } = app
     await openBattle(page, 'CAMP')
+    await noWeather(page)
     expect(await trails(page), 'no trail before a round').toEqual([])
 
     await holdClock(page)
@@ -212,6 +213,7 @@ test('#910: the flame throwers\' trail wears ptp0, added to the picture', async 
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page, 'CAMP')
+  await noWeather(page)
   await holdClock(page)
   expect(await loose(page, 14)).toBe(true)
   await advanceUntil(page, 'the trail half grown', async () => (await trails(page)).some((one) => one.age >= GROWN))
