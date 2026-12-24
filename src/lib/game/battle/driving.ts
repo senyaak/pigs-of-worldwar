@@ -7,7 +7,7 @@ import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
 import { leans } from '../hullLean'
-import { stepAhead, updateLocomotion } from '../locomotion'
+import { heldOffGround, stepAhead, updateLocomotion } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
@@ -109,6 +109,8 @@ export const drivePig = (
   state.loco.x = acting.position.x
   state.loco.z = acting.position.z
   state.loco.heading = acting.heading + aimRadians(swung)
+  // Its steps into objects are remembered on the pig itself (lib/game/sidestep.ts).
+  state.loco.steps = acting.steps
   // The WOUND rides the drive: the stride, the run cycle and the unarmed
   // stand all key on it (lib/game/locomotion.ts, WOUND_SPEED). Written
   // every frame because a mine can move the band mid-walk.
@@ -217,7 +219,9 @@ export const drivePig = (
     // for a pig that was asked to move (`[pig+0x318]`, 0x46D550..0x46D55C,
     // 0x46D728..0x46D734), and nobody is while a door's clip runs.
     const carried = inTheDoor(state, pig) || core.ejects.has(pig)
-    const down = !carried && !(pig === acting && state.loco.airborne !== null) && !tumbles.has(pig)
+    // …nor one a slide beside a slope has left over it (lib/game/sidestep.ts).
+    const over = heldOffGround(query, pig.steps, pig.position)
+    const down = !carried && !over && !(pig === acting && state.loco.airborne !== null) && !tumbles.has(pig)
     if (mineTread.step(pig, down)) {
       emit({ kind: 'mineTripped', at: { ...pig.position } })
     }

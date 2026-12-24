@@ -28,6 +28,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { liveMotes } from '../src/lib/game/particleSlots'
 import type { Pose } from '../src/lib/game/pose'
 import type { Random } from '../src/lib/game/random'
+import { createStepMemory } from '../src/lib/game/sidestep'
 import { gasSprite } from '../src/renderer/src/three/gasSprite'
 import { terrain } from './fixture'
 
@@ -63,6 +64,7 @@ const pigAt = (x: number, z: number, heading = FACING_Z, id = 1): Pig =>
     pigClass: 8,
     record: 8,
     exertion: 0,
+    steps: createStepMemory(),
     gone: false,
     hidden: false,
     drop: null

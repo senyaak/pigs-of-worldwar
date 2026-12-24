@@ -116,6 +116,22 @@ test('WHEN another thing stands 64 ahead THEN one frame’s stroke still carries
   expect(comesOut(20, [post]), '20 deep').toBe(false)
 })
 
+test('WHEN one frame’s stroke carries it out THEN it goes ahead, a clear side or not', { tag: '@nodata' }, () => {
+  // exe: `TryMove` asks where the whole step ends first (0x478E73), and the sides only
+  // of a step that meets something there (0x4790D9). 16 inside the pier's end as well, so
+  // the side 32 off is clear.
+  const at = { x: CLEAR - 12, z: 256 }
+  const post: MapObject = { ...pier(true), id: 2, x: CLEAR + 130, z: 256, box: { x: 40, y: 512, z: 40 } }
+  const one = scene(INLAND, { objects: [{ ...pier(true), z: at.z - 320 }, post] })
+  const other = enemyOf(one)
+  other.pigClass = SPARED
+  other.position = { ...at, y: 0 }
+  other.heading = Math.PI / 2
+  one.until(() => other.position.x !== at.x || other.position.z !== at.z, 'it moves')
+  expect(other.position.x).toBeGreaterThan(at.x)
+  expect(other.position.z).toBeCloseTo(at.z, 5)
+})
+
 /** The end of a bridge standing in the water, a tile across, fixed by the map or not
  * (bit 6 of field 13). */
 const pier = (fixed: boolean): MapObject =>

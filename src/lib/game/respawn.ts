@@ -23,6 +23,7 @@ import { pigBoxAbout, pigBoxOn } from './pigBox'
 import type { Rand } from './random'
 import { pickRespawn, releaseRespawn } from './respawnPoints'
 import type { PickedPoint, RespawnPoint, RespawnStore } from './respawnPoints'
+import { createStepMemory } from './sidestep'
 import { headingOfYaw } from './targeting'
 import type { TerrainQuery } from './terrain'
 import { HEIGHT_SCALE } from './terrain'
@@ -119,6 +120,8 @@ export function createRespawns(world: RespawnWorld, stores: readonly RespawnStor
       // 0x467595); the record's kit and nothing else (0x46742B..0x467488), and
       // nothing in hand (`[pig+0x2F4]`, 0x46749B).
       pig.exertion = 0
+      // …nor going round anything (0x4675B5..0x4675C1).
+      pig.steps = createStepMemory()
       pig.hidden = false
       pig.carrying = outfit(pig.record)
       pig.holding = null

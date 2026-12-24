@@ -23,10 +23,15 @@ import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { parsePog } from '../../src/lib/formats/pog'
-import { TerrainQuery } from '../../src/lib/game/terrain'
+import { parsePtg } from '../../src/lib/formats/ptg'
+import { TerrainQuery, WORLD_LIMIT } from '../../src/lib/game/terrain'
+import { buildWaterMask } from '../../src/lib/game/watermask'
 
-const QUERY = new TerrainQuery(parsePmg(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.PMG'))))
-const OBJECTS = parsePog(readFileSync(path.join(GAME_DIR, 'Maps', 'CAMP.POG')))
+const camp = (kind: 'PMG' | 'PTG' | 'POG'): Buffer => readFileSync(path.join(GAME_DIR, 'Maps', `CAMP.${kind}`))
+const BLOCKS = parsePmg(camp('PMG'))
+/** The ground as the battle has it, its water by the art: a tile of the type may be dry. */
+const QUERY = new TerrainQuery(BLOCKS, buildWaterMask(BLOCKS, parsePtg(camp('PTG'))))
+const OBJECTS = parsePog(camp('POG'))
 
 type Rgb = [number, number, number]
 
@@ -66,26 +71,39 @@ const BROWN: Rgb = [(7 * 255) / 31, (4 * 255) / 31, 0]
 /** exe: 0x44B333 — the alpha byte it lies at. */
 const HALF = 0x80 / 255
 
-/** Level open ground 600 each way round, nothing standing on it. */
-function flatPlace(): { x: number; z: number } {
-  for (let x = -15000; x < 15000; x += 256) {
-    for (let z = -15000; z < 15000; z += 256) {
+/** Dry open ground a pig prints: no wall, no water, no mine. */
+const open = (x: number, z: number): boolean =>
+  QUERY.walkable(x, z) && !QUERY.isWater(x, z) && !QUERY.hasMine(x, z)
+
+/** Whether no object's middle is within `far` of here. */
+const bare = (x: number, z: number, far: number): boolean =>
+  !OBJECTS.some((object) => Math.hypot(object.x - x, object.z - z) < far)
+
+/** How far a walk is clear: more than a pig runs in a second and a half (`WALK_SPEED`),
+ * and it is let go two prints on, inside a second. */
+const WAY = 2000
+
+/** Where a walk that way starts: level open ground 400 each way round, which its first
+ * prints lie on, and the way ahead open and clear. A pig that meets a thing slides along
+ * it, its prints one upon another, and in the water it leaves none. */
+function walkFrom(heading: number): { x: number; z: number } {
+  for (let x = -12000; x < 12000; x += 256) {
+    for (let z = -12000; z < 12000; z += 256) {
       const level = QUERY.height(x, z)
-      let flat = true
-      for (let dx = -600; dx <= 600 && flat; dx += 50) {
-        for (let dz = -600; dz <= 600 && flat; dz += 50) {
-          const [px, pz] = [x + dx, z + dz]
-          flat =
-            QUERY.height(px, pz) === level &&
-            QUERY.walkable(px, pz) &&
-            !QUERY.isWater(px, pz) &&
-            !QUERY.hasMine(px, pz)
+      let fit = bare(x, z, 1000)
+      for (let dx = -400; dx <= 400 && fit; dx += 50) {
+        for (let dz = -400; dz <= 400 && fit; dz += 50) {
+          fit = QUERY.height(x + dx, z + dz) === level && open(x + dx, z + dz)
         }
       }
-      if (flat && !OBJECTS.some((object) => Math.hypot(object.x - x, object.z - z) < 1000)) return { x, z }
+      for (let d = 0; d <= WAY && fit; d += 50) {
+        const [px, pz] = [x + d * Math.sin(heading), z + d * Math.cos(heading)]
+        fit = Math.max(Math.abs(px), Math.abs(pz)) < WORLD_LIMIT && open(px, pz) && bare(px, pz, 700)
+      }
+      if (fit) return { x, z }
     }
   }
-  throw new Error('CAMP has no open flat ground')
+  throw new Error(`CAMP has no open walk at ${heading}`)
 }
 
 const pause = (page: Page, wanted: boolean): Promise<void> =>
@@ -208,13 +226,13 @@ const freezeInFade = (page: Page, id: Print['id']): Promise<number> =>
 test('a walk leaves half-strength brown prints along the pig\'s facing, and they go after ten seconds', async ({ app }) => {
   test.setTimeout(150_000)
   const { page } = app
-  const place = flatPlace()
   await openBattle(page)
   await beginTurn(page)
 
   let last: Print | null = null
   for (const { degrees, image, axis } of WALKS) {
     const heading = (degrees * Math.PI) / 180
+    const place = walkFrom(heading)
     await warp(page, place.x, place.z, heading)
     const before = new Set((await prints(page)).map((one) => one.id))
     /** The walk's own prints that no other lies within a square of. */
@@ -260,6 +278,7 @@ test('a walk leaves half-strength brown prints along the pig\'s facing, and they
   // A picture for a reader and read by nothing: from beside where the walk began,
   // the trail ahead.
   const way = (WALKS[WALKS.length - 1].degrees * Math.PI) / 180
+  const place = walkFrom(way)
   await warp(page, place.x + 200 * Math.cos(way), place.z - 200 * Math.sin(way), way)
   await page.screenshot({ path: 'test-results/hoofprints.png' })
 

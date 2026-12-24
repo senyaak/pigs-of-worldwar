@@ -224,6 +224,7 @@ export function createMadRun(world: {
     loco.y = pig.position.y
     loco.z = pig.position.z
     loco.heading = pig.heading
+    loco.steps = pig.steps
     loco.wounded = woundBand(pig.health)
     // Released, the wound's cut is skipped, the healthy run picked and a throw out
     // of a wall faced; twitching, the wound as ever (lib/game/locomotion.ts `loose`).

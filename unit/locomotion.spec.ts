@@ -50,6 +50,7 @@ import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import type { TerrainQuery } from '../src/lib/game/terrain'
+import { Side } from '../src/lib/game/sidestep'
 import { LANDS_AT, UPRIGHT } from './airFixture'
 import { terrain } from './fixture'
 
@@ -638,15 +639,16 @@ test('R1 #537: on flat wall ground the throw is +x or -x by the triangle, and on
 
 test('an object is scraped along, not oscillated at: the sidestep remembers its side', { tag: '@nodata' }, () => {
   // exe: movement/sidestep.md, 0x4790d9..0x47956c - forward is refused by the
-  // OBJECT, and the answer is to probe both right angles and scrape 8 units a
-  // frame along whichever is clear, remembering the side so the pig does not
-  // dither.
+  // OBJECT, and the answer is to probe both right angles and slide 8 units a
+  // frame along a clear one, remembering the side so the pig does not dither. The
+  // left, tried first, runs into the wall it leans away from. Each axis of the 8 is
+  // cut to a whole number (0x44E634): 7 of 8 cos(lean).
   const flat = terrain(() => 0)
   const wide = { ...NO_OBSTACLES, blocks: (_x: number, z: number) => z >= 1024 }
   const lean = 0.3 // radians east of north
   const s = createLocomotion(flat, 0, 1024 - 10, lean)
   walkOn(s, flat, wide, 12)
-  expect(Math.abs(s.x), 'one side, 8 a frame').toBeCloseTo(8 * 12 * Math.cos(lean), 6)
+  expect(s.x, 'one side, 8 a frame').toBeCloseTo(Math.trunc(8 * Math.cos(lean)) * 12, 6)
 })
 
 test('R3 #685: beside an object a wall tile is clear, as any ground is', { tag: '@nodata' }, () => {
@@ -660,10 +662,11 @@ test('R3 #685: beside an object a wall tile is clear, as any ground is', { tag: 
   const box = { ...NO_OBSTACLES, blocks: (_x: number, z: number) => z >= 1024 }
   for (const x of [20, 492]) {
     const s = createLocomotion(gully, x, 1024 - 10, NORTH)
-    s.sidestep = x < 256 ? -1 : 1
+    s.steps.side = x < 256 ? Side.Left : Side.Right
     updateLocomotion(s, gully, { walk: 1, turn: 0, jump: false }, FRAME_SECONDS, box)
-    expect(Math.abs(s.x - x), `from ${x}: 8 a frame toward the wall`).toBeCloseTo(8, 6)
-    expect(Math.sign(s.x - x), `from ${x}: the remembered side`).toBe(x < 256 ? -1 : 1)
+    // Facing +z the left is -x (0x492C46, 0x46AFA8). The 8 is whole
+    // both ways: the x87 rounds the product to 24 bits before the cut (0x4820A0).
+    expect(s.x - x, `from ${x}: toward the wall on the remembered side`).toBeCloseTo(x < 256 ? -8 : 8, 6)
     expect(s.z, `from ${x}: no step forward`).toBe(1024 - 10)
   }
 })

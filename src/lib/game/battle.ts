@@ -50,6 +50,7 @@ import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { pregameBeat, takePregamePass } from './battle/pregame'
 import { worldBeat } from './battle/worldBeat'
+import { raiseStepCount } from './sidestep'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
 import { pigMetByLob } from './battle/lobbedPig'
@@ -702,6 +703,8 @@ export function createBattle(parts: BattleParts): Battle {
     // The battle clock runs, hundredths (`[0x520878]`), the opening drop and the end
     // of the game included: what times the contacts of two pigs is read in both.
     state.clock += delta * 100
+    // …and every pig's own update counts it, ahead of its walk (0x46CBED).
+    for (const pig of core.everyone()) raiseStepCount(pig.steps, delta)
     // The pregame card over it all: no turn, no clock, no canopy cut (mode 0).
     if (pregameBeat(core, delta)) return
     // The level's opening drop, and the first turn's card the frame it lands.
