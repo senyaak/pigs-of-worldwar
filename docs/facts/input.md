@@ -52,6 +52,23 @@ and `e2e/001/controls.spec.ts` for a key rebound.
 | 14 | PAUSE | ESC | the pause |
 | 9, 13, 15 | no name | KEYPAD 7, KEYPAD *, KEYPAD . | nothing but end a wait on any key |
 
+- `[exe]` **Down the rifle and barrel cams the walk keys aim and turn, and the
+  ANGLE keys do nothing** (`weapons/fire/aim-view-input.md`, the arm 0x495B29;
+  the `sights` set in `lib/game/controls.ts`, `lib/game/sights.ts`; specs
+  `unit/aimViewKeys.spec.ts`, `e2e/002/aim-view-keys.spec.ts`):
+  - FORWARD LOWERS the aim (0x495B83..0x495B95) and BACK raises it
+    (0x495C3E..0x495C4E), the view and the shot together; LEFT turns the pig
+    left and RIGHT right (0x495D0F..0x495D22, 0x495DE1..0x495DF2).
+  - FORWARD with BACK does nothing, nor does LEFT with RIGHT (0x495B30..0x495B3B,
+    0x495CC0..0x495CC8). The pair leaves its ramp as it was: the key left goes on
+    from it.
+  - ANGLE UP and ANGLE DOWN are tested nowhere on that arm. In the throw camera,
+    every other weapon's aim view, they aim as usual (0x495883..0x49590A).
+- `[exe]` **On the targeting cursor one key of a pair wins**: FORWARD with BACK
+  moves it forward (0x4962AC, 0x4962AE), LEFT with RIGHT moves it left
+  (0x496214, 0x49621B), each at the ramp it has held alone
+  (`weapons/targeting.md` § Moving the cursor; `padTargetView` in
+  `lib/game/targetView.ts`).
 - `[exe]` **ACTION is three things, by where the pig is**
   (`lib/game/battle/actionKey.ts`, `unit/actionKey.spec.ts`):
   - At a door, or inside, it is the DOOR (0x49293C..0x4929D9,
@@ -265,5 +282,5 @@ the stick letting go never lets go of a key.
   `selectionPass` in `lib/game/selectPig.ts`, [turns.md](turns.md)).
 - `[exe]` **A walk key down is a bit of its own**, not only an axis: the input
   word keeps the four, and a pair held together is two bits down though the
-  axis cancels to rest (0x4948EE). `Held['walkKeys']` carries it
-  (`lib/game/controls.ts`).
+  axis cancels to rest (0x4948EE). `Held['walkKeys']` carries it, and
+  `Held['pairs']` which pair it is (`lib/game/controls.ts`).

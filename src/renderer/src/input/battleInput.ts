@@ -34,7 +34,7 @@ import type { InputWord } from '../../../lib/game/controlBindings'
 import { EMPTY_WORD } from '../../../lib/game/pregameCard'
 import type { PregameWord } from '../../../lib/game/pregameCard'
 import { WaitingWord } from '../../../lib/game/waitingWord'
-import { cursorSteps, machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
+import { NO_PAIRS, cursorSteps, machineTurnVerb, modeOf, readControls, verbOf, wakes } from '../../../lib/game/controls'
 import type { ControlMode, Held } from '../../../lib/game/controls'
 import { ActionPress } from '../../../lib/game/battle/actionKey'
 import { SKILL } from '../../../lib/game/skills'
@@ -191,6 +191,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     armed: false,
     looking: false,
     sights: false,
+    downBarrel: false,
     menuShut: false,
     computerTurn: false
   }
@@ -204,6 +205,11 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     // cancels: the guided missile reads the stick only while none is
     // (lib/game/guided.ts).
     walkKeys: test('walkForward') || test('walkBack') || test('turnLeft') || test('turnRight'),
+    // …and which pair that was.
+    pairs: {
+      walk: test('walkForward') && test('walkBack'),
+      turn: test('turnLeft') && test('turnRight')
+    },
     stick: stickNow,
     aim: (test('aimUp') ? 1 : 0) - (test('aimDown') ? 1 : 0),
     // AIM // LOOK is the aim view and it is HELD — the original tests its two pad bits
@@ -634,6 +640,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
     if (battle.situation().computerTurn && !battle.situation().ending) {
       if (stilledFor !== battle) {
         battle.setIntent(0, 0, false)
+        battle.setPairs(NO_PAIRS)
         battle.setStick(STILL_STICK)
         battle.setAim(0)
         battle.setSighting(false)
@@ -697,6 +704,7 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
 
     const intent = readControls(mode, readHeld())
     battle.setIntent(intent.walk, intent.turn, intent.walkKeys)
+    battle.setPairs(intent.pairs)
     battle.setStick(stickNow)
     battle.setAim(intent.aim)
     battle.setSighting(intent.sighting)

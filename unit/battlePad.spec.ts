@@ -156,6 +156,7 @@ async function rig(
     view: () => ({ inside: null, aboard: 0 }),
     setSkillMenu: () => {},
     setIntent: verb('setIntent'),
+    setPairs: verb('setPairs'),
     setStick: verb('setStick'),
     setAim: verb('setAim'),
     setSighting: verb('setSighting'),

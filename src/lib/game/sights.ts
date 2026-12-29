@@ -26,6 +26,7 @@ import {
   updateAim
 } from './aim'
 import type { AimState } from './aim'
+import type { KeyPairs } from './controls'
 import { NOTHING_HIT } from './scopeRay'
 import { createZoom, magnification, updateZoom, zoomFraction, zoomedStep, zoomsIn } from './zoom'
 import { FRAME_SECONDS } from './ballistics'
@@ -51,6 +52,10 @@ export interface SightsFrame {
    * included: the input word's bits 0xF, which keep the stick from being
    * read down the sights (0x495E7A). */
   walkKeys: boolean
+  /** Which pairs of them are held together: down the sights such a pair moves
+   * nothing and leaves its axis's ramp as it was, for whichever key is left
+   * (0x495B30..0x495B3B, 0x495CC0..0x495CC8). */
+  pairs: KeyPairs
   /** The stick's bytes this pass, `[game+0x444]` (lib/game/stick.ts). */
   stick: StickBytes
   delta: number
@@ -79,7 +84,8 @@ export interface Sights {
    * this: the exe's aim camera is gated on `Pig::MayAct`, which has just gone
    * false (0x492df1). */
   refuse(): void
-  /** Which way the aim keys are pushing: -1 down, 0 nothing, +1 up. */
+  /** Which way the keys that aim are pushing: -1 down, 0 nothing, +1 up. Down
+   * the sights they are BACK and FORWARD (lib/game/controls.ts). */
   push(direction: number): void
   /**
    * The analogue aim byte: at the end of this frame the aim moves by exactly
@@ -208,14 +214,14 @@ export function createSights(): Sights {
       aim = createAim(holding, barrel)
       if (!inside && !weaponOf(holding).aims) aim.angle = 0
     },
-    turnStep({ holding, mayAct, firing, turning, delta }) {
+    turnStep({ holding, mayAct, firing, turning, pairs, delta }) {
       const sighted = held && mayAct && isGun(holding)
       // Down the sights the two axes move together, which means running the
       // turn through the aim's own ramp: the pad gives the turn a flat 0x40 the
       // moment the key goes down and the aim a ramp to 0x20, so sideways would
       // otherwise be twice as fast and instant.
       const scoping = sighted && !firing
-      const swung = scoping
+      const swung = scoping && !pairs.turn
         ? zoomsIn(holding)
           ? zoomedStep(zoom, rampedStep(scopeTurn, turning, delta), SIGHT_RAMP)
           : rampedStep(scopeTurn, turning, delta)
@@ -226,7 +232,7 @@ export function createSights(): Sights {
       stickTurned = 0
       return swung + turned
     },
-    advance({ holding, mayAct, firing, walkKeys, stick, delta, barrel = null, inside = false, ray }) {
+    advance({ holding, mayAct, firing, walkKeys, pairs, stick, delta, barrel = null, inside = false, ray }) {
       const sighted = held && mayAct && isGun(holding)
       // NOTHING moves the sights of a pig that may not act. `Pig::ChangeAimAngle`
       // (0x46a7f0) calls `Pig::MayAct` before it does anything and bails when
@@ -234,17 +240,20 @@ export function createSights(): Sights {
       // until the attack — play: "будто секунду в сторону движения прицела
       // продолжал двигаться".
       const weapon = weaponOf(holding)
-      handed = updateAim(
-        aim,
-        holding,
-        mayAct && weapon.aims ? push : 0,
-        delta,
-        (step) => (zoomsIn(holding) ? zoomedStep(zoom, step, SIGHT_RAMP) : step),
-        // Down the sights the aim view's own arm drives it, and it is slower.
-        sighted ? SIGHT_RAMP : AIM_RAMP,
-        sighted ? SIGHT_TOP : AIM_TOP,
-        barrel
-      )
+      handed =
+        sighted && pairs.walk
+          ? 0
+          : updateAim(
+              aim,
+              holding,
+              mayAct && weapon.aims ? push : 0,
+              delta,
+              (step) => (zoomsIn(holding) ? zoomedStep(zoom, step, SIGHT_RAMP) : step),
+              // Down the sights the aim view's own arm drives it, and it is slower.
+              sighted ? SIGHT_RAMP : AIM_RAMP,
+              sighted ? SIGHT_TOP : AIM_TOP,
+              barrel
+            )
       // …and the analogue byte, on the same terms as the keys.
       if (nudged !== 0 && mayAct && weapon.aims) {
         aim.angle = clampAim(holding, aim.angle + nudged, barrel)

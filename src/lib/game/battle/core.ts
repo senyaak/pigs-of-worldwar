@@ -16,6 +16,7 @@ import type { BattleParts } from '../battle'
 import { localBrain } from '../brainPort'
 import type { BrainPort } from '../brainPort'
 import { stillClock } from '../searchClock'
+import { NO_PAIRS } from '../controls'
 import type { Intent } from '../controls'
 import { drowns } from '../drowning'
 import { createEjects } from '../ejectPig'
@@ -76,8 +77,9 @@ export interface BattleCore extends BattleParts {
   /** The walk and the turn the keys, or the machine's hands, last asked for —
    * and the aim keys, which a targeting view reads as PAGE UP and PAGE DOWN
    * (lib/game/homingAim.ts). `walkKeys` is whether a walk key is down at all,
-   * a cancelling pair included (`Intent['walkKeys']`). */
-  intent: Pick<Intent, 'walk' | 'turn' | 'walkKeys' | 'aim' | 'sighting'>
+   * a cancelling pair included (`Intent['walkKeys']`), and `pairs` which pair
+   * that is. */
+  intent: Pick<Intent, 'walk' | 'turn' | 'walkKeys' | 'pairs' | 'aim' | 'sighting'>
   /** The stick's bytes, this pass's and last pass's (lib/game/stick.ts). */
   stick: StickPair
   sights: Sights
@@ -149,7 +151,7 @@ export function createCore(parts: BattleParts): BattleCore {
    * (lib/game/game.ts, `onField`). */
   const everyone = (): Pig[] => game.onField()
 
-  const intent: BattleCore['intent'] = { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false }
+  const intent: BattleCore['intent'] = { walk: 0, turn: 0, walkKeys: false, pairs: NO_PAIRS, aim: 0, sighting: false }
   /** Where the weapon points, the sniper's zoom and the stick down the sights —
    * one thing, because they only ever move together (lib/game/sights.ts). */
   const sights = createSights()
@@ -336,6 +338,7 @@ export function createCore(parts: BattleParts): BattleCore {
       // A brain never holds both keys of a pair: a key is down exactly when
       // its axis is off rest.
       intent.walkKeys = walk !== 0 || turn !== 0
+      intent.pairs = NO_PAIRS
     },
     // The aim keys, which the targeting view reads as PAGE UP and PAGE DOWN
     // (0x49633F), as a player's are (`Battle.setAim`).

@@ -12,6 +12,7 @@
 import { test, expect } from '@playwright/test'
 
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
+import { NO_PAIRS } from '../src/lib/game/controls'
 import { createSights } from '../src/lib/game/sights'
 import { STILL_STICK } from '../src/lib/game/stick'
 import { SKILL } from '../src/lib/game/skills'
@@ -145,7 +146,7 @@ test.describe('R2 a body in the line stops the zoom at its distance, past ×4 if
     const sights = createSights()
     sights.rearm(SKILL.SNIPER_RIFLE)
     sights.setHeld(true)
-    const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: 1 / 25, ray: 1500 }
+    const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: 1 / 25, ray: 1500 }
     for (let step = 0; step < 100; step++) sights.advance(frame)
     expect(sights.zoom() * ZOOM_FULL).toBe(1500)
     // …a far body lets it past ×4: afSetZoom(7000) is 15 + 76 = 91.
