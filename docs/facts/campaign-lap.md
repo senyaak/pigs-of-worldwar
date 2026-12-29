@@ -84,12 +84,12 @@ the step picks are [films.md](films.md); the save's fields are
 - `[gap]` **What a level picked there does** is not read (`army/campaign-lap.md`
   § Open; the read is senyaak/pigs-disasm#963). The remake opens no side screen for it and stays on the level
   select, with a warning in the console.
+- `[exe]` On the scanner the lap's pigs, skin 6, are the brown blips every Team
+  Lard pig shows, and in the targeting view their crosses are blue
+  ([exe-fixes.md](exe-fixes.md)).
 
 ## Not built here
 
-- On the scanner the lap's pigs, skin 6, are the brown blips every Team Lard
-  pig shows ([exe-fixes.md](exe-fixes.md)); the blue flag over each in the air
-  strike's view is not drawn for any team, senyaak/pigs-of-worldwar#1381.
 - The drafts a Team Lard army takes on the lap, their rows and origins, are
   senyaak/pigs-of-worldwar#1382's.
 - The squad screen's picture of the team's nation for nation 6 is

@@ -152,13 +152,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   row, dll 0x1002BEB8 = (60, 50, 40), the board's ground palette
   (`frontend/mardy-pigs.md` § What Team Lard looks and sounds like,
   `scanner/blips.md`, read at dll 0x100049BC). The exe's own copy of the
-  table, which colours the air strike view's flag (0x440BD8..0x440C01), runs
+  table, which colours the targeting view's crosses (0x440BD8..0x440C01), runs
   past its end the same way, into the words at 0x4C2E9C, and gives skin 6 a
-  blue (0, 39, 211); that flag is not drawn in the remake for any team
-  ([menu.md](menu.md)).
+  blue (0, 39, 211) ([weapons/target-crosses.md](weapons/target-crosses.md)).
 
-  The core builds the brown: `blipColour` in `lib/game/scanner.ts`, pinned
-  by `unit/scanner.spec.ts`.
+  The core builds both: the brown is `blipColour` in `lib/game/scanner.ts`,
+  pinned by `unit/scanner.spec.ts`, and the blue `crossColour` in
+  `lib/game/targetCross.ts`, pinned by `unit/targetCross.spec.ts` and
+  `e2e/002/target-crosses.spec.ts`. No patch is written for the blue.
 
   The patch is built, switched off: `lardBlip` in `lib/game/patches.ts`.
   `[exe-fix]` A skin-6 blip takes Team Lard's own colour, the one the exe's

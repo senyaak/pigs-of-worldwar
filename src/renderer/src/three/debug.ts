@@ -365,6 +365,11 @@ export interface DebugParts {
   /** Take the marks off the picture, or put them back — drawn with and
    * without, as `paintLobs` does for the lobs. */
   paintMarks: (live: boolean) => void
+  /** Every cross the targeting view has up: whose, its middle, WORLD space, and its
+   * colour, bytes (three/targetCrossArt.ts). */
+  crosses: () => { pig: number; x: number; y: number; z: number; colour: readonly [number, number, number] }[]
+  /** Take the crosses off the picture, or put them back, until the next frame. */
+  paintCrosses: (live: boolean) => void
   /** The barrel hung on one record's carrier, read off the DRAWN nodes
    * (three/mountArt.ts): the carrier's yaw and the barrel's tilt as the scene
    * wears them, and where the drawn tip is, in game space and in world space.
@@ -875,6 +880,8 @@ export function exposeBattleDebug(parts: DebugParts): void {
       shotSpheres: () => parts.shotSpheres(),
       marks: () => parts.marks(),
       paintMarks: (live: boolean) => parts.paintMarks(live),
+      crosses: () => parts.crosses(),
+      paintCrosses: (live: boolean) => parts.paintCrosses(live),
       barrel: (id: number) => parts.barrel(id),
       paintBarrels: (live: boolean) => parts.paintBarrels(live),
       hull: (id: number) => parts.hull(id),

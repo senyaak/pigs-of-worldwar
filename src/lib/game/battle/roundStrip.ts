@@ -12,7 +12,10 @@ import type { BattleCore } from './core'
 
 /** `Game::NextTurn` has begun: the battle clock is zeroed and the bar cut
  * (0x48F4E5, 0x48F4F7), before the game is asked whether it is over. */
-export const nextTurnBegins = (core: BattleCore): void => core.emit({ kind: 'nextTurn' })
+export const nextTurnBegins = ({ state, emit }: BattleCore): void => {
+  state.turnFrom = state.clock
+  emit({ kind: 'nextTurn' })
+}
 
 /** `NextPlayer` has counted on from `before`, one for every side it stepped onto: a
  * count that divides by the number of sides opens a round (0x4965F9..0x496613). Each
