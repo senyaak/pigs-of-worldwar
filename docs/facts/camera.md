@@ -445,8 +445,8 @@
   vertically, so a rocket or a steep lob climbs out of the top of the frame
   while the camera pans up after it (`weapons/fire/shot-camera-modes.md`
   § …and the AIM POINT, 0x4a3b69..0x4a3c17, 0x4a3ed1; the mode's only
-  vertical limits are the elevation spring's and the map's ±12288, § Mode
-  0x0D). Code: `lib/game/rideCamera.ts` (`LOOK_FLAT`, `LOOK_RISE`,
+  vertical limits are the camera's own: the elevation spring's, and 768 over
+  the ground, § Mode 0x0D). Code: `lib/game/rideCamera.ts` (`LOOK_FLAT`, `LOOK_RISE`,
   `LOOK_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
   `e2e/002/grenade-aim.spec.ts`.
 - `[exe]` **THE RIDE LINES UP WITH THE THROWING PIG AND WIDENS AS THE SHOT
