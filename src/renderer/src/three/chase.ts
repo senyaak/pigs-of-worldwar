@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import type { Pig } from '../../../lib/game/game'
 import { SWIM_SINK } from '../../../lib/game/locomotion'
+import { pigMiddle } from '../../../lib/game/pigBox'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { TerrainQuery } from '../../../lib/game/terrain'
@@ -331,7 +332,7 @@ const THROW_CEILING = 1024
  * | | asks for | row (dist, col 1, col 2) |
  * | - | - | - |
  * | **6 PISTOL, 7 RIFLE, 11 SNIPER RIFLE, 12, 13, 15, 17, 18** | **mode 1** | 3072, level, no swing — and its handler only AIMS (`watch`) |
- * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **3000, level, no swing** (`pursue`) |
+ * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **round the point it looks at, 824** (`pursue`) |
  * | 16 GUIDED MISSILE | mode 4 | the weapon-in-hand chase, on the missile |
  * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet` on the jetpack's pig, `rideJet` on the homing missile (lib/game/jetCamera.ts) |
  * | 51 SUICIDE | mode 2 | holds where the press view left it and follows the thrown pig (lib/game/blastView.ts) |
@@ -365,51 +366,58 @@ const THROW_CEILING = 1024
  */
 
 /**
- * **MODE 0x0D, 0x4a3a20: get behind the thing, then RIDE ROUND IT.** Play named
- * it before it was read — "камера там ещё будто едет по кругу вокруг" — and the
- * handler is exactly two phases, told apart by `[cam+0x5C]`.
+ * **MODE 0x0D, 0x4a3a20: line up with the throwing pig, then RIDE ROUND the
+ * shot.** Play named it before it was read — "камера там ещё будто едет по кругу
+ * вокруг" — and the handler is two phases, told apart by `[cam+0x5C]`
+ * (weapons/fire/shot-camera-modes.md § Mode 0x0D). Both go about the POINT IT
+ * LOOKS AT, which trails the flight (`AIM_CHASE`), and never about the flight.
  *
- * **While `[cam+0x5C]` is 0 — SWING BEHIND.** It asks the subject for its own
- * facing (`[vtable+0x44]`), springs the camera's yaw toward it (`0x4A0870` at
- * 0x4a3d0d) and turns the camera about the subject by the step (`0x44E660`).
- * Once that step falls under **0x10 of 4096 — 1.4°** — it is lined up: it
- * stamps the separation into `[cam+0x7A]` (`0x44E850`, 0x4a3d53), sets
- * `[cam+0x5C]` and the second phase begins. Until then the orbit is skipped
- * entirely, so the camera swings round to behind the flight first.
+ * **First the line-up.** The camera wants the place it would have if it were
+ * turned about the point until it looked the way the ACTING PIG faces
+ * (0x4a3cec..0x4a3d2e), whatever way the flight is going by then. Once what is
+ * left of that turn is **0x10 of 4096 — 1.4°** — or less it is lined up, and the
+ * distance it then has from the point is kept (0x4a3d53).
  *
- * **After that — ORBIT.** Once a frame, and this is the whole of it
- * (weapons/fire/shot-camera-modes.md § Mode 0x0D): the radius is two thirds
- * of the separation, held between the separation stamped at the lock and
- * 10000 (0x4a3d65); the orbit's bearing turns by TEN of 4096 every frame
- * (0x4a3d88), held within 768 of 4096, 67.5°, either side of the bearing it
- * locked at (0x4a3d92); and the camera stands at that radius and bearing from
- * the subject on the flat (0x4a3e04, 0x4a3e09).
+ * **Then the ride.** It wants a place on a circle about the point (0x4a3e04,
+ * 0x4a3e09): the radius is two thirds of the acting pig's distance from the point
+ * (0x4a3ccb, 0x4a3cd8), never under the distance kept (0x4a3d53) and never over
+ * 10000 (0x4a3d65), so it WIDENS as the shot leaves the pig behind. Both
+ * distances are in space, height included, and the radius is laid out flat. The
+ * bearing starts straight behind the pig and turns by TEN of 4096 a frame
+ * (0x4a3d88), **0.879°**, one way, up to 768 of 4096, 67.5° (0x4a3d92).
  *
- * So: **0.879° of a turn per frame**, one way, up to 67.5° from the bearing it
- * locked at — a slow ride round the grenade, which is what play was describing.
- * The radius closes to two thirds of the separation each frame and cannot go
- * under what it was at the lock, so it settles at that distance within a few
- * frames and holds it. Height is not in the orbit block at all: the elevation
- * spring after it (0x4A0030 → `0x4A0900`) holds the camera at the row's own
- * ceiling, **column 1 = 824, which is 17.6° above level**, and the common tail
- * keeps it 768 off the ground like everything but the TR cam.
+ * Height is in neither. The exe bounds the view's pitch by the row's column 1,
+ * **824, 17.6° down**, and by 0x100, 67.5° down (0x4A0030 → `0x4A0900`), and leaves
+ * a camera between the two at its height. NOT the exe's here
+ * (senyaak/pigs-of-worldwar#1837): the camera is always taken to 17.6° over the
+ * point. The place wanted is kept 768 off the ground like every view's but the TR
+ * cam's.
  *
- * The row's distance, 3000, is not read by this handler — the radius comes off
- * the separation and the stamp instead. One thing NOT modelled: the y is also
- * clamped to `[cam+0x80]`/`[cam+0x82]`, the ±12288 the setter stamps, which is
- * the map's own vertical bounds rather than anything about a grenade.
+ * **It closes on the place it wants, it is not put there**: a third of the way a
+ * frame on the flat, a fifth in height, and nothing within 20
+ * (`frontend/pause-camera.md` § What every mode gets, 0x4A0C54..0x4A0D6C).
+ *
+ * The row's distance, 3000, does not set the circle. The rest of what is not the
+ * exe's yet is in docs/facts/camera.md, the ride's `[gap]`.
  */
 const FLIGHT_CEILING = 824
 /** `sub cx,0Ah` at 0x4a3d88 — of 4096, per exe frame. */
 const FLIGHT_ORBIT = ((10 / 4096) * 2 * Math.PI) / FRAME_SECONDS
-/** 0x300 of 4096 either side of the bearing it locked at (0x4a3db2). */
+/** 0x300 of 4096 from straight behind the pig (0x4a3db2). */
 const FLIGHT_SWING = (0x300 / 4096) * 2 * Math.PI
-/** `cmp eax,10h` at 0x4a3d3a: the swing-behind is done under 1.4°. */
+/** `cmp eax,10h` at 0x4a3d3a: it is lined up within 1.4°. */
 const FLIGHT_LOCKED = (0x10 / 4096) * 2 * Math.PI
-/** `fadd st,st` then `fmul [0x4BD6D0]` — two thirds of the separation. */
+/** Two thirds of the pig's distance from the point (0x4a3cd8, `[0x4BD6D0]`). */
 const FLIGHT_CLOSE = 2 / 3
 /** `cmp eax,2710h` at 0x4a3d71. */
 const FLIGHT_FAR = 10000
+/** What the camera closes a frame of the gap to the place it wants: 0.333 in x
+ * and z (`[0x4BD698]`, 0x4A0C96, 0x4A0CE8)… */
+const FLIGHT_GLIDE = 0.333
+/** …0.2 in height (`[0x4BD6A0]`, 0x4A0CBF)… */
+const FLIGHT_RISE = 0.2
+/** …and nothing this near it (0x4A0C6D). */
+const FLIGHT_STILL = 20
 
 /**
  * **THE SHAKE, and it is the exe's own** (0x4A0520 + 0x49FEA0, called from the
@@ -429,10 +437,6 @@ export const SHAKE_REACH = 16384
 const SHAKE_FALL = 26844
 const SHAKE_TOP = 10000
 const SHAKE_DECAY = 2 / FRAME_SECONDS
-
-/** What the yaw spring gets through in a frame. The family's own third
- * (0x4BD6C8, 0x4BD6D0); `0x4A0870`'s own arithmetic is not transcribed. */
-const FLIGHT_TURN = 1 / 3
 
 /**
  * **THE CAMERA DOES NOT LOOK AT THE GRENADE.** Play, 2026-09-01: "вроде у нас
@@ -747,16 +751,14 @@ export interface Chase {
    */
   shake(at: { x: number; y: number; z: number }): void
   /**
-   * **PURSUE a thrown thing: swing in behind it, then ride round it.** The
-   * exe's mode 0x0D, which is what asking for 0x0B gets you — the constants
-   * above have the read.
+   * **PURSUE a thrown thing: line up behind the way the throwing pig faces, then
+   * ride round.** The exe's mode 0x0D, which is what asking for 0x0B gets you —
+   * the constants above have the read.
    *
-   * `heading` is where the thing is going: the exe asks the SUBJECT for its own
-   * facing, and a projectile's is its flight. No line-of-sight swing here,
-   * unlike `ride` — the sideways drift play reported was half the dodge and
-   * half a rig that had no orbit in it.
+   * `pig` is the ACTING pig, its feet and its facing: how far it is from the shot
+   * is what widens the circle. No line-of-sight swing here, unlike `ride`.
    */
-  pursue(at: { x: number; y: number; z: number }, heading: number, delta: number | null): void
+  pursue(at: { x: number; y: number; z: number }, pig: Omit<Stance, 'swimming'>, delta: number | null): void
   /**
    * Ride a CRATE down — the exe's mode 0, which is the ordinary chase rig with
    * something other than a pig in the middle of it (0x4661c2).
@@ -876,9 +878,10 @@ export function createChase(
   let snapped = false
   let wait = 0
   /**
-   * The orbit's own four fields, and they are mode 0x0D's: whether the camera
-   * has swung in behind the flight yet (`[cam+0x5C]`), the bearing it stands at
-   * (`[cam+0x78]`), the one it locked at (`[cam+0xB6]`) and how far out
+   * The ride's own fields, mode 0x0D's: whether the camera has lined up yet
+   * (`[cam+0x5C]`), the bearing its place has from the point it looks at
+   * (`[cam+0x78]`), the one that is straight behind the pig as the ride began
+   * (`[cam+0xB6]`) and how far it was from the point as it lined up
    * (`[cam+0x7A]`). `chasing` is the remake's own — the exe enters the mode
    * once and knows it, where this rig is asked frame by frame.
    */
@@ -886,7 +889,7 @@ export function createChase(
   let orbiting = false
   let bearing = 0
   let origin = 0
-  let radius = 0
+  let lockedAt = 0
   /** …and the flight camera's AIM POINT, `[cam+0x64..0x68]` — what it actually
    * looks at, which is never quite the grenade (`AIM_CHASE`). */
   const aim = new THREE.Vector3()
@@ -1168,59 +1171,28 @@ export function createChase(
       rattle(delta)
       camera.lookAt(new THREE.Vector3(look.x, -look.y, -look.z))
     },
-    pursue(point, heading, delta) {
+    pursue(point, pig, delta) {
       barrelled = null
       visiting = null
       resting = null
       above = restingLook(NO_LOOK)
-      // Where the camera stands round the thing, and how far. `bearing` runs
-      // from the SUBJECT out to the camera, which is the sense `0x44E620` is
-      // called in (0x4a3e04); the flight's own heading is where the camera
-      // wants to be BEHIND, hence the half turn.
-      const away = Math.atan2(at.x - point.x, -at.z - point.z)
-      const separation = Math.hypot(at.x - point.x, -at.z - point.z)
-      // The mode is ENTERED where the camera already stands — the setup arm
-      // stamps its position and its distance and moves nothing (0x49f912).
+      const eye = new THREE.Vector3(point.x, -point.y, -point.z)
+      // The mode is ENTERED where the camera already stands and moves nothing;
+      // it takes "straight behind the pig" there (0x49FA6B..0x49FA82).
       if (!chasing) {
         chasing = true
         orbiting = false
-        bearing = away
-        radius = separation
-        // Seeded on the subject, the way the setter's own setup arm seeds the
-        // smoothing memory (0x49fcfe). It LAGS from the next frame on; what
-        // it must not do is start somewhere else and lurch.
-        aim.set(point.x, -point.y, -point.z)
+        origin = pig.heading + Math.PI
+        bearing = origin
+        // On the shot; it LAGS from the next frame on.
+        aim.copy(eye)
       }
-      if (!orbiting) {
-        // Phase one: swing round to behind the flight, a third of what is left
-        // each frame, and stop being told what to do the moment it is there.
-        const gap = wrapAngle(heading + Math.PI - bearing)
-        bearing = wrapAngle(bearing + gap * FLIGHT_TURN)
-        if (Math.abs(gap) <= FLIGHT_LOCKED) {
-          orbiting = true
-          origin = bearing
-          radius = separation
-        }
-      } else {
-        // …and phase two rides round, one way, held inside its window.
-        bearing = wrapAngle(bearing - FLIGHT_ORBIT * (delta ?? 0))
-        const swung = wrapAngle(bearing - origin)
-        if (Math.abs(swung) > FLIGHT_SWING) bearing = origin + Math.sign(swung) * FLIGHT_SWING
-        radius = Math.min(FLIGHT_FAR, Math.max(radius, separation * FLIGHT_CLOSE))
-      }
-      // The orbit stands at its radius, which never goes under the separation
-      // it locked at (0x4a3d65); the swing at the live separation.
-      const reach = orbiting ? radius : separation
-      const position = new THREE.Vector3(
-        point.x + Math.sin(bearing) * reach,
-        -point.y + reach * Math.tan(elevationOf(FLIGHT_CEILING)),
-        -(point.z + Math.cos(bearing) * reach)
-      )
-      // The common tail still holds it off the ground — mode 0x12 is the one
-      // view exempt from that and this is not it.
-      position.y = Math.max(position.y, -query.surface(position.x, -position.z) + CLEARANCE)
-      const eye = new THREE.Vector3(point.x, -point.y, -point.z)
-      // **AND THE AIM CHASES, IT DOES NOT LOCK** (`AIM_CHASE`): a third of the
+      const frames = (delta ?? 0) / FRAME_SECONDS
+      // What is left of the turn to the pig's facing, from the way the camera
+      // looked last: from where it stands to where the point was.
+      const looked = Math.atan2(aim.x - at.x, at.z - aim.z)
+      const turn = wrapAngle(pig.heading - looked)
+      // **THE AIM CHASES, IT DOES NOT LOCK** (`AIM_CHASE`): a third of the
       // way to the flight on the flat each frame, a sixth of the way toward a
       // height that is a third up from the GROUND under it. So the grenade
       // rides above the middle of the frame on the way up, and nothing in mode
@@ -1228,13 +1200,47 @@ export function createChase(
       // out of the top of the frame (weapons/fire/shot-camera-modes.md § …and
       // the AIM POINT, 0x4a3b69..0x4a3c17; its only vertical limits are the
       // elevation spring's and the map's ±12288, § Mode 0x0D).
-      const ground = -query.surface(point.x, -point.z)
+      const ground = -query.surface(point.x, point.z)
       const flat = 1 - Math.exp(-AIM_CHASE * (delta ?? 0))
       const rise = 1 - Math.exp(-AIM_RISE * (delta ?? 0))
       aim.x += (eye.x - aim.x) * flat
       aim.z += (eye.z - aim.z) * flat
       aim.y += (ground + (eye.y - ground) * AIM_LIFT - aim.y) * rise
-      at.copy(position)
+      // The place wanted, as a bearing and a distance from the point on the
+      // flat: the line-up's first, then the circle's.
+      let toward: number
+      let reach: number
+      if (orbiting) {
+        bearing = wrapAngle(bearing - FLIGHT_ORBIT * (delta ?? 0))
+        const swung = wrapAngle(bearing - origin)
+        if (Math.abs(swung) > FLIGHT_SWING) bearing = origin + Math.sign(swung) * FLIGHT_SWING
+        toward = bearing
+        const middle = pigMiddle(pig)
+        const off = Math.hypot(aim.x - middle.x, aim.y + middle.y, aim.z + middle.z)
+        reach = Math.min(FLIGHT_FAR, Math.max(lockedAt, off * FLIGHT_CLOSE))
+      } else {
+        toward = Math.atan2(at.x - aim.x, aim.z - at.z) + turn
+        reach = Math.hypot(at.x - aim.x, at.z - aim.z)
+        if (Math.abs(turn) <= FLIGHT_LOCKED) {
+          orbiting = true
+          lockedAt = at.distanceTo(aim)
+        }
+      }
+      const position = new THREE.Vector3(
+        aim.x + Math.sin(toward) * reach,
+        aim.y + reach * Math.tan(elevationOf(FLIGHT_CEILING)),
+        aim.z - Math.cos(toward) * reach
+      )
+      // The common tail still holds it off the ground — mode 0x12 is the one
+      // view exempt from that and this is not it.
+      position.y = Math.max(position.y, -query.surface(position.x, -position.z) + CLEARANCE)
+      // …and closes on it (`FLIGHT_GLIDE`).
+      if (at.distanceTo(position) > FLIGHT_STILL) {
+        const across = 1 - (1 - FLIGHT_GLIDE) ** frames
+        at.x += (position.x - at.x) * across
+        at.z += (position.z - at.z) * across
+        at.y += (position.y - at.y) * (1 - (1 - FLIGHT_RISE) ** frames)
+      }
       snapped = true
       camera.position.copy(at)
       rattle(delta)

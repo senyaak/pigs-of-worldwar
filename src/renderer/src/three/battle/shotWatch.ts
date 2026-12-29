@@ -8,7 +8,7 @@ import { ShotKind, ShotLook } from '../../../../lib/game/shotCamera'
 import type { ShotView } from '../../../../lib/game/shotCamera'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
-import { drawActing, drawnAt } from './drawn'
+import { drawActing, drawnAt, stanceAt } from './drawn'
 
 /** The shot the camera is on as it flies, or undefined for one that lies on the
  * ground, with nothing to ride or turn after. */
@@ -40,7 +40,9 @@ export const watchShot = (core: SceneCore, active: Soldier | undefined, delta: n
     return true
   }
   const at = drawnAt(core, `${view.of === ShotKind.Round ? 'shot' : 'lob'}:${shot.id}`, shot)
-  if (view.look === ShotLook.Ride) chase.pursue(at, Math.atan2(shot.vx, shot.vz), delta)
+  // The ride is round the shot, but by the ACTING PIG's facing and distance, on a
+  // piece it burst into as on the shot itself (0x4A3C2F..0x4A3C40).
+  if (view.look === ShotLook.Ride) chase.pursue(at, stanceAt(core, core.engine.alpha()), delta)
   else chase.watch(at, delta)
   state.lastView = view.look === ShotLook.Ride ? 'pursue' : 'watch'
   return true
