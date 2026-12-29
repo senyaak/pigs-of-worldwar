@@ -13,7 +13,7 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { hurtPig, kill } from '../src/lib/game/health'
 import type { Pig } from '../src/lib/game/game'
 import type { Visited } from '../src/lib/game/passCamera'
-import { ShotLook } from '../src/lib/game/shotCamera'
+import { ShotLook, createShotCamera } from '../src/lib/game/shotCamera'
 import { PlateCamera, plateCamera } from '../src/lib/game/platesUp'
 import { createChase } from '../src/renderer/src/three/chase'
 import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
@@ -212,9 +212,21 @@ test.describe('R2.3 several hits of one press', () => {
   })
 
   test("a volley's pellet that hits before the last has left keeps the camera", { tag: '@nodata' }, () => {
-    const one = shotBattle({ others: [{ x: 0, z: 60 }] })
+    const one = shotBattle({ others: [AHEAD] })
     letGo(one, 12, LEVEL)
-    expect(camera(one)).toBe(`mode 3 on ${one.others[0].id}`)
+    const [last] = one.engine.shots.live()
+    const asked: string[] = []
+    const shot = createShotCamera({
+      blast: { burst: () => void asked.push('burst'), follow: () => void asked.push('follow') },
+      shooter: () => one.shooter
+    })
+    shot.handOver()
+    shot.round({ ...last, sink: { frames: 0, carry: 0 } })
+    // exe: 0x478977 — the pig hit is the subject, so the pellet's end, in the water
+    // here, finds the camera off it (0x435814)
+    expect(shot.view()).toBeNull()
+    shot.update({ rounds: { live: () => [] }, lobs: one.engine.grenades, mines: one.engine.mines, missile: () => false })
+    expect(asked).toEqual([])
   })
 })
 
@@ -315,6 +327,15 @@ test.describe('#1130 and R2.4 a crate made after the shot', () => {
     one.until('the burst', () => camera(one).startsWith('turn'))
     one.until('the mines down', () => one.engine.grenades.live() === 0)
   }
+
+  test("after a 15 ROCKET that touched a pig it is not: the touch hands the view nobody", { tag: '@nodata' }, () => {
+    const one = crateBattle([AHEAD])
+    press(one, 15)
+    one.until('mode 2', () => camera(one) === 'mode 2')
+    withCrate(one)
+    // exe: 0x47872F..0x478756, 0x433344
+    expect(camera(one)).toBe('mode 2')
+  })
 
   test("after 40's watched mine is planted it is watched", { tag: '@nodata' }, () => {
     const one = crateBattle()
