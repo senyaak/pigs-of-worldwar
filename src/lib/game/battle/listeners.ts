@@ -10,7 +10,7 @@ import { DecoyGoes } from '../hide'
 import { SKILL } from '../skills'
 import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
-import { dropAndShove } from './dropAndShove'
+import { ShovedFrom, dropAndShove } from './dropAndShove'
 import { listenDoorCut } from './doorCut'
 import { takenFromMenu } from './menuFire'
 import { listenSarge } from './sargeVoice'
@@ -134,7 +134,7 @@ export const listen = (core: BattleCore): void => {
       // lands through nothing.
       landed: ({ pig, dropped }) => {
         const climber = pig === game.currentPig.id && climbingIn(core, game.currentPig)
-        if (!dropped && !climber && dropAndShove(core, pig)) beginSettle(core)
+        if (!dropped && !climber && dropAndShove(core, pig, ShovedFrom.Landing)) beginSettle(core)
       },
       // **A JETPACK THE WATER PUT OUT KEEPS THE TURN**: no blast and no
       // `Game::EndTurn` in the douse; mode 13 goes on until the pilot lands

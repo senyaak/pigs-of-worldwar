@@ -216,9 +216,10 @@
     on the same spot with the same friction and restitution (0x46FF4C..0x46FF8A), and on
     level, dry, free ground the turn does not end: a defect of the exe's, built as it is
     ([exe-fixes.md](exe-fixes.md); `unit/deadMiddle.spec.ts`).
-  - **The first step of such a hop moves a pig still standing** (0x4A8945,
+  - **The first step of a hop at a turn's end moves a pig still standing** (0x4A8945,
     0x46D1C6..0x46D1EE): what it meets turns its speed, and there is no thud, no kick and
-    no settle in it (`Airborne.shoved` in `lib/game/locomotion.ts`).
+    no settle in it (`Airborne.shoved` in `lib/game/locomotion.ts`). Not so of every hop
+    out of a landing or a way out, below.
   - **Never moved**: a pig dead or dying, hidden, inside something or on its way out,
     or not yet on the field (0x47D857..0x47D89B). Nobody is hurt by it.
 
@@ -234,7 +235,18 @@
   the 61 buildings on the shipped maps). A pig moved opens the
   same wait with the turn kept: nobody drives, the turn clock runs, and once all lie
   still the pig is the player's again; after a planted charge it ends the turn.
-  `lib/game/battle/dropAndShove.ts`; `unit/dropAndShove.spec.ts`.
+  **A pig sent off by a landing flies from its first step**, so the ground kicks it at once
+  and the hop is higher: the landing is answered before the pigs' updates (0x4A8955,
+  0x4A8982), and the update makes it FLYING before it has moved. A way out runs in the
+  update of the pig getting out (0x46E3E9), so that pig and those built before it step off
+  standing, as at a turn's end, and those built after it fly (`turns/shove-out.md` § The
+  first step is not a flight). `lib/game/battle/dropAndShove.ts`, `ShovedFrom`;
+  `unit/dropAndShove.spec.ts`, `unit/shovedFrom.spec.ts`.
+- `[gap]` A pig near the middle of a tall block that a landing sends off gets no hop here:
+  40 off it, 0 up and 19 along where the exe's goes 11.6 up and 31 along (`[measured]`,
+  `turns/shove-out.py`, section 4). The block's underside is answered before the speed the
+  ground's test reads, and that speed is then under 25. The next look throws it as a turn's
+  end does. #1337 has the contacts of every step.
 - `[gap]` In that look a dead pig's boots are no body (#1192).
 - `[gap]` In that look a projectile is no body either. In the exe one that touches a pig
   on nothing holds it (0x47D975, 0x47D9DE) and sends nobody off (0x47DC69). A turn's end

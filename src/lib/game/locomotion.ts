@@ -396,11 +396,13 @@ export interface Airborne {
    */
   hurled?: boolean
   /**
-   * Sent off out of something it stood in (0x47DCB9, 0x47DDBC), and not yet moved: the
-   * first frame moves a pig still STANDING, and only the update after it makes it FLYING
-   * (0x4A8945, 0x46D1C6..0x46D1EE, `turns/shove-out.md`). So what that frame meets
-   * answers its speed and asks no handler: no thud, no kick, no settle, and its own pair
-   * stays (0x476D51..0x477373, 0x477898). Gone when the frame is over.
+   * Sent off out of something it stood in (0x47DCB9, 0x47DDBC) with its own update of the
+   * world update already behind it, and not yet moved: the first frame moves a pig still
+   * STANDING, and only the update after it makes it FLYING (0x4A8945, 0x46D1C6..0x46D1EE,
+   * `turns/shove-out.md`). So what that frame meets answers its speed and asks no handler:
+   * no thud, no kick, no settle, and its own pair stays (0x476D51..0x477373, 0x477898).
+   * Gone when the frame is over. A pig whose update is still to come flies from its first
+   * frame, and has none of this (lib/game/battle/dropAndShove.ts, `ShovedFrom`).
    */
   shoved?: boolean
   /**
@@ -1076,19 +1078,19 @@ function fly(
     const under = flyStretch(state, query, obstruction, now, frame, stretch, flies)
     if (!spent(frame.seconds)) continue
     now.frame = undefined
-    // The contact comes before the pig's update (0x4A8955, 0x4A8982), and one that is
-    // down is not counted.
-    if (under !== null && under.ground !== null && !flies && justOff(now)) {
-      state.touchedGround = { x: state.x, z: state.z }
-      knock(now, offUnder(state, now, under))
-      under.ground = null
-    }
     if (now.shoved === true) {
       now.shoved = false
       if (under !== null && under.ground !== null) state.touchedGround = { x: state.x, z: state.z }
       if (under !== null) knock(now, offUnder(state, now, under))
       countFrame(state, now)
       continue
+    }
+    // The contact comes before the pig's update (0x4A8955, 0x4A8982), and one that is
+    // down is not counted.
+    if (under !== null && under.ground !== null && !flies && justOff(now)) {
+      state.touchedGround = { x: state.x, z: state.z }
+      knock(now, offUnder(state, now, under))
+      under.ground = null
     }
     if (under === null || (under.roof === null && under.ground === null)) {
       countFrame(state, now)
@@ -1163,12 +1165,12 @@ function flyStretch(
   const to = flightStep(state, a, frame, seconds)
   // A body in the air is STILL A BODY: the world step sweeps it where the
   // integration left it and answers what it met (0x416896, 0x4168B6), so the
-  // velocity an object is met with is the frame's last. Across first, then up: a pig on its
-  // way up meets nothing over or under it before the way up is made, or one thrown off the
-  // ground inside a tall thing would close on its underside where it stood (0x402610 looks
-  // where the step ended).
+  // velocity an object is met with is the frame's last. Across first, then up: what
+  // only the way up closes on is left to it, or a pig thrown off the ground inside a tall
+  // thing would close on its underside where it stood (0x402610 looks where the step
+  // ended). A slope it is leaving is closed on by the way across alone, and is not met.
   const along = a.vy < 0 ? { ...a, vy: 0 } : a
-  const across = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: to.x, y: state.y, z: to.z }, along, obstruction)
+  const across = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: to.x, y: state.y, z: to.z }, a, obstruction, along)
   state.x = across.at.x
   state.z = across.at.z
   bounceOff(state, a, frame, across.sides, flying)

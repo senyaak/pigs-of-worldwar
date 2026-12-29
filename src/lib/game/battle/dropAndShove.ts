@@ -146,26 +146,65 @@ const held = (core: BattleCore, pig: Pig, others: readonly Pig[], things: readon
 /** A bearing any way at all, for two that stand in the same whole spot (0x47DBF9). */
 const anyYaw = (core: BattleCore): number => Math.floor(core.random() * ANGLE_UNITS)
 
-/** A pig sent off at `velocity`: one that stands is FLYING only past its first frame
- * (0x46D1C6..0x46D1EE; `Airborne.shoved`), one in the air already is. */
-const shove = (core: BattleCore, pig: Pig, velocity: Velocity): void => {
-  const stood = flightOf(core, pig) === null
+/**
+ * **Where in the exe's world update the walk is asked from.** The bodies move first
+ * (0x4A8945), their contacts are answered next (0x4A8955), and the pigs' own updates come
+ * last (0x4A8982), one after another in the order they were built. The update makes a pig
+ * that was sent off FLYING (0x46D19F..0x46D1EE), so it depends on the caller whether that
+ * comes before the pig's first step (`turns/shove-out.md` § The first step is not a flight).
+ */
+export enum ShovedFrom {
+  /** The waits of modes 13 and 14, outside the world update (0x49530B, 0x4953D5): the
+   * first step comes first, for every pig. */
+  Wait,
+  /** The end of `Pig::Land`, among the contacts (0x470B20): every update is still to
+   * come, and the first step is a flight's. */
+  Landing,
+  /** The end of a door clip, in the update of the pig getting out, past its own test
+   * (0x46E3E9; 0x47CB3E, 0x47CA95): that pig and those built before it take the first
+   * step standing, those built after it fly. */
+  WayOut
+}
+
+/** The walk's asking: from where, and for which pig. */
+interface Asked {
+  from: ShovedFrom
+  called: Pig['id']
+}
+
+/** A pig's place in the order they were built. */
+const built = (core: BattleCore, pig: Pig['id']): number => core.game.pigList.indexOf(pig)
+
+/** Whether a pig sent off now takes its first step before the update that makes it
+ * FLYING. */
+const stepsFirst = (core: BattleCore, { from, called }: Asked, pig: Pig): boolean => {
+  if (from === ShovedFrom.WayOut) return built(core, pig.id) <= built(core, called)
+  return from === ShovedFrom.Wait
+}
+
+/** A pig sent off at `velocity`: `Airborne.shoved` for one that stands and steps first. One
+ * out of a door is not FLYING either, though it hangs over the roof here, nor is one this
+ * same walk has sent off already. */
+const shove = (core: BattleCore, asked: Asked, pig: Pig, velocity: Velocity): void => {
+  const outOfDoor = asked.from === ShovedFrom.WayOut && pig.id === asked.called
+  const had = flightOf(core, pig)
+  const stood = outOfDoor || had === null || (had.airborne !== null && had.airborne.shoved === true)
   fling(core, pig, velocity, true)
   const flight = flightOf(core, pig)
-  if (stood && flight !== null && flight.airborne !== null) flight.airborne.shoved = true
+  if (stood && stepsFirst(core, asked, pig) && flight !== null && flight.airborne !== null) flight.airborne.shoved = true
 }
 
 /** The other pig sent off this one: 45 degrees up, the way from this to it. */
-const sendOff = (core: BattleCore, pig: Pig, other: Pig): void => {
+const sendOff = (core: BattleCore, asked: Asked, pig: Pig, other: Pig): void => {
   const [from, to] = [pig.position, other.position]
   const same = Math.trunc(from.x) === Math.trunc(to.x) && Math.trunc(from.z) === Math.trunc(to.z)
   const yaw = same ? anyYaw(core) : bearingOf(from, to).yaw
   core.emit({ kind: 'pressedOut', at: { x: to.x, y: originY(to.y, other.body), z: to.z } })
-  shove(core, other, flingVelocity(EJECT_SPEED, headingOfYaw(yaw), PITCH))
+  shove(core, asked, other, flingVelocity(EJECT_SPEED, headingOfYaw(yaw), PITCH))
 }
 
 /** This pig sent off a thing: along the line from the thing's middle to its own. */
-const hopOff = (core: BattleCore, pig: Pig, thing: Obstacle): void => {
+const hopOff = (core: BattleCore, asked: Asked, pig: Pig, thing: Obstacle): void => {
   const from = { x: thing.x, y: (thing.top + thing.bottom) / 2, z: thing.z }
   const to = pigMiddle(pig.position)
   const same = (['x', 'y', 'z'] as const).every((axis) => Math.trunc(from[axis]) === Math.trunc(to[axis]))
@@ -174,7 +213,7 @@ const hopOff = (core: BattleCore, pig: Pig, thing: Obstacle): void => {
     ? flingVelocity(EJECT_SPEED, headingOfYaw(anyYaw(core)), PITCH)
     : flingVelocity(EJECT_SPEED, headingOfYaw(yaw), (pitch * 2 * Math.PI) / ANGLE_UNITS)
   core.emit({ kind: 'pressedOut', at: from })
-  shove(core, pig, velocity)
+  shove(core, asked, pig, velocity)
 }
 
 /** Thrown as it is. A climb goes on through it: its skill and its place on the
@@ -196,11 +235,10 @@ const throwDown = (core: BattleCore, pig: Pig): void => {
 /**
  * **The walk, asked for `called`**: true when it moved a pig.
  */
-export const dropAndShove = (core: BattleCore, called: Pig['id']): boolean => {
-  const { game } = core
-  const built = (pig: Pig): number => game.pigList.indexOf(pig.id)
+export const dropAndShove = (core: BattleCore, called: Pig['id'], from: ShovedFrom): boolean => {
+  const asked: Asked = { from, called }
   let moved = false
-  for (const pig of core.everyone().sort((a, b) => built(a) - built(b))) {
+  for (const pig of core.everyone().sort((a, b) => built(core, a.id) - built(core, b.id))) {
     if (passedOver(core, pig)) continue
     if (meetsNothing(core, pig)) {
       throwDown(core, pig)
@@ -214,8 +252,8 @@ export const dropAndShove = (core: BattleCore, called: Pig['id']): boolean => {
     // The decoy of the pig the walk was asked for sends nobody off (`[this+0x3B4]`,
     // 0x47DC7C..0x47DC86), and holds one up as any body does.
     const thingsIn = things.filter((thing) => thing.hides !== called && overlap(box, orientedOf(thing.box)))
-    for (const other of pigsIn) sendOff(core, pig, other)
-    for (const { box: thing } of thingsIn) hopOff(core, pig, thing)
+    for (const other of pigsIn) sendOff(core, asked, pig, other)
+    for (const { box: thing } of thingsIn) hopOff(core, asked, pig, thing)
     if (pigsIn.length + thingsIn.length > 0) moved = true
     else if (!held(core, pig, others, things)) {
       throwDown(core, pig)
@@ -226,4 +264,4 @@ export const dropAndShove = (core: BattleCore, called: Pig['id']): boolean => {
 }
 
 /** The waits' own asking, for the first pig of the list (0x49530B, 0x4953D5). */
-export const stillToMove = (core: BattleCore): boolean => dropAndShove(core, core.game.pigList[0])
+export const stillToMove = (core: BattleCore): boolean => dropAndShove(core, core.game.pigList[0], ShovedFrom.Wait)
