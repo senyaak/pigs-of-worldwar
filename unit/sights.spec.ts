@@ -48,7 +48,7 @@ test('with no key and no stick the sights hold still: there is no tremor', { tag
   const frame = { holding: SKILL.RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
   const at = sights.angle()
   for (let step = 0; step < 250; step++) {
-    expect(sights.turnStep(frame)).toBe(0)
+    expect(sights.turnStep(frame)).toEqual([])
     sights.advance(frame)
   }
   expect(sights.angle()).toBe(at)

@@ -1,13 +1,13 @@
 // Pointing the weapon, and looking down it.
 //
 // One state with five pieces that only ever move together: whether the aim
-// view is held, the angle itself, the sniper's zoom, the sideways ramp the
-// scope borrows off the aim, and the joystick's stick down the sights. Split
+// view is held, the angle itself, the sniper's zoom, the walk keys' two ramps
+// down the sights, and the joystick's stick there. Split
 // up they were variables in the battle's frame with the ordering between them
 // written out by hand; together they are one thing the frame asks once.
 //
-// `aim.ts` is the angle's own rules, `zoom.ts` the magnification and
-// `scopeStick.ts` the stick's arm. This is where they meet.
+// `aim.ts` is the angle's own rules, `zoom.ts` the magnification, `scopeKeys.ts`
+// the walk keys' arm and `scopeStick.ts` the stick's. This is where they meet.
 //
 // **There is no tremor.** The sights hold still with no stick, and with one
 // at rest: the stick's dead centre is wide on the PC, so a resting stick
@@ -15,22 +15,15 @@
 // every other place a tremor could live was searched and cleared
 // (`weapons/fire/aim-view-input.md` § What ELSE that handler does).
 
-import {
-  AIM_RAMP,
-  AIM_TOP,
-  SIGHT_RAMP,
-  SIGHT_TOP,
-  clampAim,
-  createAim,
-  rampedStep,
-  updateAim
-} from './aim'
+import { SIGHT_RAMP, clampAim, createAim, updateAim } from './aim'
 import type { AimState } from './aim'
 import type { KeyPairs } from './controls'
 import { NOTHING_HIT } from './scopeRay'
 import { createZoom, magnification, updateZoom, zoomFraction, zoomedStep, zoomsIn } from './zoom'
 import { FRAME_SECONDS } from './ballistics'
 import { isGun } from './projectile'
+import { freeKeys, scopeKeys, total } from './scopeKeys'
+import type { KeyHold, Request } from './scopeKeys'
 import { scopeStick } from './scopeStick'
 import type { ScopeRamps } from './scopeStick'
 import { STILL_STICK } from './stick'
@@ -109,8 +102,10 @@ export interface Sights {
    * the aim out of the draw. `inside` as in `SightsFrame`. */
   rearm(holding: number | null, barrel?: readonly [number, number] | null, inside?: boolean): void
   /**
-   * How far the pig TURNS this frame on the sights' account: the scope's own
-   * sideways step from the turn keys, plus what the stick turned it by.
+   * What `Pig::Turn` is asked for this frame on the sights' account: the turn
+   * keys' requests, then what the stick asked. A pig on its feet turns by them
+   * whole (`total`, lib/game/scopeKeys.ts); a pillbox takes a quarter of each,
+   * toward zero (lib/game/gunTurn.ts), which is why they come one by one.
    *
    * Two calls rather than one. This runs BEFORE the walk, and `advance` runs
    * at the end of the frame, after the zoom has crept — which is where the
@@ -118,7 +113,7 @@ export interface Sights {
    * is the one the LAST `advance` worked out, and a shot fired mid-frame
    * leaves along the angle the player last saw.
    */
-  turnStep(frame: Omit<SightsFrame, 'ray' | 'walkKeys' | 'stick'>): number
+  turnStep(frame: Omit<SightsFrame, 'ray' | 'walkKeys' | 'stick'>): Request[]
   /** The end of the frame: the aim itself, the zoom, and the stick's pass. */
   advance(frame: SightsFrame): void
   /** Where the weapon points, engine units. One number, read by the camera,
@@ -166,21 +161,44 @@ export function createSights(): Sights {
   let handed = 0
   /** Where it points (lib/game/aim.ts). */
   let aim: AimState = createAim(null)
-  /** The sideways ramp the scope borrows off the aim, so left and right move
-   * at the rate up and down do. */
-  const scopeTurn = { rate: 0 }
   const zoom = createZoom()
-  /** The rifle cam's two accumulators as the stick's half of its arm keeps
-   * them, `[game+0x300]` and `[game+0x304]` (lib/game/scopeStick.ts). */
+  /** The rifle and barrel cams' two accumulators, `[game+0x300]` and
+   * `[game+0x304]`, which the walk keys and the stick share. */
   const ramps: ScopeRamps = { aim: 0, turn: 0 }
+  /** The two pairs of keys as they stood on the last step. */
+  const holds: Record<keyof ScopeRamps, KeyHold> = { aim: freeKeys(), turn: freeKeys() }
   /** The stick's bytes of the last exe pass, `[game+0x44C]`: kept every
    * pass, the sights up or not, as each arm's tail copies them (0x4905EC). */
   let lastStick: StickBytes = STILL_STICK
   /** The part of an exe pass stepped since the stick's last pass. */
   let owed = 0
-  /** What the stick turned the pig by in the last `advance`, paid out by
+  /** What the stick asked of the turn in the last `advance`, paid out by
    * the next `turnStep`. */
-  let stickTurned = 0
+  let stickTurned: Request[] = []
+
+  /** A pass's step under the zoom of a scope that has one. */
+  const zoomed = (holding: number | null, units: number): number =>
+    zoomsIn(holding) ? zoomedStep(zoom, units, SIGHT_RAMP) : units
+
+  /** One pair of keys for `delta` seconds of the sights. */
+  const keyed = (
+    axis: keyof ScopeRamps,
+    direction: number,
+    both: boolean,
+    delta: number,
+    holding: number | null
+  ): Request[] =>
+    scopeKeys(ramps, axis, holds[axis], direction, both, delta / FRAME_SECONDS).map(({ units, passes }) => ({
+      units: zoomed(holding, units),
+      passes
+    }))
+
+  /** An axis out of the sights: its ramp goes with the view, coming up or put
+   * away (0x492ECF..0x492EE1, 0x492915..0x492936). */
+  const drop = (axis: keyof ScopeRamps): void => {
+    ramps[axis] = 0
+    holds[axis] = freeKeys()
+  }
 
   return {
     setHeld(want) {
@@ -206,22 +224,14 @@ export function createSights(): Sights {
       if (!inside && !weaponOf(holding).aims) aim.angle = 0
     },
     turnStep({ holding, mayAct, firing, turning, pairs, delta }) {
-      const sighted = held && mayAct && isGun(holding)
-      // Down the sights the two axes move together, which means running the
-      // turn through the aim's own ramp: the pad gives the turn a flat 0x40 the
-      // moment the key goes down and the aim a ramp to 0x20, so sideways would
-      // otherwise be twice as fast and instant.
-      const scoping = sighted && !firing
-      const swung = scoping && !pairs.turn
-        ? zoomsIn(holding)
-          ? zoomedStep(zoom, rampedStep(scopeTurn, turning, delta), SIGHT_RAMP)
-          : rampedStep(scopeTurn, turning, delta)
-        : 0
-      if (!scoping) scopeTurn.rate = 0
+      const stick = stickTurned
+      stickTurned = []
+      if (!(held && mayAct && isGun(holding)) || firing) {
+        drop('turn')
+        return []
+      }
       // …and the stick's, as the last `advance` left it.
-      const turned = scoping ? stickTurned : 0
-      stickTurned = 0
-      return swung + turned
+      return [...keyed('turn', turning, pairs.turn, delta, holding), ...stick]
     },
     advance({ holding, mayAct, firing, walkKeys, pairs, stick, delta, barrel = null, inside = false, ray }) {
       const sighted = held && mayAct && isGun(holding)
@@ -231,20 +241,15 @@ export function createSights(): Sights {
       // until the attack — play: "будто секунду в сторону движения прицела
       // продолжал двигаться".
       const weapon = weaponOf(holding)
-      handed =
-        sighted && pairs.walk
-          ? 0
-          : updateAim(
-              aim,
-              holding,
-              mayAct && weapon.aims ? push : 0,
-              delta,
-              (step) => (zoomsIn(holding) ? zoomedStep(zoom, step, SIGHT_RAMP) : step),
-              // Down the sights the aim view's own arm drives it, and it is slower.
-              sighted ? SIGHT_RAMP : AIM_RAMP,
-              sighted ? SIGHT_TOP : AIM_TOP,
-              barrel
-            )
+      if (sighted) {
+        // Down the sights the aim view's own arm drives it, and it is slower.
+        aim.rate = 0
+        handed = total(keyed('aim', push, pairs.walk, delta, holding))
+        aim.angle = clampAim(holding, aim.angle + handed, barrel)
+      } else {
+        drop('aim')
+        handed = updateAim(aim, holding, mayAct && weapon.aims ? push : 0, delta, barrel)
+      }
       // …and the analogue byte, on the same terms as the keys.
       if (nudged !== 0 && mayAct && weapon.aims) {
         aim.angle = clampAim(holding, aim.angle + nudged, barrel)
@@ -262,24 +267,17 @@ export function createSights(): Sights {
       // THE STICK, one exe pass at a time, after the zoom has crept as the
       // arm does it (0x495E75, then 0x495E87): down the rifle or barrel cam,
       // on a pass no walk key is down (0x495E7A), it aims and turns by its
-      // own rule (lib/game/scopeStick.ts). A walk key down writes the
-      // accumulator its axis shares with the stick (0x495B5A, 0x495DB8), so
-      // the stick's ramp goes on from the key's.
+      // own rule (lib/game/scopeStick.ts), on the ramps the keys left.
       const scoping = sighted && !firing
       owed += frames
       for (; owed >= 1; owed -= 1) {
         const last = lastStick
         lastStick = stick
-        if (!scoping) continue
-        if (walkKeys) {
-          if (push !== 0) ramps.aim = Math.floor(aim.rate)
-          if (scopeTurn.rate !== 0) ramps.turn = Math.floor(scopeTurn.rate)
-          continue
-        }
+        if (!scoping || walkKeys) continue
         const step = scopeStick(ramps, stick, last, zoomsIn(holding) ? zoom.value : null)
         aim.angle = clampAim(holding, aim.angle + step.aim, barrel)
         handed += step.aim
-        stickTurned += step.turn
+        if (step.turn !== 0) stickTurned.push({ units: step.turn, passes: 1 })
       }
     },
     angle: () => aim.angle,

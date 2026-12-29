@@ -60,8 +60,18 @@ and `e2e/001/controls.spec.ts` for a key rebound.
     (0x495C3E..0x495C4E), the view and the shot together; LEFT turns the pig
     left and RIGHT right (0x495D0F..0x495D22, 0x495DE1..0x495DF2).
   - FORWARD with BACK does nothing, nor does LEFT with RIGHT (0x495B30..0x495B3B,
-    0x495CC0..0x495CC8). The pair leaves its ramp as it was: the key left goes on
-    from it.
+    0x495CC0..0x495CC8). The pair leaves its ramp as it was, the last hold's too:
+    the key left goes on from it.
+  - A key's first pass is worth 1 of 4096, and each pass it stays down one more, to
+    16 (0x495B49..0x495B6D); the opposite key pressed as it is let go starts at 1
+    again. The ramp counts the exe's 40 ms passes and the turn is laid evenly over
+    the battle's steps (`lib/game/scopeKeys.ts`). It goes with the view, coming up
+    or put away (0x492ECF..0x492EE1, 0x492915..0x492936).
+  - **A PILLBOX takes a quarter of each pass, toward zero** (0x4402D9..0x4402E8;
+    `lib/game/battle/driving.ts`): LEFT or RIGHT held down its barrel cam turns it
+    nothing for three passes, then up to 4 of 4096 a pass from the sixteenth, and
+    the stick turns it by the same quarter (0x495E7A). With the aim view down a
+    held key turns it 8 a pass.
   - ANGLE UP and ANGLE DOWN are tested nowhere on that arm. In the throw camera,
     every other weapon's aim view, they aim as usual (0x495883..0x49590A).
 - `[exe]` **On the targeting cursor one key of a pair wins**: FORWARD with BACK
