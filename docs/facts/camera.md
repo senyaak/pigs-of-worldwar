@@ -252,6 +252,12 @@
   `three/chase.ts`, `carried` in `lib/game/snapshot.ts`; specs
   `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
   `e2e/002/pillbox-burst-camera.spec.ts`.
+- `[gap]` **Out of a TANK or an AM_TANK the exe's view swings round only when the
+  way out is over.** Until the clip's end the pig is still in state 3 with its
+  vehicle (0x47C8BC, 0x47C8C6), and mode 4 looks along that vehicle's barrel
+  (0x4A23FA..0x4A2451). Here the view turns to the pig's new facing from the first
+  frame out, which is right out of a building and out of a vehicle with no barrel
+  (0x4A2453). (senyaak/pigs-of-worldwar#1854)
 - `[exe]` **The aim key does not bring the aim view back from the shot to the end
   of the turn, held through it or let go and pressed again.** The shot (the press of a
   gun, the release or the full gauge of a thrown weapon) takes the sights, the
