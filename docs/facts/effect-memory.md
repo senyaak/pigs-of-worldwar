@@ -74,7 +74,6 @@ one `lib/game/effectList.ts`. The slots the effects themselves live in are
   hoof's leftover records need them all
   ([#763](https://github.com/senyaak/pigs-of-worldwar/issues/763)).
 - `[gap]` **The effects not built yet ask for nothing**
-  ([#1695](https://github.com/senyaak/pigs-of-worldwar/issues/1695),
-  [#1696](https://github.com/senyaak/pigs-of-worldwar/issues/1696),
+  ([#1696](https://github.com/senyaak/pigs-of-worldwar/issues/1696),
   [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697)), so an array can lie
   lower here than in the exe, and what it finds there can differ.

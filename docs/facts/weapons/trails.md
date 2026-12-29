@@ -137,8 +137,10 @@ Read in `weapons/fire/flame-trail.md` (senyaak/pigs-disasm#865): Init
   their carrier**, and lay along on its first frame.
 - `[exe]` **The update's has its own first update in the frame that makes it when
   anything stands behind the projectile in the world's list**, and a frame later
-  when nothing does (0x4A896B, `effects/child-first-update.md`). So a lone rocket's
-  trail is one puff on the frame it is made, and a burst's rounds lay at once.
+  when nothing does (0x4A896B, `effects/child-first-update.md`). So a burst's
+  rounds lay at once, and so does any shot whose muzzle effect is still up behind it on its
+  second frame, 15 ROCKET's among them ([../effects.md](../effects.md)); the homing
+  missile's trail, made on its fifteenth frame, finds its own muzzle's long over. `unit/muzzleFlash.spec.ts`.
 - `[gap]` **A trail stands one move further on than the exe's**
   ([#1702](https://github.com/senyaak/pigs-of-worldwar/issues/1702)). The exe's step runs
   the physics and then the walk of updates (0x4A8945, 0x4A895A), and a projectile is
