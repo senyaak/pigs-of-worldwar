@@ -415,22 +415,28 @@
   0x0D). Code: `pursue` in `three/chase.ts` (`AIM_CHASE`, `AIM_RISE`,
   `AIM_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
   `e2e/002/grenade-aim.spec.ts`.
-- `[exe]` **THE FLIGHT IS RIDDEN AT THE SEPARATION IT LOCKED AT**, nothing
-  added. Once mode 0x0D has swung in behind the flight it stamps the
-  separation it has then; from there the camera stands two thirds of the
-  live separation from the flight, never under the stamp and never past
-  10000, so behind an ordinary lob it holds the distance it locked at
-  (`weapons/fire/shot-camera-modes.md` § Mode 0x0D, 0x4a3ccb..0x4a3e09). The
-  remake's own quarter wider on a grenade's flight is gone (#720). Code:
-  `pursue` in `three/chase.ts`; spec `unit/shotCameraStill.spec.ts`.
+- `[exe]` **THE RIDE LINES UP WITH THE THROWING PIG AND WIDENS AS THE SHOT
+  LEAVES IT.** Mode 0x0D goes about the aim point, never about the flight. The
+  camera swings round until it looks the way the acting pig faces, whatever way
+  the flight is going by then, and from there it wants a place on a circle about
+  the point: two thirds of the acting pig's distance from the point, no less
+  than its own distance from it as it lined up and no more than 10000. Both
+  distances are in space, height included; the radius is laid out flat
+  (`weapons/fire/shot-camera-modes.md` § Mode 0x0D, 0x4a3c40,
+  0x4a3ccb..0x4a3e09). It closes on that place a third of the gap a frame on the
+  flat and a fifth in height, and not at all within 20
+  (`frontend/pause-camera.md` § What every mode gets, 0x4a0c54..0x4a0d6c). A
+  piece a shell bursts into is ridden by the same pig. Code: `pursue` in
+  `three/chase.ts`, handed the pig by `three/battle/shotWatch.ts`; specs
+  `unit/rideCircle.spec.ts`, `e2e/002/ride-circle.spec.ts`.
 - `[exe]` **MODE 1 NEVER MOVES, WHATEVER COMES AT IT.** It writes no position
   and the camera code has no collision query, so a subject flying at the lens
   turns the camera and moves it not at all
   (`weapons/fire/shot-camera-modes.md` § MODE 1 DOES NOT MOVE THE CAMERA,
   0x4a11e0). No camera of the remake rises off a subject that comes close:
   the remake's own 640 lift in modes 1, 0x0D and the crate's chase is gone
-  (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; spec
-  `unit/shotCameraStill.spec.ts`.
+  (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; specs
+  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`.
 - `[exe]` **A BLADE'S HIT TAKES IT, on the pig struck**, dead or alive, from where
   the camera stands; with mode 2 up already it leaves it be
   (`damage/blade-on-corpse.md`, 0x4760A2..0x4760BB). The five blades and the
