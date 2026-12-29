@@ -1,6 +1,7 @@
 // THE PIG CAMERA MODE 3 IS ON (lib/game/passCamera.ts): the one the turn's end
 // left badly hurt or found dead, the one that reacts to the sergeant's remark
-// (0x497917), or the survivor the ending's tour has come to (0x490F70) — the
+// (0x497917), the survivor the ending's tour has come to (0x490F70), or the one a
+// round has hit (0x4789B4, lib/game/battle/hitCamera.ts) — the
 // cut, and the backing off from a dying one, held on where the body lay once it
 // is gone. With nobody left to react to the remark the mode is on no pig, and
 // the camera stays where it stands (0x4A19EE).
@@ -21,7 +22,7 @@ export const watchVisited = (core: SceneCore, active: Soldier | undefined, delta
   if (visited === null) {
     chase.rest(delta)
     state.lastView = 'rest'
-  } else state.lastView = chase.visit(visited, delta) ? 'cut' : 'backOff'
+  } else state.lastView = chase.visit(visited, delta)
   drawActing(core, active)
   return true
 }

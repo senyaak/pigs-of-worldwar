@@ -60,6 +60,9 @@ export interface Aftermath {
    * is drawn between two steps of the SAME thing and never from one to another
    * (0x49FD12..0x49FD86; renderer three/battle/drawn.ts). */
   on: Followed | null
+  /** The pig the crate turn left the chase on, the crate refused
+   * (lib/game/crateTurn.ts); null while the camera is anything's to take. */
+  keeps: Pig['id'] | null
   /** Seconds of quiet counted so far, the counter `[0x4DE9D4]`. */
   quiet: number
 }
@@ -67,6 +70,7 @@ export interface Aftermath {
 export const beginAftermath = (at: Point, on: Followed | null = null): Aftermath => ({
   at: { x: at.x, y: at.y, z: at.z },
   on,
+  keeps: null,
   quiet: 0
 })
 

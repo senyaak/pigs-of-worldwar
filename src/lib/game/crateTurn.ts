@@ -59,12 +59,12 @@ export function createCrateTurn(): CrateTurn {
  * the ordinary chase (0x4661D8). In every camera mode but 2 the crate is
  * written as the subject (0x49EC7E), and the chase follows it down. In mode 2,
  * the follow camera, `SetSubject` refuses anything that is not a pig
- * (0x49EC2B..0x49EC3F); the follow camera's own subject after a blast or a
- * SUICIDE is nothing (its entry drops the marker, 0x4A1452..0x4A145F), and
+ * (0x49EC2B..0x49EC3F). The follow camera's own subject after a blast on a
+ * marker is nothing (its entry drops the marker, 0x4A1452..0x4A145F), and
  * mode 0's handler with no subject leaves at once, writing nothing
  * (0x4A0EEB..0x4A0EF0): the view stops dead where it stands, until the wait's
- * way out (`turns/crate-turn-camera.md` § The crate turn, 0x4661A0). After 56
- * SHOCKWAVE the subject is the pig that used it, which the exe's mode 0 would
- * chase: a known gap (docs/facts/camera.md § Known gaps of the blast view).
+ * way out (`turns/crate-turn-camera.md` § The crate turn, 0x4661A0). Where it is
+ * a pig — the one a round has hit, the last gone mad, SHOCKWAVE's user — the
+ * chase takes that pig (lib/game/battle/aftermathBeat.ts).
  */
 export const crateTurnTakesCamera = (followCameraUp: boolean): boolean => !followCameraUp

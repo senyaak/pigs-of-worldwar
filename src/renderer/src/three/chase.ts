@@ -330,12 +330,13 @@ const THROW_CEILING = 1024
  *
  * | | asks for | row (dist, col 1, col 2) |
  * | - | - | - |
- * | **6 PISTOL, 11 SNIPER RIFLE, 12, 13, 15, 17, 18** | **mode 1** | 3072, level, no swing — and its handler only AIMS (`watch`) |
+ * | **6 PISTOL, 7 RIFLE, 11 SNIPER RIFLE, 12, 13, 15, 17, 18** | **mode 1** | 3072, level, no swing — and its handler only AIMS (`watch`) |
  * | **19..27 GRENADES, 28 MORTAR, 29 BAZOOKA, 30..33, 39..44, 47..49** | **mode 0x0B** | **3000, level, no swing** (`pursue`) |
+ * | 16 GUIDED MISSILE | mode 4 | the weapon-in-hand chase, on the missile |
  * | 34, 50 JETPACK | mode 0x0A | 5000 at 45° above and 45° round — `jet` on the jetpack's pig, `rideJet` on the homing missile (lib/game/jetCamera.ts) |
  * | 51 SUICIDE | mode 2 | holds where the press view left it and follows the thrown pig (lib/game/blastView.ts) |
  * | 56 SHOCKWAVE | mode 2 | the same, with the pig that used it to come back to (lib/game/blastCamera.ts) |
- * | **7 RIFLE**, 8, 9 MACHINE GUN, 10 HEAVY M-GUN, 14, 16, 35..38, 45, 46, 52..55, 60, 61 | nothing | — |
+ * | 8, 9 MACHINE GUN, 10 HEAVY M-GUN, 14, 35..38, 45, 46, 52..55, 60, 61 | nothing | — |
  *
  * **NOBODY IS EVER IN MODE 0x0B — `0x49F740` REWRITES IT TO 0x0D ON ENTRY.**
  * Four instructions at the top of the setter, before anything else happens
@@ -358,12 +359,9 @@ const THROW_CEILING = 1024
  * setter's tail zeroes `[cam+0x78]` for every mode **except 0x0D** (0x49fda0)
  * — the one field that same arm computes.
  *
- * **And a RIFLE tracks like a sniper**, which is play's too. The exe's own
- * split — the pistol and the sniper reaching the shared tail at 0x47ad71 while
- * 7 RIFLE's arm jumps straight to the common exit — is not a difference
- * anything else in the shot path honours, and it is not what the game does. So
- * the caller asks the weapon's LAYER and not its number (three/battle.ts):
- * every `gun` gets `watch` and every `lob` gets `pursue`.
+ * Which shot it is, and what the camera does once it is over, is the engine's
+ * (lib/game/shotCamera.ts); 8, 9, 10, 14, 45 and 46 get `watch` too, which the
+ * exe does not give them (senyaak/pigs-of-worldwar#1597).
  */
 
 /**
@@ -845,9 +843,10 @@ export interface Chase {
    * carries it into the scene's axes and draws between the last two steps. A
    * pig other than the last picture's is a new `SetMode`, and cut to; so is the
    * same one after a pause, from as far out as the camera had got. Answers
-   * whether the camera is on a cut.
+   * what the camera is doing: on a cut, backing off, or standing over a corpse a
+   * round's knock has got up.
    */
-  visit(subject: Visited, delta: number | null): boolean
+  visit(subject: Visited, delta: number | null): 'cut' | 'backOff' | 'rest'
   /**
    * The chase's own wait, once a frame: parked through involuntary flight and
    * a beat beyond it, cleared the instant the player drives.
@@ -1390,7 +1389,8 @@ export function createChase(
       const ground = (x: number, z: number): number => -query.height(x, z)
       if (visiting === null || visiting.pig !== subject.pig) {
         // The look above goes on from the last pig of the pass (0x49F755).
-        const now = openPassCamera(subject, ground, visiting === null ? subject.look : visiting.now.tilt)
+        const met = { ...subject, fallen: subject.fallen || subject.lying }
+        const now = openPassCamera(met, ground, visiting === null ? subject.look : visiting.now.tilt)
         visiting = { pig: subject.pig, returns: subject.returns, before: now, now, clock: 0 }
       } else if (visiting.returns !== subject.returns) {
         const now = { ...visiting.now }
@@ -1423,7 +1423,8 @@ export function createChase(
       // The shake runs in every mode (0x49FEB0, after the handler).
       rattle(delta)
       aimAlong(round(before.yaw, now.yaw), round(before.pitch, now.pitch))
-      return now.onCut
+      if (now.onCut) return 'cut'
+      return subject.fallen ? 'backOff' : 'rest'
     },
     /**
      * A BANG at `at` (game space): shake the lens by what the exe would
