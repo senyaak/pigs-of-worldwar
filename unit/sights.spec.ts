@@ -12,7 +12,7 @@ import { test, expect } from '@playwright/test'
 
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
 import { ZOOM_FULL, ZOOM_STEP, createZoom, updateZoom, zoomFraction, zoomsIn } from '../src/lib/game/zoom'
-import { layerFires, layerSights, weaponLayer } from '../src/lib/game/controls'
+import { NO_PAIRS, layerFires, layerSights, weaponLayer } from '../src/lib/game/controls'
 import { SKILL } from '../src/lib/game/skills'
 import { createSights } from '../src/lib/game/sights'
 import { STILL_STICK } from '../src/lib/game/stick'
@@ -45,7 +45,7 @@ test('with no key and no stick the sights hold still: there is no tremor', { tag
   const sights = createSights()
   sights.rearm(SKILL.RIFLE)
   sights.setHeld(true)
-  const frame = { holding: SKILL.RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
+  const frame = { holding: SKILL.RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
   const at = sights.angle()
   for (let step = 0; step < 250; step++) {
     expect(sights.turnStep(frame)).toBe(0)
@@ -121,7 +121,7 @@ test('letting the sights go puts the zoom back to none on the next frame, with n
   const sights = createSights()
   // Nothing down the sights: the ray misses, so the zoom creeps to 0x1000
   // (0x4A0550 answers -1, taken as 0x1000 at 0x44F79E).
-  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
+  const frame = { holding: SKILL.SNIPER_RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
   sights.rearm(SKILL.SNIPER_RIFLE)
   sights.setHeld(true)
   for (let step = 0; step < 40; step++) sights.advance(frame)

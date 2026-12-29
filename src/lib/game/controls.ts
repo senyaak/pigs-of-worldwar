@@ -37,12 +37,24 @@ export type ControlMode =
   | 'selecting'
   | 'battle'
   | 'sights'
+  | 'throwView'
   | 'charging'
   | 'steering'
   | 'armed'
   | 'looking'
   | 'inventory'
   | 'locked'
+
+/** Which pairs of walk keys are held TOGETHER, which their axes cannot say: a
+ * pair cancels to 0 there as if neither were down. */
+export interface KeyPairs {
+  /** FORWARD with BACK. */
+  walk: boolean
+  /** LEFT with RIGHT. */
+  turn: boolean
+}
+
+export const NO_PAIRS: KeyPairs = { walk: false, turn: false }
 
 /** What the player is holding, already reduced to axes. */
 export interface Held {
@@ -55,6 +67,8 @@ export interface Held {
    * guided missile reads the stick only while none is down (0x4948EE,
    * `weapons/missiles.md`). */
   walkKeys: boolean
+  /** …and which of its two pairs are held together. */
+  pairs: KeyPairs
   /** A joystick's stick this pass, its bytes as the exe holds them
    * (lib/game/stick.ts); at rest when there is none. */
   stick: StickBytes
@@ -93,6 +107,11 @@ export interface Intent {
    * (lib/game/guided.ts), the blast camera's (lib/game/blastView.ts) and the
    * sights' (lib/game/scopeStick.ts) — and false everywhere else. */
   walkKeys: boolean
+  /** Which pairs of walk keys are held together. Handed over by the two sets
+   * whose readers tell a pair from nothing held: the sights', where it leaves
+   * the ramp standing (lib/game/sights.ts), and the targeting view's, where one
+   * of the two wins (lib/game/homingAim.ts). None everywhere else. */
+  pairs: KeyPairs
   /** What points the weapon. */
   aim: number
   /** Whether the scene should be down the sights. */
@@ -186,6 +205,9 @@ export interface Situation {
   looking: boolean
   /** The aim-view key is down and what is in hand can use it. */
   sighting: boolean
+  /** Whether what is in hand is looked DOWN in that view, the rifle or the
+   * barrel cam (0x492DF1..0x492E54), rather than shown by the throw camera. */
+  downBarrel: boolean
 }
 
 /**
@@ -282,7 +304,7 @@ export function modeOf(situation: Situation): ControlMode {
   if (situation.armed) return 'armed'
   if (situation.looking) return 'looking'
   if (situation.locked) return 'locked'
-  if (situation.sighting) return 'sights'
+  if (situation.sighting) return situation.downBarrel ? 'sights' : 'throwView'
   return 'battle'
 }
 
@@ -319,6 +341,7 @@ const STILL: Intent = {
   walk: 0,
   turn: 0,
   walkKeys: false,
+  pairs: NO_PAIRS,
   aim: 0,
   sighting: false,
   firing: false,
@@ -356,10 +379,14 @@ export function cursorSteps(pressed: (key: CursorKey) => boolean): CursorStep[] 
  * - **battle**: FORWARD and BACK walk, LEFT and RIGHT turn, ANGLE UP and ANGLE
  *   DOWN point the weapon — and with none of the walk keys down, the stick
  *   walks and turns.
- * - **sights**: FORWARD and BACK POINT rather than walk, because the aim view is
- *   where the original puts the elevation, and LEFT and RIGHT still turn the pig
- *   — which is what the exe leaves them doing. The angle keys keep working and
- *   win over the walk keys when both are down.
+ * - **sights**: the rifle and barrel cams' own arm (0x495B29,
+ *   `weapons/fire/aim-view-input.md`). FORWARD LOWERS the aim and BACK raises it
+ *   (0x495B83..0x495B95, 0x495C3E..0x495C4E), LEFT and RIGHT still turn the pig,
+ *   and ANGLE UP and ANGLE DOWN do nothing: the arm never tests them.
+ * - **throwView**: the throw camera over a weapon that aims. ANGLE UP and ANGLE
+ *   DOWN aim (0x495883..0x49590A), LEFT and RIGHT turn the pig. FORWARD and BACK
+ *   aim up and down as well where the exe's tilt the camera:
+ *   https://github.com/senyaak/pigs-of-worldwar/issues/1434.
  * - **charging**: the fire key and NOTHING else. This set exists to watch the
  *   button come UP, which is the whole of what the gauge's own split needs
  *   (0x493796). It is not a lock with a hole in it.
@@ -410,6 +437,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
       walk: held.walk,
       turn: held.turn,
       walkKeys: held.walkKeys,
+      pairs: held.pairs,
       firing: held.firing,
       fired: held.fired
     }
@@ -437,6 +465,18 @@ export function readControls(mode: ControlMode, held: Held): Intent {
       walk: 0,
       turn: held.turn,
       walkKeys: held.walkKeys,
+      pairs: held.pairs,
+      aim: 0 - held.walk,
+      sighting: true,
+      firing: held.firing,
+      fired: held.fired
+    }
+  }
+  if (mode === 'throwView') {
+    return {
+      ...STILL,
+      turn: held.turn,
+      walkKeys: held.walkKeys,
       aim: held.aim !== 0 ? held.aim : held.walk,
       sighting: true,
       firing: held.firing,
@@ -459,6 +499,7 @@ export function readControls(mode: ControlMode, held: Held): Intent {
     walk: drive.walk,
     turn: drive.turn,
     walkKeys: false,
+    pairs: NO_PAIRS,
     aim: held.aim,
     sighting: held.sighting,
     firing: held.firing,
@@ -494,6 +535,7 @@ export type Verb =
  * caller spends it, so the weapon does not hear it (input/battleInput.ts).
  */
 export function verbOf(mode: ControlMode, action: string): Verb | null {
+  const aimView = mode === 'sights' || mode === 'throwView'
   // The mission is over: ANY key puts the battle away, and there is nothing else
   // left to do. The engine still decides whether it is early enough to ignore
   // (lib/game/endOfGame.ts, `HOLD_SECONDS`).
@@ -537,15 +579,15 @@ export function verbOf(mode: ControlMode, action: string): Verb | null {
   if (mode === 'locked' || mode === 'charging' || mode === 'armed' || mode === 'looking') return null
   // The aim view takes the jump away and nothing else: the exe reaches no jump
   // from its own input branch while the bit is down (0x4928dc).
-  if (action === 'jump') return mode === 'sights' ? null : 'jump'
+  if (action === 'jump') return aimView ? null : 'jump'
   // …and ACTION is the door and the put-away on one key, which of the two being
   // where the pig stands (lib/game/battle/actionKey.ts). Down the sights only
   // the second is left: the door is the walking handler's (0x49293C), the
   // put-away the press handler's, which runs in either (0x491580 → 0x4936D1).
-  if (action === 'action') return mode === 'sights' ? 'putAway' : 'action'
+  if (action === 'action') return aimView ? 'putAway' : 'action'
   // The inventory cannot be opened from the aim view — play: "инвентарь работает
   // во время прицеливания", and it should not.
-  if (action === 'skills') return mode === 'sights' ? null : 'openInventory'
+  if (action === 'skills') return aimView ? null : 'openInventory'
   /**
    * Ending a turn is a SKILL, and it goes in the pig's HANDS like any other.
    *
