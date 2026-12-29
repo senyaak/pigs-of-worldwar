@@ -1229,6 +1229,7 @@ export function createEngine(parts: EngineParts): Engine {
       // on the pig it hits (lib/game/battle/hitCamera.ts).
       camera: {
         round: (shot) => shotCamera.round(shot),
+        burstOver: (last) => shotCamera.burstOver(last),
         struck: (pig, skill, lying) => battle.hitCamera.struck(pig, skill, lying)
       }
     },
@@ -2289,6 +2290,7 @@ export function createEngine(parts: EngineParts): Engine {
         scoped: view.scoped,
         sighting: view.sighting,
         hinge: hingeOf(game.currentPig),
+        carried: indoors.inside(game.currentPig) !== null || battle.inTheDoor(game.currentPig),
         hiddenBarrel: view.hiddenBarrel,
         magnify: view.magnify,
         eye: view.eye === null ? null : { ...view.eye },

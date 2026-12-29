@@ -242,6 +242,38 @@
   0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
   the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
   `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
+- `[exe]` **Round a pig in a building or a vehicle mode 4 stands twice its row's
+  distance off** (0x4A09B3..0x4A09C9): 7000 round a pillbox after its 45 or 46. A
+  cut to it stands at the row's own and glides out from there
+  (0x4A213F..0x4A2276). It does so from the first frame of the climb in, which
+  names the carrier (building 0x46A2BB, vehicle 0x469FB4), to the end of the way
+  out, whose clip's end forgets it (building 0x47CB25, vehicle 0x47C8C6;
+  `objects/getting-inside.md` § The four door arms). `CARRIED_FAR` in
+  `three/chase.ts`, `carried` in `lib/game/snapshot.ts`; specs
+  `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
+  `e2e/002/pillbox-burst-camera.spec.ts`.
+- `[gap]` **Out of a TANK or an AM_TANK the exe's view swings round only when the
+  way out is over.** Until the clip's end the pig is still in state 3 with its
+  vehicle (0x47C8BC, 0x47C8C6), and mode 4 looks along that vehicle's barrel
+  (0x4A23FA..0x4A2451). Here the view turns to the pig's new facing from the first
+  frame out, which is right out of a building and out of a vehicle with no barrel
+  (0x4A2453). (senyaak/pigs-of-worldwar#1854)
+- `[exe]` **The aim key does not bring the aim view back from the shot to the end
+  of the turn, held through it or let go and pressed again.** The shot (the press of a
+  gun, the release or the full gauge of a thrown weapon) takes the sights, the
+  overlay and the zoom down and draws the pillbox's barrel again (0x469477,
+  0x494291, 0x493B8C), and the view eases to mode 4 behind the pig: on the thrown
+  row for a thrown weapon and for 14, 45 and 46, on the row it finds for any other
+  gun. It stands there for the ten frames of the fuse; what has the camera then is
+  [weapons/shot-camera.md](weapons/shot-camera.md)'s. The key brings the sights up
+  in the ordinary mode only (0x4916F6), which the shot has left (0x494584): that
+  mode is back when the pig is, in a turn a laid charge or a 50 JETPACK has not
+  ended (0x494340, 0x494655), or with the next turn, and a key still down gets its
+  aim view then (0x492E7A). In the wait it turns the follow camera alone
+  (0x49527C, 0x49647C; § The blast view); and in the watch over a hurt pig, held,
+  it ends the watch past its half as any key does (0x491966, 0x491A37). `weapons/fire/sights-after-shot.md`.
+  Code: `setSighting` in `lib/game/battle.ts`; spec
+  `unit/keyHeldThroughShot.spec.ts`.
 - `[exe]` **Every turn opens in mode 4 on the blade row, and the pig is
   never watched from the chase while it can be moved.** `NextTurn` stamps
   the blade row and asks for mode 4 on the acting pig (0x48FB2E, 0x48FB51),

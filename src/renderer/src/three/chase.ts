@@ -361,8 +361,7 @@ const THROW_CEILING = 1024
  * — the one field that same arm computes.
  *
  * Which shot it is, and what the camera does once it is over, is the engine's
- * (lib/game/shotCamera.ts); 8, 9, 10, 14, 45 and 46 get `watch` too, which the
- * exe does not give them (senyaak/pigs-of-worldwar#1597).
+ * (lib/game/shotCamera.ts).
  */
 
 /**
@@ -481,6 +480,11 @@ export interface Stance {
   /** Whether the pig is IN the water — the ENGINE's answer, not the tile's
    * (lib/game/locomotion.ts). A pig on a bridge is over water and not in it. */
   swimming: boolean
+  /** Whether it is the acting pig in a building or a vehicle, or on its way in or
+   * out (`BattleSnapshot.carried`). Mode 4 stands twice its row's distance off one
+   * (0x4A09B3..0x4A09C9); a cut to it stands at the row's own and glides out from
+   * there (0x4A213F..0x4A2276). */
+  carried?: boolean
 }
 
 /** Which way the rig is pointing at the pig from. */
@@ -568,6 +572,13 @@ export const HAND_VIEW: Record<HandRow, View> = {
   [HandRow.Blade]: 'blade',
   [HandRow.Thrown]: 'lob'
 }
+
+/** The two of them: mode 4 on the pig itself. */
+const HAND_ROW_VIEWS: ReadonlySet<View> = new Set(Object.values(HAND_VIEW))
+
+/** How many times its row's distance mode 4 stands off a pig a building or a
+ * vehicle carries (0x4A09B3..0x4A09C9). */
+const CARRIED_FAR = 2
 
 /**
  * Where each view stands on the one rig: how much of the chase's distance it
@@ -1052,7 +1063,8 @@ export function createChase(
     view: View,
     aim: number,
     yaw: number,
-    eye: { x: number; y: number; z: number } | null
+    eye: { x: number; y: number; z: number } | null,
+    cut: boolean
   ): { position: THREE.Vector3; target: THREE.Vector3 } => {
     if (view === 'scope' && eye) {
       // Game space is Y-DOWN and the rig is Y-up, hence the negations. WHERE
@@ -1099,7 +1111,8 @@ export function createChase(
     // rig is built round a pig, so anything three times its height (a
     // canopy) needs the frame saying so rather than being cropped off.
     const back = face ? BACK : BACK + rise / (2 * Math.tan((camera.fov * Math.PI) / 360))
-    const reach = back * stand.close
+    const far = at.carried === true && !cut && HAND_ROW_VIEWS.has(view) ? CARRIED_FAR : 1
+    const reach = back * stand.close * far
     // A view with an ELEVATION is placed by angle, the way the exe's own spring
     // places it: how high it stands follows how far out it is. Both are
     // measured against what it LOOKS at rather than against the pig — for the
@@ -1126,13 +1139,14 @@ export function createChase(
       barrelled = null
       visiting = null
       resting = null
-      const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye)
+      const cut = delta === null || !snapped
+      const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye, cut)
       // The look above the subject: a snap has no old view to ease from, and
       // the scope, bolted to the hand, has none at all.
-      lookToward(RIG[view].look, delta, delta === null || !snapped || view === 'scope')
+      lookToward(RIG[view].look, delta, cut || view === 'scope')
       // The scope SNAPS. Easing a first-person view is motion sickness: the
       // whole point of it is that the barrel and the frame are the same thing.
-      if (delta === null || !snapped || view === 'scope') {
+      if (cut || view === 'scope') {
         at.copy(position)
         snapped = true
       } else if (wait <= 0) {

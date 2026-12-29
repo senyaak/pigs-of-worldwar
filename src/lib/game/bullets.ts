@@ -235,6 +235,9 @@ export interface BulletWorld {
 export interface RoundCamera {
   /** It is leaving a muzzle, and the camera is handed it: a volley's last. */
   round(shot: Shot): void
+  /** The count of a burst is over, not cut short, and its pig still holds the
+   * last round it loosed (0x479E41, 0x479E49). */
+  burstOver(last: Shot): void
   /** A round of `skill` has reached a pig, its knock still to come: the pig has
    * the camera (0x478970..0x4789B4). `lying` for a corpse. */
   struck(pig: Pig, skill: Shot['skill'], lying: boolean): void
@@ -369,8 +372,12 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * how far into it the count has got (`Projectile.cadence`). `clock` is the
    * exe's frames since the fuse ran out and `frame` the last of them already
    * acted on — 0 the moment it starts, which is the frame the fuse ran out on.
+   * `last` is the round loosed last, which the pig holds until any round of its
+   * own is over; one that is sinking is not.
    */
-  let burst: (Pointed & { pig: Pig; skill: number; cadence: Cadence; clock: number; frame: number }) | null = null
+  let burst:
+    | (Pointed & { pig: Pig; skill: number; cadence: Cadence; clock: number; frame: number; last: Shot | null })
+    | null = null
   const standing = world.targets
 
   /** Take a shot's damage off the target at `at`, and knock it down if that
@@ -716,6 +723,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const forget = (shot: Shot): void => {
     flights.delete(shot.id)
     ownerless.delete(shot.id)
+    if (burst !== null && burst.pig.id === shot.owner) burst.last = null
   }
 
   /** Where this pig's barrel is now — or null when it cannot be found. A
@@ -799,7 +807,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     const landed = land(shot, shot)
     if (landed) {
       touched(shot)
-      forget(shot)
+      flights.delete(shot.id)
+      if (landed !== 'water') forget(shot)
       const blows = goesOff(shot, landed)
       tellEnd(shot, landed, blows)
       if (blows) blowUp(shot)
@@ -845,7 +854,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // The exe builds a volley's pellets with no owner but the last, the one its
       // camera rides (0x47A87B), so the others end no hold.
       if (pellet < count - 1) ownerless.add(shot.id)
-      else world.camera?.round(shot)
+      else {
+        world.camera?.round(shot)
+        if (burst !== null) burst.last = shot
+      }
       if (isDart(row)) flights.set(shot.id, launchDart(shot, own ? mounted.carrier : undefined))
       rounds.push(shot)
       world.made?.(shot)
@@ -909,8 +921,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       now.frame++
       now.clock = now.frame
       // The count past the last frame is the end of it (0x479E41).
-      if (now.frame > now.cadence.last) burst = null
-      else actOn(now)
+      if (now.frame > now.cadence.last) {
+        burst = null
+        if (now.last !== null) world.camera?.burstOver(now.last)
+      } else actOn(now)
     }
   }
 
@@ -934,7 +948,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // A BURST: the press looses only what frame 0 owes — the rifle burst's
       // first round, nothing at all for a machine gun winding up — and
       // `update` looses the rest on their frames.
-      const begun = { pig, skill, cadence, aim, mounted, clock: 0, frame: 0 }
+      const begun = { pig, skill, cadence, aim, mounted, clock: 0, frame: 0, last: null }
       burst = begun
       actOn(begun)
       return true
