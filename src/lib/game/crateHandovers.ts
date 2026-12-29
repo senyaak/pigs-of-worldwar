@@ -1,5 +1,6 @@
-// THE CRATES THAT WAIT FOR A HANDOVER: the map's own that carry a number, and the
-// one the skip-turn ladder makes.
+// THE CRATES THAT WAIT FOR A HANDOVER: the map's own that carry a number, the one the
+// skip-turn ladder makes, and in a death match every one that has been taken, sunk or
+// blown up.
 //
 // `[exe]` `objects/pickup-turn.md` (the disasm repo). The pickup's constructor
 // keeps the count it is handed, field 12 of the map's record; with one that is not
@@ -10,11 +11,16 @@
 // like any other. The ladder hands its crate the count as it stands (0x496FC8), so
 // the walk of the very same call lets it go, after the map's.
 //
+// In the score game a pickup never goes: every arm that ends one resets it instead
+// (0x464680, `objects/vehicle-touch.md` § Gone, or back in the score game), and it waits
+// over the spot it was built at for the count `returnsOn` gives.
+//
 // Pure: who waits, for which count, and from how high each comes. The descent is
 // lib/game/airDrop.ts's, the walk lib/game/battle/arrival.ts's.
 
 import type { Game } from './game'
 import { pickupModelOf } from './pickupModel'
+import type { Rand } from './random'
 import type { MapObject } from '../formats/pog'
 import type { Point } from './pose'
 
@@ -35,7 +41,7 @@ export interface CrateHandovers {
   hold(pickup: CountedPickup): void
   /** …and where it was made, or null for one that does not wait. */
   held(id: MapObject['id']): CountedPickup | null
-  /** The handovers have come to this many: those let go, off the list, in the order made. */
+  /** The handovers have come to this many: those let go, off the list. */
   due(handovers: Game['handovers']): CountedPickup[]
 }
 
@@ -50,6 +56,16 @@ export const countedRecords = (
     : objects
         .filter((one) => pickupModelOf(one.name) !== null && one.fields[COUNT_FIELD] !== 0)
         .map((one) => ({ id: one.id, count: one.fields[COUNT_FIELD] }))
+
+/** How many rounds a death match's pickup is away at least, and the turns `rand() & 7`
+ * adds (0x4646E0, 0x4646E3). */
+const ROUNDS_AWAY = 5
+const TURNS_MORE = 7
+
+/** The handover a pickup that ends now in a death match comes back on: the count as it
+ * stands, five for each side of the battle, and 0..7 (0x4646C9..0x4646FC). One draw. */
+export const returnsOn = (handovers: Game['handovers'], sides: Game['playerCount'], rand: Rand): CountedPickup['count'] =>
+  handovers + ROUNDS_AWAY * sides + (rand() & TURNS_MORE)
 
 export function createCrateHandovers(): CrateHandovers {
   let waiting: CountedPickup[] = []

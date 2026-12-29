@@ -99,7 +99,7 @@ export interface BlastCameraWorld {
   /** Whether it is walking home from past the edge (lib/game/walkHome.ts). */
   walkingHome(pig: Pig): boolean
   /** Whether it is inside a building or vehicle: the press view keeps twice
-   * the distance then (lib/game/pressCamera.ts `pressRange`). */
+   * the distance then (lib/game/rowDistance.ts). */
   inside(pig: Pig): boolean
   /** Where a pause's end cut the acting pig's press view to, or null when none
    * did (lib/game/battle/cameraBack.ts). */

@@ -2,6 +2,7 @@
 // with open water ahead or none, the shooter's hand in the middle of its body, and the snapshot's
 // words for the camera read a step at a time.
 
+import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
@@ -48,6 +49,23 @@ export interface ShotBattleSetup {
   /** A death match between two sides, whose pigs come back. */
   scoreGame?: Game['scoreGame']
 }
+
+/** `name` in front of the pig, near enough for its door, and `yaw` of its own. */
+export const mountAhead = (name: string, yaw: number): MapObject =>
+  ({
+    id: 1,
+    name,
+    type: 0,
+    x: 0,
+    y: 176,
+    z: 800,
+    yaw,
+    shape: SHAPE_BOX,
+    flags: 0,
+    box: { x: 640, y: 352, z: 640 },
+    contents: null,
+    fields: new Int16Array(31)
+  }) as unknown as MapObject
 
 export function shotBattle({ shore, objects = [], others = [{ x: 0, z: 12000 }], scoreGame }: ShotBattleSetup = {}): ShotBattle {
   const config = {

@@ -28,6 +28,7 @@ import type { PregameItem } from './pregameCard'
 import type { TargetPose } from './homingAim'
 import type { Aftermath } from './aftermath'
 import type { ClockTickView } from './battle/clockTick'
+import type { Bearing } from './barrel'
 import type { EndOfGame } from './endOfGame'
 import type { LocomotionState } from './locomotion'
 import type { BirthPose } from './projectilePose'
@@ -253,6 +254,10 @@ export interface BattleSnapshot {
    * way out (0x47CB25, 0x47C8C6): longer than it is `sheltered`
    * (`objects/getting-inside.md` § The four door arms). */
   carried: boolean
+  /** Which way the barrel of the acting pig's TANK or AM_TANK points, from the end of
+   * the climb in to the end of the way out, or null: what the weapon-in-hand view looks
+   * along (lib/game/battle/doorClip.ts `actingBarrel`, three/chase.ts). */
+  barrel: Bearing['heading'] | null
   /** Whose barrel is NOT drawn — the one the barrel cam looks along — or null
    * when every barrel is (lib/game/hiddenBarrel.ts). */
   hiddenBarrel: MountShot['id'] | null

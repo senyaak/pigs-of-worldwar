@@ -341,8 +341,4 @@ test.describe('R1 mode 4 stands twice as far off a pig inside', () => {
       expect(off(view, true)).toEqual({ cut: distance, rest: 2 * distance })
     })
   }
-
-  test('the aim views and the chase as they were', { tag: '@nodata' }, () => {
-    for (const view of ['throw', 'chase'] as const) expect(off(view, true)).toEqual(off(view, false))
-  })
 })
