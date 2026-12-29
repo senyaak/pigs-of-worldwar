@@ -50,7 +50,9 @@ const pigAt = ({ x, y, z }: { x: number; y: number; z: number }): Pig =>
 
 /** The record on its map's scenery, its handover come if it waits for one, and a pig
  * standing in it. `numbers` are the draws the battle's stream has left. */
-const standingIn = (record: MapObject, ...numbers: number[]) => {
+const standingIn = (record: MapObject, ...numbers: number[]) => sceneryOver(record, null, numbers)
+
+const sceneryOver = (record: MapObject, returnsOn: (() => number) | null, numbers: number[]) => {
   const at = restingPlaceOf(record)
   const pig = pigAt({ x: at.x, y: at.y + record.box.y / 2, z: at.z })
   const heard: BattleEvent[] = []
@@ -64,7 +66,8 @@ const standingIn = (record: MapObject, ...numbers: number[]) => {
     () => 0,
     () => stream.rand() / 0x8000,
     (event) => heard.push(event),
-    () => false
+    () => false,
+    returnsOn
   )
   scenery.handedOver(255)
   return { scenery, pig, heard, left: stream.left }
@@ -160,6 +163,18 @@ test.describe('the shipped ones', () => {
     full(health.pig)
     health.scenery.collect(health.pig)
     expect(health.pig.health).toBe(60)
+  })
+
+  test('R1: one that comes back in a death match is rolled anew', { tag: '@nodata' }, () => {
+    // exe: 0x464680 writes neither `[crate+0x94]` nor `[crate+0x98]`, and 0x465485 rolls into
+    // registers alone. The roll is made ahead of the reset's own draw (0x4668AD, 0x466893).
+    const order: string[] = []
+    const { scenery, pig, left } = sceneryOver(recordOf(shipped('RIDGE')), () => order.push(`${left()} left`) + 255, [0, 0, 9, 29])
+    expect(scenery.collect(pig)).toBe(6)
+    expect(order).toEqual(['2 left'])
+    scenery.handedOver(300)
+    expect(scenery.collect(pig)).toBe(58)
+    expect(pig.carrying).toContainEqual(expect.objectContaining({ skill: 58, amount: 3 }))
   })
 
   test("R5: BAY's PROMOTION POINT is one more on the pig's tally, and gone", { tag: '@nodata' }, () => {

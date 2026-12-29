@@ -20,7 +20,9 @@
   (0x465931..0x465960); the 20 in the records of TWIN's two is never read. The draw is made
   for every health crate and thrown away for one with an amount.
 - `[exe]` **The roll is made as it is taken**, by whichever pig: nothing shows what is in
-  it before, and the crate itself keeps its −1.
+  it before, and the crate itself keeps its −1. So one that comes back in a death match
+  ([death-match.md](death-match.md)) is rolled anew: the reset writes neither its skill nor
+  its amount (0x464680).
 - `[measured]` **Most of them wait for a handover** ([counted-crates.md](counted-crates.md)):
   TWIN's for the 10th and the 15th, SEPIA1's for the 1st to the 4th, ICEFLOW's, DEMO2's and
   BAY's point for the 255th. RIDGE's and CMASS's lie there from the start.

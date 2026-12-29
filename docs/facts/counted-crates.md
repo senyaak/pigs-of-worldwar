@@ -60,6 +60,8 @@ Specs `unit/countedCrates.spec.ts`, `unit/arrivalMusic.spec.ts`,
 - `[exe]` **A turn the side misses or loses lets them go too**, and its card waits for
   nothing (0x491004..0x4910A6): the camera is on what comes down, the canopies are not
   cut by a press, and the start of the next turn to be played does the waiting.
+- `[exe]` **In a death match a pickup that ends comes back by the same walk**:
+  [death-match.md](death-match.md) § The pickups.
 
 ## Not built yet
 
@@ -67,4 +69,3 @@ Specs `unit/countedCrates.spec.ts`, `unit/arrivalMusic.spec.ts`,
   second, and on a computer's turn of its one and a half, which ran meanwhile
   (`turns/start-waits.md` § How long each lasts on a computer's turn). Here both start
   when the wait ends. The half second is #1817.
-- `[gap]` In a death match a crate that is taken comes back by the same walk: #1653.
