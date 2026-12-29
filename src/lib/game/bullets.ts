@@ -38,7 +38,8 @@ import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { isEmplaced, shotAim, shotHeading } from './barrel'
+import { isEmplaced, shotAim, shotHeading, shotMuzzle } from './barrel'
+import { muzzleOf } from './muzzleFlash'
 import type { LaunchHolds } from './launchHold'
 import type { Mounted } from './barrel'
 import type { Pig } from './game'
@@ -86,6 +87,13 @@ const MUZZLE: Record<number, Point> = {
   16: { x: 146, y: -28, z: 256 },
   17: { x: 44, y: 36, z: 350 },
   18: { x: 44, y: 36, z: 350 },
+  /** …and the launchers', 28..32 (`weapons/shoot.md` § The head): their muzzle effect
+   * stands here (lib/game/lobs.ts). */
+  28: { x: 146, y: -28, z: 256 },
+  29: { x: 146, y: -28, z: 256 },
+  30: { x: 146, y: -28, z: 256 },
+  31: { x: 146, y: -28, z: 256 },
+  32: { x: 146, y: -28, z: 256 },
   /** …and so is 34 HOMING MISSILE's: index 28 of the byte map is 0x0D, whose
    * jump-table entry is the same arm 0x47A076 (`weapons/missiles.md`). Fired
    * by lib/game/homing.ts. */
@@ -705,7 +713,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** Where this pig's barrel is now — or null when it cannot be found. A
    * burst asks again for every round: the exe works the muzzle out of bone 5
    * on every call of the fire routine (`weapons/fire/shot-and-muzzle.md`). */
-  const muzzleOf = (pig: Pig, skill: number, mounted: Mounted | undefined): Point | null => {
+  const barrelEnd = (pig: Pig, skill: number, mounted: Mounted | undefined): Point | null => {
     // A gun that cannot find its own barrel does not go off — unless the
     // barrel is not the pig's at all, and the caller has handed one in.
     if (mounted) return mounted.from
@@ -776,7 +784,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   }
 
   /** Test a round where it is born — the muzzle, or a burst's point — and keep
-   * it unless that already ended it (`loose` has why). */
+   * it unless that already ended it (`loose` has why). What hangs effects on it has been
+   * told of it by then. */
   const launch = (shot: Shot): void => {
     // Born here, it has come from nowhere else.
     const landed = land(shot, shot)
@@ -789,10 +798,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     }
     // …and one the water put out at birth stays, to sink.
     if (landed === 'water') douse(shot)
-    if (!landed || landed === 'water') {
-      flying.push(shot)
-      world.made?.(shot)
-    }
+    if (!landed || landed === 'water') flying.push(shot)
   }
 
   /**
@@ -817,6 +823,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // The arm takes the shooter out of the world, once a call however many pellets
     // (0x47A77D, 0x47A78C), or the mount whose own gun it is (0x47B46D).
     world.holds?.raise(pig, mounted === undefined || own ? undefined : mounted.carrier)
+    const rounds: Shot[] = []
     for (let pellet = 0; pellet < count; pellet++) {
       const shot = fireShot(
         skill,
@@ -831,6 +838,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // camera rides (0x47A87B), so the others end no hold.
       if (pellet < count - 1) ownerless.add(shot.id)
       if (isDart(row)) flights.set(shot.id, launchDart(shot, own ? mounted.carrier : undefined))
+      rounds.push(shot)
+      world.made?.(shot)
+    }
+    // The muzzle's effect is the last thing a call makes (0x47CD88): behind the rounds in
+    // the world's list, and ahead of whatever they do where they are born.
+    const effect = muzzleOf(skill)
+    if (effect !== null) emit({ kind: 'flashed', effect, muzzle: shotMuzzle(pig, from, aim, mounted) })
+    for (const shot of rounds) {
       // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
       // pistol's barrel sits ~115 world units past the hand bone and the
       // hand rides forward in the firing pose, so fired point-blank the
@@ -855,7 +870,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (firesOn(cadence, frame)) {
       const pressed = { aim, mounted }
       const now = frame === 0 || world.gunner === undefined ? pressed : world.gunner.line(pig)
-      const from = muzzleOf(pig, skill, now.mounted)
+      const from = barrelEnd(pig, skill, now.mounted)
       // A round whose barrel cannot be found this frame is not loosed; the
       // burst goes on counting.
       if (from) loose(pig, skill, from, now.aim, now.mounted)
@@ -895,7 +910,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       const skill = pig.holding
       const row = skill === null ? null : projectileOf(skill)
       if (skill === null || !row) return false
-      const from = muzzleOf(pig, skill, mounted)
+      const from = barrelEnd(pig, skill, mounted)
       if (!from) return false
       // A fresh press, a fresh hit counter — and only a fresh press: a
       // burst's later rounds count on into the same one, since 0x479BD0
@@ -921,6 +936,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       shot.id = named++
       if (owner !== undefined) shot.owner = owner
       released.add(shot.id)
+      world.made?.(shot)
       launch(shot)
       return true
     },

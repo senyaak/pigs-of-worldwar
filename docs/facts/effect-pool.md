@@ -74,9 +74,7 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   building leaves fewer slots than in the exe, and its smoke and fire go early
   ([#1341](https://github.com/senyaak/pigs-of-worldwar/issues/1341)).
 - `[gap]` **It can also come later than in the exe**, since the remake does not
-  make every effect the exe does: the muzzle's of every shot first
-  ([#1695](https://github.com/senyaak/pigs-of-worldwar/issues/1695)),
-  and the small ones
+  make every effect the exe does: small ones are missing
   ([#1696](https://github.com/senyaak/pigs-of-worldwar/issues/1696),
   [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697)).
   Each takes its slot when it is built.
