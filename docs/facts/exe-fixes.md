@@ -999,6 +999,22 @@ and a mistake in it stops it. The remake handles every defect the same way
   with 0, as with `[pig+0x80]` above. The value a patch would take:
   the bearing and pitch from the camera to the pig followed, which the turning
   itself takes (0x4A1764). No patch is written.
+- **PLAY THIS LEVEL can leave the camera with no pig.** The pregame card's flight
+  makes the pig it looks at the camera's subject. When the card closes,
+  `StartGame` hands the camera a pig: the acting one, or with canopies up the
+  acting one if it is under one, else the first of the list that is. If that is the
+  very pig the flight looks at, `SetSubject` returns at once (0x49EC4E), and
+  leaving the flight puts back the subject from before it, which is none
+  (0x49F86C). So the picture stands still from the map's middle at height 0, level
+  along +x, until START OF GAME is left (0x490D2E..0x490D5A): for the whole drop
+  with canopies up, and otherwise until a key, one picture with FIRE still held.
+  The flight looks at the list's first pig for its first 127 steps, so a player
+  meets it by pressing FIRE in the card's first five seconds when that pig is the
+  opening one. Source: `turns/pregame-card.md` § The camera with no pig,
+  `turns/no-pig-camera.md`; #1825. Built as the exe has it: `closeCard` in
+  `three/battle/openingView.ts`, pinned by `unit/openingView.spec.ts` and
+  `e2e/001/pregame-camera.spec.ts` ([generated-level.md](generated-level.md)). A
+  patch would hand the pig over after the flight is left. None is written.
 - **A pause in the press view leaves the camera standing still.** The end of
   the pause asks for the mode it interrupted with a second argument of 1
   (0x491F5E, 0x49219B), where the press itself asks for the press view with 0.

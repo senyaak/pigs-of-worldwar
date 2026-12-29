@@ -19,7 +19,8 @@ advances a bearing six of 4096 EVERY frame and puts the camera at
 is a FIGURE-EIGHT about the world origin — at the height of the map's own
 highest ground. What it looks at is a pig, eased in at a thirteenth a frame,
 changing every 126 frames or when the flight comes within 4408 units of it.
-`lib/game/mapView.ts` carries every number. So `three/battle.ts` takes a
+`lib/game/mapView.ts` carries the path and `lib/game/mapFlight.ts` the camera's
+way along it. So `three/battle.ts` takes a
 `paused` predicate BESIDE `running`: the first says the world has stopped, the
 second says what to do instead of nothing.
 

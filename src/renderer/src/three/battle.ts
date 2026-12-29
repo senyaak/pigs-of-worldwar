@@ -47,6 +47,7 @@ import { drawnAt, marks, settle, stanceNow } from './battle/drawn'
 import { focus, trainingStep } from './battle/jumps'
 import { listen } from './battle/listeners'
 import { blips, eye } from './battle/mapReadout'
+import { closeCard, openingAfterPause } from './battle/openingView'
 import { plates, platesFade, stepPlates } from './battle/plates'
 import { buildBlockers, fadeBlockers } from './battle/seeThrough'
 import { show } from './battle/show'
@@ -673,7 +674,10 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     }
     // The pregame card's camera is the pause's: one flight, which a pause over
     // the card neither starts again nor ends (`SetMode(7)` in mode 7 returns).
-    if (state.now.pregame === null) state.flying = false
+    if (state.now.pregame === null && state.flight !== null) {
+      state.flight = null
+      openingAfterPause(core)
+    }
     state.time += delta
     state.lastFrame = delta
     // A GAP between two frames says a stall happened SOMEWHERE — render,
@@ -725,7 +729,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     }
     // ONE reading of the battle, and everything below draws from it
     // (lib/game/snapshot.ts).
+    const last = state.now
     state.now = engine.snapshot()
+    if (last.pregame !== null && state.now.pregame === null) closeCard(core, last)
     // …and the water drifts and sways on the battle clock (three/waterGrid.ts).
     waterGrid.draw(state.now.clock)
     if (steps > 0) {
