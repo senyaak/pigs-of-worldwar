@@ -92,7 +92,7 @@ export interface MapProps {
    * machine turning where it stands, whose model is its body's, centre and turn both
    * (lib/game/wokenPieces.ts, lib/game/turningPieces.ts). */
   pose(id: number, at: PropPose): void
-  /** Where a record's art was placed, or null if it got none. */
+  /** Where a record's art was last put, `raise` aside, or null if it got none. */
   restingY(id: number): number | null
   /** One record's mesh, for hanging something on — a canopy over a crate on
    * its way down, and nothing else so far. */
@@ -334,6 +334,7 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
       if (!mesh) return
       mesh.position.set(at.x, at.y, at.z)
       mesh.quaternion.set(at.turn.x, at.turn.y, at.turn.z, at.turn.w)
+      restingY.set(id, at.y)
     },
     restingY: (id) => restingY.get(id) ?? null,
     meshOf: (id) => byId.get(id) ?? null,

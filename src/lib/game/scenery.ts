@@ -17,6 +17,7 @@ import type { Pickup } from './pickups'
 import { createScript } from './script'
 import { HELD_LIFT, createCrateTurn } from './crateTurn'
 import { countedRecords, createCrateHandovers } from './crateHandovers'
+import type { CountedPickup } from './crateHandovers'
 import { ARRIVAL_COUNT, createCrateCountdown } from './crateCountdown'
 import { createCrateClock } from './crateClock'
 import { DROP_HEIGHT } from './parachute'
@@ -28,7 +29,8 @@ import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
 import { pigMiddle } from './pigBox'
 import { filedBox, placedBody } from './propBox'
-import { NO_TURN, aboutY } from './quaternion'
+import { propBoxAt } from './propBody'
+import { NO_TURN, aboutY, upright } from './quaternion'
 import type { Quat } from './quaternion'
 import { pickupModelOf } from './pickupModel'
 import type { PickupModel } from './pickupModel'
@@ -214,8 +216,14 @@ export interface Scenery {
   lose(id: MapObject['id']): void
   /** …or it has gone UP (lib/game/crateBlast.ts): off the map with nothing handed over,
    * and its command run as a collected one's is, both out of the pickup's own end
-   * (0x464630). */
+   * (0x464630). In a death match neither its end nor its command comes: `comeBack` does. */
   burst(id: MapObject['id']): void
+  /**
+   * In a death match, one that has just gone up waits to come back: the reset 0x464680,
+   * asked for once its blast has been made (0x464801, 0x46482E). Nothing in any other
+   * battle. One taken or sunk sees to its own.
+   */
+  comeBack(id: MapObject['id']): void
   /** How many have gone up this battle. */
   bursts(): number
   /** Which pickup on the map this is, or null for anything else, one off it included. */
@@ -321,7 +329,11 @@ export function createScenery(
   /** Whether a line of the sergeant's is still playing, `0x43BB10() == 3` —
    * the scene's poll, or one asked for this very frame
    * (lib/game/battle/sargeVoice.ts). */
-  speaking: () => boolean
+  speaking: () => boolean,
+  /** In a death match, the handover a pickup that ends now comes back on
+   * (lib/game/crateHandovers.ts, `returnsOn`), one draw of the battle's stream; null in
+   * every battle where it is gone for good. */
+  returnsOn: (() => CountedPickup['count']) | null = null
 ): Scenery {
   const obstacles = new ObstacleField(objects)
   /** The crates that carry something. A collected one is spliced out, so the
@@ -374,9 +386,13 @@ export function createScenery(
   const gone = new Set<MapObject['id']>()
   /** How many of those went up. */
   let bursts = 0
-  /** …and where the map put the ones that have moved, for the map whose crates
+  /** …and where the ones that have moved were made, for the battles whose crates
    * come back. */
   const homes = new Map<MapObject['id'], PickupBody>()
+  /** The ones ended in a death match and not sent back yet, and what each held. */
+  const ended = new Map<MapObject['id'], Pickup | null>()
+  /** The map's own: each comes down onto what its record stands it on. */
+  const recorded = new Set(objects.map((one) => one.id))
 
   /** Where this pickup's body is, for everything that asks: the art and the camera
    * (`at`), whoever walks into it or weighs walking to it, and the collision world. */
@@ -498,7 +514,59 @@ export function createScenery(
       emit({ kind: 'shown', id: pickup.id, visible: false })
       return
     }
-    emit({ kind: 'taken', id: pickup.id })
+    vanish(pickup.id, pickup)
+  }
+
+  /** Its art goes: for good, or in a death match until it comes back. */
+  const vanish = (id: MapObject['id'], held: Pickup | null): void => {
+    if (returnsOn === null) {
+      emit({ kind: 'taken', id })
+      return
+    }
+    ended.set(id, held)
+    emit({ kind: 'shown', id, visible: false })
+  }
+
+  /** The order they were made in, the exe's pickup list's. */
+  const listOrder = (): MapObject['id'][] => [...models.keys()]
+
+  /** How far a box reaches up and down from its middle, as it is turned. */
+  const reachOf = ({ at, half }: PickupBody): number =>
+    propBoxAt(at, half).axes.reduce((sum, axis, i) => sum + Math.abs(axis.y) * half[i], 0)
+
+  /**
+   * THE RESET 0x464680 (`objects/vehicle-touch.md` § Gone, or back in the score game):
+   * back over the spot it was built at (0x464468..0x464487), for its handover, and in its
+   * old place on the list. What it held it holds. However it lay, it is upright by the
+   * time it is drawn, its heading alone kept (0x464BFE..0x464C16).
+   */
+  const comeBack = (id: MapObject['id']): void => {
+    const held = ended.get(id)
+    const was = bodies.get(id)
+    if (returnsOn === null || held === undefined || was === undefined) return
+    ended.delete(id)
+    gone.delete(id)
+    if (held !== null) {
+      const order = listOrder()
+      const after = pickups.findIndex((one) => order.indexOf(one.id) > order.indexOf(id))
+      pickups.splice(after < 0 ? pickups.length : after, 0, held)
+    }
+    const born = homes.get(id) ?? was
+    const { x, z } = born.at
+    // What it comes down on: under its record, or the ground under one the battle made.
+    const floor = recorded.has(id) ? born.at.y + reachOf(born) : groundAt(x, z)
+    const body = { ...was, at: { ...was.at, x, z, turn: upright(was.at.turn) } }
+    body.at.y = floor - reachOf(body)
+    place(body)
+    obstacles.setLoose(id, false)
+    handovers.hold({ id, count: returnsOn(), y: born.at.y })
+    emit({ kind: 'crateStopped', id, at: body.at })
+  }
+
+  /** The pickup's own end 0x464630 runs its command, and a death match's is never ended,
+   * only reset (0x4668FE). */
+  const finish = (id: MapObject['id'], fromY: number): void => {
+    if (returnsOn === null) advance(id, fromY)
   }
 
   // Most of what CAMP carries is not on its ground at the start — eight
@@ -608,7 +676,8 @@ export function createScenery(
     if (pickup.kind === 'point') {
       medalTaken(pig)
       takeOff(index, pickup)
-      advance(pickup.id, places.get(pickup.id)?.y ?? 0)
+      finish(pickup.id, places.get(pickup.id)?.y ?? 0)
+      comeBack(pickup.id)
       emit({ kind: 'promotionPoint', pig: pig.id, total: pig.medals })
       return
     }
@@ -671,7 +740,8 @@ export function createScenery(
     takeOff(index, pickup)
     // A collected crate runs its own command — the exe does it from inside
     // the pickup class (0x464633).
-    advance(pickup.id, places.get(pickup.id)?.y ?? 0)
+    finish(pickup.id, places.get(pickup.id)?.y ?? 0)
+    comeBack(pickup.id)
     if (result !== 'full') emit({ kind: 'collected', skill: pickup.skill, amount: pickup.amount, given, pig: pig.id })
     if (tooMany) emit({ kind: 'refused', skill: pickup.skill, amount: pickup.amount, pig: pig.id })
   }
@@ -679,12 +749,12 @@ export function createScenery(
   /** Sunk or gone up: off the map, nothing handed over. */
   const lose = (id: MapObject['id']): void => {
     const index = pickups.findIndex((one) => one.id === id)
-    if (index >= 0) pickups.splice(index, 1)
+    const [held] = index >= 0 ? pickups.splice(index, 1) : [null]
     gone.add(id)
     aloft.delete(id)
-    bodies.delete(id)
+    if (returnsOn === null) bodies.delete(id)
     obstacles.remove(id)
-    emit({ kind: 'taken', id })
+    vanish(id, held)
   }
 
   const remaining = (): Pickup[] => pickups.filter((one) => !script.absent(one.id) && !waits(one.id) && !aloft.has(one.id))
@@ -749,7 +819,11 @@ export function createScenery(
       obstacles.restore(id)
       touched(id)
     },
-    lose,
+    lose(id) {
+      lose(id)
+      comeBack(id)
+    },
+    comeBack,
     bursts: () => bursts,
     burst(id) {
       bursts++
@@ -758,7 +832,7 @@ export function createScenery(
       // On the map whose crates come back, one that went up does too.
       if (index >= 0) takeOff(index, pickups[index])
       else lose(id)
-      advance(id, fromY)
+      finish(id, fromY)
     },
     pickupModel: (id) => (gone.has(id) ? null : (models.get(id) ?? null)),
     holds: (id) => pickups.some((one) => one.id === id),
@@ -770,7 +844,8 @@ export function createScenery(
       return switched
     },
     handedOver(count) {
-      const switched = handovers.due(count)
+      const order = listOrder()
+      const switched = handovers.due(count).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
       for (const { id, y } of switched) switchOn(id, y)
       return switched.map(({ id }) => id)
     },

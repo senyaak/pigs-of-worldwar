@@ -140,13 +140,15 @@ test('#807: a decoy that passed a left-over on goes in the dark puff, and one th
 
 test('#807: a dropped crate puffs where it first touches, and not again as it lands', { tag: '@nodata' }, () => {
   const { engine, emit, names } = scene()
+  engine.scenery.handOut(1, 1, { x: 4000, y: 0, z: 4000 }, 0)
+  const [{ id }] = engine.scenery.remaining()
   // exe: objects/vehicle-touch.md § Under its parachute — 0x46661E, a body's touch, and
   // objects/airship-crate-fall.md — 0x4663CD, the ground's: effect 6 at the crate. When it
   // is told: unit/crateCanopy.spec.ts.
-  emit({ kind: 'crateThud', id: 3, at: AT })
+  emit({ kind: 'crateThud', id, at: AT })
   expect(names()).toEqual(['dark'])
   expect(engine.snapshot().effects[0].at).toEqual(AT)
-  emit({ kind: 'crateLanded', id: 3 })
+  emit({ kind: 'crateLanded', id })
   expect(names()).toEqual(['dark'])
   expect(engine.effects.busy()).toBe(false)
 })

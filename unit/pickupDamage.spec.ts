@@ -48,6 +48,8 @@ interface Alone {
   thrown: Spark[]
   /** Those gone up, and the frame each did. */
   gone: { id: number; frame: number }[]
+  /** …and those of them nothing had hurt. */
+  unhurt: number[]
   woken: number[]
   places: Map<number, Point>
   sinking: Set<number>
@@ -65,6 +67,7 @@ const alone = (
 ): Alone => {
   const heard: BattleEvent[] = []
   const gone: Alone['gone'] = []
+  const unhurt: Alone['unhurt'] = []
   const woken: number[] = []
   const sinking = new Set<number>()
   const live = new Map(Object.entries(models).map(([id, model]) => [Number(id), model]))
@@ -76,6 +79,11 @@ const alone = (
   }
   const thrown: Spark[] = []
   let frame = 0
+  const blow = (id: number): void => {
+    live.delete(id)
+    gone.push({ id, frame })
+    if (blast !== undefined) for (const other of live.keys()) if (Math.abs(other - id) * 400 <= blast.radius) damage.struck(other, { ...blast, at: placeOf(id) })
+  }
   const damage: PickupDamage = createPickupDamage(
     {
       model: (id) => live.get(id) ?? null,
@@ -83,12 +91,13 @@ const alone = (
       asleep: () => [...live.keys()],
       touched: () => {},
       sinking: (id) => sinking.has(id),
+      waiting: () => false,
       shift: (id, to) => void places.set(id, to),
       wake: (id) => void woken.push(id),
-      blow(id) {
-        live.delete(id)
-        gone.push({ id, frame })
-        if (blast !== undefined) for (const other of live.keys()) if (Math.abs(other - id) * 400 <= blast.radius) damage.struck(other, { ...blast, at: placeOf(id) })
+      blow,
+      burnOut(id) {
+        unhurt.push(id)
+        blow(id)
       },
       spark(roll) {
         if (slots) thrown.push(roll())
@@ -103,7 +112,7 @@ const alone = (
       damage.update(FRAME_SECONDS)
     }
   }
-  return { damage, heard, thrown, gone, woken, places, sinking, frames }
+  return { damage, heard, thrown, gone, unhurt, woken, places, sinking, frames }
 }
 
 const { Crate, Health, Crate4, Medal, Drum, Drum2 } = PickupModel
@@ -237,7 +246,7 @@ test.describe('R3: knocked from below', () => {
       [0, 2],
       [7, 9]
     ]) {
-      const { damage, gone, heard, places, frames } = alone({ 1: Drum, 3: Drum }, [roll])
+      const { damage, gone, heard, places, unhurt, frames } = alone({ 1: Drum, 3: Drum }, [roll])
       damage.nudged(under)
       // exe: 0x4A9DF3..0x4A9DF9 — 2 + (rand & 7), and only what stands over the mover.
       frames(count - 1)
@@ -245,6 +254,7 @@ test.describe('R3: knocked from below', () => {
       expect(damage.counting()).toBe(true)
       frames(1)
       expect(gone).toEqual([{ id: 1, frame: count }])
+      expect(unhurt).toEqual([1])
       // exe: 0x464F3B — the shake and the sparks ask for a drum with nothing left.
       expect(places.get(1)).toEqual({ x: 400, y: -96, z: 0 })
       expect(heard).toEqual([])

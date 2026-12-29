@@ -9,6 +9,7 @@
 
 import type * as THREE from 'three'
 import type { DescentShot } from '../../../lib/game/snapshot'
+import type { Point } from '../../../lib/game/pose'
 import type { Model, Texture } from '../api'
 import { buildCanopies } from './parachute'
 import type { Canopies } from './parachute'
@@ -19,6 +20,8 @@ export interface AirDropArt {
   open(id: number): void
   /** Take this one's canopy away: its time is out, or something touched the crate. */
   cut(id: number): void
+  /** …or leave it hanging at `at`, under nothing, for the rest of the battle. */
+  leave(id: number, at: Point): void
   /**
    * It is DOWN: the canopy goes, and the art goes back on its own spot.
    *
@@ -46,6 +49,7 @@ export function createAirDropArt(
   // has nothing to hang over it. Same call the drop-in makes.
   const canopies: Canopies | null = canopy ? buildCanopies(canopy.model, canopy.textures) : null
   const worn = new Map<number, THREE.Mesh>()
+  const left: THREE.Mesh[] = []
 
   const cut = (id: number): void => {
     const one = worn.get(id)
@@ -61,6 +65,17 @@ export function createAirDropArt(
       if (one) worn.set(id, one)
     },
     cut,
+    leave(id, at) {
+      const one = worn.get(id)
+      const mesh = props.meshOf(id)
+      if (one === undefined || mesh === null) return
+      worn.delete(id)
+      left.push(one)
+      one.quaternion.copy(mesh.quaternion)
+      one.scale.copy(mesh.scale)
+      one.position.set(at.x, at.y, at.z)
+      props.group.add(one)
+    },
     land(id) {
       cut(id)
       const y = props.restingY(id)
@@ -71,6 +86,7 @@ export function createAirDropArt(
     },
     dispose() {
       for (const id of [...worn.keys()]) cut(id)
+      for (const one of left) canopies?.cut(one)
       canopies?.dispose()
     }
   }
