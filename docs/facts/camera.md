@@ -429,6 +429,17 @@
   piece a shell bursts into is ridden by the same pig. Code: `pursue` in
   `three/chase.ts`, handed the pig by `three/battle/shotWatch.ts`; specs
   `unit/rideCircle.spec.ts`, `e2e/002/ride-circle.spec.ts`.
+- `[gap]` **The same ride's sense, height, start and limits are not the exe's
+  yet** (senyaak/pigs-of-worldwar#1837). It circles the other way round
+  (0x4a3d88). The camera is taken to 17.6° over the point from wherever it
+  stands and looks straight at the point; in the exe row 0x0D's 824 is only the
+  lowest the view may stand, 0x100 the highest (0x4a0900), so a camera between
+  the two keeps its height, and the tilt of 0x46 puts the lowest at about 23.7°
+  (0x4a0e14..0x4a0e35). The point starts on the shot, where the exe's starts
+  where the view before it looked; a piece a shell bursts into goes on with the
+  ride, where the exe's starts over (0x432bda, 0x49f753); the circle is not held
+  inside ±12288 (0x4a3e21..0x4a3e5e), nor lifted over ground that rises between
+  the point and the camera (0x4a0030).
 - `[exe]` **MODE 1 NEVER MOVES, WHATEVER COMES AT IT.** It writes no position
   and the camera code has no collision query, so a subject flying at the lens
   turns the camera and moves it not at all
