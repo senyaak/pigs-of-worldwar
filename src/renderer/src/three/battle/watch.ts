@@ -151,8 +151,9 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
             ? HAND_VIEW[state.now.handRow]
             : 'chase'
   state.lastView = view
+  const shot = pigShot(core, soldier.pig.id)
   chase.follow(
-    drawnStance(core, soldier),
+    { ...drawnStance(core, soldier), carried: acting && state.now.carried },
     soldier.node.position.y,
     // Mode 0x0A frames by its own row alone: the canopy over a let-go pilot
     // moves nothing (lib/game/jetCamera.ts).
@@ -175,6 +176,5 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // where it is — pointed at the building he is in.
   // …and a DISGUISED one the same way — the decoy stands in for it
   // (lib/game/hide.ts).
-  const shot = pigShot(core, soldier.pig.id)
   if (shot !== undefined && unseen(shot)) soldier.node.visible = false
 }

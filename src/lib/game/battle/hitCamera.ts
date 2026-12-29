@@ -38,6 +38,7 @@ export const createHitCamera = (core: BattleCore): HitCamera => {
   const { game, blastCamera, shotCamera, state } = core
   return {
     struck(pig, skill, lying) {
+      const onThePig = shotCamera.view() === null
       shotCamera.handOver()
       if (!CUTS_TO_THE_PIG.has(skill)) {
         state.visited = null
@@ -50,8 +51,9 @@ export const createHitCamera = (core: BattleCore): HitCamera => {
       if (state.visited === null) {
         state.hitLying = lying ? pig : null
         // Mode 4 is left with its look above the pig only by the RIFLE BURST,
-        // whose arm moves the camera nowhere; the others' is mode 1, with none.
-        state.leftLook = skill === SKILL.RIFLE_BURST ? HAND_LOOK : NO_LOOK
+        // while its count runs; once that is over, and for the others from the
+        // shot, it is mode 1 that is left, with none.
+        state.leftLook = skill === SKILL.RIFLE_BURST && onThePig ? HAND_LOOK : NO_LOOK
       } else if (state.visited !== pig) state.hitLying = null
       state.visited = pig
     },
