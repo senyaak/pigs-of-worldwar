@@ -6,7 +6,7 @@
 // (0x486DD3), all ADDED to the picture (flags 0x5A, 0x489D9D). What they do, and when, is
 // unit/pickupDamage.spec.ts; here the canvas is held to the sprites (e2e/puffLight.ts).
 //
-// A rifle's round is let go at one of RIDGE's drums from no hand, which lights it (exe:
+// A rifle's round is let go at one of ICEFLOW's drums from no hand, which lights it (exe:
 // objects/pickup-damage.md). The clock is held: the battle is frozen on the flash, and
 // again on a spark.
 
@@ -25,9 +25,10 @@ import { loadMapObjects } from '../../src/main/assets'
 type Page = import('@playwright/test').Page
 
 const RIFLE = 7
-/** The drum on open, level ground, nothing within 2000 of it: the flash is 3000 wide, and
- * whatever stands in it hides a part of it. */
-const DRUM = { x: 2688, z: -8448 }
+/** A drum that is there from the start (`docs/facts/counted-crates.md`), on open, level
+ * ground, nothing within 2000 of it: the flash is 3000 wide, and whatever stands in it
+ * hides a part of it. */
+const DRUM = { x: -8960, z: 6912 }
 /** The round starts this far from the drum, along +z, which is the way it is sent. */
 const BESIDE = 400
 
@@ -60,11 +61,11 @@ test.beforeAll(() => {
 test('a lit drum flashes in ptp1 and throws sparks of ptp0', async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
-  const { objects } = await loadMapObjects(path.join(GAME_DIR, 'Maps', 'RIDGE.POG'))
+  const { objects } = await loadMapObjects(path.join(GAME_DIR, 'Maps', 'ICEFLOW.POG'))
   const drum = objects.find(({ name, x, z }) => name === 'DRUM' && x === DRUM.x && z === DRUM.z)
-  if (drum === undefined) throw new Error('RIDGE places no drum there')
+  if (drum === undefined) throw new Error('ICEFLOW places no drum there')
 
-  await openBattle(page, 'RIDGE')
+  await openBattle(page, 'ICEFLOW')
   await holdClock(page)
   expect(await puffsUp(page, FLASH.colour)).toEqual([])
   // A record's height is up-positive, the game's space down.

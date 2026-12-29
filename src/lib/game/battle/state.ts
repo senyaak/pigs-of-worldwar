@@ -3,6 +3,7 @@
 // the phases of the frame (this folder) can each live in a module of their own.
 
 import type { Aftermath } from '../aftermath'
+import type { MapObject } from '../../formats/pog'
 import { ClockHold } from '../clockHold'
 import type { WatchedTarget } from '../replan'
 import type { Carry } from '../doorway'
@@ -116,16 +117,23 @@ export interface BattleState {
   faulted: boolean
   /** Whether the opening drop was still running LAST step. The FIRST turn's
    * card goes up the frame this falls (`announceTurn`); every later one goes
-   * up in `handOver`, or, on a turn an off-field pig comes in on, the frame
+   * up in `handOver`, or, on a turn something comes down on, the frame
    * `arriving` falls. */
   wasDropping: boolean
   /** The PREGAME CARD while it stands, by the item lit: the exe's mode 0
    * (lib/game/battle/pregame.ts). Null in every other battle and once PLAY
    * THIS LEVEL is taken. */
   pregame: PregameItem | null
-  /** Pigs from off the field are coming down at the top of this turn
-   * (lib/game/battle/arrival.ts): the turn and its card wait for them. */
+  /** `[game+0x535]`: a crate that waited for its handover, or a pig from off the
+   * field, has come down at the top of a turn, and the next turn to be played waits
+   * for a still world before its card goes up (lib/game/battle/arrival.ts). */
   arriving: boolean
+  /** …how long the world has stood still for that wait, in seconds… */
+  arrivalStill: number
+  /** …how long the camera has been on the pig it is on, in seconds… */
+  arrivalHop: number
+  /** …and the crate it is on instead, down to where it lands. */
+  crateLook: { id: MapObject['id']; look: Aftermath } | null
   /** The beat after a kill: the camera stays on the spot. */
   aftermath: Aftermath | null
   /** …and the beat at the END of a turn: the exe's mode 13, the wait for
@@ -165,8 +173,8 @@ export interface BattleState {
    * last put the camera on, dead or badly hurt (0x49780B..0x497821), which it
    * stays through its dying and the wait after it, body gone or not, until the
    * pass finds the next, the sergeant speaks or the next turn starts; the pig
-   * that reacts while he does (0x497917); and each survivor the ending's tour
-   * comes to (0x490F70). */
+   * that reacts while he does (0x497917); each survivor the ending's tour
+   * comes to (0x490F70); and a pig coming in from off the field (0x4973FE). */
   visited: Pig | null
   /** …and the one past that: the MISSION being over, the exe's mode 2
    * (lib/game/endOfGame.ts). Once this is set nothing ever clears it — a battle
@@ -384,6 +392,9 @@ export const createState = (
   wasDropping: true,
   pregame: null,
   arriving: false,
+  arrivalStill: 0,
+  arrivalHop: 0,
+  crateLook: null,
   aftermath: null,
   walkAway: null,
   wade: null,

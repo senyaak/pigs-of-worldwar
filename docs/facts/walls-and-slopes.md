@@ -53,10 +53,9 @@
   (#1670). One the battle makes: [thrown-crate.md](thrown-crate.md).
 - `[gap]` A pickup its record holds back by field 12 (244 of the 627 on the shipped
   maps; the training ground alone, CAMP with five of them, holds none back,
-  0x4A5BA0..0x4A5BB5) does not come to lie at field 5 in the exe: it is hidden until
-  its turn, comes down turning on from field 5, 0x40 a frame (0x464C16), and lies as
-  it was turned at its first touch. Here it lies at field 5 from the start: the
-  holding back is #1666, the turning on the way down #1690.
+  0x4A5BA0..0x4A5BB5; [counted-crates.md](counted-crates.md)) does not come to lie at
+  field 5 in the exe: it comes down turning on from it, 0x40 a frame (0x464C16), and
+  lies as it was turned at its first touch. Here it comes down at field 5: #1690.
   `movement/turned-bodies.md` § The other classes.
 - `[gap]` A promotion point never lies still at that turn in the exe. One that
   stands on the ground from the start spins from its first update by a count of its

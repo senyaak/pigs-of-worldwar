@@ -119,9 +119,9 @@ test('R4: at High a pig has no plant to hide as', { tag: '@nodata' }, () => {
   // (0x47D457), a kind being the name's index less 0x1C; the "H" plants are 88 to
   // 103 (0x74..0x83). With none near, the crate.
   const map = [placed('TREEG'), placed('BUSH2', 2)]
-  const at = { x: 0, z: 0 }
-  expect(nearestDisguise(swapTrees(map, { ...HIGH, random: dice(0).random }), at)).toBe('CRATE4')
-  expect(nearestDisguise(swapTrees(map, { ...HIGH, level: DetailLevel.Low, random: dice(0).random }), at)).toBe('TREEG')
+  const at = { x: 0, y: 0, z: 0 }
+  expect(nearestDisguise(swapTrees(map, { ...HIGH, random: dice(0).random }), [], at)).toBe('CRATE4')
+  expect(nearestDisguise(swapTrees(map, { ...HIGH, level: DetailLevel.Low, random: dice(0).random }), [], at)).toBe('TREEG')
 })
 
 test('R6: the tree that is not drawn still stands in the way', { tag: '@nodata' }, () => {

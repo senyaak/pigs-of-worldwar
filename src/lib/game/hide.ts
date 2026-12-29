@@ -64,6 +64,10 @@ import type { StrainParts } from './fart'
 import type { Pig } from './game'
 import { originY } from './body'
 import { hurtPig } from './health'
+import { pickupModelOf } from './pickupModel'
+import { pigMiddle } from './pigBox'
+import { restingPlaceOf } from './scenery'
+import type { Point } from './pose'
 
 /**
  * The models a pig may pass for — the filter 0x47D450's own list, BY NAME
@@ -118,21 +122,27 @@ export enum DecoyGoes {
   Smoke = 0x3e
 }
 
-/** The nearest disguisable prop's model name, or the crate. */
-export function nearestDisguise(
-  objects: MapObject[],
-  at: { x: number; z: number }
-): string {
+/**
+ * The nearest disguisable prop's model name, or the crate, for a pig whose centre
+ * is at `at`: the crate with no prop in reach, or with a pickup nearer than the
+ * nearest one (0x47D19E..0x47D231). The pickup may be any, one still waiting out of
+ * sight included, which is measured from where it waits (`Scenery.listed`). Height
+ * counts as the plan does (0x44E850).
+ */
+export function nearestDisguise(objects: readonly MapObject[], pickups: readonly Point[], at: Point): string {
+  const away = (one: Point): number => Math.hypot(one.x - at.x, one.y - at.y, one.z - at.z)
   let name = DECOY_FALLBACK
   let nearest = DECOY_REACH
   for (const object of objects) {
-    if (!DISGUISE_MODELS.has(object.name.toUpperCase())) continue
-    const away = Math.hypot(object.x - at.x, object.z - at.z)
-    if (away >= nearest) continue
-    nearest = away
-    name = object.name.toUpperCase()
+    const model = object.name.toUpperCase()
+    // A pickup is walked with the pickups.
+    if (!DISGUISE_MODELS.has(model) || pickupModelOf(model) !== null) continue
+    const off = away(restingPlaceOf(object))
+    if (off >= nearest) continue
+    nearest = off
+    name = model
   }
-  return name
+  return pickups.some((one) => away(one) < nearest) ? DECOY_FALLBACK : name
 }
 
 /** One standing disguise — what the renderer draws instead of the pig.
@@ -208,6 +218,8 @@ export interface HideWorld extends StrainParts {
   pigs: () => Pig[]
   /** The map's own records — where the disguise scout looks. */
   objects: MapObject[]
+  /** …and the centre of every pickup there is (`Scenery.listed`). */
+  pickups: () => readonly Point[]
   /** What times the gesture clip — empty in a bare spec's world, where the
    * disguise then lands at the use. */
   clips: ClipTiming[]
@@ -255,7 +267,7 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
   const conceal = (pig: Pig): void => {
     if (pig.hidden) return
     pig.hidden = true
-    const model = nearestDisguise(world.objects, pig.position)
+    const model = nearestDisguise(world.objects, world.pickups(), pigMiddle(pig.position))
     standing.set(pig.id, {
       id: world.claimId(),
       pig: pig.id,

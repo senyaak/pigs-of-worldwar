@@ -2,6 +2,7 @@
 // and whether the WORLD is still doing something.
 
 import type { BattleCore } from './core'
+import { arrivalHolds } from './arrival'
 import { anyoneAloft } from './flight'
 import { hullsAloft } from './toss'
 
@@ -177,6 +178,7 @@ const stirring = ({
   numbers,
   tumbles,
   airDrops,
+  dropIn,
   wokenCrates,
   jetpack,
   guided,
@@ -230,6 +232,9 @@ const stirring = ({
   // (lib/game/buildings.ts, `INOUT_CLIP`).
   state.climbing !== null ||
   numbers.live() > 0 ||
+  // …and a pig from off the field still coming down through the turn end a lost
+  // turn's death opened (lib/game/battle/arrival.ts).
+  (state.arriving && dropIn.running()) ||
   airDrops.falling() > 0 ||
   // …and a crate a blast threw or a downed airship let fall, on the awake list
   // from its wake to its landing (0x4A97CE, 0x46640E; 0x415428;
@@ -237,10 +242,14 @@ const stirring = ({
   wokenCrates.awake() > 0
 
 /**
- * Whether the drop, the opening's or an arrival's, is still holding the turn
- * off: a pig under its canopy, or one that came off it into the air, thrown off
- * a pig it landed on or fallen past a side it hit (lib/game/canopyLanding.ts).
- * The waits of modes 1 and 4 are for a still world (0x490C50, 0x491198).
+ * Whether what comes down is still holding the turn off. The opening's drop: a pig
+ * under its canopy, or one that came off it into the air, thrown off a pig it landed
+ * on or fallen past a side it hit (lib/game/canopyLanding.ts). What a handover
+ * brought: until the start of the turn has waited it out (lib/game/battle/arrival.ts),
+ * and not through a missed turn's card. The waits of modes 1 and 4 are for a still
+ * world (0x490C50, 0x491198).
  */
 export const dropHolds = (core: BattleCore): boolean =>
-  core.dropIn.running() || ((core.state.wasDropping || core.state.arriving) && anyoneAloft(core))
+  core.state.arriving
+    ? arrivalHolds(core)
+    : core.dropIn.running() || (core.state.wasDropping && anyoneAloft(core))
