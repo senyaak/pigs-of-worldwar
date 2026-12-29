@@ -85,8 +85,9 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   stands at the whole row, the barrel's end (0x47A128). The first test is the next frame's
   sweep from there (0x41678C..0x4167D7, 0x41688B, 0x416896). A body the round is inside of
   as a frame begins is met only if the round still touches it as the frame ends: a point
-  by its middle, a flame or a missile by its own shape; and it is asked before the ground
-  (0x4072B1, 0x4076C5). So level at a touching pig every gun hits but the PISTOL, whose
+  by its middle, a flame or a missile by its own shape; and every body is asked before the
+  ground (0x4072B1, 0x4076C5): a round that goes into a pig and into the ground in one
+  step ends on the pig. So level at a touching pig every gun hits but the PISTOL, whose
   round starts 154 in front of the shooter, and it hits again from a gap of about 74
   (`weapons/fire/muzzle-in-box.md`). `birthOffset` in `lib/game/bullets.ts`,
   `lib/game/frameWay.ts`; `unit/muzzleInBox.spec.ts`, `e2e/000/muzzle-in-box.spec.ts`.

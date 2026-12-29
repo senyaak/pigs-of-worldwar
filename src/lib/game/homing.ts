@@ -37,11 +37,12 @@
 // three axes are taken one-for-one the way every flight here takes them.
 //
 // The battle fires it at the end of the gauge press's fuse, at the target the
-// placing press put down (lib/game/attack.ts, lib/game/homingAim.ts), off the
-// ROCKET's muzzle (lib/game/bullets.ts). Its launch is heard (`fired`, the
-// fire arm's L_ROC at pitch 90, 0x47AFE6) and its burst is the `blasted` of
-// effect 0x49, whose E_1 the shared tail plays (0x43338A); the scene draws it
-// as `WE_ROCKT` and rides it in camera mode 0x0A (three/battle/watch.ts).
+// placing press put down (lib/game/attack.ts, lib/game/homingAim.ts), from
+// beside the hand, by the ROCKET's row (lib/game/bullets.ts, `birthOffset`).
+// Its launch is heard (`fired`, the fire arm's L_ROC at pitch 90, 0x47AFE6) and
+// its burst is the `blasted` of effect 0x49, whose E_1 the shared tail plays
+// (0x43338A); the scene draws it as `WE_ROCKT` and rides it in camera mode 0x0A
+// (three/battle/watch.ts).
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
@@ -55,7 +56,7 @@ import type { LaunchHolds } from './launchHold'
 import { lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
-import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
+import { UNTURNED, birthAxes, boxBodyOf, flightAxes } from './projectileBody'
 import type { BoxBody, ProjectileBody } from './projectileBody'
 import { blastReach } from './grenade'
 import { LOB_STEP } from './lobs'
@@ -148,7 +149,7 @@ export interface HomingWorld extends BlastWorld {
   holds?: Pick<LaunchHolds, 'raise' | 'touched' | 'reached' | 'passes'>
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
-  /** Where the hand is: the missile leaves from the muzzle off it. */
+  /** Where the hand is: the missile leaves from beside it. */
   pose: Pose
   /** Every OTHER projectile's body, flying or lying, each its own kind's
    * collider where it is (lib/game/projectileBody.ts): touching one sets it
@@ -330,7 +331,13 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // …then a body (0x438481). The firer is out of the world for the launch
     // hold its fire arm sets (0x47AFED; lib/game/launchHold.ts), and a body like
     // any other after it.
-    const body = homingBody(one)
+    //
+    // Where its first frame ends it is still in the pose it was born in, by its own
+    // two angles (0x432371): the update that turns it to its movement comes after the
+    // sweep (0x4361F2). So one of a charge up to about 0x610, aimed 45° up at a
+    // touching pig, clips its head (`weapons/fire/muzzle-in-box.md` § What the player
+    // sees). The pieces before the frame's end are the remake's own.
+    const body = one.age === 1 && way.ended ? boxBodyOf(HOMING_KIND, one, birthAxes(one)) : homingBody(one)
     if (bodyMet(body, from, world, way)) {
       hit(one)
       return true

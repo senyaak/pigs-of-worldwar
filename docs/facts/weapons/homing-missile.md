@@ -112,6 +112,19 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   64, turned to its flight ([shell-contacts.md](shell-contacts.md)), along
   the frame's move in `LOB_STEP` pieces (`lib/game/bodyTouch.ts`,
   `bodyMet`).
+- `[exe]` **Its first frame ends in the pose it was born in** (0x432371); the
+  update that turns it to its movement comes after the sweep (0x4361F2). So let
+  go at the 45° it comes up with, square on at a touching pig, it clips the pig's
+  head at a charge up to about 0x610 and passes over it at a stronger one
+  (`weapons/fire/muzzle-in-box.md` § What the player sees). `touch` in
+  `lib/game/homing.ts`; `unit/muzzleInBox.spec.ts`.
+- `[gap]` **Along the rest of a frame its whole box is asked, and the ground
+  before the bodies.** The exe asks its middle on the way and its box where the
+  frame ends, every body before the ground (`movement/sweep.md` § The test,
+  0x4072B1, 0x4076C5). So a strong one aimed up can brush the head of a near pig
+  that the exe's passes over, and one aimed some 60° or more down at a touching pig
+  goes off on the ground at its feet where the exe's goes off on the pig.
+  Owner: senyaak/pigs-of-worldwar#881.
 - `[exe]` **The touch itself does nothing to what it meets**: a pig turns
   kind 35 away (0x478735..0x478756), and a vehicle, a building, a prop at
   rest and a crate on the ground answer a projectile with nothing; it takes

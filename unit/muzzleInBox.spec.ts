@@ -10,6 +10,7 @@
 
 import { expect, test } from '@playwright/test'
 
+import { TILE_WATER } from '../src/lib/formats/pmg'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Bodies } from '../src/lib/game/bodyTouch'
@@ -22,6 +23,7 @@ import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
 import type { Point, Pose } from '../src/lib/game/pose'
 import { SKILL } from '../src/lib/game/skills'
+import type { TerrainQuery } from '../src/lib/game/terrain'
 import { terrain } from './fixture'
 import { heldRig } from './launchHoldFixture'
 import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
@@ -102,6 +104,7 @@ interface Range {
   obstacles?: Obstruction
   crates?: ReturnType<typeof cratesOf>['contact']
   pose?: Pose
+  query?: TerrainQuery
 }
 
 /** Everything a shot at a pig says, flown to its end or for a second and a half. */
@@ -116,7 +119,7 @@ function shoot({ skill, aim = 0, at = { x: 160, z: 0 }, heading = Math.PI / 2, c
     targets: [],
     present: () => true,
     training: false,
-    query: terrain(() => 0),
+    query: put.query ?? terrain(() => 0),
     obstacles: put.obstacles ?? NO_OBSTACLES,
     mines: { tread: () => false },
     holds: held.holds,
@@ -144,15 +147,12 @@ const met = (heard: BattleEvent[]): boolean =>
   )
 
 // exe: weapons/fire/muzzle-in-box.md § Hit or miss, gun by gun; at −1023 its script.
-// `null` is not asked: the weakest homing missile aimed 45° up brushes the top of the pig
-// by a unit in the exe, in the pose it was born in (0x432371), and ours lies along its
-// flight from the first (senyaak/pigs-of-worldwar#881 has when a shape is tested).
-const TOUCHING: { skills: readonly number[]; charge?: number; hits: readonly (boolean | null)[] }[] = [
+const TOUCHING: { skills: readonly number[]; charge?: number; hits: readonly boolean[] }[] = [
   { skills: [PISTOL], hits: [false, false, false, false, false, false] },
   { skills: [7, 8, 9, 10, 11, 12, 13, 17, 18], hits: [true, true, true, true, true, false] },
   { skills: [FLAME_THROWER], hits: [true, true, true, true, true, true] },
   { skills: [ROCKET], hits: [false, true, true, false, false, false] },
-  { skills: [HOMING], charge: 0x400, hits: [null, true, true, true, true, false] },
+  { skills: [HOMING], charge: 0x400, hits: [true, true, true, true, true, false] },
   { skills: [HOMING], charge: 0x800, hits: [false, true, true, true, true, false] },
   { skills: [HOMING], charge: 0xfff, hits: [false, true, true, false, false, false] }
 ]
@@ -162,12 +162,63 @@ for (const { skills, charge, hits } of TOUCHING) {
     const with_ = charge === undefined ? '' : ` at 0x${charge.toString(16)}`
     test(`#1583 R1 WHEN ${skill}${with_} is fired at a pig that touches the shooter THEN it hits or misses by its aim`, { tag: '@nodata' }, () => {
       for (const step of STEPS) {
-        const got = AIMS.map((aim, k) => (hits[k] === null ? null : met(shoot({ skill, aim, charge, step }))))
+        const got = AIMS.map((aim) => met(shoot({ skill, aim, charge, step })))
         expect(got, `steps of ${step}, aimed ${AIMS.join(', ')}`).toEqual(hits)
       }
     })
   }
 }
+
+test('#1583 R1 WHEN the homing missile is let go at 45° up at a touching pig THEN it clips the head up to a charge of about 0x610', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/muzzle-in-box.md § What the player sees, its script at each charge:
+  // where the first frame ends the missile is in the pose it was born in (0x432371). The
+  // spot is the script's own, cut to whole units (0x44106E).
+  const pose: Pose = { boneToWorld: () => ({ x: -45, y: -258, z: 54 }) }
+  for (const [charge, hit] of [[0x200, true], [0x400, true], [0x500, true], [0x600, true], [0x610, true], [0x620, false], [0x800, false]] as const) {
+    for (const step of STEPS) expect(met(shoot({ skill: HOMING, aim: 512, charge, step, pose })), `0x${charge.toString(16)}`).toBe(hit)
+  }
+})
+
+/** Shots at a touching pig that go into it and into the ground in one step: the birth spot
+ * in the world, x, up over the ground and z, and the heading in 4096ths from +x, both the
+ * note's script's, as is the hit. */
+const PIG_AND_GROUND: { skill: number; aim: number; yaw: number; born: Spot; at: { x: number; z: number } }[] = [
+  { skill: PISTOL, aim: -1008, yaw: 0, born: [79, 54, -19], at: { x: 160, z: 0 } },
+  { skill: 7, aim: -672, yaw: 512, born: [30, 157, 88], at: { x: 160, z: 160 } },
+  { skill: 9, aim: -560, yaw: 512, born: [12, 123, 79], at: { x: 160, z: 160 } },
+  { skill: 10, aim: -784, yaw: 200, born: [54, 105, 78], at: { x: 160, z: 50.6878 } },
+  { skill: 10, aim: -896, yaw: 200, born: [63, 97, 81], at: { x: 160, z: 50.6878 } },
+  { skill: 11, aim: -784, yaw: 512, born: [40, 147, 75], at: { x: 160, z: 160 } },
+  { skill: 12, aim: -672, yaw: 512, born: [25, 153, 83], at: { x: 160, z: 160 } }
+]
+
+for (const { skill, aim, yaw, born, at } of PIG_AND_GROUND) {
+  test(`#1583 R1 WHEN ${skill} is aimed ${aim} at a touching pig ${yaw} round THEN it ends on the pig and not on the ground`, { tag: '@nodata' }, () => {
+    // exe: movement/sweep.md § The test — every body, 0x4072B1, then the landscape, 0x4076C5.
+    const pose: Pose = { boneToWorld: () => ({ x: born[0], y: -born[1], z: born[2] }) }
+    const heading = Math.PI / 2 - (yaw * Math.PI) / 2048
+    for (const step of STEPS) expect(met(shoot({ skill, aim, at, heading, step, pose })), `steps of ${step}`).toBe(true)
+  })
+}
+
+test('#1583 WHEN a wall, a floor, the ground or water is on the way THEN a round ends there, short of the pig behind it', { tag: '@nodata' }, () => {
+  // exe: 0x4072B1, 0x4076C5 — the pig is asked first only for what the round has reached.
+  const at = { x: 700, z: 0 }
+  const clear = { skill: 7, at }
+  const wall = fieldOf(block(1, { x: [450, 480], y: [-600, 0], z: [-300, 300] }))
+  const floor = fieldOf(block(1, { x: [200, 900], y: [-420, -400], z: [-300, 300] }))
+  const over: Pose = { boneToWorld: () => ({ x: 400, y: -600, z: 0 }) }
+  for (const step of STEPS) {
+    expect(met(shoot({ ...clear, step })), 'nothing on the way').toBe(true)
+    expect(met(shoot({ ...clear, step, obstacles: wall })), 'a wall').toBe(false)
+    // Down at 45° from 600 up, it comes to the pig's top at 280 on, past its near face.
+    expect(met(shoot({ ...clear, aim: -512, step, pose: over })), 'no floor').toBe(true)
+    expect(met(shoot({ ...clear, aim: -512, step, pose: over, obstacles: floor })), 'a floor').toBe(false)
+    expect(met(shoot({ ...clear, aim: -512, step })), 'the ground').toBe(false)
+    const pond = shoot({ ...clear, aim: -512, step, query: terrain(() => 0, () => ({ type: TILE_WATER | 4 })) })
+    expect(pond.flatMap((event) => (event.kind === 'shotLanded' ? [event.hit] : [])), 'water').toEqual(['water'])
+  }
+})
 
 test('#1583 R1 WHEN the pig stands off THEN the pistol hits it from 74 on, aimed level', { tag: '@nodata' }, () => {
   // exe: weapons/fire/muzzle-in-box.md § Hit or miss — missed at every gap up to 72, met

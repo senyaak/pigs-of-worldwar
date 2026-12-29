@@ -186,7 +186,7 @@ export interface Attack {
    * of FIRE. False when it did not go off. */
   chosen(acting: Pig, skill: NonNullable<Pig['holding']>): boolean
   /** Fill the gauge, run the fuse, and loose whatever it was. After the pig
-   * has been placed: the muzzle comes off the HAND bone. True on the frame a
+   * has been placed: a shot starts by the HAND bone. True on the frame a
    * gauge is let go or tops out: the weapon is USED there (`Answered`). */
   update(delta: number, acting: Pig, holding: number | null): boolean
   /** The shot in progress, or null. */

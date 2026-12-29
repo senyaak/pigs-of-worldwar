@@ -73,7 +73,7 @@ export const advanceHands = (
   core.airStrike.update(delta)
 
   // The gauge and the fuse, after the pig has been placed for the same reason
-  // a swing is: the muzzle comes off the HAND bone (lib/game/attack.ts).
+  // a swing is: a shot starts by the HAND bone (lib/game/attack.ts).
   // A gauge let go is the weapon used.
   const used = acting.holding
   if (attack.update(delta, acting, state.holding)) useWeapon(core, acting, used)

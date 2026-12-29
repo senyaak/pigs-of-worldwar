@@ -443,7 +443,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         return 'water'
       }
     }
-    // The WORLD first. The exe's projectile update reads the terrain table
+    // The exe's projectile update reads the terrain table
     // itself — four sites inside 0x436xxx, the same `[tile] & 0x1F` lookup
     // the walk uses — so a shot is stopped by the ground, and the map's own
     // boxes stop it the same way (lib/game/obstacles.ts).
@@ -727,13 +727,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** Resolve one bullet where it now is: WHAT it ended in, or null for
    * still flying — 'flesh' is a pig, 'water' a round the water put out,
    * 'hard' everything else that stops a round, and the difference is a
-   * different impact noise (audio/battleAudio.ts). The landscape first, then
-   * what stands on it. A DART meets the landscape at its frame's end instead
+   * different impact noise (audio/battleAudio.ts). A DART meets the landscape at its frame's end instead
    * (lib/game/dart.ts), and only `meets` here. */
   const land = (shot: Shot, from: Point, way: FrameWay): ShotEnd | null => {
-    // The sweep asks the bodies before the ground (0x4072B1, then 0x4076C5): a flame
-    // born in a pig burns it, though its middle is in the ground by the frame's end.
-    return endsOnPig(shot, way) ? meets(shot, from, way) : (landscape(shot) ?? meets(shot, from, way))
+    // The sweep asks every body before the ground (0x4072B1, then 0x4076C5), so a round
+    // that goes into a pig and into the ground at once ends on the pig. The ground stops
+    // no frame short of the pig it ends on either: a flame born in one burns it, though
+    // its middle is in the ground by then.
+    return meets(shot, from, way) ?? (endsOnPig(shot, way) ? null : landscape(shot))
   }
 
   /** The water put it out: it stops dead where it touched, on the line, and

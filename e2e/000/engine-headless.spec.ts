@@ -218,7 +218,7 @@ test('a gun finds its own barrel — the engine poses the skeleton itself', asyn
   engine.update(FRAME)
   engine.battle.setFiring(false, false)
 
-  // THE point of the whole exercise. A shot starts at the MUZZLE, which is an
+  // THE point of the whole exercise. A shot starts beside the HAND, at an
   // offset in the hand bone's frame — and until the engine could pose a
   // skeleton of its own it had to ask a renderer for it, so a battle nobody
   // was drawing could not fire at all (lib/game/bonePose.ts).

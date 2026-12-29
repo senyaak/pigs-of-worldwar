@@ -208,7 +208,7 @@ export interface GuidedWorld extends BlastWorld {
   mines: Pick<Mines, 'tread'>
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
-  /** Where the hand is: the missile leaves from the muzzle off it. */
+  /** Where the hand is: the missile leaves from beside it. */
   pose: Pose
   /** Every OTHER projectile's body, flying or lying, each its own kind's
    * collider where it is (lib/game/projectileBody.ts): touching one sets it
@@ -277,7 +277,7 @@ export interface GuidedState {
 }
 
 export interface Guided {
-  /** Fire one from the pig's muzzle at `aim` (the sights' angle, 4096ths) along
+  /** Fire one from beside the pig's hand at `aim` (the sights' angle, 4096ths) along
    * its heading. False while one is still up, or when the hand cannot be
    * posed. */
   launch(pig: Pig, aim: number): boolean

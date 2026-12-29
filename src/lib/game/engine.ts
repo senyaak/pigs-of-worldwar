@@ -1633,7 +1633,7 @@ export function createEngine(parts: EngineParts): Engine {
       .filter(({ sink }) => sink === null)
       .map((mine) => ({ moving: mine.lands !== null, body: { box: mineBox(mine) } }))
 
-  /** …and the GUIDED MISSILE, flown off the acting pig's muzzle and steered by
+  /** …and the GUIDED MISSILE, fired from beside the acting pig's hand and steered by
    * the battle's own walk keys (lib/game/guided.ts). It goes off on touching
    * any other projectile, the homing missile's included (0x438481) — not one
    * the water has put out, which is out of the physics while it sinks
@@ -1668,7 +1668,7 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** …and the HOMING MISSILE, fired off the same muzzle at the target 34's
+  /** …and the HOMING MISSILE, fired from the same place at the target 34's
    * targeting view placed (lib/game/homing.ts, lib/game/homingAim.ts). */
   const homing = createHoming(
     {
