@@ -150,6 +150,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/laid-charge.md](weapons/laid-charge.md) — a laid TNT is born in front of its layer, drops or is lifted onto what is under it, and lies level, unturned; an explosion throws it
 - [weapons/launch-hold.md](weapons/launch-hold.md) — a shot leaves its shooter or its mount untouched for ten frames, out of every round's and blast's way, then hits it like anyone
 - [weapons/lob-bounce.md](weapons/lob-bounce.md) — a thrown grenade is a sphere of 64 that bounces, spins and rolls by the exe's contact response
+- [weapons/lob-fuse.md](weapons/lob-fuse.md) — the frame a grenade, a TNT or a fire bomb goes off on, and the one a round is armed from
 - [weapons/lob-map-edge.md](weapons/lob-map-edge.md) — anything thrown or lobbed goes off at the map's edge, in the air; on the ground there it is held
 - [weapons/lob-pig.md](weapons/lob-pig.md) — a thrown lob bounces off a pig without bursting or hurting it, and passes its thrower for ten frames
 - [weapons/may-act.md](weapons/may-act.md) — when a pig may press FIRE, aim or be given FIRE by the computer, and what a refused press loses

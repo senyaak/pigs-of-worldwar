@@ -21,7 +21,7 @@
 
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
 import { drawsNothing } from './droplet'
-import { lobOf } from './grenade'
+import { FUSE_TAIL, armed, lobOf } from './grenade'
 import type { Lobbed } from './grenade'
 import { stillsOnTouch } from './laidCharge'
 import type { Laid } from './mines'
@@ -68,13 +68,14 @@ export const MARK_LIFT = 100
  * one, so the figure never reaches 0.
  */
 export function countdownFigure(seconds: number): number {
-  // Frames left as the exe's counter holds them: it steps once a frame and
-  // holds its value through that frame, so a fuse entered with 150 left reads
-  // 150 until a whole frame has passed — up, not down. (The hair taken off is a
-  // float's drift after many steps, not a frame.)
-  const frames = Math.max(0, Math.ceil(seconds / FRAME_SECONDS - 1e-6))
-  return Math.floor(frames / MARK_DIVISOR) + 1
+  return Math.floor(Math.max(0, wholeFramesLeft(seconds)) / MARK_DIVISOR) + 1
 }
+
+/** `seconds` left, in frames as the exe's counter holds them: it steps once a
+ * frame and holds its value through that frame, so a fuse entered with 150 left
+ * reads 150 until a whole frame has passed — up, not down. (The hair taken off
+ * is a float's drift after many steps, not a frame.) */
+const wholeFramesLeft = (seconds: number): number => Math.ceil(seconds / FRAME_SECONDS - 1e-6)
 
 /**
  * What a lob prints, or null for nothing.
@@ -107,13 +108,13 @@ export function lobMark(shot: Lobbed): string | null {
   // …and one the plant pass has refused as it falls is in state 1 (0x43759D):
   // its countdown (lib/game/fallingMine.ts).
   if (shot.refused !== undefined) return burningFigure(shot.refused.left)
-  if (row.lays === true) return age < fromExeFrames(row.arming) ? null : PARKED_MARK
+  if (!armed({ age }, row)) return null
+  if (row.lays === true) return PARKED_MARK
   if (!FUSED_KINDS.has(row.kind)) return null
-  if (age < fromExeFrames(row.arming)) return null
-  return String(countdownFigure(fuse))
+  return burningFigure(wholeFramesLeft(fuse) - FUSE_TAIL)
 }
 
-/** The figure of a mine going off with this many of the exe's frames left, or
+/** The figure of a fuse with this many of the exe's frames left to count, or
  * null once they are out: state 6 prints nothing. */
 const burningFigure = (left: Tripped['left']): string | null =>
   left >= 0 ? String(countdownFigure(fromExeFrames(left))) : null
