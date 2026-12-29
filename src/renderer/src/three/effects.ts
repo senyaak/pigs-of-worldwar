@@ -16,41 +16,16 @@ import type { Effect } from '../../../lib/game/effects'
 import type { Cloud } from '../../../lib/game/cloud'
 import type { Mote } from '../../../lib/game/motes'
 import { liveMotes } from '../../../lib/game/particleSlots'
-import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Streamer } from '../../../lib/game/streamers'
 import { streamerMotes } from '../../../lib/game/streamers'
 import type { TimImage } from '../api'
 import { createCloudPool } from './cloudPool'
-import { jetSprite } from './jetSprite'
-import { moteSprite } from './moteSprite'
-import type { MoteSprite } from './moteSprite'
 import { createPuffPool } from './puffPool'
 import type { DrawnPuff as PoolPuff } from './puffPool'
 import { buildRing, shapeRing } from './ringMesh'
 import type { RingMesh } from './ringMesh'
 import { softBlob } from './softBlob'
 import type { SquareParts } from './squarePool'
-
-/**
- * How far a burst's puff has drifted is drawn at the model scale, and that halving
- * is the remake's own. It rests on the reason a ring's and a fireball's did, that
- * the exe's world is twice this one, and that reason does not hold
- * (docs/facts/space-and-scale.md): a ring and a fireball are drawn 1:1 now, and the
- * puff's own flight is left to #1005.
- */
-const PUFF_DRIFT = MODEL_SCALE
-
-/** One puff of a burst: as every setter particle is (three/moteSprite.ts), but for how
- * far it stands off the burst. */
-const burstSprite = (one: Mote, height: number, { at }: Effect): MoteSprite => {
-  const shown = moteSprite(one, height)
-  return {
-    ...shown,
-    x: at.x + (shown.x - at.x) * PUFF_DRIFT,
-    y: at.y + (shown.y - at.y) * PUFF_DRIFT,
-    z: at.z + (shown.z - at.z) * PUFF_DRIFT
-  }
-}
 
 /** A point in game space, Y-down. */
 type Spot = { x: number; y: number; z: number }
@@ -175,8 +150,8 @@ export function createEffectArt(parts: SquareParts, ptp1: TimImage | null): Effe
   const bands: RingMesh[] = []
   const blobs = createCloudPool(parts)
   const blob = softBlob()
-  const puffs = createPuffPool(parts, blob, burstSprite)
-  const jets = createPuffPool(parts, blob, jetSprite)
+  const puffs = createPuffPool(parts, blob)
+  const jets = createPuffPool(parts, blob)
   const streamers = createPuffPool(parts, blob)
   const gas = createPuffPool(parts, ptp1)
   let drawnJets: DrawnJet[] = []

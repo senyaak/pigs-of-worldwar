@@ -21,9 +21,8 @@
 // kit is not asked: the pig gets the hand-over and the crate is gone (0x4665B1..0x4666BE).
 //
 // `[gap]` A pickup with nothing written in it, which the exe rolls a gift for, stops the
-// hull whose driver has room for it: #1669. The crate of a death match that comes back,
-// and the ring of a drum touched under its parachute, which only a death match has, are
-// #1653's.
+// hull whose driver has room for it: #1669. The toss and the ring of a drum touched under
+// its parachute (0x466747..0x46677D) are not built.
 //
 // A crate on the move that meets a hull is the same touch (0x4A8955): thrown
 // (lib/game/wokenCrates.ts) or coming down (lib/game/fallingCrates.ts).

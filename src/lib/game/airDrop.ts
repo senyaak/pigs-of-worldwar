@@ -86,6 +86,11 @@ export interface AirDrops {
   /** This crate has been taken out of the air: its descent is over, with no
    * landing (0x466690; lib/game/scenery.ts, `metInPassing`). */
   taken(id: number): void
+  /** …and this one has gone up with nothing having touched it, a drum whose fuse ran out
+   * (0x46515A, 0x46516D): no puff, no thud, and its canopy is never told to finish. It
+   * hangs where it was for the rest of the battle, a defect of the exe
+   * (docs/facts/exe-fixes.md). */
+  burntOut(id: number): void
   /**
    * Put every descent on its ground NOW, landing and all.
    *
@@ -152,6 +157,12 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
     if (one.canopy <= 1e-9) letGo(one)
   }
 
+  /** Off the list, with no landing. */
+  const over = (id: number): Descent | null => {
+    const index = live.findIndex((descent) => descent.id === id)
+    return index < 0 ? null : live.splice(index, 1)[0]
+  }
+
   return {
     send(id, fromY, lift) {
       const ground = world.groundOf(id)
@@ -188,8 +199,11 @@ export function createAirDrops(world: AirDropWorld, emit: Emit): AirDrops {
       return one !== undefined && firstTouch(one)
     },
     taken(id) {
-      const index = live.findIndex((descent) => descent.id === id)
-      if (index >= 0) live.splice(index, 1)
+      over(id)
+    },
+    burntOut(id) {
+      const one = over(id)
+      if (one?.drop.chute) emit({ kind: 'canopyLeft', id, at: standing(id, one.drop.y) })
     },
     land() {
       for (const one of live.splice(0, live.length)) {

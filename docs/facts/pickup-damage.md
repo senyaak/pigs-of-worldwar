@@ -27,8 +27,8 @@ itself, [vehicles/hull-and-crates.md](vehicles/hull-and-crates.md) § The blast)
 
 ## Under a point
 
-- `[exe]` **A crate goes up on the spot** (0x464801) and is gone (0x464816). `[gap]` In a
-  death match it comes back some turns later: #1653.
+- `[exe]` **A crate goes up on the spot** (0x464801) and is gone (0x464816), in a
+  death match for some turns ([death-match.md](death-match.md) § The pickups).
 - `[exe]` **A drum catches**: a flash, and a count of 25 to 40 frames, 1 to 1.6 s
   (0x464887..0x464895). A hit while it counts does nothing (0x46484A). At the end it goes
   up (0x46515A), a `DRUM` as TNT and a `DRUM2` as a poison cloud, which sets off nothing.

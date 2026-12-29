@@ -100,6 +100,7 @@ export const listen = (scene: SceneListeners): void => {
       // it stopped, turned as it is (lib/game/wokenCrates.ts).
       crateStopped: ({ id, at }) => props.pose(id, at),
       crateCut: ({ id }) => airDropArt.cut(id),
+      canopyLeft: ({ id, at }) => airDropArt.leave(id, at),
       cameraReset: () => chase.reset(),
       // 34's target placed: the camera goes back from the targeting view
       // SNAPPING, `Camera::SetMode([game+0x51C], 1)` (0x493987) — it is
