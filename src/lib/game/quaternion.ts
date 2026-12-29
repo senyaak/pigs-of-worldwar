@@ -108,6 +108,18 @@ export const aboutY = (radians: number): Quat => ({
   w: Math.cos(radians / 2)
 })
 
+/**
+ * The same thing stood upright, its heading alone kept. A tilted one's is the middle of
+ * its three angles about x, y and z (0x44EAE1..0x44EAFB), counted from the other side
+ * where the one about z is a quarter turn or more (0x44EB45..0x44EB68); a level one's is
+ * what it was turned by (0x44EA6B..0x44EA89).
+ */
+export function upright(q: Quat): Quat {
+  if (q.x === 0 && q.z === 0) return q
+  const about = Math.asin(Math.max(-1, Math.min(1, 2 * (q.x * q.z + q.w * q.y))))
+  return aboutY(q.w * q.w + q.x * q.x > q.y * q.y + q.z * q.z ? about : Math.PI - about)
+}
+
 /** …and a turn about x. */
 export const aboutX = (radians: number): Quat => ({
   x: Math.sin(radians / 2),
