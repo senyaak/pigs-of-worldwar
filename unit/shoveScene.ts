@@ -41,7 +41,7 @@ export const thing = (id: number, name: string, x: number, size: { x: number; y:
     flags: 0,
     box: size,
     contents: null,
-    fields: []
+    fields: new Int16Array(31)
   }) as unknown as MapObject
 export const mount = (name: string): MapObject => thing(BUILDING, name, 0, { x: 640, y: 352, z: 640 })
 /** A crate with nothing in it: a wall like any other prop. */

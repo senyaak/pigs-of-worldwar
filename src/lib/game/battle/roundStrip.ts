@@ -5,6 +5,7 @@
 // turn brings.
 
 import { roundOf } from '../deathMatch'
+import type { Game } from '../game'
 import { queueStrip } from '../strengthStrip'
 import { strikeSuddenDeath, strikesAt } from '../suddenDeath'
 import type { BattleCore } from './core'
@@ -13,10 +14,13 @@ import type { BattleCore } from './core'
  * (0x48F4E5, 0x48F4F7), before the game is asked whether it is over. */
 export const nextTurnBegins = (core: BattleCore): void => core.emit({ kind: 'nextTurn' })
 
-/** `NextPlayer` has counted the handover: a count that divides by the number of
- * sides opens a round (0x4965F9..0x496613). */
-export const handoverCounted = (core: BattleCore): void =>
-  core.roundLatch.handedOver(core.game.handovers, core.game.players.length)
+/** `NextPlayer` has counted on from `before`, one for every side it stepped onto: a
+ * count that divides by the number of sides opens a round (0x4965F9..0x496613). Each
+ * is asked after, for the loop asks at a wiped-out side's place too
+ * (0x4965DD..0x496628). */
+export const handoversCounted = ({ game, roundLatch }: BattleCore, before: Game['handovers']): void => {
+  for (let count = before + 1; count <= game.handovers; count++) roundLatch.handedOver(count, game.players.length)
+}
 
 /**
  * The turn's top: 0x496E00's once-a-round block queues the strip on a round's

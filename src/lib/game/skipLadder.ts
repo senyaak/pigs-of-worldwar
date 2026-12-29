@@ -18,7 +18,7 @@
 //   0x496EFD).
 //
 // Then the rung the pig has reached picks the test, each an EQUALITY on the
-// count, and a match puts one crate at the pig's own position (model 0x14,
+// count, and a match lets one crate down over the pig (model 0x14,
 // CRATE1), steps the rung and zeroes the count (0x4970F4, 0x4971F1, 0x4972F2):
 // four passes for an unlimited 29 BAZOOKA, three more for two 57 SPECIAL OPS,
 // three more for an unlimited 50 JETPACK, two more for five 58 AIR STRIKE. The
@@ -30,7 +30,7 @@
 // gate was shut never matches again until another skill puts it back to nought.
 //
 // Pure: the counts in, the crate to make out. Where the crate goes is the
-// scenery's (lib/game/scenery.ts, `handOut`).
+// scenery's (lib/game/scenery.ts, `handDown`).
 
 import type { Pig } from './game'
 import { MAX_SLOTS, UNLIMITED } from './inventory'

@@ -9,7 +9,6 @@ import { objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { pickupsOf } from '../src/lib/game/pickups'
 import { snapObjects } from '../src/lib/game/snapObjects'
 import { createIndoors } from '../src/lib/game/indoors'
 import { createHide } from '../src/lib/game/hide'
@@ -46,7 +45,6 @@ const crate = (id: number, x: number, z: number): MapObject => {
   fields[8] = 2
   fields[9] = 2
   fields[10] = 2
-  fields[12] = 0xff
   fields[14] = 19
   fields[15] = -256
   fields[16] = 20
@@ -71,7 +69,7 @@ test.describe('R1 the snap’s second pass takes breakable props too', () => {
     const objects = [tree, crate(2, 0, 600)]
     const breakables = targetsOf(objects)
     expect(breakables).toHaveLength(1)
-    const things = snapObjects({ buildings: [], breakables, decoys: [], pickups: pickupsOf(objects), heldAt: () => null, height: () => 0 })
+    const things = snapObjects({ buildings: [], breakables, decoys: [], pickups: sceneryOf(objects).listed(), heldAt: () => null, height: () => 0 })
     const snapped = snapTarget(ORIGIN, field({ x: 5000, z: 0 }), things)
     // exe: weapons/targeting.md § The snap, 0x497D67..0x497D84 — the second
     // pass takes body type 0x135A BREAKABLE beside 0x1358, 0x1359 and 0x135B,
@@ -150,7 +148,7 @@ const candidatesOf = (objects: MapObject[], scenery: Scenery = sceneryOf(objects
     buildings: createIndoors(objects, () => {}, () => 0).all(),
     breakables: targetsOf(objects),
     decoys,
-    pickups: scenery.uncollected(),
+    pickups: scenery.listed(),
     heldAt: (id) => scenery.heldAt(id),
     height: () => 0
   })
@@ -237,7 +235,7 @@ test.describe('R2 a pickup the map script holds back is a candidate at its recor
 /** HIDE as the battle wires it: the decoy numbered by the scenery's counter
  * (lib/game/engine.ts). No clips, so the disguise lands at the press. */
 const hidesOf = (scenery: Scenery, pigs: Pig[], objects: MapObject[] = []): Hides =>
-  createHide({ pigs: () => pigs, objects, clips: [], claimId: () => scenery.claimId(), pose: NO_POSE, random: () => 0, training: false }, () => {})
+  createHide({ pigs: () => pigs, objects, pickups: () => [], clips: [], claimId: () => scenery.claimId(), pose: NO_POSE, random: () => 0, training: false }, () => {})
 
 test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
   // exe: weapons/targeting.md § The snap, 0x497D67..0x497D84 — the second pass

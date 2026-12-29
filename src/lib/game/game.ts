@@ -729,6 +729,19 @@ export class Game {
     player.activePig = index
   }
 
+  /** The next pig on the pig list after this one, round to it again, that
+   * answers `wanted`; null for none but itself (0x496D0C..0x496D7C). */
+  nextOnList(pig: Pig, wanted: (pig: Pig) => boolean): Pig | null {
+    const from = this.pigList.indexOf(pig.id)
+    const after = [...this.pigList.slice(from + 1), ...this.pigList.slice(0, Math.max(from, 0))]
+    const pigs = this.players.flatMap((player) => player.pigs)
+    for (const id of after) {
+      const next = pigs.find((one) => one.id === id)
+      if (next !== undefined && wanted(next)) return next
+    }
+    return null
+  }
+
   /** Whether this side still has anyone standing ON THE FIELD. A side whose
    * only pigs left are off it is out: 0x4990D0 answers so for a side whose
    * every pig is in state 8 or, outside the score game, state 1
@@ -816,6 +829,9 @@ export class Game {
       const at = (this.currentPlayerIndex + step) % this.players.length
       const next = this.players[at]
       if (!this.standing(next)) continue
+      // …having counted a handover for each side passed over on the way
+      // (0x4965DD..0x496628).
+      this.handoverCount += step - 1
       // **…and a side whose cursor is still empty is seated on its HEAD**,
       // the first pig of its list, standing or not (`NextPlayer` 0x49662A..
       // 0x49664F, the head 0x498FA0). Moving it off a pig that cannot play is
