@@ -33,14 +33,29 @@ const AXES = [0, 1, 2] as const
 /** The world's up: Y counts down. */
 const UP: Vec = { x: 0, y: -1, z: 0 }
 
+/** A point in the box's own frame, along its three axes with the second up. */
+function inFrameOf(box: Oriented, p: Vec): number[] {
+  const [along, down, across] = box.axes
+  const up = { x: -down.x, y: -down.y, z: -down.z }
+  return [along, up, across].map(
+    (axis) => (p.x - box.centre.x) * axis.x + (p.y - box.centre.y) * axis.y + (p.z - box.centre.z) * axis.z
+  )
+}
+
+/**
+ * Whether a point that sets out at `from` sets out inside the box, so that no way it
+ * takes goes in by a face: on one of the three − faces it does, on a + one it does not
+ * (0x40523C, 0x4054AF).
+ */
+export const beganIn = (box: Oriented, from: Vec): boolean =>
+  inFrameOf(box, from).every((v, k) => v >= -box.half[k] && v < box.half[k])
+
 /** The contact of a point that went from `from` to `to` with the box, or null. */
 export function boxEntry(box: Oriented, from: Vec, to: Vec): BoxContact | null {
   const [along, down, across] = box.axes
   const axes = [along, { x: -down.x, y: -down.y, z: -down.z }, across]
-  const local = (p: Vec): number[] =>
-    axes.map((axis) => (p.x - box.centre.x) * axis.x + (p.y - box.centre.y) * axis.y + (p.z - box.centre.z) * axis.z)
-  const e = local(from)
-  const s = local(to)
+  const e = inFrameOf(box, from)
+  const s = inFrameOf(box, to)
   for (const k of AXES) {
     const half = box.half[k]
     for (const side of [-1, 1]) {

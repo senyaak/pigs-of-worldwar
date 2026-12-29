@@ -135,6 +135,9 @@ test('the numbers are the row and the arms', { tag: '@nodata' }, () => {
   // exe: the constructor scales the row's speed by the charge out of 4096,
   // rounded down — 400 at a full gauge is 399.
   expect(launchSpeed(GAUGE_FULL)).toBe(399)
+  // exe: 0x432170..0x432182 — never under 150, for kind 35 alone; a quarter's would be 100.
+  expect(launchSpeed(0x400)).toBe(150)
+  expect(launchSpeed(0x700)).toBe(175)
   // exe: row +0x24 is 1 — plain gravity while it arms (0x4AA0D0).
   expect(ARMING_GRAVITY).toBe(10)
 })
@@ -380,18 +383,22 @@ test.describe('the flight', () => {
     expect(homing.launch(pig, { x: 0, y: -500, z: 0 }, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(false)
   })
 
-  test('fired, it leaves from the ROCKET’s muzzle off the hand', { tag: '@nodata' }, () => {
+  test('#1583 fired, it leaves from beside the hand, by the ROCKET’s row, and its muzzle effect stands at the barrel’s end', { tag: '@nodata' }, () => {
     // exe: weapons/missiles.md § Where it leaves from — index 28 of the shot
     // routine's byte map 0x47CF68 is 0x0D, whose arm 0x47A076 picks row 1 of
     // 0x4D0EE0, (146, −28, 256) off bone 5, the row 15 and 16 take.
+    // exe: weapons/fire/muzzle-in-box.md, 0x47A0BF, 0x47A0DC — the round's point
+    // takes a 0 for the row's z; 0x47A128 — the effect's takes the row whole.
     const [pig] = field({ x: 1000, z: 2000 })
-    const { homing } = rig([pig])
+    const { homing, events } = rig([pig])
     expect(homing.fire(pig, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(true)
     const up = homing.state().missile
     if (up === null) throw new Error('no missile up')
     // The rig's hand puts the offset straight on the pig's feet; the first
     // frame has not run, so it is where it was born.
-    expect({ x: up.x, y: up.y, z: up.z }).toEqual({ x: 1000 + 146, y: pig.position.y - 28, z: 2000 + 256 })
+    expect({ x: up.x, y: up.y, z: up.z }).toEqual({ x: 1000 + 146, y: pig.position.y - 28, z: 2000 })
+    const [flash] = events.flatMap((one) => (one.kind === 'flashed' ? [one.muzzle.at] : []))
+    expect(flash).toEqual({ x: 1000 + 146, y: pig.position.y - 28, z: 2000 + 256 })
     // …and a second one while it flies is refused, as a launch is.
     expect(homing.fire(pig, AIM_45, GAUGE_FULL, { x: 8000, y: 0, z: 0 })).toBe(false)
   })

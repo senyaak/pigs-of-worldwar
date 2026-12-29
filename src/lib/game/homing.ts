@@ -65,9 +65,10 @@ import { MuzzleId } from './muzzleFlash'
 import { TrippedBy } from './trippedMine'
 import type { Random } from './random'
 import { HAND_BONE } from './pose'
+import type { FrameWay } from './frameWay'
 import type { Point, Pose } from './pose'
 import type { Pig } from './game'
-import { muzzleOffset } from './bullets'
+import { birthOffset, muzzleOffset } from './bullets'
 import type { Emit } from './events'
 import { ANGLE_UNITS, HOMING_SKILL, bearingOf, yawOfHeading } from './targeting'
 import { sinkFor, startSink } from './waterSink'
@@ -220,8 +221,9 @@ export interface Homing {
    */
   launch(pig: Pig, from: Point, aim: number, charge: number, target: Point): boolean
   /**
-   * …and fire one off the pig's own muzzle: the ROCKET's row off the HAND
-   * bone (lib/game/bullets.ts), the shot routine's for 34 (0x47A076). False
+   * …and fire one off the pig's own hand, by the ROCKET's row, the shot
+   * routine's for 34 (0x47A076; lib/game/bullets.ts, `birthOffset`), with its
+   * muzzle effect at the barrel's end. False
    * when the pig has no posed hand, or one is still up.
    */
   fire(pig: Pig, aim: number, charge: number, target: Point): boolean
@@ -240,8 +242,10 @@ export interface Homing {
 
 /** The speed the constructor gives it: the row's speed scaled by the charge
  * out of 4096, rounded down — the constructor's own sum (lib/game/grenade.ts,
- * `lob`). */
-export const launchSpeed = (charge: number): number => Math.floor((HOMING_ROW_SPEED * charge) / ANGLE_UNITS)
+ * `lob`) — and never under 150 a frame, kind 35's alone (0x432170..0x432182). */
+export const launchSpeed = (charge: number): number =>
+  Math.max(SLOWEST, Math.floor((HOMING_ROW_SPEED * charge) / ANGLE_UNITS))
+const SLOWEST = 150
 
 export function createHoming(world: HomingWorld, emit: Emit): Homing {
   let missile: Missile | null = null
@@ -286,13 +290,13 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
   }
 
   /**
-   * What it is touching where it now is, come there `from`: water first, the landscape handler's
+   * What it is touching where it now is, come there `from` in the frame `way`: water first, the landscape handler's
    * own order, then the ground, a box, a crate and a pig. Every one of them
    * but the water turns it to state 6 in either state, the arming fall or the
    * seek — row +0x1C's 4 is the whole test, in both handlers (0x437F37,
    * 0x438481). True when it has ended.
    */
-  const touch = (one: Missile, from: Point): boolean => {
+  const touch = (one: Missile, from: Point, way: FrameWay): boolean => {
     // WATER first: the water arm douses a2 3 and 4 whatever the speed
     // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The splash
     // comes first either way, as every projectile's does (lib/game/lobs.ts).
@@ -327,7 +331,7 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // hold its fire arm sets (0x47AFED; lib/game/launchHold.ts), and a body like
     // any other after it.
     const body = homingBody(one)
-    if (bodyMet(body, from, world)) {
+    if (bodyMet(body, from, world, way)) {
       hit(one)
       return true
     }
@@ -371,12 +375,13 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // cannot carry it through a pig or a wall (lib/game/lobs.ts, `LOB_STEP`;
     // lib/game/guided.ts does the same).
     const pieces = Math.max(1, Math.ceil(Math.hypot(one.vx, one.vy, one.vz) / LOB_STEP))
+    const began = { x: one.x, y: one.y, z: one.z }
     for (let piece = 0; piece < pieces; piece++) {
       const from = { x: one.x, y: one.y, z: one.z }
       one.x += one.vx / pieces
       one.y += one.vy / pieces
       one.z += one.vz / pieces
-      if (touch(one, from)) return
+      if (touch(one, from, { from: began, ended: piece === pieces - 1 })) return
     }
     if (!one.seeking) one.vy += ARMING_GRAVITY
   }
@@ -410,19 +415,22 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       // Its launch is heard: the fire arm's L_ROC, at pitch 90
       // (0x47AFE6, audio/battle.ts `homing`).
       emit({ kind: 'fired', skill: HOMING_SKILL })
-      // The last thing its shot does (0x47CD88).
-      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: from, heading: pig.heading, aim: angle } })
       return true
     },
     fire(pig, angle, charge, target) {
-      const offset = muzzleOffset(HOMING_SKILL)
-      if (offset === null) {
+      const born = birthOffset(HOMING_SKILL)
+      const muzzle = muzzleOffset(HOMING_SKILL)
+      if (born === null || muzzle === null) {
         console.warn('homing: skill 34 has no muzzle row')
         return false
       }
-      const from = world.pose.boneToWorld(pig, HAND_BONE, offset)
-      if (from === null) return false
-      return homing.launch(pig, from, angle, charge, target)
+      const from = world.pose.boneToWorld(pig, HAND_BONE, born)
+      const flash = world.pose.boneToWorld(pig, HAND_BONE, muzzle)
+      if (from === null || flash === null) return false
+      if (!homing.launch(pig, from, angle, charge, target)) return false
+      // The last thing its shot does (0x47CD88), at the barrel's end.
+      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: flash, heading: pig.heading, aim: angle } })
+      return true
     },
     blasted(sweep) {
       // Row 35's a2 of 4 sets it off in any state, the arming fall included

@@ -34,7 +34,7 @@ import { passOrder } from '../../src/lib/game/orders'
 import { POISON_PER_TURN } from '../../src/lib/game/poison'
 import { isDead } from '../../src/lib/game/health'
 import { MISSED_TURN_FLOOR_SECONDS, MISSED_TURN_SECONDS } from '../../src/lib/game/missedTurn'
-import { muzzleOffset } from '../../src/lib/game/bullets'
+import { birthOffset } from '../../src/lib/game/bullets'
 import { HAND_BONE } from '../../src/lib/game/pose'
 
 const MAP = 'TRENCH'
@@ -217,20 +217,29 @@ test('a key cuts the card past two seconds and not before; a heal thaws a frozen
 const MEDIC_DART = 17
 const TRANQUILLISER_DART = 18
 
-/** Fire `skill` from `shooter` with `target` stood on the muzzle: the round's
- * first point is tested (lib/game/bullets.ts `loose`), so it lands at once.
- * Resolves with what it landed in. */
-const pointBlank = (engine: Engine, heard: BattleEvent[], shooter: Pig, target: Pig, skill: number): string => {
-  const offset = muzzleOffset(skill)
+/** Clear of the pig's box, 80 from its middle, so the round goes in by its face: one
+ * born inside is out again unmet (exe: weapons/fire/muzzle-in-box.md). */
+const AHEAD = 200
+
+/** Fire `skill` level from `shooter` with `target` stood `AHEAD` of where the round
+ * is born, and step until it lands: what it landed in. */
+const nearShot = (engine: Engine, heard: BattleEvent[], shooter: Pig, target: Pig, skill: number): string => {
+  const offset = birthOffset(skill)
   if (!offset) throw new Error(`no muzzle for skill ${skill}`)
-  const muzzle = engine.pose.boneToWorld(shooter, HAND_BONE, offset)
-  if (!muzzle) throw new Error('the shooter has no posed hand')
-  target.position = { x: muzzle.x, y: muzzle.y + target.body.footOffset, z: muzzle.z }
+  const born = engine.pose.boneToWorld(shooter, HAND_BONE, offset)
+  if (!born) throw new Error('the shooter has no posed hand')
+  target.position = {
+    x: born.x + Math.sin(shooter.heading) * AHEAD,
+    y: born.y + target.body.footOffset,
+    z: born.z + Math.cos(shooter.heading) * AHEAD
+  }
   shooter.holding = skill
   const from = heard.length
   expect(engine.shots.fire(shooter, 0), `skill ${skill} fires`).toBe(true)
-  const landed = heard.slice(from).find((event) => event.kind === 'shotLanded')
-  if (landed?.kind !== 'shotLanded') throw new Error(`skill ${skill}: the round did not land at the muzzle`)
+  const land = (): BattleEvent | undefined => heard.slice(from).find((event) => event.kind === 'shotLanded')
+  stepUntil(engine, () => land() !== undefined, 1)
+  const landed = land()
+  if (landed?.kind !== 'shotLanded') throw new Error(`skill ${skill}: the round did not land`)
   return landed.hit
 }
 
@@ -245,7 +254,7 @@ test("18 TRANQUILLISER DART from the engine's gun freezes the pig it hits; a med
   expect(before, 'the target outlives one dart').toBeGreaterThan(20)
 
   const from = heard.length
-  expect(pointBlank(engine, heard, shooter, target, TRANQUILLISER_DART)).toBe('flesh')
+  expect(nearShot(engine, heard, shooter, target, TRANQUILLISER_DART)).toBe('flesh')
   // exe: weapons/medic.md § 18 TRANQUILLISER DART — kind 0x36's 2560, twenty
   // points (0x478835), and then FREEZE's bit (0x47893E): the engine's freeze,
   // the one the handover asks (lib/game/battle/handover.ts).
@@ -261,7 +270,7 @@ test("18 TRANQUILLISER DART from the engine's gun freezes the pig it hits; a med
   // exe: weapons/medic.md § 18 TRANQUILLISER DART, "How long, and what ends
   // it" — any heal wakes it: the medic dart's heal (0x4787F8) and `Pig::Heal`'s
   // tail zeroing the status word (0x4680A6).
-  expect(pointBlank(engine, heard, shooter, target, MEDIC_DART)).toBe('flesh')
+  expect(nearShot(engine, heard, shooter, target, MEDIC_DART)).toBe('flesh')
   expect(target.health).toBe(before)
   expect(engine.freeze.frozen(target)).toBe(false)
 })

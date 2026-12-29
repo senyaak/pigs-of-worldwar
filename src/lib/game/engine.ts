@@ -1136,7 +1136,7 @@ export function createEngine(parts: EngineParts): Engine {
    * met where its descent has it, and told it was touched
    * (lib/game/bodyTouch.ts, `bodyMet`). */
   const crates: HurtCrates = {
-    touching: (body) => crateTouching(body, scenery.remaining(), (id) => descending(id) ?? 0),
+    touching: (body, way) => crateTouching(body, scenery.remaining(), (id) => descending(id) ?? 0, way),
     touched: (id) => {
       airDrops.touched(id)
       // The contact slot's head, for any toucher (0x46651C).

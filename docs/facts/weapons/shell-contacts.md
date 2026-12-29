@@ -79,6 +79,18 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   6 by then (0x4382C2). `boxesMet` and `touchesObstacle` in
   `lib/game/boxesMet.ts`, `crateTouching` in `lib/game/bodyTouch.ts`;
   `unit/roundBoxes.spec.ts`.
+- `[exe]` **Nothing asks about the spot a round is born at.** A gun's round, a flame, the
+  15 ROCKET and the two missiles start beside the hand, at bone 5 and the x and y of the
+  weapon's row of 0x4D0EE0, its z dropped (0x47A0BF, 0x47A0DC); the muzzle effect alone
+  stands at the whole row, the barrel's end (0x47A128). The first test is the next frame's
+  sweep from there (0x41678C..0x4167D7, 0x41688B, 0x416896). A body the round is inside of
+  as a frame begins is met only if the round still touches it as the frame ends: a point
+  by its middle, a flame or a missile by its own shape; and it is asked before the ground
+  (0x4072B1, 0x4076C5). So level at a touching pig every gun hits but the PISTOL, whose
+  round starts 154 in front of the shooter, and it hits again from a gap of about 74
+  (`weapons/fire/muzzle-in-box.md`). `birthOffset` in `lib/game/bullets.ts`,
+  `lib/game/frameWay.ts`; `unit/muzzleInBox.spec.ts`, `e2e/000/muzzle-in-box.spec.ts`.
+  Listed in [../exe-fixes.md](../exe-fixes.md).
 - `[exe]` **A thrown lob comes off a box or a crate along the contact's own
   normal**, the one 0x404200 writes: from the nearest point of the face it
   touched to its centre (`movement/box-sphere.md` § What the record says;
@@ -108,7 +120,8 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   flames it is senyaak/pigs-of-worldwar#881.
 - `[gap]` **A gun's round, a flame and the 15 ROCKET meet a pig through the
   guns' own test** (`lib/game/bullets.ts`, `meets`), their centre in the pig's
-  box and not their own collider on it: senyaak/pigs-of-worldwar#881.
+  box and not their own collider on it, but for a pig they began the frame inside of:
+  senyaak/pigs-of-worldwar#881.
 - `[exe]` **Two bullets pass through each other**: both shapes are disabled
   points, never paired (`movement/pairing.md`, 0x4073C2..0x4073DE, 0x406F43).
 - `[exe]` **An explosion never touches a bullet or a dart in flight**,

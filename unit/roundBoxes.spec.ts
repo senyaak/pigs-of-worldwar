@@ -15,6 +15,7 @@ import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { bodyMet } from '../src/lib/game/bodyTouch'
 import { DROPLET } from '../src/lib/game/grenade'
 import { LOB_STEP } from '../src/lib/game/lobs'
+import type { Bullets } from '../src/lib/game/bullets'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { projectileOf } from '../src/lib/game/projectile'
 import { UNTURNED, bodyOf } from '../src/lib/game/projectileBody'
@@ -254,6 +255,14 @@ test('#880 a fire-rain droplet ends on a wall and on a crate its ball of 128 rea
 
 // ── the guns' rounds ────────────────────────────────────────────────────────
 
+/** The round just let go held where it is for a frame of the exe's: what it meets there
+ * and nowhere else. One that began its frame inside a box is met where the frame ends
+ * (exe: weapons/fire/muzzle-in-box.md, 0x41688B). */
+const holdStill = (bullets: Bullets): void => {
+  Object.assign(bullets.live()[0], { vx: 0, vy: 0, vz: 0 })
+  bullets.update(FRAME_SECONDS)
+}
+
 test("#880 a flame, the 15 ROCKET and a rifle's round end on a box and a crate by their own shapes", { tag: '@nodata' }, () => {
   for (const [skill, kind, reach] of [
     // exe: 0x4322AE, a sphere of 64; 0x43225C, a box of 64; 0x432243, a point.
@@ -266,16 +275,18 @@ test("#880 a flame, the 15 ROCKET and a rifle's round end on a box and a crate b
       [-0.1, 1],
       [0.1, 0]
     ] as const) {
-      // A round is tested where it is let go, before it moves: level along +z.
+      // Held still for a frame, turned as it left: level along +z.
       const at = { x: -(reach + off), y: 0, z: 0 }
       const on: Extent = { x: [0, 500], y: [-500, 500], z: [-500, 500] }
       const word = `skill ${skill}, ${off} past ${reach}`
       const box = guns({ obstacles: fieldOf(block(1, on)), query: terrain(() => -900) })
       box.bullets.release(skill, at, 0, 0, undefined)
+      holdStill(box.bullets)
       expect(box.ends(), `${word} of a box`).toHaveLength(met)
       const { contact, told } = cratesOf([crateIn(7, on)])
       const crate = guns({ crates: contact, query: terrain(() => -900) })
       crate.bullets.release(skill, at, 0, 0, undefined)
+      holdStill(crate.bullets)
       // exe: 0x4382EB -> 0x438462, 0x4665B1.
       expect(crate.ends(), `${word} of a crate`).toHaveLength(met)
       expect(told, word).toEqual(met === 1 ? [7] : [])
@@ -295,10 +306,14 @@ test('#754 R1: a round and a droplet take their whole row off a crate, or off a 
     [15, []]
   ] as const) {
     const { contact, hurt } = cratesOf([crateIn(7, on)])
-    guns({ crates: contact, query: terrain(() => -900) }).bullets.release(skill, at, 0, 0, undefined)
+    const crate = guns({ crates: contact, query: terrain(() => -900) })
+    crate.bullets.release(skill, at, 0, 0, undefined)
+    holdStill(crate.bullets)
     expect(hurt, `skill ${skill} on a crate`).toEqual(amount.map((one) => ({ id: 7, amount: one })))
     const boxed = cratesOf([])
-    guns({ crates: boxed.contact, obstacles: fieldOf(block(8, on)), query: terrain(() => -900) }).bullets.release(skill, at, 0, 0, undefined)
+    const box = guns({ crates: boxed.contact, obstacles: fieldOf(block(8, on)), query: terrain(() => -900) })
+    box.bullets.release(skill, at, 0, 0, undefined)
+    holdStill(box.bullets)
     expect(boxed.hurt, `skill ${skill} on a box`).toEqual(amount.map((one) => ({ id: 8, amount: one })))
   }
   // exe: 0x15 is among them — the fire rain's droplet, 25 points (its row's 0xC80).
@@ -320,6 +335,7 @@ test('#880 a round takes its damage to the first box it touches, and to no other
     hulls: { shot: (id) => void hurt.push(id) }
   })
   bullets.release(7, { x: 10, y: 0, z: 0 }, 0, 0, undefined)
+  holdStill(bullets)
   // exe: 0x4382B5..0x4382C2 — a round already in state 6 leaves its handler
   // before the damage call at 0x43832D.
   expect(hurt).toEqual([1])

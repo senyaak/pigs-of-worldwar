@@ -366,9 +366,14 @@ const until = (one: Scene, done: () => boolean, most = 600): void => {
 }
 const untilBurst = (one: Scene, count = 1): void => until(one, () => of(one, 'crateBurst').length >= count)
 
-/** A 7 RIFLE's round, 20 points (its row, 0xA00), let go inside the pickup at `x`. */
-const shoot = ({ engine }: Scene, x = 0): void => {
-  expect(engine.shots.release(SKILL.RIFLE, { x, y: -96, z: 0 }, 0, 0, undefined)).toBe(true)
+/** Just before a pickup, whose box is 96 to a side: a round from here is in it in its
+ * first step. One let go inside would fly out unmet (exe: weapons/fire/muzzle-in-box.md). */
+const BEFORE = -100
+
+/** A 7 RIFLE's round, 20 points (its row, 0xA00), into the pickup at `x`. */
+const shoot = ({ engine, step }: Scene, x = 0): void => {
+  expect(engine.shots.release(SKILL.RIFLE, { x, y: -96, z: BEFORE }, 0, 0, undefined)).toBe(true)
+  step()
 }
 
 test('R1: two rifle rounds blow a weapon crate up where it lies, in the crate\'s own fireball', { tag: '@nodata' }, () => {
@@ -408,11 +413,17 @@ test('R1: one still under its canopy is hurt as well, and goes up where it hangs
   const one = field([weaponCrate()])
   one.engine.airDrops.send(MET, 0, 3000)
   one.step(6)
-  const { y } = one.engine.airDrops.live()[0].drop
-  one.engine.shots.release(SKILL.SNIPER_RIFLE, { x: 0, y, z: 0 }, 0, 0, undefined)
+  const hangs = (): number => one.engine.airDrops.live()[0].drop.y
+  const above = hangs()
+  one.step()
+  const y = hangs()
+  one.engine.shots.release(SKILL.SNIPER_RIFLE, { x: 0, y, z: BEFORE }, 0, 0, undefined)
+  one.step()
   // exe: 0x43832D — the damage slot asks nothing of the canopy; 40 points (0x1400).
   expect(of(one, 'crateBurst')).toHaveLength(1)
-  expect(of(one, 'crateBurst')[0].at.y).toBeCloseTo(y, 6)
+  // Where it hung, or where the step it was hit in has let it down to.
+  expect(of(one, 'crateBurst')[0].at.y).toBeGreaterThanOrEqual(y)
+  expect(of(one, 'crateBurst')[0].at.y).toBeLessThanOrEqual(y + 2 * (y - above))
   expect(one.engine.airDrops.live()).toEqual([])
 })
 

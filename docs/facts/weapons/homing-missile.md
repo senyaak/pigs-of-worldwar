@@ -80,12 +80,14 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   orders the candidates by id, a record's being its 1-based place in the file
   and a made crate's or decoy's the next past every record's
   (`lib/game/snapObjects.ts`, `lib/game/scenery.ts`).
-- `[exe]` **It leaves from the ROCKET's muzzle**, row 1 of 0x4D0EE0 off the
-  hand: index 28 of the shot routine's byte map is 0x0D, whose arm is
+- `[exe]` **It leaves from beside the hand**, at the x and y of the ROCKET's row, 1 of
+  0x4D0EE0, and its muzzle effect stands at the whole row, the barrel's end (0x47A0DC,
+  0x47A128, `weapons/fire/muzzle-in-box.md`): index 28 of the shot routine's byte map is 0x0D, whose arm is
   0x47A076 (`weapons/missiles.md` § In flight).
 - `[exe]` **The flight:** it leaves along the aim — which, unlike the guided
   missile's, has no 45° floor (`weapons/missiles.md`, 0x46A86D) — and the
-  heading at 400 × the charge out of 4096, an ordinary falling shot for
+  heading at 400 × the charge out of 4096, never under 150 (0x432170..0x432182), an
+  ordinary falling shot for
   twelve frames; then gravity comes off and it
   steers onto the target, at most 0x40 of a turn (5.6°) a frame on each axis,
   flying straight at its launch speed (`weapons/missiles.md`, 0x436A2D,

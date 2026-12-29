@@ -12,8 +12,8 @@
 // (docs/facts/exe-fixes.md).
 //
 // Nothing takes the hull out of the physics for it, so the round can meet the hull
-// it is born in: the ball in lib/game/lobs.ts (`meetSeat`), the dart in
-// lib/game/bullets.ts (`leavesSeat`).
+// it is born in: the ball in lib/game/lobs.ts (`meetSeat`), the dart as any round
+// meets a box its frame began inside of (lib/game/frameWay.ts).
 //
 // Pure, game space (Y-down).
 

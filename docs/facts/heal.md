@@ -150,5 +150,5 @@
   bottom, at any aim over level. It also starts under flat ground, so fired level or
   down it goes on under it and heals nobody. The least throw of the ball at a level aim
   comes back off the nose of either; half the gauge is out. `lib/game/lobs.ts`
-  (`meetSeat`), `lib/game/bullets.ts` (`leavesSeat`), `unit/healFromVehicle.spec.ts`
+  (`meetSeat`), `lib/game/frameWay.ts` (`leftToEnd`), `unit/healFromVehicle.spec.ts`
   R4.

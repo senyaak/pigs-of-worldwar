@@ -131,6 +131,15 @@ const blastAt = ({ engine }: Battle, x: number, z: number): void => {
 const put = (shot: Shot | Lobbed, at: { x: number; y: number; z: number }): void => {
   Object.assign(shot, at, { vx: 0, vy: 0, vz: 0 })
 }
+
+/** Put a round before a body and send it to the body's `middle` in the coming step: it
+ * goes in by a face, which is met at once. One put inside would be met only where its
+ * frame ends (exe: weapons/fire/muzzle-in-box.md, 0x41688B). */
+const sendInto = (shot: Shot, middle: { x: number; y: number; z: number }, reach = PIG_REACH): void => {
+  Object.assign(shot, middle, { x: middle.x - reach, vx: reach / STEP_SECONDS, vy: 0, vz: 0 })
+}
+/** Clear of a pig's box, 80 to a side. */
+const PIG_REACH = 100
 const MIDDLE = { x: 0, y: -160, z: 0 }
 const FAR = { x: 6000, y: -6000, z: 6000 }
 
@@ -158,7 +167,7 @@ test('#739 R1 WHEN a pig fires THEN ten frames pass it and the eleventh does not
     const [shot] = one.engine.shots.live()
     put(shot, FAR)
     one.step(step - 1)
-    put(shot, MIDDLE)
+    sendInto(shot, MIDDLE)
     one.step()
     // exe: 0x47A241 writes ten after the step's updates, 0x46D17F..0x46D19A counts
     // one down after each step's physics (0x4A8945, then 0x4A8982).
@@ -167,19 +176,19 @@ test('#739 R1 WHEN a pig fires THEN ten frames pass it and the eleventh does not
 })
 
 test('#739 R1 WHEN the shot touches something first THEN its shooter is back from the next step', { tag: '@nodata' }, () => {
-  const touches: [string, { x: number; y: number; z: number }][] = [
+  const touches: [string, (shot: Shot) => void][] = [
     // exe: 0x437869..0x43787D the ground, 0x43828C..0x4382A0 an object.
-    ['the ground', { x: 3000, y: 5, z: 0 }],
-    ['a pig', { x: 0, y: -160, z: 500 }]
+    ['the ground', (shot) => put(shot, { x: 3000, y: 5, z: 0 })],
+    ['a pig', (shot) => sendInto(shot, { x: 0, y: -160, z: 500 })]
   ]
-  for (const [what, at] of touches) {
+  for (const [what, touch] of touches) {
     const one = battle()
     letFly(one, PISTOL)
-    put(one.engine.shots.live()[0], at)
+    touch(one.engine.shots.live()[0])
     one.step()
     expect(one.engine.shots.live(), what).toHaveLength(0)
     expect(one.hurt(one.shooter), what).toEqual([])
-    one.engine.shots.release(PISTOL, MIDDLE, 0, 0, one.other.id)
+    one.engine.shots.release(PISTOL, { ...MIDDLE, x: -PIG_REACH }, Math.PI / 2, 0, one.other.id)
     one.step()
     expect(one.hurt(one.shooter), what).toHaveLength(1)
   }
@@ -390,8 +399,7 @@ test('#739 R2 WHEN a burst fires THEN each round renews the window', { tag: '@no
       one.step()
       for (const shot of one.engine.shots.live()) put(shot, FAR)
     }
-    one.engine.shots.release(PISTOL, MIDDLE, 0, 0, one.other.id)
-    // Tested where it is let go, ahead of the step.
+    one.engine.shots.release(PISTOL, { ...MIDDLE, x: -PIG_REACH }, Math.PI / 2, 0, one.other.id)
     one.step()
     return one.hurt(one.shooter).length > 0
   }
@@ -414,7 +422,7 @@ test('#739 R2 WHEN a shotgun fires THEN one window covers its ten pellets, and t
     for (const [i, pellet] of pellets.entries()) put(pellet, (grounded as readonly number[]).includes(i) ? { x: 3000, y: 5, z: 0 } : FAR)
     one.step()
     const eighth = pellets[8]
-    put(eighth, MIDDLE)
+    sendInto(eighth, MIDDLE)
     one.step()
     // exe: weapons/fire/shotgun.md, 0x47A87B — nine are built with no owner, and
     // 0x43828C / 0x437869 test the owner before they call 0x476CE0.
@@ -426,9 +434,10 @@ test('#739 R2 WHEN a shotgun fires THEN one window covers its ten pellets, and t
   const [first, ...rest] = [...one.engine.shots.live()]
   for (const pellet of [first, ...rest]) put(pellet, FAR)
   one.step(HELD - 1)
-  put(first, MIDDLE)
+  sendInto(first, MIDDLE)
   one.step()
   expect(one.hurt(one.shooter)).toEqual([])
+  sendInto(first, MIDDLE)
   one.step()
   expect(one.hurt(one.shooter)).toHaveLength(1)
 })
@@ -478,8 +487,7 @@ for (const [name, skill] of [
       const [round] = one.engine.shots.live()
       // exe: 0x47B46D, 0x47B6CE — the bit goes up on the MOUNT's body; 0x4171A8 the
       // step's candidates.
-      const z = round.z
-      put(round, { x: box.x, y: middle, z })
+      sendInto(round, { x: box.x, y: middle, z: round.z }, reach + 1)
       one.step()
       expect(one.engine.shots.live().length, `${before}: the round`).toBe(met ? 0 : 1)
       const already = struck()

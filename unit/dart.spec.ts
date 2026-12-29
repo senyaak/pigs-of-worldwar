@@ -57,7 +57,6 @@ function dart(query: typeof POND, at: { x: number; y: number; z: number }, along
       }
     },
     meets: () => null,
-    leaves: () => null,
     grounded: () => {},
     reach: 85
   }

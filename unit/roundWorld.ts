@@ -51,7 +51,7 @@ export function cratesOf(
   const hurt: { id: number; amount: number }[] = []
   return {
     contact: {
-      touching: (body) => crateTouching(body, crates, () => lift),
+      touching: (body, way) => crateTouching(body, crates, () => lift, way),
       touched: (id) => void told.push(id),
       hurt: (id, amount) => void hurt.push({ id, amount })
     },

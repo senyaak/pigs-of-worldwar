@@ -65,10 +65,11 @@ const movedTo = (body: SolidBody, centre: Vec): SolidBody =>
 /** Whether a projectile's body touches this box where it stands. */
 export const touchesObstacle = (body: ProjectileBody, box: Obstacle): boolean => meetsBox(body, orientedOf(box))
 
-/** A box the sweep does not ask: the hull a pig in a seat let the shot go inside of,
- * which is asked on its own (lib/game/lobs.ts, `meetSeat`). A mount whose own gun has
+/** A box the sweep does not ask: the hull a pig in a seat let the ball go inside of,
+ * which is asked on its own (lib/game/lobs.ts, `meetSeat`), and one a frame began
+ * inside of, until it ends (lib/game/frameWay.ts). A mount whose own gun has
  * just fired is not among what the field finds (lib/game/obstacles.ts, `passOver`). */
-export type PassedOver = (id: Obstacle['id']) => boolean
+export type PassedOver = (id: Obstacle['id'], box: Oriented) => boolean
 
 /**
  * Every box of the map a projectile's body touches, having come `from` to where it
@@ -84,8 +85,8 @@ export function boxesMet(
   const travel = Math.hypot(at.x - from.x, at.z - from.z)
   const near = field
     .around(at.x, at.z, travel + ('point' in body ? 0 : reachOf(body)))
-    .filter(({ id }) => !passedOver(id))
     .map((obstacle) => ({ obstacle, box: orientedOf(obstacle) }))
+    .filter(({ obstacle, box }) => !passedOver(obstacle.id, box))
   if ('point' in body) {
     return { boxes: near.filter(({ box }) => boxEntry(box, from, at) !== null).map(({ obstacle }) => obstacle), body }
   }
