@@ -169,13 +169,12 @@
   12, 37 of 255. A particle that falls under the exe's y −5000 is retired
   (0x48A75A), and the trail stops when the head's first particle has gone.
   `lib/game/smokeJets.ts` lets the fan go, `lib/game/streamers.ts` steps each jet,
-  `lib/game/particleDraw.ts` is the draw's law, `three/jetSprite.ts` lays a
+  `lib/game/particleDraw.ts` is the draw's law, `three/moteSprite.ts` lays a
   particle out, `unit/smokeJets.spec.ts` holds the head and the trail to the exe
   for rows 1 and 16, and `e2e/002/bazooka-jets.spec.ts` reads the five heads and
-  their trails on the canvas. `[gap]` How far a jet has flown sideways is halved by the model scale
-  (`JET_FLIGHT`), on the reason the ring's and the fireball's halving had, which
-  does not hold ([space-and-scale.md](space-and-scale.md)); drawing it 1:1 is
-  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005). The child's flag `[+0xD1]` is read by nothing (below). The shells' and
+  their trails on the canvas. A jet is drawn as far out as it has flown, world units
+  with no scale ([space-and-scale.md](space-and-scale.md);
+  `unit/effectFlight.spec.ts`): 200 a frame, over half a pig. The child's flag `[+0xD1]` is read by nothing (below). The shells' and
   missiles' ids that read row 1 too (0x44, 0x45, 0x4D, 0x4E, 0x50..0x52) reach
   it with their weapons.
 - **The guided and homing missiles go off as row 16: seven grey smoke jets
@@ -210,9 +209,8 @@
   across at birth at 640x480 and fade from a grey of 62.
   `unit/missileBursts.spec.ts` holds 0x48's and 0x49's to row 16, and
   `e2e/002/burst-colour.spec.ts` reads the cattle prod's stack on the canvas in row 9's
-  (11,7,15). `[gap]` How far a puff has drifted is halved
-  (`three/effects.ts`, `PUFF_DRIFT`):
-  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
+  (11,7,15). A puff is drawn as far off the burst as it has flown, world units with
+  no scale ([space-and-scale.md](space-and-scale.md); `unit/effectFlight.spec.ts`).
 - **TNT and the SUPER TNT go off as row 15: a dim cloud under three rising rings,
   no red.** `[exe]` Rows 53 and 52 share the destructor arm 0x4340c6, which spawns
   effect 0x59 where a grenade's spawns 0x54 (`weapons/mines.md`), and 0x59 is the

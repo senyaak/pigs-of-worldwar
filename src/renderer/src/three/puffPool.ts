@@ -15,7 +15,6 @@ import type { Mote } from '../../../lib/game/motes'
 import type { Point } from '../../../lib/game/pose'
 import type { TimImage } from '../api'
 import { moteSprite } from './moteSprite'
-import type { MoteSprite } from './moteSprite'
 import { createSquarePool, filedAt } from './squarePool'
 import type { SquareParts } from './squarePool'
 
@@ -44,13 +43,8 @@ export interface PuffPool {
 }
 
 /** `art` is the puff out of `EXPLTIMS.MAD`; null is a battle that failed to load
- * it, which draws nothing rather than anything standing in for one. `look` is how one
- * is laid out: the draw's own law, unless said otherwise. */
-export function createPuffPool(
-  parts: SquareParts,
-  art: TimImage | null,
-  look: (one: Mote, height: number, effect: Effect) => MoteSprite = moteSprite
-): PuffPool {
+ * it, which draws nothing rather than anything standing in for one. */
+export function createPuffPool(parts: SquareParts, art: TimImage | null): PuffPool {
   const pool = art === null ? null : createSquarePool(parts, art)
   let drawn: DrawnPuff[] = []
 
@@ -59,7 +53,7 @@ export function createPuffPool(
       if (pool === null) return
       const height = parts.squares.height()
       const laid = effects.flatMap((effect, e) =>
-        motesOf(effect).map((one, n) => ({ one, effect: e, place: filedAt(e, n), ...look(one, height, effect) }))
+        motesOf(effect).map((one, n) => ({ one, effect: e, place: filedAt(e, n), ...moteSprite(one, height) }))
       )
       pool.draw(laid)
       drawn = laid.map(({ one, effect, x, y, z, width, colour }) => ({
