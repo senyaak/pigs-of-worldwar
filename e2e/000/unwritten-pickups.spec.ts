@@ -13,7 +13,7 @@ import type { MapObject } from '../../src/lib/formats/pog'
 import { isDrum } from '../../src/lib/game/crateBlast'
 import { isPickup } from '../../src/lib/game/obstacles'
 import { pickupModelOf } from '../../src/lib/game/pickupModel'
-import { UNWRITTEN_PICKUPS } from '../../unit/unwrittenPickups'
+import { UNWRITTEN_PICKUPS, recordOf } from '../../unit/unwrittenPickups'
 
 const shipped = (): { map: string; objects: MapObject[] }[] => {
   const dir = path.join(GAME_DIR, 'Maps')
@@ -32,8 +32,9 @@ test('#1669: sixteen shipped pickups have nothing written in them', () => {
       .filter((one) => isPickup(one) && one.contents === null)
       .map(({ name, fields }) => ({ map, name, fields: [...fields] }))
   )
-  // The list stops at field 16; past it all are 0.
-  expect(found).toEqual(UNWRITTEN_PICKUPS.map((one) => ({ ...one, fields: [...one.fields, ...Array(14).fill(0)] })))
+  expect(found).toEqual(
+    UNWRITTEN_PICKUPS.map((one) => ({ map: one.map, name: one.name, fields: [...recordOf(one).fields] }))
+  )
 })
 
 test('#1669: a record is a crate or a point by its type exactly when it is by its name', () => {

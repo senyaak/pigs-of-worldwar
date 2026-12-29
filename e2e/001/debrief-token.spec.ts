@@ -115,6 +115,13 @@ async function painted(
       const canvas = document.getElementById('debrief-screen') as HTMLCanvasElement
       const context = canvas.getContext('2d')
       if (!context) throw new Error('no 2d context')
+      // measured: the same bare page reads back otherwise, by up to 15 a channel, once
+      // within the first two reads after it opens, and the same from then on. Both
+      // pictures are taken past that.
+      for (let warm = 0; warm < 2; warm++) {
+        debrief.paint(angle, false, true)
+        context.getImageData(0, 0, canvas.width, canvas.height)
+      }
       debrief.paint(angle, false, true)
       const under = context.getImageData(0, 0, canvas.width, canvas.height).data
       debrief.paint(angle, true, true)
