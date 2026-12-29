@@ -1,5 +1,5 @@
 // PHASE 002 — THE SKIP-TURN LADDER in a whole battle: a computer pig that passes
-// four turns running finds a 29 BAZOOKA crate at its feet when its fifth begins.
+// four turns running is sent a 29 BAZOOKA crate by parachute as its fifth begins.
 // Plain Node, no app, no renderer.
 //
 // `skills/crate-makers.md` § The skip-turn ladder (0x496E00, 0x496EB7..0x4972F9).
@@ -54,7 +54,7 @@ const passing = (game: Game): BrainPort => {
   }
 }
 
-test('a computer pig that passes four turns running is handed an unlimited bazooka at its feet', async () => {
+test('a computer pig that passes four turns running is sent an unlimited bazooka by parachute', async () => {
   test.setTimeout(240_000)
   if (!existsSync(path.join(GAME_DIR, 'warhogs_.exe'))) {
     test.skip(true, `no game install at ${GAME_DIR}`)
@@ -123,12 +123,8 @@ test('a computer pig that passes four turns running is handed an unlimited bazoo
   const owner = game.currentPig
   // exe: 0x496F1D — four passes in a row, so the crate comes as the fifth turn
   // starts: in the handover, before its card goes up (0x496E00 runs in mode 4,
-  // START OF TURN, the pig at `[[game+0x4FC]+0x10]`).
-  expect(startsOf(owner.id)).toBe(5)
-  const card = heard.findIndex(
-    (event, at) => at > madeAt && event.kind === 'turnBegan' && event.pig === owner.id
-  )
-  expect(card, 'the card of the turn the crate came with').toBeGreaterThan(madeAt)
+  // START OF TURN, the pig at `[[game+0x4FC]+0x10]`), which waits for the crate.
+  expect(startsOf(owner.id)).toBe(4)
   // …and no pig short of its fifth turn has had one.
   for (const pig of game.players.flatMap((player) => player.pigs)) {
     if (pig !== owner) expect(startsOf(pig.id), pig.name).toBeLessThan(5)
@@ -140,12 +136,21 @@ test('a computer pig that passes four turns running is handed an unlimited bazoo
     z: Math.round(owner.position.z)
   })
 
-  // …and it is the pig's for the taking: standing in it once its card is down,
-  // the step hands it over — 29 BAZOOKA, unlimited (0x496FD3..0x496FD5 push −1, 0x1D).
+  // exe: 0x496FC8, 0x46450D — held 2560 over the pig, and let go at once.
   const id = made.id
+  expect(heard.slice(madeAt)).toContainEqual({ kind: 'shown', id, visible: false })
+  expect(heard).toContainEqual({ kind: 'crateSent', id })
+
+  // …and it is the pig's under it as it comes down: 29 BAZOOKA, unlimited
+  // (0x496FD3..0x496FD5 push −1, 0x1D).
   const taken = (): boolean => heard.some((event) => event.kind === 'taken' && event.id === id)
   for (let f = 0; f < 15 * 20 && !taken(); f++) engine.update(FRAME)
   expect(taken(), 'the crate was collected').toBe(true)
+  // exe: 0x491119..0x4911E0 — before the card, which is this pig's fifth.
+  expect(startsOf(owner.id)).toBe(4)
+  for (let f = 0; f < 15 * 5 && startsOf(owner.id) < 5; f++) engine.update(FRAME)
+  expect(startsOf(owner.id), 'its fifth card').toBe(5)
+  expect(game.currentPig).toBe(owner)
   expect(heard).toContainEqual({
     kind: 'collected',
     skill: 29,
