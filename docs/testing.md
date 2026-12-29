@@ -86,6 +86,32 @@ use `test.describe`, and `scripts/boundaries.mjs` had to learn that a describe
 is a GROUP rather than a test before it would stop reporting seven of them as
 untagged.
 
+## A window only for the picture
+
+**A new spec opens the app only when its subject is what is DRAWN.** All the
+rest is checked with no window:
+
+- **Rules of the game** (damage, turns, physics, the computer's play, the
+  camera's numbers): `unit/`, or `e2e/bench.ts` when the real map or models are
+  needed. That bench lies in `e2e/` and opens nothing.
+- **Keys and pad**: the press is stood in for. `unit/battleKeys.spec.ts` asks
+  the bindings what a key means, `unit/controls.spec.ts` what the action does,
+  `unit/battlePad.spec.ts` hands the controller a pad. No window is opened to
+  press a key.
+- **The picture**: a paint check in the shared app (§ A debug read is not a
+  paint check), one short test for each thing the change draws. What the same
+  scene comes to in numbers is asserted with no window.
+
+An older spec that opens the app for numbers or keys alone is moved when a
+change touches it anyway. Moving the rest waits until rc1 is out.
+
+**The specs that launch an app of their own** (`grep -rl "launchApp(" e2e
+--include=*.spec.ts`: the cold start, the launcher, quitting, `--game-dir` and
+the like) do not run with other work. Such a file runs only when the change is
+to its own subject: how the app starts or quits, or the one thing the file is
+named for. No new spec launches its own app unless starting or quitting is its
+subject.
+
 ## Phased specs — inside `e2e/`
 
 Tests live in `e2e/` at the repo root. Each **phase is a folder** named by

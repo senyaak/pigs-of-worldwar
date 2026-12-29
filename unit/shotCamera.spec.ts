@@ -11,7 +11,7 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { ShotLook } from '../src/lib/game/shotCamera'
-import { LENS, camera, letGo, offTheMark, press, shotBattle, views } from './shotBattle'
+import { LENS, camera, draw, letGo, offTheMark, point, press, pressFire, shotBattle, views } from './shotBattle'
 import type { ShotBattle } from './shotBattle'
 
 const MINE_SHELL = 40
@@ -182,18 +182,6 @@ test.describe('R1.6 a ridden round that hit no pig and ended on land', () => {
       expect(one.now().blast).toBeNull()
     })
   }
-
-  for (const skill of [8, 9, 10, 14, 45, 46]) {
-    test(`${skill} is never ridden: its end moves the camera nowhere`, { tag: '@nodata' }, () => {
-      const one = shotBattle({ others: [{ x: -14000, z: -14000 }] })
-      letGo(one, skill, DOWN)
-      const seen = views(one)
-      // exe: weapons/fire/shot-camera-modes.md — these arms call no camera routine
-      expect(seen[seen.length - 1]).toBe('the turn')
-      expect(seen).not.toContain('mode 2')
-      expect(seen).not.toContain('still')
-    })
-  }
 })
 
 test.describe('R1.7 a ridden projectile the water takes', () => {
@@ -239,11 +227,21 @@ test.describe('R1.7 a ridden projectile the water takes', () => {
     })
   }
 
-  test('8 is not ridden: nothing comes up after its rounds have sunk', { tag: '@nodata' }, () => {
-    const one = shotBattle({ shore: EVERYWHERE })
-    letGo(one, 8, DOWN)
-    expect(views(one)).not.toContain('mode 2')
-  })
+  for (const [skill, seen] of [
+    [8, ['the turn', 'turn 8', 'mode 2']],
+    [14, ['the turn']]
+  ] as const) {
+    test(`a burst of ${skill}`, { tag: '@nodata' }, () => {
+      const one = shotBattle({ shore: 100, others: [{ x: 0, z: -14000 }] })
+      draw(one, skill)
+      point(one, -0x60)
+      pressFire(one)
+      one.until('the burst', () => one.engine.shots.busy(), 5)
+      // exe: 0x479E4F..0x479E91 — the count's end hands 8's last round over, on its
+      // way down; 14's never; then 0x4328C9
+      expect(views(one)).toEqual(seen)
+    })
+  }
 })
 
 test('R1 mode 2 dropped its marker: it follows the pig the blast throws', { tag: '@nodata' }, () => {

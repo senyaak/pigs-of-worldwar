@@ -248,6 +248,11 @@ export interface BattleSnapshot {
    * sits behind none — what the BARREL CAM stands off (lib/game/barrel.ts
    * `barrelHinge`, lib/game/barrelCam.ts). */
   hinge: Point | null
+  /** Whether the acting pig has a building or a vehicle for a carrier, which the
+   * exe has it from the climb's first frame (0x46A2BB, 0x469FB4) to the end of the
+   * way out (0x47CB25, 0x47C8C6): longer than it is `sheltered`
+   * (`objects/getting-inside.md` § The four door arms). */
+  carried: boolean
   /** Whose barrel is NOT drawn — the one the barrel cam looks along — or null
    * when every barrel is (lib/game/hiddenBarrel.ts). */
   hiddenBarrel: MountShot['id'] | null

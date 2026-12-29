@@ -8,13 +8,17 @@
 //   39..44 and 47..49 hand it the projectile in the flight view, mode 0x0B, which
 //   is 0x0D; 16 and 34 their missile (§ Who is the subject). Those of 8, 9, 10,
 //   14, 45 and 46, and the four laid by hand, hand it nothing;
+// - the camera stays on the pig for a burst's whole count, and at the end of it
+//   8, 9, 10 and 45 hand it the last round in mode 1, if the pig still holds one
+//   and the camera is on the pig (0x479E49..0x479E91); 14 and 46 never do
+//   (`weapons/fire/sights-after-shot.md`);
 // - **the camera on a projectile that goes off is put into mode 2**, on a marker
 //   there (0x435814..0x435886), but for the three below;
 // - one that bursts into pieces hands it on to one of them, in the flight view —
 //   or, 40's mine and 42's droplet, in mode 1 (§ C);
 // - a round that met no pig and ended on land lets go of it: mode 1 with no
 //   subject stands still, turned as it was (§ D, 0x434E0F, 0x4A125E);
-// - 25 MADNESS asks for mode 2 on the last pig gone mad (§ E, 0x432D0E);
+// - 25 MADNESS asks for mode 2 on the last pig gone mad (§ E, 0x432D22);
 // - and whatever the water put out, a round and a shell with pieces included,
 //   goes under with the camera on it and brings mode 2 up at the end of its sink
 //   (§ The quiet end, 0x4328C9);
@@ -28,10 +32,6 @@
 // mode 2 itself lib/game/blastCamera.ts. A laid charge the clock ran out over has a
 // camera of its own (lib/game/chargeCamera.ts), and so has a strike airship's bomb
 // (lib/game/strikeCamera.ts).
-//
-// The rounds of 8, 9, 10, 14, 45 and 46 are watched here too, the newest of them,
-// which the exe's camera does not do (senyaak/pigs-of-worldwar#1597): their end
-// brings nothing up.
 //
 // Pure, like the rest of lib/game. No rule reads any of it.
 
@@ -48,7 +48,10 @@ import { goesOffOnTouch } from './rocket'
 
 /** The guns whose fire arm hands the camera the round (0x47AD99, 0x47A3D2,
  * 0x47A938, 0x47AAEF). */
-const RIDDEN_ROUNDS: ReadonlySet<Shot['skill']> = new Set([6, 7, 11, 12, 13, 15, 17, 18])
+const WATCHED_ROUNDS: ReadonlySet<Shot['skill']> = new Set([6, 7, 11, 12, 13, 15, 17, 18])
+
+/** The bursts whose end hands it their last round (0x479E49..0x479E91). */
+const WATCHED_AFTER_THE_BURST: ReadonlySet<Shot['skill']> = new Set([8, 9, 10, 45])
 
 /** The two whose piece the camera watches from where it stands: 40 MINE SHELL
  * (0x434BFE) and 42 FIRE RAIN (0x43480C) ask for mode 1. */
@@ -88,16 +91,18 @@ export interface ShotField {
 
 export interface ShotCamera {
   /** A gun's round is leaving: a volley's last, the one its camera is handed
-   * (0x47A87B). */
+   * (0x47A87B). A burst's leaves the camera where it is. */
   round(shot: Shot): void
+  /** A burst's count is over, `last` the round its pig still holds. */
+  burstOver(last: Shot): void
   /** A thrown or launched projectile is leaving. */
   lob(shot: Lobbed): void
   /** 16's missile, or 34's (0x47ABE6, 0x47B0F5). The view of either is its own
    * (three/battle/watch.ts); what comes after it is the same mode 2. */
   missile(): void
   /** A MADNESS canister has let its mad pigs loose, `pig` the last of them:
-   * mode 2 on it, with no test of what the camera was on (0x432D0E..0x432D22,
-   * and at a douse 0x437D70..0x437D82). */
+   * mode 2 on it, with no test of what the camera was on (0x432D22,
+   * and at a douse 0x437D82). */
   maddened(pig: Pig): void
   /** The turn's end has planted this mine… */
   planted(mine: Laid['id']): void
@@ -120,14 +125,14 @@ export interface ShotCamera {
 
 export interface ShotCameraWorld {
   /** Camera mode 2. */
-  blast: Pick<BlastCamera, 'burst' | 'follow'>
+  blast: Pick<BlastCamera, 'burst' | 'maddened'>
   /** Whose shot it is: behind it the view starts when no screen has told where
    * its camera stands. */
   shooter: () => Pig
 }
 
 type Subject =
-  | { of: ShotKind.Round; shot: Shot; ridden: boolean }
+  | { of: ShotKind.Round; shot: Shot }
   | { of: ShotKind.Lob; shot: Lobbed; look: ShotLook.Ride | ShotLook.Turn }
   /** `upright` for the mine the shell's burst handed the camera, the last of its
    * five made. */
@@ -151,11 +156,7 @@ export function createShotCamera(world: ShotCameraWorld): ShotCamera {
   }
 
   /** A round is off the list. */
-  const roundOver = (shot: Shot, ridden: boolean): void => {
-    if (!ridden) {
-      on = null
-      return
-    }
+  const roundOver = (shot: Shot): void => {
     const row = projectileOf(shot.skill)
     // Sunk, or the 15 ROCKET, whose arm leaves the marker's gate up (0x433344).
     if (shot.sink !== null || (row !== null && goesOffOnTouch(row.kind))) mode2()
@@ -178,8 +179,12 @@ export function createShotCamera(world: ShotCameraWorld): ShotCamera {
 
   return {
     round(shot) {
-      if (handed) return
-      on = { of: ShotKind.Round, shot, ridden: RIDDEN_ROUNDS.has(shot.skill) }
+      if (handed || !WATCHED_ROUNDS.has(shot.skill)) return
+      on = { of: ShotKind.Round, shot }
+    },
+    burstOver(last) {
+      if (handed || on !== null || !WATCHED_AFTER_THE_BURST.has(last.skill)) return
+      on = { of: ShotKind.Round, shot: last }
     },
     lob(shot) {
       on = { of: ShotKind.Lob, shot, look: ShotLook.Ride }
@@ -189,7 +194,7 @@ export function createShotCamera(world: ShotCameraWorld): ShotCamera {
     },
     maddened(pig) {
       on = null
-      world.blast.follow(pig)
+      world.blast.maddened(pig)
     },
     planted(mine) {
       if (on !== null && on.of === ShotKind.Lob && on.shot.id === mine) on = NOBODY
@@ -212,7 +217,7 @@ export function createShotCamera(world: ShotCameraWorld): ShotCamera {
       if (on === null) return
       switch (on.of) {
         case ShotKind.Round:
-          if (!field.rounds.live().includes(on.shot)) roundOver(on.shot, on.ridden)
+          if (!field.rounds.live().includes(on.shot)) roundOver(on.shot)
           return
         case ShotKind.Lob:
           // Down on the ground it is a projectile still, off the lobs' list and
