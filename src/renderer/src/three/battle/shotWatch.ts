@@ -42,7 +42,7 @@ export const watchShot = (core: SceneCore, active: Soldier | undefined, delta: n
   const at = drawnAt(core, `${view.of === ShotKind.Round ? 'shot' : 'lob'}:${shot.id}`, shot)
   // The ride is round the shot, but by the ACTING PIG's facing and distance, on a
   // piece it burst into as on the shot itself (0x4A3C2F..0x4A3C40).
-  if (view.look === ShotLook.Ride) chase.pursue(at, stanceAt(core, core.engine.alpha()), delta)
+  if (view.look === ShotLook.Ride) chase.pursue(at, stanceAt(core, core.engine.alpha()), shot.id, delta)
   else chase.watch(at, delta)
   state.lastView = view.look === ShotLook.Ride ? 'pursue' : 'watch'
   return true
