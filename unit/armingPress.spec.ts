@@ -130,11 +130,11 @@ test('UNCHANGED: a canister pressed while it armed still goes off on its fuse', 
   // The turned-away press took nothing off the fuse: it goes when one nobody
   // pressed goes…
   expect(pressed).toBe(fuseFrames(false))
-  // exe: weapons/fire/grenade-state-machine.md — …which is 3 frames of state 0,
-  // then the fuse of row +0x18 = 150 and rand() & 7 on top (0x432072; the
-  // stream here rolls 0.99, seven), counted in seconds here and so within a
-  // frame of it
-  expect(Math.abs(pressed - (3 + 150 + 7))).toBeLessThanOrEqual(1)
+  // exe: weapons/fire/grenade-state-machine.md — …which is its update 156 + 7,
+  // 3 of arming, a fuse of row +0x18 = 150 and rand() & 7 on top (0x432072; the
+  // stream here rolls 0.99, seven) and three more (0x436967, 0x436A68,
+  // 0x43614C), the first of them in the throw's own step
+  expect(pressed).toBe(3 + 150 + 7 + 2)
 })
 
 test('the 31 AIRBURST has no arming frames: a press on its first frame bursts it', { tag: '@nodata' }, () => {

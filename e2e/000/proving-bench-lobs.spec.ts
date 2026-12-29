@@ -190,9 +190,10 @@ function throwIt(bench: Bench, gauge: number): void {
   engine.battle.setFiring(false, false)
 }
 
-/** The frames a canister and the SUPER GRENADE burn on a roll of 0.
- * exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`. */
-const SHORTEST_FUSE = 153
+/** The frames from the throw's to a grenade's burst on a roll of 0: arming 3 and a
+ * fuse of 150 + `rand & 7` go off on update 156, the first of them the throw's own.
+ * exe: weapons/fire/grenade-state-machine.md, 0x436967, 0x436A68, 0x43614C. */
+const SHORTEST_FUSE = 155
 
 /** The throw a bench measures. 26 and 27 are measured by what their fuse comes to —
  * how many clouds it streams, and which half of the hop it ends on — so theirs is set
@@ -429,13 +430,13 @@ test.beforeEach(() => {
   test.skip(!benchInstalled(), `no game install at ${GAME_DIR}`)
 })
 
-test('19 GRENADE: 300 a frame, a 153-frame fuse, 30 points at the core', async () => {
+test('19 GRENADE: 300 a frame, a burst on its 156th update at the soonest, 30 points at the core', async () => {
   const { speed, frames } = await launchOf(GRENADE)
   // exe: weapons/gas.md, 0x4C2030: kind 24 runs at 300 a frame at a full charge.
   expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
-  // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
-  expect(frames).toBeGreaterThanOrEqual(153)
-  expect(frames).toBeLessThanOrEqual(160)
+  // exe: 0x436A62: arming 3 + fuse 150 + `rand & 7` (`SHORTEST_FUSE`).
+  expect(frames).toBeGreaterThanOrEqual(SHORTEST_FUSE)
+  expect(frames).toBeLessThanOrEqual(SHORTEST_FUSE + 7)
 
   const flight = await flightOf(GRENADE)
   // exe: weapons/fire/phantom-sweep.md, 0x432E51: effect 0x54, and one burst.
@@ -491,8 +492,8 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
   const { speed, frames } = await launchOf(CLUSTER_GRENADE)
   // exe: weapons/gas.md, 0x4C2030: kind 25 is kind 24's row.
   expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
-  expect(frames).toBeGreaterThanOrEqual(153)
-  expect(frames).toBeLessThanOrEqual(160)
+  expect(frames).toBeGreaterThanOrEqual(SHORTEST_FUSE)
+  expect(frames).toBeLessThanOrEqual(SHORTEST_FUSE + 7)
 
   const flight = await flightOf(CLUSTER_GRENADE)
   // exe: weapons/cluster.md, 0x43290E: effect 0x46, then five that go off with 0x47
@@ -503,8 +504,8 @@ test('20 CLUSTER GRENADE: the grenade, then five bomblets of 15 points at 250 a 
   expect(flight.children).toHaveLength(5)
   for (const child of flight.children) {
     expect(Math.hypot(child.vx, child.vy, child.vz) / fromExeSpeed(1)).toBeCloseTo(launchSpeed(250, CHILD_CHARGE), 6)
-    expect(child.fuse / FRAME_SECONDS).toBeGreaterThanOrEqual(153)
-    expect(child.fuse / FRAME_SECONDS).toBeLessThanOrEqual(160)
+    expect(child.fuse / FRAME_SECONDS).toBeGreaterThanOrEqual(SHORTEST_FUSE)
+    expect(child.fuse / FRAME_SECONDS).toBeLessThanOrEqual(SHORTEST_FUSE + 7)
   }
   const pitches = flight.children.map((child) => Math.atan2(-child.vy, Math.hypot(child.vx, child.vz)))
   // exe: weapons/cluster.md, 0x432AAE: one dead vertical at 0x400; 0x4329C1: four at 0x3E8.
@@ -553,9 +554,9 @@ test('21 HIGH EXPLOSIVE: 300 a frame, 60 points at the core over a 1536 field', 
   const { speed, frames } = await launchOf(HIGH_EXPLOSIVE)
   // exe: weapons/gas.md, 0x4C2030: kind 29 runs at 300 a frame.
   expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
-  // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
-  expect(frames).toBeGreaterThanOrEqual(153)
-  expect(frames).toBeLessThanOrEqual(160)
+  // exe: 0x436A62: arming 3 + fuse 150 + `rand & 7` (`SHORTEST_FUSE`).
+  expect(frames).toBeGreaterThanOrEqual(SHORTEST_FUSE)
+  expect(frames).toBeLessThanOrEqual(SHORTEST_FUSE + 7)
 
   const flight = await flightOf(HIGH_EXPLOSIVE)
   expect(flight.bursts).toHaveLength(1)
@@ -581,9 +582,9 @@ test('22 ROLLER: 300 a frame, 40 points at the core over a 1024 field', async ()
   const { speed, frames } = await launchOf(ROLLER)
   // exe: weapons/gas.md, 0x4C2030: kind 31 runs at 300 a frame.
   expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
-  // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
-  expect(frames).toBeGreaterThanOrEqual(153)
-  expect(frames).toBeLessThanOrEqual(160)
+  // exe: 0x436A62: arming 3 + fuse 150 + `rand & 7` (`SHORTEST_FUSE`).
+  expect(frames).toBeGreaterThanOrEqual(SHORTEST_FUSE)
+  expect(frames).toBeLessThanOrEqual(SHORTEST_FUSE + 7)
 
   const flight = await flightOf(ROLLER)
   expect(flight.bursts).toHaveLength(1)
@@ -609,16 +610,16 @@ test('26 POISON: 300 a frame, a stream of clouds, 15 flat once a throw and the b
   const { speed, frames } = await launchOf(POISON)
   // exe: weapons/gas.md, 0x4C2030: kind 28 runs at 300 a frame.
   expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
-  // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
-  expect(frames).toBeGreaterThanOrEqual(153)
-  expect(frames).toBeLessThanOrEqual(160)
+  // exe: 0x436A62: arming 3 + fuse 150 + `rand & 7` (`SHORTEST_FUSE`).
+  expect(frames).toBeGreaterThanOrEqual(SHORTEST_FUSE)
+  expect(frames).toBeLessThanOrEqual(SHORTEST_FUSE + 7)
 
   const flight = await flightOf(POISON)
   // exe: weapons/gas.md, 0x432D2C: "no 0x54 blast on the gas family".
   expect(flight.bursts).toEqual([])
   // exe: weapons/gas.md, 0x4365A2: a cloud every 5th frame from frame 15, and 0x432D2C one
-  // last at the pop: 15 to 150 is 28, on a fuse of 153 frames (`SHORTEST_FUSE`).
-  expect(flight.clouds).toHaveLength(29)
+  // last at the pop: 15 to 155 is 29, of the 156 updates it lives (`SHORTEST_FUSE`).
+  expect(flight.clouds).toHaveLength(30)
 
   const core = await atTheCore(POISON, flight)
   // exe: weapons/gas.md, 0x477B25: 1920 is 15 points flat, once a throw however many
@@ -644,9 +645,9 @@ test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', a
   const { speed, frames } = await launchOf(SUPER_GRENADE)
   // exe: weapons/gas.md, 0x4C2030: kind 32 runs at 300 a frame.
   expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
-  // exe: weapons/gas.md, 0x436A62: arming 3 + fuse 150 + `rand & 7`.
-  expect(frames).toBeGreaterThanOrEqual(153)
-  expect(frames).toBeLessThanOrEqual(160)
+  // exe: 0x436A62: arming 3 + fuse 150 + `rand & 7` (`SHORTEST_FUSE`).
+  expect(frames).toBeGreaterThanOrEqual(SHORTEST_FUSE)
+  expect(frames).toBeLessThanOrEqual(SHORTEST_FUSE + 7)
 
   const flight = await flightOf(SUPER_GRENADE)
   expect(flight.bursts).toHaveLength(1)
@@ -800,13 +801,14 @@ test('29 BAZOOKA: 500 a frame, no fuse, 40 points at the core over a 2048 field'
   expect(outside.throws).toEqual([])
 })
 
-test('33 MEDICINE BALL: 300 a frame, a 152-frame fuse, 40 points put back and nobody thrown', async () => {
+test('33 MEDICINE BALL: 300 a frame, a burst on its 155th update at the soonest, 40 points put back and nobody thrown', async () => {
   const { speed, frames } = await launchOf(MEDICINE_BALL)
   // exe: weapons/medic.md, 0x4C25F8: 300 a frame at a full charge.
   expect(speed).toBeCloseTo(launchSpeed(300, GAUGE_FULL), 6)
-  // exe: weapons/medic.md, 0x4C25F8: arming 2 + fuse 150 + `rand & 7`.
-  expect(frames).toBeGreaterThanOrEqual(152)
-  expect(frames).toBeLessThanOrEqual(159)
+  // exe: weapons/medic.md, 0x4C25F8: arming 2 + fuse 150 + `rand & 7`: a frame
+  // less than a grenade.
+  expect(frames).toBeGreaterThanOrEqual(154)
+  expect(frames).toBeLessThanOrEqual(161)
 
   const flight = await flightOf(MEDICINE_BALL)
   // exe: weapons/medic.md, 0x4331D1: effect 0x60.

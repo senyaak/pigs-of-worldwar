@@ -150,6 +150,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/laid-charge.md](weapons/laid-charge.md) — a laid TNT is born in front of its layer, drops or is lifted onto what is under it, and lies level, unturned; an explosion throws it
 - [weapons/launch-hold.md](weapons/launch-hold.md) — a shot leaves its shooter or its mount untouched for ten frames, out of every round's and blast's way, then hits it like anyone
 - [weapons/lob-bounce.md](weapons/lob-bounce.md) — a thrown grenade is a sphere of 64 that bounces, spins and rolls by the exe's contact response
+- [weapons/lob-fuse.md](weapons/lob-fuse.md) — the frame a grenade, a TNT or a fire bomb goes off on, and the one a round is armed from
 - [weapons/lob-map-edge.md](weapons/lob-map-edge.md) — anything thrown or lobbed goes off at the map's edge, in the air; on the ground there it is held
 - [weapons/lob-pig.md](weapons/lob-pig.md) — a thrown lob bounces off a pig without bursting or hurting it, and passes its thrower for ten frames
 - [weapons/may-act.md](weapons/may-act.md) — when a pig may press FIRE, aim or be given FIRE by the computer, and what a refused press loses
@@ -169,6 +170,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands, and takes its pig off the field
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts
 - [weapons/super-grenade.md](weapons/super-grenade.md) — the super grenade's end leaves no shot to press, and it bursts childless
+- [weapons/target-crosses.md](weapons/target-crosses.md) — in the targeting view an X in its skin's colour stands in the place of each pig: its size, who has one, the blink
 - [weapons/throw.md](weapons/throw.md) — a hand throw is heard as the pig: a line or a sniff, a grunt, four steps, a breath on a cold map; no report
 - [weapons/trails.md](weapons/trails.md) — every projectile lays the trail its kind carries: the rocket's 0x14 (200 behind a missile), the grenade's 0x15, the shotguns' 0x16, the airburst children's 0x17
 - [weapons/tripped-mine.md](weapons/tripped-mine.md) — a mine a round sets off blows at once; a pig's lies half a second first, or sinks in water; an anti-personnel one throws four shells

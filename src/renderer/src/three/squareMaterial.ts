@@ -45,6 +45,12 @@ const asBytes: THREE.Material['onBeforeCompile'] = (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', '')
 }
 
+/** Have `material` draw its image times its colour bare, with no gamma. Its colour is the
+ * exe's bytes over 255, and its image `squareMap`'s. */
+export const drawAsBytes = (material: THREE.SpriteMaterial): void => {
+  material.onBeforeCompile = asBytes
+}
+
 /** One square's material, over `map` or with no image. */
 export function squareMaterial(map: THREE.Texture | null): THREE.SpriteMaterial {
   const material = new THREE.SpriteMaterial({
@@ -56,7 +62,7 @@ export function squareMaterial(map: THREE.Texture | null): THREE.SpriteMaterial 
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneFactor
   })
-  material.onBeforeCompile = asBytes
+  drawAsBytes(material)
   return material
 }
 

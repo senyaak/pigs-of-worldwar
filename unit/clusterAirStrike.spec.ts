@@ -280,10 +280,11 @@ test.describe('the fire bomb', () => {
     })
     expect(row.damage / DAMAGE_UNIT).toBe(50)
     expect(row.friction).toBeCloseTo(409 / 4096, 6)
-    // exe: 0x43208B — the fuse takes `rand() & 7`: 3 + 5 + 0..7 frames after
-    // it is let go, still high in the air.
-    expect(fuseSeconds(row, () => 0)).toBeCloseTo(fromExeFrames(8), 9)
-    expect(fuseSeconds(row, () => 0.999)).toBeCloseTo(fromExeFrames(8 + FUSE_JITTER), 9)
+    // exe: 0x43208B — the fuse takes `rand() & 7`; 0x436967, 0x436A68, 0x43614C —
+    // it goes off on its update 3 + 5 + 0..7 + 3, the first being the step's it
+    // is let go in: still high in the air.
+    expect(fuseSeconds(row, () => 0)).toBeCloseTo(fromExeFrames(10), 9)
+    expect(fuseSeconds(row, () => 0.999)).toBeCloseTo(fromExeFrames(10 + FUSE_JITTER), 9)
     expect(FUSE_JITTER).toBe(7)
     // exe: 0x434248 — no effect spawned; and it leaves the owner's pointer
     // nil, through kind 5's tail (0x4344EF → 0x43484D → 0x43485A/0x434860).
@@ -303,8 +304,8 @@ test.describe('the fire bomb', () => {
       world.lobs.update(FRAME_SECONDS)
       frames++
     }
-    // With the rolls at nothing: the eighth frame (`fuseSeconds` above).
-    expect(frames).toBe(8)
+    // With the rolls at nothing: the tenth frame (`fuseSeconds` above).
+    expect(frames).toBe(10)
     const droplets = world.lobs.all()
     // exe: weapons/fire/on-hit-body-switch.md — kind 3's loop 0x434278..0x4344E9
     // makes four, every one id 409 (0x434376 and 0x434456).

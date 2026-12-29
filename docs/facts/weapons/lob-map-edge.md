@@ -8,6 +8,14 @@
   15871 and the rest of its unit are inside. It makes no splash over water.
   `overTheEdge` in `src/lib/game/lobs.ts`, `pastEdge` in
   `src/lib/game/roundFlight.ts`.
+- `[exe]` **One still arming is passed by up to frame arming**, for the state is
+  asked (0x43601C) ahead of the switch that ends it (0x43695A): a grenade over
+  the line goes off from its fourth frame ([lob-fuse.md](lob-fuse.md)).
+- `[exe]` **One still rising goes off there too**: the arm reads the place and
+  neither the speed nor the direction (0x436024..0x43610E).
+- `[exe]` **A doused one is never finished by it.** The sink comes first and
+  returns (0x435F8E..0x43600C), so it goes down where it is, over the line too,
+  with no blast.
 - `[exe]` **One that touches the ground or the water out there is put back
   first**, by the landscape handler (0x437882..0x4379A5): a skim over the line is
   a skim, and the blast is the next frame's; a contact round that lands goes off

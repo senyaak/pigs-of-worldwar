@@ -12,10 +12,11 @@
 // what the player sees.
 //
 // A PAINT check (docs/testing.md): from the lens the view rests at, the pig
-// is in the middle of the picture — the pixels at the centre of the canvas
-// differ with the acting pig's model drawn and with it taken off. On the
-// proving ground's flat field, so the ground under the pig is the ground
-// under the lens.
+// is in the middle of the picture, and what is drawn of it there is its X
+// (`weapons/targeting.md` § The flag over each pig, 0x440BA7..0x440C13): the
+// pixels at the centre of the canvas differ with the crosses drawn and with
+// them taken off. On the proving ground's flat field, so the ground under the
+// pig is the ground under the lens.
 
 import { existsSync } from 'node:fs'
 
@@ -47,13 +48,14 @@ interface TargetDebug {
   currentHeading(): number
   lensFrom(eye: Spot, at: Spot): { width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
-  paintActing(live: boolean): void
+  crosses(): Spot[]
+  paintCrosses(live: boolean): void
 }
 
 /** One look, taken in a single go so the view cannot change under it: where
  * the lens stands against the pig, and the centre of the picture with the
- * pig drawn and without. Null while the targeting view does not have the
- * camera. */
+ * pig's cross drawn and without. Null while the targeting view does not have
+ * the camera. */
 interface Look {
   /** Where the lens stands, world space. */
   eye: Spot
@@ -63,6 +65,8 @@ interface Look {
   round: number
   /** Degrees the lens looks down. */
   down: number
+  /** Whether the pig on turn's cross is up: it blinks (0x440B40). */
+  crossed: boolean
   shown: Rgb[]
   hidden: Rgb[]
 }
@@ -80,7 +84,7 @@ const look = (page: Page): Promise<Look | null> =>
     const facing = debug.facing()
     const down = (-Math.asin(facing.y) * 180) / Math.PI
     // The lens as it points now, and a tight grid round the middle of its
-    // picture: from 15000 out the pig is a few dozen pixels tall.
+    // picture: the X is 22 pixels a side.
     const at = { x: eye.x + facing.x * 1000, y: eye.y + facing.y * 1000, z: eye.z + facing.z * 1000 }
     const { width, height } = debug.lensFrom(eye, at)
     const spots: [number, number][] = []
@@ -90,10 +94,11 @@ const look = (page: Page): Promise<Look | null> =>
       }
     }
     const shown = debug.pixelsFrom(eye, at, spots)
-    debug.paintActing(false)
+    debug.paintCrosses(false)
     const hidden = debug.pixelsFrom(eye, at, spots)
-    debug.paintActing(true)
-    return { eye, flat, round, down, shown, hidden }
+    debug.paintCrosses(true)
+    const crossed = debug.crosses().some((one) => Math.hypot(one.x - pig.x, -one.z - pig.z) < 2)
+    return { eye, flat, round, down, crossed, shown, hidden }
   })
 
 /** How far apart two pixels may be, over the three channels, and still be
@@ -173,8 +178,16 @@ test('34 in hand sends the camera up over the pig, and FIRE places the target an
   // exe: 0x4A2BF3 — looking down at 83–84°.
   expect(taken.down, 'degrees down').toBeGreaterThan(83)
   expect(taken.down, 'degrees down').toBeLessThan(84.5)
-  // …and the pig is what it looks at: the middle of the picture.
-  expect(differing(taken.shown, taken.hidden), 'the pig is not in the middle of the canvas').toBeGreaterThan(0.2)
+  // …and the pig is what it looks at: its X is in the middle of the picture.
+  await expect
+    .poll(
+      async () => {
+        const seen = await look(page)
+        return seen !== null && seen.crossed ? differing(seen.shown, seen.hidden) : 0
+      },
+      { timeout: 3000, intervals: [100], message: 'the pig\'s X is not in the middle of the canvas' }
+    )
+    .toBeGreaterThan(0.2)
 
   // The walk keys are the view's pad now: the cursor moves across and the
   // camera slides flat after it, height and angle kept (0x49620A, 0x4A2D79).
