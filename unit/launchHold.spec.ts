@@ -294,6 +294,9 @@ function flyerOf({ engine }: Battle): Flyer | null {
 function firstMeeting(skill: number): number {
   const one = battle()
   one.shooter.holding = skill
+  // A burst's flame goes along the level sights, and its ball of 64 would brush the other
+  // pig 500 off (0x4322AE).
+  one.other.position = { x: 3000, y: 0, z: 3000 }
   const gone =
     skill === SKILL.GUIDED_MISSILE
       ? one.engine.guided.launch(one.shooter, UP)
