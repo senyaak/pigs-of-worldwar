@@ -19,6 +19,7 @@ import type { Pig } from './game'
 import { leanBasis } from './hullFrame'
 import type { HullTilt } from './hullFrame'
 import type { MountClass } from './mounts'
+import type { Muzzle } from './muzzleFlash'
 import type { Obstacle } from './obstacles'
 import type { Point } from './pose'
 import { vehicleKind } from './vehicles'
@@ -180,12 +181,31 @@ export interface Bearing {
   aim: number
 }
 
+/**
+ * **The hull's own heading**, which the pig in it is given and a tank's muzzle effect lies
+ * along: the bearing of the first ROW of its 3×3, not of the nose, which is its first
+ * column. On a level hull, and on one leaning one way alone and lying along either axis of
+ * the world, the two are one.
+ *
+ * `[exe]` The seat 0x49A490: the arctangent of the row's third part over its first, negated
+ * (0x49A50E..0x49A58B, 0x49A659; `effects/muzzle.md` § The spot and the direction). A yaw a
+ * is a heading of π/2 − a. The row's two parts are how far along the world's x the hull's
+ * own x and its own z reach.
+ */
+export function hullHeading(box: Obstacle, lean: HullTilt): Pig['heading'] {
+  const place = leanBasis(box.turn, lean)
+  return Math.atan2(place({ x: 0, y: 0, z: 1 }).x, place({ x: 1, y: 0, z: 0 }).x) + Math.PI / 2
+}
+
 /** What a mounted gun hands the flight, or a pig's own weapon fired from a seat
  * (lib/game/seatShot.ts): where the round is born, the way it leaves
  * (`barrelBearing`), and the box it is born in, the carrier's. */
 export interface Mounted extends Bearing {
   from: Point
   carrier: Obstacle['id']
+  /** Where its muzzle effect stands and lies (lib/game/battle/mountedShot.ts). Left out,
+   * as the round does. */
+  muzzle?: Muzzle
 }
 
 /**
@@ -249,6 +269,11 @@ export const shotHeading = (pig: Pig, mounted: Mounted | undefined): Pig['headin
 /** The elevation a round leaves at: its mount's barrel's when the gun is a
  * mount's (`barrelBearing`), the sights' `aim` otherwise. */
 export const shotAim = (aim: number, mounted: Mounted | undefined): number => (mounted ? mounted.aim : aim)
+
+/** Where a shot's muzzle effect stands and lies: as its mount says, or at `at`, its own
+ * point off the hand, the way the round goes. */
+export const shotMuzzle = (pig: Pig, at: Point, aim: number, mounted: Mounted | undefined): Muzzle =>
+  mounted?.muzzle ?? { at, heading: shotHeading(pig, mounted), aim: shotAim(aim, mounted) }
 
 /**
  * The barrel's tilt, from what the pig inside holds and where it aims.
