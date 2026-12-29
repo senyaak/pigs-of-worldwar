@@ -127,6 +127,7 @@ const thrown = (
   const emit = (event: BattleEvent): void => void heard.push(event)
   const tumbles = createTumbles({ query, pigs: () => pigs, obstacles: NO_OBSTACLES, mines: { tread: () => false }, training, random: NO_STREAM }, emit)
   const home = createWalkHome({
+    outOfPhysics: (pig) => pig.gone,
     pigs: () => pigs,
     query,
     obstacles: OPEN,
@@ -198,6 +199,7 @@ const rig = (
   }
   const drowning = createDrowning({ pigs: () => pigs, query, training, poison: { afflict: () => {} }, players: 1 }, emit)
   const home = createWalkHome({
+    outOfPhysics: (pig) => pig.gone,
     pigs: () => pigs,
     query,
     obstacles,
@@ -912,6 +914,7 @@ test('on the training ground past 15871 it is put on the line, alive, flying on'
     emit
   )
   const home = createWalkHome({
+    outOfPhysics: (pig) => pig.gone,
     pigs: () => pigs,
     query,
     obstacles: OPEN,
@@ -1126,6 +1129,7 @@ test('R1 the second death is tallied again, and the body comes apart', { tag: '@
   // …and lies past the bound.
   theirs.position = { x: THROWN_LIMIT + 100, y: 0, z: 0 }
   const home = createWalkHome({
+    outOfPhysics: (pig) => pig.gone,
     pigs: everyone,
     query,
     obstacles: OPEN,

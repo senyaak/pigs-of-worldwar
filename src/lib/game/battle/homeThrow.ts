@@ -75,25 +75,34 @@ export const throwOff = (core: BattleCore, walker: Pig, other: Pig): void => {
  * remake's smaller steps inside a frame are the same touch. The next is due a frame
  * after this one WAS due, not after the step that met it, so the part of a step it
  * came late by is not lost. A pair met half a frame late or more had parted, a step
- * being shorter than that, and counts from now. */
-export const touchDue = ({ clock, homeTouches }: Pick<BattleState, 'clock' | 'homeTouches'>, pair: HomePair): boolean => {
+ * being shorter than that, and counts from now. `early` is how far ahead of that it may
+ * come: `TRIED_EARLY` for a walk's. */
+export const touchDue = (
+  { clock, homeTouches }: Pick<BattleState, 'clock' | 'homeTouches'>,
+  pair: HomePair,
+  early = 0
+): boolean => {
   const due = homeTouches.get(pair) ?? clock
   const late = clock - due
-  if (late < -1e-6) return false
+  if (late < -early - 1e-6) return false
   homeTouches.set(pair, (late < FRAME_ON_CLOCK / 2 ? due : clock) + FRAME_ON_CLOCK)
   return true
 }
 
-/** One contact of the two. Answers whether it threw. */
+/** A walk tries its step once a frame by itself (`LocomotionState.tried`), in the engine's
+ * step that frame begins in, which may start that much before it. */
+export const TRIED_EARLY = FRAME_ON_CLOCK / 2
+
+/** One contact of the two, out of a walk's step. Answers whether it threw. */
 const touch = (core: BattleCore, walker: Pig, other: Pig): boolean => {
-  if (!touchDue(core.state, `${walker.id}:${other.id}`)) return false
+  if (!touchDue(core.state, `${walker.id}:${other.id}`, TRIED_EARLY)) return false
   throwOff(core, walker, other)
   return true
 }
 
 /**
- * **A pig walking home steps into another**: `at` is where its step is about to put
- * it, feet at the height they have, before anything in the way is asked.
+ * **A pig walking home steps into another**: `at` is where its step was tried,
+ * feet at the height they had, whatever became of it.
  *
  * One on its feet is asleep in the physics and always met. One in the air is awake,
  * and the step passes over an awake body built after the walking one (0x40736B,
@@ -119,8 +128,8 @@ export const runIntoPigs = (core: BattleCore, walker: Pig, at: Point): void => {
 }
 
 /**
- * **A pig on its feet steps into one walking home**, `at` the spot its step was made
- * for. Asked once the step is answered: the throw is taken at its next update.
+ * **A pig on its feet steps into one walking home**, `at` the spot its step was tried
+ * at. Asked once the step is answered: the throw is taken at its next update.
  */
 export const stepIntoWalkers = (core: BattleCore, mover: Pig, at: Point): void => {
   const { walkHome } = core
