@@ -26,15 +26,15 @@
 // (0x478F02): the byte has come round, 256 updates after the last try. It is at 0
 // at birth too, and raised before that pig's first step.
 //
-// The exe asks all this once a frame, and the engine steps a sixtieth
-// (lib/game/engine.ts `STEP_SECONDS`): the slide is spread over the steps and the
-// two counts are carried until a whole frame has run, as the wedge's is
-// (lib/game/wedge.ts).
+// The exe asks all this once a frame, and so does the walk here (lib/game/stride.ts),
+// which spreads the slide over the engine's smaller steps. The step up's count is
+// carried until a whole frame has run, as the wedge's is (lib/game/wedge.ts).
 //
 // Pure: a memory and what the probes said in, the way and the memory out.
 
 import { FRAME_SECONDS } from './ballistics'
 import type { Point } from './pose'
+import type { Stride } from './stride'
 import { ANGLE_UNITS, yawOfHeading } from './targeting'
 import { TWO_PI_EXE, ftol, turn } from './targetView'
 
@@ -56,14 +56,15 @@ export interface StepMemory {
   side: Side
   /** `[pig+0x3C5]`: the refusals since the side was taken. */
   refusals: number
-  /** …and the part of the next one, 0 to 1. */
-  refusalCarry: number
   /**
-   * Where a slide or a refused step left the pig off the ground's own height, or
-   * null: it keeps that height until a plain step puts it down (0x4793BC). It
+   * Where a slide or a refused step left the pig off the ground's own height, or a step
+   * with the way free left it on the ground beside or inside something low (0x46B52C),
+   * or null: it keeps that height until a plain step puts it down (0x4793BC). It
    * holds only while the pig is still there, so whatever else moves the pig ends it.
    */
   keptAt: Kept | null
+  /** The frame's step it is in the middle of, or null (lib/game/stride.ts). */
+  stride: Stride | null
 }
 
 /** A height kept, and where: the point the pig is at, as the game has it. */
@@ -94,8 +95,8 @@ export const createStepMemory = (): StepMemory => ({
   frameCarry: 0,
   side: Side.None,
   refusals: 0,
-  refusalCarry: 0,
-  keptAt: null
+  keptAt: null,
+  stride: null
 })
 
 /** One step of `delta` seconds of the pig's own update, ahead of its walk (0x46CBED). */
@@ -134,31 +135,27 @@ const toSide = (heading: number, side: Side.Left | Side.Right, distance: number)
   alongInSingle(distance, yawOfHeading(heading) + (side === Side.Left ? QUARTER : -QUARTER))
 
 /**
- * One step of the sidestep: where it moves the pig, from where it stands, or null
- * when it is refused. `stride` is the refused step's size over a whole frame, and
- * `clear` says whether a side's probe, that offset from the pig, is clear.
+ * One frame of the sidestep: how far it moves the pig, from where it stands, or null
+ * when it is refused. `stride` is the refused step's size, and `clear` says whether a
+ * side's probe, that offset from the pig, is clear.
  */
 export function sidestep(
   memory: StepMemory,
   heading: number,
   stride: number,
-  delta: number,
   clear: (offset: { x: number; z: number }) => boolean
 ): { x: number; z: number } | null {
   const probe = Math.round(2 * Math.abs(stride))
   const left = clear(toSide(heading, Side.Left, probe))
   const right = clear(toSide(heading, Side.Right, probe))
-  const frames = delta / FRAME_SECONDS
   const side = sideToTake(memory.side, left, right)
   if (side === null) {
-    if (left || right) refuse(memory, frames)
+    if (left || right) refuse(memory)
     return null
   }
   memory.side = side
   memory.refusals = 0
-  memory.refusalCarry = 0
-  const slide = toSide(heading, side, SIDESTEP)
-  return { x: slide.x * frames, z: slide.z * frames }
+  return toSide(heading, side, SIDESTEP)
 }
 
 /** The table of 0x479383..0x4793A8: a remembered side is the only one tried. */
@@ -169,11 +166,7 @@ const sideToTake = (kept: Side, left: boolean, right: boolean): Side.Left | Side
 }
 
 /** A refusal with the other side clear (0x4794F8..0x47950C). */
-function refuse(memory: StepMemory, frames: number): void {
-  memory.refusalCarry += frames
-  while (memory.refusalCarry >= 1 - ON_THE_FRAME) {
-    memory.refusalCarry -= 1
-    memory.refusals += 1
-    if (memory.refusals > REFUSED_TRIES) forgetSide(memory)
-  }
+function refuse(memory: StepMemory): void {
+  memory.refusals += 1
+  if (memory.refusals > REFUSED_TRIES) forgetSide(memory)
 }

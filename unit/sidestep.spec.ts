@@ -11,7 +11,7 @@ import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
-import { ANIM, SWIM_SINK, WALL_CLIMB, createLocomotion, stepAhead, updateLocomotion, wayIsFree } from '../src/lib/game/locomotion'
+import { ANIM, SWIM_SINK, WALL_CLIMB, createLocomotion, updateLocomotion } from '../src/lib/game/locomotion'
 import type { LocomotionState } from '../src/lib/game/locomotion'
 import { NO_OBSTACLES, ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstruction } from '../src/lib/game/obstacles'
@@ -174,10 +174,11 @@ test('R3: a pig keeps to its side though the other is clear, and turns back on t
 test('R3: the 26 tries are frames of the exe, at the engine’s own step too', { tag: '@nodata' }, () => {
   const corner = thing((x, z) => z >= 100 || x < -50)
   const s = keeping(createLocomotion(flat, 0, 95, NORTH), Side.Left)
-  // 26 frames of 2.4 steps are 62.4 (docs/facts/time.md): up on the 63rd.
+  // The 26th frame begins as 25 of 2.4 steps are over, 60 (docs/facts/time.md): the side
+  // goes on the 61st.
   const step = (): void =>
     updateLocomotion(s, flat, { walk: 1, turn: 0, jump: false }, STEP_SECONDS, corner)
-  for (let k = 0; k < 62; k++) step()
+  for (let k = 0; k < 60; k++) step()
   expect(s.steps.side).toBe(Side.Left)
   step()
   expect(s.x).toBe(0)
@@ -260,15 +261,17 @@ test('R4: a pig a slide left 32 and more over the water does not swim', { tag: '
   expect(s.swimming).toBe(false)
   expect(s.clip).toBe(ANIM.RUN)
   // …so the step it asks for is the whole one, 0x46AE14, and not the water's 16.
-  const ahead = stepAhead(s, shore, aheadShut, 1, FRAME_SECONDS)
-  expect(ahead?.z).toBeCloseTo(s.z + 52, 6)
+  const from = s.z
+  walk(s, shore, aheadShut)
+  expect(s.tried?.z).toBeCloseTo(from + 52, 6)
   // …and a state made anew where it hangs has it there, no more in the water
   // than before (0x479B9F..0x479BBB).
   const again = createLocomotion(shore, s.x, s.z, NORTH, { y: s.y, obstruction: NO_OBSTACLES, steps: s.steps })
   expect([again.y, again.swimming]).toEqual([s.y, false])
   // exe: 0x46ABFD: nor does the walk look ahead for a free way with its feet up.
   const [open, over] = [createLocomotion(shore, s.x, s.z, NORTH), again]
-  expect([open, over].map((one) => wayIsFree(one, shore, NO_OBSTACLES, 1))).toEqual([true, false])
+  for (const one of [open, over]) walk(one, shore, NO_OBSTACLES)
+  expect([open, over].map((one) => one.tried === null)).toEqual([true, false])
 })
 
 test('R4: a slide into the water ends in it, as deep as any swimmer', { tag: '@nodata' }, () => {
