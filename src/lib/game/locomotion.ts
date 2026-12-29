@@ -35,7 +35,7 @@ import type { AirFrame } from './airStep'
 import { FALL_SPEED_FACTOR, WALK_BACK_REQUEST, WALK_REQUEST, step, walkBackSpeed, walkSpeed } from './movement'
 import { groundWithin } from './nothingUnder'
 import { MODEL_SCALE } from './scale'
-import { WORLD_LIMIT, clampToWorld } from './terrain'
+import { WORLD_LIMIT } from './terrain'
 import { BODY_OVER_FEET } from './aiGround'
 import type { TerrainQuery } from './terrain'
 import { Effort } from './exertion'
@@ -1625,7 +1625,6 @@ function ground(
       const seconds = stride.seconds - piece
       state.steps.stride = spent(seconds) ? null : { ...stride, seconds, at: { x: state.x, z: state.z } }
       stride = state.steps.stride
-      if (taken === Taken.Limit) continue
       state.clip = swimming
         ? ANIM.SWIM
         : intent.walk > 0
@@ -1683,10 +1682,10 @@ function beginStride(
   if (!feetUp && wayIsFree(state, query, look, walk)) return settled(Way.Free)
   const footY = footOf(state, query, swimming)
   const dist = speed * FRAME_SECONDS
-  const end = { x: state.x + Math.sin(heading) * dist, z: state.z + Math.cos(heading) * dist }
-  const to = state.heldAtLimit ? clampToWorld(end.x, end.z) : end
-  // A step the world's limit takes whole is swept for nothing (0x478DCB).
-  if (to.x === state.x && to.z === state.z) return settled(Way.Clear)
+  // What the world's limit leaves of it is what is asked about (0x478D40..0x478E73).
+  const { outcome, ...to } = step(state.x, state.z, heading, dist, state.heldAtLimit)
+  // A step it takes whole is swept for nothing (0x478DCB), and so is one of nothing.
+  if (outcome === 'limit' || dist === 0) return settled(Way.Clear)
   state.tried = { ...to, y: state.y, refused: false }
   if (!obstruction.blocks(to.x, to.z, footY, 0)) return settled(Way.Clear)
   if (stepsUp(steps, obstruction, footY, to.x, to.z)) return settled(Way.Up)
@@ -1699,8 +1698,6 @@ function beginStride(
 /** What a piece of a stride came to. */
 enum Taken {
   Whole,
-  /** Stopped by the world's limit. */
-  Limit,
   /** Walked off an object, into the air. */
   Fell
 }
@@ -1728,11 +1725,12 @@ function takePiece(
   const move = step(state.x, state.z, heading, speed * seconds, state.heldAtLimit)
   forgetSide(state.steps)
   if (move.outcome === 'limit') {
-    // The step the world's limit stops takes the side with it (0x478DCB). The exe cuts
-    // x and z each to the limit, and stops only with neither left to move
-    // (0x478D40..0x478DC9); stopping the whole step is this engine's.
-    putDown(state, query, obstruction, footY)
-    return Taken.Limit
+    // Nothing left of it past the world's limit. The step forgets the side all the same
+    // (0x46B535, 0x478DCB). With the way free the feet go on the ground (0x46B499..0x46B52C);
+    // else `TryMove` has answered before it sweeps, and they stay where they are (0x478DD2).
+    if (way === Way.Free) keepOnGround(state, query, obstruction)
+    else keepHeight(state, query, obstruction, footY)
+    return Taken.Whole
   }
   const { x, z } = move
   // **The walk's one fall is walking OFF an object**: `TryMove` returning 2
@@ -1903,7 +1901,7 @@ function roundObject(
   })
 }
 
-/** Slid or refused, the pig is on its height either way. */
+/** Slid, refused or stopped by the world's limit, the pig is on its height either way. */
 function keepHeight(state: LocomotionState, query: TerrainQuery, obstruction: Obstruction, footY: number): void {
   const { x, z, steps } = state
   steps.keptAt = null
