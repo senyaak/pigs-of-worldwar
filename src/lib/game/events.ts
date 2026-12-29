@@ -479,7 +479,8 @@ export type BattleEvent =
   /** Whether a record's art is on the map at all. */
   | { kind: 'shown'; id: number; visible: boolean }
   /** …and this one is gone for good: collected, on a map whose crates do not
-   * come back. On the proving ground a taken crate is `shown` off and on. */
+   * come back. On the proving ground and in a death match a taken crate is `shown` off
+   * and on. */
   | { kind: 'taken'; id: number }
   /** The script has just PUT a crate on the map — what it holds, before it has
    * come down. The training ground's own script speaks off this and nothing
@@ -561,6 +562,9 @@ export type BattleEvent =
    * touched the crate, the ground included (lib/game/airDrop.ts). It goes as any
    * breakable does, in effect 0x3E (0x48D909). */
   | { kind: 'crateCut'; id: number; at: Point }
+  /** …or left hanging in the air at `at`, what was under it gone up by its own fuse
+   * (0x46515A; lib/game/airDrop.ts, `burntOut`): nothing ever takes it away. */
+  | { kind: 'canopyLeft'; id: number; at: Point }
   /** …the first touch of anything since it was sent, the ground included: effect
    * 6, the small puff, and `I_PICKUP`, at the crate (0x46661E and 0x466649 for a
    * body, 0x4663CD and 0x4663F2 for the ground). */
@@ -572,7 +576,8 @@ export type BattleEvent =
    * down on. No sound and no dust, its landing slot calling neither
    * (0x466200..0x4664ED, `objects/airship-crate-fall.md`; lib/game/wokenCrates.ts).
    * `at` is where its body stopped and how it is turned, which the art is put on. So
-   * is a DRUM alight, on every frame it shakes (lib/game/pickupDamage.ts). */
+   * is a DRUM alight, on every frame it shakes (lib/game/pickupDamage.ts), and a
+   * pickup of a death match, hidden, back at its own spot (lib/game/scenery.ts). */
   | { kind: 'crateStopped'; id: number; at: PropPose }
   /** …or it came down in WATER here, at the contact point: FT_WATER at 80 and
    * `pitch`, 95 + (`rand()` & 31) drawn off the battle's stream at the landing

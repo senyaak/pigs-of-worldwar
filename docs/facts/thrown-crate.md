@@ -69,9 +69,8 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 - `[exe]` **In water it splashes and sinks**, and after 25 frames is gone
   (0x46642F..0x4664C6, 0x464956). On a shore both must be water, or it stops dead
   as on the ground: the tile under its centre, by its type (0x46621E..0x46629E), and
-  the point it touched, by the art. `[gap]` In a death match it comes back some
-  turns later (0x464947..0x46497D, `objects/vehicle-touch.md` § Gone, or back);
-  here it is gone there too: #1653.
+  the point it touched, by the art. In a death match it comes back some
+  turns later (0x464947..0x46497D; [death-match.md](death-match.md) § The pickups).
 - `[exe]` **A pig it runs into takes it**, whoever's turn it is, as if it had
   walked into it (0x4664F0, `objects/vehicle-touch.md` § On the ground), and **a vehicle
   blows it up or takes it for the acting pig aboard**

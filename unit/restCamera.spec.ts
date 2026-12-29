@@ -121,11 +121,11 @@ test('R3: a crate is watched in mode 0, 0x46 above it, and mode 4 eases back up 
   // the tilt at mode 4's 0xAC (0x49F78C..0x49F790), and one frame of mode 0's
   // tail (0x4A10CF) closes 0.333 of the gap down to 0x46, truncated:
   // 172 − trunc(102 × 0.333) = 139.
-  chase.ride(CRATE, 0, FRAME_SECONDS)
+  chase.ride(CRATE, 0, false, FRAME_SECONDS)
   expect(lookAbove(camera, CRATE_RIG)).toBeCloseTo(lookRadians(HAND_LOOK - 33), 9)
   // …and it comes to rest 3 short of 0x46, from above: a gap of 3 truncates
   // to nothing (0x4A0DDD).
-  for (let frame = 0; frame < 40; frame++) chase.ride(CRATE, 0, FRAME_SECONDS)
+  for (let frame = 0; frame < 40; frame++) chase.ride(CRATE, 0, false, FRAME_SECONDS)
   expect(lookAbove(camera, CRATE_RIG)).toBeCloseTo(lookRadians(CHASE_LOOK + 3), 9)
   // The crate still: the turn hands the camera back to mode 4 on the acting
   // pig (empty-hand-camera.md, 0x494614..0x494622, 0x49474F..0x49475E). Its

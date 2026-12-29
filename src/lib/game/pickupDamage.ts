@@ -34,7 +34,10 @@
 // One sinking in water is past its count: its update ends before it (0x4648F2), so a
 // drum that sinks alight never goes up.
 //
-// `[gap]` In a death match a crate that goes up comes back later: #1653.
+// In a death match one that ends comes back whole (0x464696, 0x46469F), and its count
+// with it: the reset leaves that byte alone, and the update does not run while it waits
+// (0x4648CE..0x4648DD). So a drum a vehicle set off while it burned comes back with the
+// rest of its fuse, and goes up on the way down, neither shaking nor throwing sparks.
 //
 // Pure, game space (Y-down), stepped in whole exe frames.
 
@@ -81,12 +84,18 @@ export interface HurtPickupWorld {
   touched(id: MapObject['id']): void
   /** It is sinking in water. */
   sinking(id: MapObject['id']): boolean
+  /** It waits, hidden and out of the world, for its handover
+   * (lib/game/crateHandovers.ts). */
+  waiting(id: MapObject['id']): boolean
   /** Put its middle here, awake or not. */
   shift(id: MapObject['id'], to: Point): void
   /** It is woken where it lies (0x4A9720). */
   wake(id: MapObject['id']): void
   /** It goes up: off the map, and its blast (lib/game/crateBlast.ts). */
   blow(id: MapObject['id']): void
+  /** …its count run out, with nothing having hurt it (0x46515A): nudged from below, or
+   * back in a death match with the rest of its fuse. */
+  burnOut(id: MapObject['id']): void
   /** Throw a spark, effect 0x0A, whose height and heading `roll` draws. The effect's slot
    * is asked for ahead of them (0x465099, 0x4650AF): with none to have, nothing is rolled. */
   spark(roll: () => Spark): void
@@ -135,7 +144,7 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
 
   /** The pump: a blast's hurt, measured to where the pickup now is. */
   const deliver = ({ id, blast }: (typeof queued)[number]): void => {
-    if (world.model(id) === null) return
+    if (world.model(id) === null || world.waiting(id)) return
     world.touched(id)
     const { centre, half } = world.box(id)
     const away = Math.hypot(centre.x - blast.at.x, centre.y - blast.at.y, centre.z - blast.at.z)
@@ -165,19 +174,23 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
   /** The count's arm of one's own update. */
   const count = (id: MapObject['id']): void => {
     const model = world.model(id)
-    if (model === null || world.sinking(id)) return
+    if (model === null || world.sinking(id) || world.waiting(id)) return
     if (isDrum(model) && health.get(id) === 0) burn(id, model)
     if (!counts.due(id)) return
-    if (isDrum(model)) world.blow(id)
-    else world.wake(id)
+    if (!isDrum(model)) world.wake(id)
+    // What made it catch had touched it.
+    else if (health.get(id) === 0) world.blow(id)
+    else world.burnOut(id)
   }
 
-  /** One that has gone is forgotten: the proving ground's come back whole. */
+  /** One that has gone is forgotten: the proving ground's come back whole. So do a
+   * death match's, which keep their count. */
   const prune = (): void => {
     for (const id of new Set([...health.keys(), ...counts.running()])) {
-      if (world.model(id) !== null) continue
+      const there = world.model(id) !== null
+      if (there && !world.waiting(id)) continue
       health.delete(id)
-      counts.forget(id)
+      if (!there) counts.forget(id)
     }
   }
 
@@ -187,7 +200,7 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
     nudged(mover) {
       for (const id of world.asleep()) if (nudges(mover, world.box(id))) counts.arm(id)
     },
-    counting: () => counts.running().some((id) => world.model(id) !== null && !world.sinking(id)),
+    counting: () => counts.running().some((id) => world.model(id) !== null && !world.sinking(id) && !world.waiting(id)),
     update(delta) {
       prune()
       if (queued.length === 0 && counts.running().length === 0) {

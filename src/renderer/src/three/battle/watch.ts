@@ -58,7 +58,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // the ordinary chase rig with something other than a pig in it
   // (0x4661c2).
   if (state.now.aftermath && acting) {
-    chase.ride(watchedSpot(core, state.now.aftermath), soldier.pig.heading, delta)
+    chase.ride(watchedSpot(core, state.now.aftermath), soldier.pig.heading, state.now.carried, delta)
     // …nor here: the crate its round broke.
     const shot = pigShot(core, soldier.pig.id)
     soldier.node.visible = shot === undefined || !unseen(shot)
@@ -90,7 +90,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
       chase.press(
         { x: stance.x, y: stance.y, z: stance.z },
         stance.heading,
-        shot !== undefined && shot.sheltered,
+        state.now.carried,
         delta
       )
     }
