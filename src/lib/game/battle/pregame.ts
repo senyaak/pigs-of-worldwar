@@ -23,9 +23,10 @@ export const pregameBeat = (core: BattleCore, delta: number): boolean => {
 
 /**
  * A pass of the players' word (0x490976..0x490B71). PLAY THIS LEVEL writes mode
- * 1 and calls `StartGame` again: the camera is cut to the opening pig and the
- * birds, bees and butterflies come (0x49695C..0x496C25); a pig still on its
- * canopy holds the start off as in any opening (`openingDrop`). GENERATE ANOTHER
+ * 1 and calls `StartGame` again: the birds, bees and butterflies come
+ * (0x49695C..0x496C25), and the camera goes where three/battle/openingView.ts
+ * has it; a pig still on its canopy holds the start off as in any opening
+ * (`openingDrop`). GENERATE ANOTHER
  * ends the battle, which whoever opened it hears.
  */
 export const takePregamePass = (core: BattleCore, input: PregameInput): void => {

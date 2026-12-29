@@ -22,6 +22,7 @@ import { barrelCamRest, barrelCamStep } from '../../../lib/game/barrelCam'
 import type { BarrelCamPose } from '../../../lib/game/barrelCam'
 import { cutAgain, openPassCamera, stepPassCamera } from '../../../lib/game/passCamera'
 import type { PassCamera, Visited } from '../../../lib/game/passCamera'
+import { lookAlong } from './lookAlong'
 
 /** After a flight the camera stays put this long before gliding back behind
  * the pig — resuming the chase the instant of landing is a jolt. */
@@ -945,21 +946,8 @@ export function createChase(
   const wrapAngle = (a: number): number =>
     a - Math.PI * 2 * Math.round(a / (Math.PI * 2))
 
-  /** Look along the exe's yaw and pitch from where the camera stands: forward
-   * `(cos a, sin a)` on the game's ground plane, the pitch above level, both
-   * 4096ths. Three's z is the game's negated. */
-  const aimAlong = (yawUnits: number, pitchUnits: number): void => {
-    const yaw = lookRadians(yawUnits)
-    const pitch = lookRadians(pitchUnits)
-    const reach = 1000
-    camera.lookAt(
-      new THREE.Vector3(
-        at.x + Math.cos(yaw) * Math.cos(pitch) * reach,
-        at.y + Math.sin(pitch) * reach,
-        at.z - Math.sin(yaw) * Math.cos(pitch) * reach
-      )
-    )
-  }
+  /** Look along the exe's yaw and pitch from where the camera stands. */
+  const aimAlong = (yawUnits: number, pitchUnits: number): void => lookAlong(camera, at, yawUnits, pitchUnits)
 
   /** One frame of the look above the subject toward the mode's own `wanted`
    * (lib/game/handLook.ts); `snap` puts it there outright. */

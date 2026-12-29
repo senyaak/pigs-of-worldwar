@@ -23,6 +23,7 @@ import type { GroundAt, PressCut, Spot } from '../src/lib/game/pressCamera'
 import { SKILL } from '../src/lib/game/skills'
 import { createChase } from '../src/renderer/src/three/chase'
 import type { SceneCore } from '../src/renderer/src/three/battle/core'
+import { createSceneState } from '../src/renderer/src/three/battle/state'
 import { survey } from '../src/renderer/src/three/battle/survey'
 import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
 import { terrain, terrainBlocks } from './fixture'
@@ -123,17 +124,7 @@ test('R1 WHEN the pause is up in the press window THEN the camera flies mode 7 o
   one.step(5)
   expect(one.engine.snapshot().pressing, 'the press view is up').toBe(true)
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
-  const state = {
-    now: one.engine.snapshot(),
-    flying: false,
-    bearing: 0,
-    dwell: 0,
-    watching: 0,
-    flightAt: new THREE.Vector3(),
-    lookingAt: new THREE.Vector3(),
-    worldPoint: new THREE.Vector3(),
-    lastView: 'press'
-  }
+  const state = createSceneState(one.engine)
   const core = { host: { camera }, query: terrain(FLAT), root: new THREE.Object3D(), state } as unknown as SceneCore
   const seen = Array.from({ length: 50 }, () => {
     survey(core, FRAME_SECONDS)
@@ -145,8 +136,9 @@ test('R1 WHEN the pause is up in the press window THEN the camera flies mode 7 o
   // …the figure-eight 11000 out along its long axis (scanner/map-view.md)…
   expect(ORBIT_RADIUS).toBe(11000)
   expect(Math.hypot(seen[0].x, seen[0].z)).toBeGreaterThan(10000)
-  // …the bearing six of 4096 on every frame (0x4A4E5E).
-  for (let at = 1; at < seen.length; at++) expect(seen[at].distanceTo(seen[at - 1]), `frame ${at}`).toBeGreaterThan(1)
+  // …the bearing six of 4096 on every frame (0x4A4E5E). The picture is drawn
+  // between the last two steps, so the first of them shows in the third.
+  for (let at = 2; at < seen.length; at++) expect(seen[at].distanceTo(seen[at - 1]), `frame ${at}`).toBeGreaterThan(1)
 })
 
 test('R2 WHEN the pause ends THEN the camera is cut 1500 out, 768 up and 135° round to the pig\'s left', { tag: '@nodata' }, () => {
