@@ -27,6 +27,8 @@
 // 11000 in the image are the float `[0x4BD6E8]` at 0x4A4E85 and 0x4A4E94. The
 // match is a coincidence of authoring.
 //
+// Where the camera is on its way to that point is lib/game/mapFlight.ts's.
+//
 // Pure: numbers in, a point out.
 
 /** A full turn in the game's own angle units. */
@@ -38,7 +40,7 @@ export const ORBIT_STEP = 6
 /** One lap of the long axis: 4096/6 frames, a bit under twenty-three seconds. */
 export const ORBIT_FRAMES = TURN_UNITS / ORBIT_STEP
 
-/**
+/*
  * How high it flies: `[landscape+0x30]`, filled at heightmap load with
  * `max(h*2)` over every vertex's halved word (0x4A5789) — the flight sits at
  * the height of the map's own highest ground, which is what
@@ -46,9 +48,9 @@ export const ORBIT_FRAMES = TURN_UNITS / ORBIT_STEP
  * bearing.
  *
  * …with one clamp, in the mover: `y = max(y, HeightAt(x, z) + 0x300)`
- * (0x4A0C0B). On any map whose peak clears 768 units it never fires.
+ * (0x4A0C0B; lib/game/cameraProbe.ts, `heldOffGround`), which fires over the
+ * map's own peaks.
  */
-export const FLOOR_CLEARANCE = 0x300
 
 /** How long one pig is looked at: `cmp ecx,7Dh` tested BEFORE the increment. */
 export const DWELL_FRAMES = 0x7d + 1
@@ -65,26 +67,14 @@ export const DWELL_FRAMES = 0x7d + 1
 export const NEAR_ENOUGH = Math.sqrt(0x1286bb5)
 
 /**
- * The three easings, each per exe frame, each the mode's own.
+ * The look point's share of the way to its pig a step, the float 0x4BD68C.
  *
- * The look-at point is the reason a change of subject reads as a sweep rather
+ * It is the reason a change of subject reads as a sweep rather
  * than a cut: 1/13 a frame closes about nine tenths of the gap in a second.
  * `0x4A0A70` picks that factor for mode 7 alone (`cmp [cam+0x84],7`, 0x4A0A7C);
  * every other mode gets a third.
  */
-export const LOOK_EASE = 1 / 13
-/** The camera chasing its own flight point: 1/6 across, 1/5 up (0x4A0D07). */
-export const MOVE_EASE_XZ = 1 / 6
-export const MOVE_EASE_Y = 1 / 5
-
-/**
- * A per-frame easing factor applied over `frames` of them — which is what a
- * variable frame rate needs and a fixed one does not. `1 − (1−f)^n` is the
- * same curve sampled anywhere along it, so the flight looks the same at 30 and
- * at 144.
- */
-export const easeOver = (factor: number, frames: number): number =>
-  1 - Math.pow(1 - factor, Math.max(0, frames))
+export const LOOK_EASE = 0.076923
 
 /** Where the flight is at `bearing`, in the game's own angle units. */
 export function orbitPoint(bearing: number): { x: number; z: number } {
@@ -92,6 +82,5 @@ export function orbitPoint(bearing: number): { x: number; z: number } {
   return { x: ORBIT_RADIUS * Math.cos(theta), z: ORBIT_RADIUS * Math.sin(theta * 2) }
 }
 
-/** The bearing `frames` later, wrapped the way the exe's `and eax,0FFFh` does. */
-export const advanceBearing = (bearing: number, frames: number): number =>
-  ((bearing + ORBIT_STEP * frames) % TURN_UNITS + TURN_UNITS) % TURN_UNITS
+/** The bearing a step later, wrapped the way the exe's `and eax,0FFFh` does. */
+export const advanceBearing = (bearing: number): number => (bearing + ORBIT_STEP) % TURN_UNITS

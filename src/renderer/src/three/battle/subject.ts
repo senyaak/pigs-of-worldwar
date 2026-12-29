@@ -12,6 +12,7 @@ import type { SceneCore } from './core'
 import { watchStrike } from './strikeWatch'
 import { watchBlast } from './blastWatch'
 import { watchCharge } from './chargeWatch'
+import { watchOpening } from './openingView'
 import { watchVisited } from './passWatch'
 import { watchShot } from './shotWatch'
 import { watch } from './watch'
@@ -21,6 +22,9 @@ import { watch } from './watch'
  * the camera stands where it last stood. */
 export const followSubject = (core: SceneCore, active: Soldier | undefined, delta: number): void => {
   const { squad, state } = core
+  // **THE PREGAME CARD has just closed**: until the first turn begins the camera
+  // is on the pig coming down, or on none (0x49695C..0x4969E6).
+  if (watchOpening(core, active, delta)) return
   // **THE PIG THE TURN'S END LOOKS AT has the camera**, dead or badly hurt or
   // reacting to the sergeant, and keeps it until the turn moves on: the pass
   // 0x497760 comes once mode 13's wait is over (`objects/airship-camera.md`,
