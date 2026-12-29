@@ -283,7 +283,8 @@
 - `[gap]` **A TANK's barrel straight up on a level hull turns the exe's mode 4 to one
   fixed side of the world**, whatever way the hull stands: the barrel's line over the
   ground is cut to whole numbers and comes to nought (0x43EBFD, 0x43EC0C;
-  `weapons/fire/barrel-look.py`). Here the view stays along the hull.
+  `weapons/fire/barrel-look.py`). Here the view stays along the hull
+  (senyaak/pigs-of-worldwar#1867).
 - `[exe]` **The aim key does not bring the aim view back from the shot to the end
   of the turn, held through it or let go and pressed again.** The shot (the press of a
   gun, the release or the full gauge of a thrown weapon) takes the sights, the
