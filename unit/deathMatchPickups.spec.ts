@@ -22,6 +22,8 @@ import type { Pig } from '../src/lib/game/game'
 import { kill } from '../src/lib/game/health'
 import { MAX_SLOTS } from '../src/lib/game/inventory'
 import { PROPOINT_TYPE } from '../src/lib/game/obstacles'
+import type { Point } from '../src/lib/game/pose'
+import { aboutY, multiply } from '../src/lib/game/quaternion'
 import { SKILL, skillFromCrate } from '../src/lib/game/skills'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -301,8 +303,14 @@ test('R1 taken again it goes again', { tag: '@nodata' }, () => {
 
 test('R1, R2 one met on its way down goes again, and the camera stays where that left it', { tag: '@nodata' }, () => {
   for (const drum of [false, true]) {
-    const one = battle([pickup(1, drum ? 'DRUM' : 'CRATE1', 0, 0)])
+    const name = drum ? 'DRUM' : 'CRATE1'
+    const one = battle([pickup(1, name, 0, 0)])
     const { engine, game } = one
+    const aim = (): Point => {
+      const { aftermath } = engine.snapshot()
+      if (aftermath === null) throw new Error('the camera is on nothing')
+      return { ...aftermath.at }
+    }
     one.engine.battle.vehicleMeetsPickup(PARKED, 1)
     one.untilSent()
     one.step(60)
@@ -319,10 +327,14 @@ test('R1, R2 one met on its way down goes again, and the camera stays where that
     }
     expect(engine.airDrops.live()).toEqual([])
     expect(engine.scenery.heldAt(1)).not.toBeNull()
-    // exe: 0x464772..0x46479F — it is let go, and does not follow it up to its wait.
-    one.step()
-    expect(engine.snapshot().aftermath).toMatchObject({ on: 'crate:1', at: { x: 0, z: 0 } })
-    expect(engine.snapshot().aftermath?.at.y).toBeGreaterThan(-HALF[drum ? 'DRUM' : 'CRATE1'] - LIFT + 100)
+    // exe: 0x464772..0x46479F — it is let go, and follows it neither up to its wait nor
+    // down to where it will lie.
+    const { y } = aim()
+    expect(y).toBeGreaterThan(-HALF[name] - LIFT + 100)
+    expect(y).toBeLessThan(-HALF[name] - 500)
+    one.step(5)
+    expect(cameraOn(one)).toBe('crate:1')
+    expect(aim()).toEqual({ x: 0, y, z: 0 })
     const met = game.handovers
     one.untilSent()
     expect(one.sent[1].on - met).toBeGreaterThanOrEqual(ROUNDS)
@@ -343,6 +355,29 @@ test('R1 one thrown off its spot comes back over it', { tag: '@nodata' }, () => 
   // exe: 0x464468..0x464487 — the spot the constructor kept.
   expect(one.engine.scenery.at(1)).toMatchObject({ x: 0, z: 0 })
   expect(one.engine.scenery.lying()[0].at).toMatchObject({ x: 0, z: 0 })
+})
+
+test('R1 one that lay tilted comes back level, its heading alone kept', { tag: '@nodata' }, () => {
+  /** A turn about z of 61 degrees: a crate over the edge of a block. */
+  const lean = { x: 0, y: 0, z: Math.sin(-61 * (Math.PI / 360)), w: Math.cos(-61 * (Math.PI / 360)) }
+  // The far side of the circle too, whose angles come out the other way round (0x44EB45).
+  for (const heading of [0, 0.7, 2.6, 4.1]) {
+    const one = battle([pickup(1, 'CRATE1', 0, 0)])
+    const { scenery } = one.engine
+    const [{ half }] = scenery.lying()
+    scenery.place({ id: 1, at: { x: 700, y: -130, z: 300, turn: multiply(aboutY(heading), lean) }, half })
+    walkInto(one, 700, 300)
+    one.untilSent()
+    one.settle()
+    // exe: 0x464BFE..0x464C16 — the heading read back and written as a turn about the
+    // vertical; a level box rests its half-height over the ground.
+    const [{ at }] = scenery.lying()
+    expect(at).toMatchObject({ x: 0, y: -96, z: 0 })
+    const level = aboutY(heading)
+    for (const part of ['x', 'y', 'z', 'w'] as const) expect(at.turn[part], `${part} at ${heading}`).toBeCloseTo(level[part], 6)
+    // Its art is put so before it is shown.
+    expect(one.events.filter((event) => event.kind === 'crateStopped').at(-1)).toEqual({ kind: 'crateStopped', id: 1, at })
+  }
 })
 
 test('R1 one the battle made comes from 2560 over where it was made, down to the ground', { tag: '@nodata' }, () => {
@@ -435,11 +470,24 @@ test('R3 a drum driven into while it burned comes back with the rest of its fuse
   const from = one.events.length
   // exe: 0x4646A6..0x4646C2 — the reset leaves [obj+0x32] alone; 0x4648CE — the update
   // stands while it is hidden; 0x46512E — a drum at the count's end, whatever its health.
+  const under = one.engine.airDrops.live()[0].drop
   one.until('it up', () => bursts().length > 1)
   expect(bursts()[1]).toMatchObject({ drum: true, at: { x: 0, z: 0 } })
   // exe: 0x464F27 — it has its health, so it neither shakes nor sparks.
   expect(one.events.slice(from).some((event) => event.kind === 'drumSparked')).toBe(false)
   expect(one.engine.scenery.heldAt(1)).toEqual({ x: 0, y: -192 - LIFT, z: 0 })
+  // exe: 0x46515A, 0x46516D — straight to the blast, no touch: neither the puff nor the
+  // noise of a let-go, and the canopy [obj+0x88] is never told to finish.
+  const about = (since: number): string[] =>
+    one.events.slice(since).flatMap((event) => ('id' in event && event.id === 1 ? [event.kind] : []))
+  expect(about(from)).toEqual(['canopyLeft', 'shown', 'crateStopped'])
+  expect(one.events.find((event) => event.kind === 'canopyLeft')).toEqual({ kind: 'canopyLeft', id: 1, at: { x: 0, y: under.y, z: 0 } })
+  expect(under.y).toBeLessThan(-1800)
+  // exe: 0x46611C — the next release hangs a new canopy, which goes as any does.
+  const again = one.events.length
+  one.untilSent()
+  one.settle()
+  expect(about(again)).toEqual(['crateSent', 'crateCut', 'crateThud', 'crateLanded'])
 })
 
 test('R1 its command is never run, the pickup never finished', { tag: '@nodata' }, () => {

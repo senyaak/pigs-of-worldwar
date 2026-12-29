@@ -36,7 +36,7 @@ import { wreckAmbient } from './ambientWreck'
 import { crateWorldOf } from './crateWorld'
 import { meetFallingCrates } from './fallingCrates'
 import { createPickupDamage } from './pickupDamage'
-import { blowPickup } from './pickupBlow'
+import { BlowCause, blowPickup } from './pickupBlow'
 import { propBoxAt } from './propBody'
 import { createWokenCrates } from './wokenCrates'
 import type { WokenCrates } from './wokenCrates'
@@ -791,8 +791,8 @@ export function createEngine(parts: EngineParts): Engine {
   const wokenCrates = createWokenCrates(crateWorld, bus.emit)
   /** One goes up, whatever set it off (lib/game/pickupBlow.ts). What its blast catches is
    * built further down, and only asked inside a step. */
-  const blow = (id: MapObject['id']): void =>
-    blowPickup(id, {
+  const blow = (id: MapObject['id'], cause = BlowCause.Touch): void =>
+    blowPickup(id, cause, {
       scenery,
       airDrops,
       wokenCrates: () => wokenCrates,
@@ -835,6 +835,7 @@ export function createEngine(parts: EngineParts): Engine {
         if (descending(id) === null) wokenCrates.wake(id)
       },
       blow,
+      burnOut: (id) => blow(id, BlowCause.Fuse),
       spark: effects.spark,
       rand: exeRand(random)
     },

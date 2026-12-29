@@ -93,6 +93,9 @@ export interface HurtPickupWorld {
   wake(id: MapObject['id']): void
   /** It goes up: off the map, and its blast (lib/game/crateBlast.ts). */
   blow(id: MapObject['id']): void
+  /** …its count run out, with nothing having hurt it (0x46515A): nudged from below, or
+   * back in a death match with the rest of its fuse. */
+  burnOut(id: MapObject['id']): void
   /** Throw a spark, effect 0x0A, whose height and heading `roll` draws. The effect's slot
    * is asked for ahead of them (0x465099, 0x4650AF): with none to have, nothing is rolled. */
   spark(roll: () => Spark): void
@@ -176,8 +179,10 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
     if (model === null || world.sinking(id) || world.waiting(id)) return
     if (isDrum(model) && health.get(id) === 0) burn(id, model)
     if (!counts.due(id)) return
-    if (isDrum(model)) world.blow(id)
-    else world.wake(id)
+    if (!isDrum(model)) world.wake(id)
+    // What made it catch had touched it.
+    else if (health.get(id) === 0) world.blow(id)
+    else world.burnOut(id)
   }
 
   /** One that has gone is forgotten: the proving ground's come back whole. So do a

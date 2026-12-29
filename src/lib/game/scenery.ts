@@ -30,7 +30,7 @@ import { ObstacleField, boxOf } from './obstacles'
 import { pigMiddle } from './pigBox'
 import { filedBox, placedBody } from './propBox'
 import { propBoxAt } from './propBody'
-import { NO_TURN, aboutY } from './quaternion'
+import { NO_TURN, aboutY, upright } from './quaternion'
 import type { Quat } from './quaternion'
 import { pickupModelOf } from './pickupModel'
 import type { PickupModel } from './pickupModel'
@@ -536,8 +536,9 @@ export function createScenery(
 
   /**
    * THE RESET 0x464680 (`objects/vehicle-touch.md` § Gone, or back in the score game):
-   * back over the spot it was built at (0x464468..0x464487), turned as it now is, for
-   * its handover, and in its old place on the list. What it held it holds.
+   * back over the spot it was built at (0x464468..0x464487), for its handover, and in its
+   * old place on the list. What it held it holds. However it lay, it is upright by the
+   * time it is drawn, its heading alone kept (0x464BFE..0x464C16).
    */
   const comeBack = (id: MapObject['id']): void => {
     const held = ended.get(id)
@@ -554,7 +555,7 @@ export function createScenery(
     const { x, z } = born.at
     // What it comes down on: under its record, or the ground under one the battle made.
     const floor = recorded.has(id) ? born.at.y + reachOf(born) : groundAt(x, z)
-    const body = { ...was, at: { ...was.at, x, z } }
+    const body = { ...was, at: { ...was.at, x, z, turn: upright(was.at.turn) } }
     body.at.y = floor - reachOf(body)
     place(body)
     obstacles.setLoose(id, false)

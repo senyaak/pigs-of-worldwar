@@ -81,10 +81,16 @@ itself, +2 a kill and −1 a loss, and the page the battle ends on are in
   at the same handover ([counted-crates.md](counted-crates.md)), in the order of the pickup
   list. Met on the way down it goes again, and the camera stays where that left it
   (0x464772..0x46479F).
+- `[exe]` **It hangs, comes down and lies level**, however it lay: only its heading is
+  kept (0x464BFE..0x464C16; `movement/turned-bodies.md`). `upright` in
+  `lib/game/quaternion.ts`.
 - `[exe]` **It holds what it held, on its full points**: 20 for a drum, 30 for any other
   (0x464696, 0x46469F). A drum driven into while it burned keeps the rest of its fuse
   through the wait and goes up on the way down, neither shaking nor sparking (0x4648CE,
-  0x46512E).
+  0x46512E). It is still under its canopy then, and nothing has touched it: no puff, no
+  `I_PICKUP`, and the canopy hangs in the air there until the battle is over
+  (0x46515A, 0x46516D; [exe-fixes.md](exe-fixes.md)). The next time it comes it has a new
+  one (0x46611C). `burntOut` in `lib/game/airDrop.ts`; `unit/hangingCanopy.spec.ts`.
 - `[exe]` **One that comes down over water sinks and waits again** (0x46642F..0x4664C6,
   0x46497D): a wreck's crate, built in the air over it.
 - `[exe]` **A handover that ends the battle brings nothing** (0x496EA9..0x496EB1).

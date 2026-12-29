@@ -562,6 +562,9 @@ export type BattleEvent =
    * touched the crate, the ground included (lib/game/airDrop.ts). It goes as any
    * breakable does, in effect 0x3E (0x48D909). */
   | { kind: 'crateCut'; id: number; at: Point }
+  /** …or left hanging in the air at `at`, what was under it gone up by its own fuse
+   * (0x46515A; lib/game/airDrop.ts, `burntOut`): nothing ever takes it away. */
+  | { kind: 'canopyLeft'; id: number; at: Point }
   /** …the first touch of anything since it was sent, the ground included: effect
    * 6, the small puff, and `I_PICKUP`, at the crate (0x46661E and 0x466649 for a
    * body, 0x4663CD and 0x4663F2 for the ground). */
