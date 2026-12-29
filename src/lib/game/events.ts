@@ -22,6 +22,7 @@ import type { Thought } from './ai'
 import type { Outcome, Refusal } from './actuator'
 import type { HitBy } from './face/hit'
 import type { GasCloud } from './gasCloud'
+import type { Muzzle, MuzzleId } from './muzzleFlash'
 import type { PuffId } from './hurtPuff'
 import type { DecoyGoes } from './hide'
 import type { ClipNoise } from './clipNoises'
@@ -52,6 +53,10 @@ export type BattleEvent =
   // ——— weapons ———
   /** A gun went off: the report is per weapon. */
   | { kind: 'fired'; skill: number }
+  /** …and made its MUZZLE EFFECT, the last thing its shot does (0x47CD88): one for a
+   * burst's every round, one for all of a volley's pellets, and none for what makes none
+   * (lib/game/muzzleFlash.ts). `muzzle` is where it stands and the way it lies. */
+  | { kind: 'flashed'; effect: MuzzleId; muzzle: Muzzle }
   /**
    * A skill ACTED: where the exe reaches `Pig::Shoot` (0x479F60) for it — a
    * mine or charge laid at its clip's key-frame, the jetpack's take-off, the

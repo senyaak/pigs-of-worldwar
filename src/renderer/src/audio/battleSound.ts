@@ -230,12 +230,12 @@ export function createBattleSound(
         if (noise.speaks) voice.turn(picked.pig, picked.voice, picked.health, noise.volume, speechOf(picked.origin))
         else cue(noise.cue, ofPig(picked.pig))
       },
-      // **A SUPPLY CRATE COMING DOWN takes the seventh set** — the four
-      // tracks no side owns, rolled `rand()&3` (0x496c25). Reinforcements
-      // are the other site and the remake has none yet. The roll is the
+      // **A PIG COMING IN FROM OFF THE FIELD takes the seventh set** — the four
+      // tracks no side owns, rolled `rand()&3` (0x49742F). A crate coming down has
+      // the aeroplane and no music (`objects/pickup-turn.md`). The roll is the
       // WALL CLOCK's, not the battle's stream: music is not simulation and
       // must never touch the lockstep rng (docs/ai.md).
-      crateSent: () => music.play(eventClip(Math.random())),
+      arrived: () => music.play(eventClip(Math.random())),
       // The PREGAME CARD's clicks are the pause menu's own (0x43A780 at 0x64,
       // volume 0x50)…
       pregameClicked: () => playMenuClick(PAUSE_PITCH.plain),

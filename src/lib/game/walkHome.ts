@@ -55,21 +55,17 @@ import type { Pig } from './game'
 import { isDead, kill, woundBand } from './health'
 import {
   ANIM,
-  WALL_CLIMB,
   createLocomotion,
   heightWord,
   inWater,
   restingY,
-  stepAhead,
   swimClip,
-  updateLocomotion,
-  strideOut,
-  wayIsFree
+  updateLocomotion
 } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { probeAccepts } from './homeProbe'
 import { noShoreDeath } from './noShore'
-import { NO_OBSTACLES, withPigs } from './obstacles'
+import { withPigs } from './obstacles'
 import type { ObstacleField, Obstruction } from './obstacles'
 import { THROWN_LIMIT, WATER_TYPES, WORLD_LIMIT, clampToWorld } from './terrain'
 import type { TerrainQuery } from './terrain'
@@ -224,7 +220,7 @@ interface Walk {
   loco: LocomotionState
 }
 
-/** A pig on its way home about to step to `at`, its feet at the height it has. */
+/** A pig's step tried to `at`, its feet at the height it had (`LocomotionState.tried`). */
 export type StepsTo = (pig: Pig, at: { x: number; y: number; z: number }) => void
 
 export interface WalkHome {
@@ -235,11 +231,11 @@ export interface WalkHome {
    * pig goes home in (0x46CE8D..0x46CE9F), and `loco` is its own state, which its
    * flight runs on. `fall` takes the state of an acting pig that has walked off an
    * edge: its flight is the battle's, where everybody else's goes to the tumbles.
-   * `stepsTo` hears where every step of a walk home is about to put the pig, feet
-   * at `y`, before anything in the way is asked: what it runs into there hears of
+   * `stepsTo` hears where every frame's step of a walk home was tried, feet
+   * at `y`: what it runs into there hears of
    * it whatever becomes of the step (0x46B6B9, 0x46B753; lib/game/battle/toss.ts,
-   * lib/game/battle/homeThrow.ts). Not of a step with the way ahead free (`wayIsFree`),
-   * which throws nothing.
+   * lib/game/battle/homeThrow.ts). Not of a step with the way ahead free, which throws
+   * nothing (`LocomotionState.tried`).
    */
   update(
     delta: number,
@@ -295,6 +291,8 @@ export function createWalkHome(world: {
   training: boolean
   /** A pig inside a mount is riding, states 3 and 4 (0x46CE70): not out at all. */
   riding: (pig: Pig) => boolean
+  /** A pig no sweep finds, riding or not (lib/game/battle/bodies.ts `outOfPhysics`). */
+  outOfPhysics: (pig: Pig) => boolean
   tumbles: Pick<Tumbles, 'has' | 'aloft' | 'adopt' | 'flight' | 'drop'>
   /** Put a clip on a pig. */
   wear: (pig: Pig, clip: number) => void
@@ -327,21 +325,19 @@ export function createWalkHome(world: {
 
   const others = (pig: Pig): { x: number; y: number; z: number }[] =>
     world.pigs()
-      .filter((one) => one !== pig && !isDead(one) && !one.gone)
+      .filter((one) => one !== pig && !isDead(one) && !world.outOfPhysics(one))
       .map((one) => ({ ...one.position }))
 
   /**
-   * What the walk's own look ahead meets (`wayIsFree`): the map's objects and every body a
-   * sweep finds, so a corpse still lying and a pig this one stands in too, which its step
-   * itself passes (`others`, `withPigs`). `[gap]` A body out of the exe's sweep that is not
-   * riding, one hidden, climbing in or playing its dying out, is met here as well: the step
-   * is then the ordinary one.
+   * What the walk's own look ahead meets (lib/game/locomotion.ts, `wayIsFree`): the map's
+   * objects and every body a sweep finds, so a corpse still lying and a pig this one stands
+   * in too, which its step itself passes (`others`, `withPigs`).
    */
   const aheadOf = (pig: Pig): Obstruction =>
     withPigs(
       world.obstacles,
       world.pigs()
-        .filter((one) => one !== pig && !one.gone && !world.riding(one))
+        .filter((one) => one !== pig && !world.outOfPhysics(one))
         .map((one) => ({ ...one.position }))
     )
 
@@ -448,22 +444,6 @@ export function createWalkHome(world: {
       ? own
       : { walk: Math.max(own.walk, asked.walk), turn: own.turn + asked.turn, jump: own.jump || asked.jump }
 
-  /**
-   * A refused step tried again as long as the exe's, a whole frame's at once (16 in
-   * water, 0x46ADF7): `TryMove` refuses it by what is where it ENDS, at the pig's height
-   * (`strideOut`) and then 128 up (0x478F6C), so a pig inside the edge of a piece
-   * may climb it in one, where a stroke of this engine's shorter step ends inside it for
-   * ever. Whether it was taken.
-   */
-  const wholeStep = (loco: LocomotionState, intent: Intent, inTheWay: Obstruction): boolean => {
-    const to = stepAhead(loco, query, world.obstacles, intent.walk, FRAME_SECONDS)
-    if (to === null || inTheWay.blocks(to.x, to.z, Math.min(loco.y, query.height(to.x, to.z)), WALL_CLIMB)) return false
-    loco.x = to.x
-    loco.y = restingY(query, to.x, to.z)
-    loco.z = to.z
-    return true
-  }
-
   /** One step of the pig's own legs, and what became of it. */
   const stride = (
     pig: Pig,
@@ -490,20 +470,9 @@ export function createWalkHome(world: {
     // The way free, the pig goes through whatever it stands in, and throws nothing: that
     // arm neither asks nor queues a contact (0x46B3E3..0x46B52C). It only nudges what rests
     // over the pig, as any walk does (0x46B647, `movement/walk-nudge.md`): not built, #939.
-    const free = wayIsFree(loco, query, aheadOf(pig), intent.walk)
-    // …and where it is not, one whole frame's step may still take it out, before any
-    // sidestep (`strideOut`).
-    const out = free ? null : strideOut(loco, query, inTheWay, intent.walk, delta)
-    const ahead = free || out !== null ? null : stepAhead(loco, query, world.obstacles, intent.walk, delta)
-    if (ahead !== null) stepsTo(pig, { ...ahead, y: loco.y })
-    updateLocomotion(loco, query, intent, delta, free || out !== null ? NO_OBSTACLES : inTheWay)
-    if (out !== null) {
-      loco.x = out.x
-      loco.y = restingY(query, out.x, out.z)
-      loco.z = out.z
-    }
-    const refused = intent.walk !== 0 && loco.x === pig.position.x && loco.z === pig.position.z
-    const stopped = refused && !wholeStep(loco, intent, inTheWay)
+    updateLocomotion(loco, query, intent, delta, inTheWay, undefined, aheadOf(pig))
+    const { tried } = loco
+    if (tried !== null) stepsTo(pig, tried)
     pig.position = { x: loco.x, y: loco.y, z: loco.z }
     pig.heading = loco.heading
     if (loco.airborne !== null) {
@@ -518,7 +487,7 @@ export function createWalkHome(world: {
     world.wear(pig, loco.clip)
     // An object it can neither step up nor sidestep ends the walk (`TryMove` returning
     // 1, 0x46B8CC..0x46B8DB), and the counter, still over 0x32, searches again next frame.
-    if (stopped) stopWalking(pig, record)
+    if (tried !== null && tried.refused) stopWalking(pig, record)
   }
 
   /** State 2, one step: 0x46DD22..0x46E10A. */

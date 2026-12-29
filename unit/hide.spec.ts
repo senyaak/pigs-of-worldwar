@@ -63,7 +63,7 @@ const hiddenBy = (near: string | null): { scout: Pig; hides: Hides; heard: Battl
   const heard: BattleEvent[] = []
   const objects = near === null ? [] : [prop(near, 10, 0)]
   const hides = createHide(
-    { pigs: () => [scout], objects, clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false },
+    { pigs: () => [scout], objects, pickups: () => [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false },
     (event) => heard.push(event)
   )
   hides.begin(scout)
@@ -77,10 +77,10 @@ test('the disguise is the nearest disguisable prop — and the crate when nothin
     // A dummy is not a disguise however close it stands.
     prop('TARGET', 50, 0)
   ]
-  expect(nearestDisguise(objects, { x: 0, z: 0 })).toBe('TREEG')
+  expect(nearestDisguise(objects, [], { x: 0, y: 0, z: 0 })).toBe('TREEG')
   // Past the reach, nothing counts: the exe's own fallback.
-  expect(nearestDisguise(objects, { x: DECOY_REACH + 2000, z: 0 })).toBe(DECOY_FALLBACK)
-  expect(nearestDisguise([], { x: 0, z: 0 })).toBe(DECOY_FALLBACK)
+  expect(nearestDisguise(objects, [], { x: DECOY_REACH + 2000, y: 0, z: 0 })).toBe(DECOY_FALLBACK)
+  expect(nearestDisguise([], [], { x: 0, y: 0, z: 0 })).toBe(DECOY_FALLBACK)
 })
 
 test('taking it hides the pig and stands the decoy; shedding it does the reverse', { tag: '@nodata' }, () => {
@@ -89,7 +89,7 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
   const heard: BattleEvent[] = []
   // No clips to time: the disguise lands at the press, which is what a bare
   // spec wants.
-  const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 150, 200)], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, (event) =>
+  const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 150, 200)], pickups: () => [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, (event) =>
     heard.push(event)
   )
   expect(hides.begin(scout)).toBe(true)
@@ -327,7 +327,7 @@ test('#683 a fire-rain droplet on a hidden pig: the decoy takes its 25, the pig 
 
 test('the cover lasts one round: the pig\'s own turn starting drops it', { tag: '@nodata' }, () => {
   const scout = pigAt(0, 0)
-  const hides = createHide({ pigs: () => [scout], objects: [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, () => {})
+  const hides = createHide({ pigs: () => [scout], objects: [], pickups: () => [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, () => {})
   hides.begin(scout)
   hides.turnStarted(scout)
   expect(scout.hidden).toBe(false)

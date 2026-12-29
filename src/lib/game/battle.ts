@@ -24,6 +24,7 @@ import type { WokenCrates } from './wokenCrates'
 import type { PickupDamage } from './pickupDamage'
 import type { Anim } from './anim'
 import { aftermathBeat } from './battle/aftermathBeat'
+import { arrivalsFall } from './battle/arrival'
 import { ambientGate } from './battle/ambientGate'
 import { animalGate } from './battle/animalGate'
 import { ArmsPose } from './battle/armsPose'
@@ -44,7 +45,7 @@ import { menuFire } from './battle/menuFire'
 import type { PressCut } from './pressCamera'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
-import { climbingIn } from './battle/bodies'
+import { climbingIn, outOfPhysics } from './battle/bodies'
 import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
@@ -658,6 +659,8 @@ export interface Battle {
   /** Whether this pig is climbing in, its body out of the physics, and so out of
    * every blast's sweep (lib/game/battle/bodies.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
+  /** Whether no sweep finds this pig's body (lib/game/battle/bodies.ts). */
+  outOfPhysics(pig: Pig): boolean
   /** What a pig in the air makes of every crate that lies and every other pig it
    * touches, its flight just stepped (lib/game/battle/crateMeeting.ts, pigMeeting.ts). */
   meetInFlight(flyer: Pig, flight: LocomotionState): void
@@ -743,6 +746,9 @@ export function createBattle(parts: BattleParts): Battle {
     // whatever their wait is doing (0x494945, lib/game/battle/steer.ts).
     steerCanopy(core)
 
+    // What a handover brought down falls on, whichever beat has the frame.
+    arrivalsFall(core, delta)
+
     // The beat at the end of a turn (mode 13, and 14 after a dying), the dying
     // and hurt pigs watched (modes 15 and 16), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return
@@ -755,7 +761,7 @@ export function createBattle(parts: BattleParts): Battle {
     // A pig's crate or medal made at its drop point, or a pig out of a vehicle on
     // dry ground: mode 13 with the turn kept.
     if (settleBeat(core, delta)) return
-    // Pigs from off the field coming down at the top of the turn, its card held.
+    // Crates and pigs coming down at the top of the turn, its card held.
     if (arrivalBeat(core, delta)) return
     // The first frame START OF TURN is over: the sergeant's counts start again, then
     // what the turn brings its pig, the poison's ten or a tent's healing, ahead of
@@ -916,6 +922,7 @@ export function createBattle(parts: BattleParts): Battle {
     faulted: () => state.faulted,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     climbingIn: (pig) => climbingIn(core, pig),
+    outOfPhysics: outOfPhysics(core),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
     spin: (pig, amount) => spin(core, pig, amount),
     airDrop: (pig, at, heading) => airDrop(core, pig, at, heading),

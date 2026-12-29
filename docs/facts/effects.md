@@ -72,10 +72,12 @@
   a lit drum's flash (0x486ED7; [pickup-damage.md](pickup-damage.md)). `ptp0`, a flame,
   dark red through orange to near white, which a grey particle only dims: the fire-rain
   flame (0x486FFD, below), both particles of the flame throwers' trail (0x486FFD,
-  0x486FC9; [weapons/trails.md](weapons/trails.md)), a drum's spark (0x486DD3).
+  0x486FC9; [weapons/trails.md](weapons/trails.md)), a drum's spark (0x486DD3), the flames at a
+  muzzle (0x486D6D, 0x486D93, 0x486DFA; below), whose smoke is `ptp1` (0x486E20).
   `[measured]` `effects/particle-sprite.md` § The puff textures. `unit/` cannot see it:
   `e2e/puffLight.ts` works out from the image what each puff adds, and the paint checks
-  of the marker, the droplet, the flame trail, the gas, the coloured puffs and the drum
+  of the marker, the droplet, the flame trail, the gas, the coloured puffs, the drum and
+  the muzzles
   hold the canvas to it.
 - `[gap]` **The other particles wear the remake's soft blob** (`three/softBlob.ts`), a
   round grey fade: a burst's puffs, the smoke jets, the streamers, a hurt pig's smoke and
@@ -302,7 +304,8 @@
   breath, the dust, a mad pig's steam — is made with the effects behind that pig in
   the list, and so is stepped in the step that made it (`fresh`
   in `lib/game/effects.ts`; `unit/hoofPuff.spec.ts`, `unit/pigEffects.spec.ts`). Not
-  built: a pig that is the last object of the whole list, whose puff would wait; and
+  built: a pig that is the last object of the whole list, whose puff, or whose shot's
+  muzzle effect, would wait a step (`effects/muzzle.md` § Update); and
   the world's other objects built after an effect (a projectile),
   which the remake keeps on no list beside the effects. A projectile is asked for by
   its own effects alone (below).
@@ -360,6 +363,39 @@
   (`lib/game/engine.ts`), so the puff of its touch on the ground stands behind that step's
   effects and first steps in the next one, and a canopy that goes with the touch bursts
   ahead of the puff (`lib/game/airDrop.ts`, `firstTouch`).
+- **Every shot of a gun or a launcher makes one effect at its muzzle**, the last thing the
+  fire routine does (0x47CD88). `[exe]` (`effects/muzzle.md`,
+  senyaak/pigs-of-worldwar#1695) Which one is the skill's:
+
+  | effect | made by | what is seen |
+  | - | - | - |
+  | 7 | 6, 7, 8, 11, 17, 18 | a streak of fifteen small flames along the barrel, 8 pictures |
+  | 8 | 9, 10 | the same a step longer, and two smaller flames a step thrown up and down, 9 pictures |
+  | 9 | 12, 13, 15 | four grey puffs on the muzzle, rising 5, 15, 30, 50, 4 pictures |
+  | 0x0C | 16, 28..32, 34, 39..49 | 7's streak in flames four times as large, 8 pictures |
+
+  One a call of the routine: a burst's every round makes its own, a shotgun's ten pellets
+  one between them. The flame thrower in the hand, a throw, a laid charge and what fires
+  nothing make none.
+  - `[exe]` The three with flames lay three at 0, a sixth and a third of a line 128 long,
+    each going a third of it a step (0x4886A7, 0x488AEE), at birth and again on each of
+    steps 1 to 5 (0x48B3C7, 0x48B4B7, 0x48B76C); 7 and 0x0C have room for fifteen, so
+    their fifth step's are refused. Laying one rolls nothing; the shake of each is the
+    three draws a step of every particle.
+  - `[exe]` It has no parent: it stays where it was made, whatever the pig, the gun or the
+    tank does then. It stands at bone 5 plus the skill's row (0x47A128), or at the tip of a
+    mount's barrel, cut to whole units, and lies along the shot.
+  - `[exe]` **A tank's lies off its shot on a slope.** It stands at the tip as drawn, the
+    lean and all, but its heading is the hull's own (0x49A50E..0x49A58B) and its angle the
+    gun's above the hull (0x46A979), where the shot goes along the barrel's nose (0x43EB70).
+    Nosing up or down the shot's angle has the lean on top, short of upright; across a slope
+    with the gun raised the shot swings to the low side: at a lean of 11.25° by 5, 11 and
+    25 degrees with the gun at 22.5, 45 and 67.5. A dart fired out of a vehicle takes the
+    vehicle's angle too, not the pig's aim (0x46A960).
+  - It is made behind its shot, whose trail it therefore steps at once if it is still up
+    ([weapons/trails.md](weapons/trails.md)), and is itself stepped in the step that made
+    it. `lib/game/muzzleFlash.ts`, `lib/game/battle/mountedShot.ts`,
+    `three/colouredPuffArt.ts`; `unit/muzzleFlash.spec.ts`, `e2e/002/muzzle-flash.spec.ts`.
 - **What hangs on a projectile stands in the one list too, and follows it.** `[exe]`
   A laid charge's fuse 0x1D, a fire-rain droplet's flame 0x23, the jetpack's exhaust 0x21
   and 0x22 and the trails 0x14..0x17 and 0x1B are parented effects (0x487620): each

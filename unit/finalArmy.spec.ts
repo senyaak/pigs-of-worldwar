@@ -144,9 +144,9 @@ function battle() {
     engine.update(STEP_SECONDS)
     engine.battle.cutTurnBeat()
   }
-  /** Every canopy down, and the frame after, which puts the card up. */
+  /** Every canopy down, and the still frames after, which put the card up. */
   const land = (): void => {
-    for (let steps = 0; engine.dropIn.running() && steps < 2000; steps++) engine.update(STEP_SECONDS)
+    for (let steps = 0; engine.battle.situation().dropping && steps < 2000; steps++) engine.update(STEP_SECONDS)
     expect(engine.dropIn.running(), 'everybody is down').toBe(false)
     engine.update(STEP_SECONDS)
   }

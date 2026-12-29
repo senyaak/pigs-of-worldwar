@@ -144,9 +144,15 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 
 - `[exe]` **With its centre at the pig's body centre**, 160 over the soles, its
   bottom 64 over the ground, asleep: it hangs there until something wakes it
-  (`objects/pickup-height.md` § The height; 0x4684F7 a land death's, 0x496F65 the
-  skip-turn ladder's). `Scenery.handOut`; `unit/skipLadder.spec.ts`. A land
-  death's crates are thrown at once by its own blast ([remains.md](remains.md)).
+  (`objects/pickup-height.md` § The height; 0x4684F7 a land death's).
+  `Scenery.handOut`. A land death's crates are thrown at once by its own blast
+  ([remains.md](remains.md)).
+- `[exe]` **The skip-turn ladder's is lifted 2560 over that centre and let down by
+  parachute** at the top of the same turn, the camera on it (0x496F65, 0x496FC8,
+  0x46450D, 0x497376; `skills/crate-makers.md` § The skip-turn ladder), as a map's
+  crate with a number is ([counted-crates.md](counted-crates.md)). The pig under it
+  has it at the touch. `Scenery.handDown`; `unit/skipLadder.spec.ts`,
+  `unit/countedCrates.spec.ts`, `e2e/002/skip-ladder.spec.ts`.
 - `[exe]` **It is turned about the vertical by the angle its maker hands it**
   (0x46443A..0x46444D; `skills/crate-makers.md` § How a crate is turned at birth):
   a land death's four by the bearing each lies at from the body, none, a quarter, a
@@ -158,10 +164,6 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 
 ## Not built yet
 
-- `[gap]` The skip-turn ladder's crate does not hang at the pig in the exe: it is
-  lifted 2560 over it and let down by parachute at the top of the same turn, the
-  camera on it (0x496FC8, 0x46450D, 0x497376; `skills/crate-makers.md` § The
-  skip-turn ladder): #1666.
 - `[gap]` Another body that is awake is passed through: a loose piece, a second
   crate or a vehicle in the air (#1345), a projectile (#929).
 - `[gap]` A pig under a canopy is passed over (#1586).

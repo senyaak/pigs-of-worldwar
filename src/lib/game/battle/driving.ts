@@ -7,11 +7,12 @@ import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
 import { leans } from '../hullLean'
-import { heldOffGround, stepAhead, updateLocomotion } from '../locomotion'
+import { heldOffGround, updateLocomotion } from '../locomotion'
+import type { LocomotionState } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
-import { outByDeath } from './bodies'
+import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 import { climbingToAirship, glideOn, inTheDoor } from './doorClip'
 import { turnGun } from './gun'
@@ -123,8 +124,7 @@ export const drivePig = (
   // …and so does the WIND: 250 on the counter stands it in the same clip
   // (lib/game/exertion.ts).
   state.loco.winded = winded(acting)
-  const ahead = stepAhead(state.loco, query, scenery.obstacles, walking, delta)
-  const feet = state.loco.y
+  let tried: LocomotionState['tried'] = null
   // **A pig on its climb to a flying airship, or hanging where that ended, takes
   // no step**: the walk would stand it on the ground, or swim it in the water,
   // thousands of units below, and `state.loco` is what the camera follows. In any
@@ -132,33 +132,32 @@ export const drivePig = (
   if (climbingToAirship(state, acting) || indoors.hanging(acting)) {
     offItsFeet(state.loco)
   } else {
+    // The squad is in the way too: every pig but the acting one, as the body
+    // its own spawn marker measured (lib/game/obstacles).
+    //
+    // **…but not one out of the physics.** `Pig::TryMove`'s sweep meets no body with
+    // bit 0 of `[body+0x44]` (`movement/sweep.md`, 0x406A3F), and nor does the look
+    // ahead: a pig in a mount or on its way in, a hidden one, a dying one
+    // (`outOfPhysics`, lib/game/battle/bodies.ts). A corpse still lying,
+    // the one a lost turn left, is in the way like anyone.
+    //
+    // **WALKING ONLY.** In the air the pigs it meets are answered by its flight's
+    // own contacts, below, its jump's as much as a throw's.
+    const walks = state.loco.airborne === null
+    const out = outOfPhysics(core)
+    const bodies = walks ? everyone().filter((pig) => pig !== acting && !out(pig)).map((pig) => ({ ...pig.position })) : []
+    const { x, y, z } = state.loco
     updateLocomotion(
       state.loco,
       query,
       { walk: walking, turn: scoping ? 0 : turning, jump: sheltered ? false : state.jumpRequested },
       delta,
-      // The squad is in the way too: every pig but the acting one, as the body
-      // its own spawn marker measured (lib/game/obstacles).
-      //
-      // **…but not the dead.** `Pig::TryMove`'s sweep meets no body with bit 0
-      // of `[body+0x44]` (`movement/sweep.md`, 0x406A3F), and a death sets it on
-      // the way into the dying clip and again on the way off the map
-      // (`outByDeath`, lib/game/battle/bodies.ts). A corpse still lying,
-      // the one a lost turn left, is in the way like anyone.
-      //
-      // **WALKING ONLY.** In the air the pigs it meets are answered by its flight's
-      // own contacts, below, its jump's as much as a throw's.
-      state.loco.airborne === null
-        ? withPigs(
-            scenery.obstacles,
-            everyone()
-              .filter((pig) => pig !== acting && !outByDeath(core)(pig))
-              .map((pig) => ({ ...pig.position })),
-            { x: state.loco.x, y: state.loco.y, z: state.loco.z }
-          )
-        : scenery.obstacles,
-      core.random
+      walks ? withPigs(scenery.obstacles, bodies, { x, y, z }) : scenery.obstacles,
+      core.random,
+      // …and the look ahead meets the pigs it stands in as well.
+      walks ? withPigs(scenery.obstacles, bodies) : scenery.obstacles
     )
+    tried = state.loco.tried
   }
   state.jumpRequested = false
   // …and the DOOR overrules all of it. The exe adds its own step to the body's
@@ -187,7 +186,7 @@ export const drivePig = (
   meetPigs(core, acting, state.loco)
   // …and a pig walking home that the step ran into throws it, unless the step took
   // it off its feet (lib/game/battle/homeThrow.ts).
-  if (ahead !== null && state.loco.airborne === null) stepIntoWalkers(core, acting, { ...ahead, y: feet })
+  if (tried !== null && state.loco.airborne === null) stepIntoWalkers(core, acting, tried)
   // Walking INTO a crate is how one is collected; there is no button — and a
   // pig standing in a shelter is not walking into anything.
   if (!sheltered) {
