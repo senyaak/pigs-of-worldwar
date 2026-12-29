@@ -67,8 +67,7 @@ export type CanopyBody =
       moving: boolean
       /** Whether it is one of the pickup class all the same: a DRUM, always
        * landed on (0x477608..0x477611), whose side leaves the canopy as it was
-       * like any pickup's; and a crate that holds nothing, which stands here as
-       * a solid box (senyaak/pigs-of-worldwar#1124). */
+       * like any pickup's. */
       pickup: boolean
     }
   | { kind: CanopyBodyKind.Pig; pig: Pig; moving: boolean }

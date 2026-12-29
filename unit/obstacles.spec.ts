@@ -106,14 +106,12 @@ test('what counts as solid at all', { tag: '@nodata' }, () => {
   expect(isSolid(record({ box: { x: 64, y: 512, z: 2048 } })), 'a long wall').toBe(true)
   expect(isSolid(record({ box: { x: 1024, y: 64, z: 1024 } })), 'a floor').toBe(true)
   expect(isSolid(record({ box: { x: 64, y: 512, z: 256 } })), 'a sign').toBe(true)
-  // A crate with something in it is collected by walking into it, so it
-  // cannot be a blocker — and an EMPTY one is scenery, which is the whole
-  // difference between the crates that are picked up and the ones that are
-  // not. All 11 CRATE4s carry nothing.
+  // A crate is collected by walking into it, so it cannot be a blocker, whatever
+  // is written in it: the exe asks for the kind (0x4A5B40..0x4A5C0C).
   const crate = { type: 67, box: { x: 384, y: 384, z: 512 } }
   expect(isSolid(record({ ...crate, contents: { weapon: 51, amount: 1 } }))).toBe(false)
   expect(isSolid(record({ ...crate, contents: { weapon: null, amount: 50 } }))).toBe(false)
-  expect(isSolid(record({ ...crate, contents: null }))).toBe(true)
+  expect(isSolid(record({ ...crate, contents: null }))).toBe(false)
   // A spawn marker is a pig, not scenery.
   expect(isSolid(record({ name: 'GR_ME', box: { x: 640, y: 640, z: 640 } }))).toBe(false)
   // Shape kind 1 is every bridge, ramp, step and roof piece, and each is a box

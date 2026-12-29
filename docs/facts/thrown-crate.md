@@ -1,6 +1,6 @@
 # A crate dropped, and a crate thrown by a blast
 
-A pickup — a weapon or health crate, an empty one, a promotion point, a drum —
+A pickup — a weapon or health crate, a promotion point, a drum —
 lies asleep where it was made until a blast, or the wreck of an ambient airship
 ([ambient-airship.md](ambient-airship.md)), wakes it. From then on it is a moving
 body. The build is `lib/game/sweptPickups.ts` (whom a blast throws),

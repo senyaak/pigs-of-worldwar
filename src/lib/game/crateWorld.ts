@@ -76,8 +76,8 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
         else vehicles.add(id)
       }
       const lying = scenery.lying().filter(({ id }) => descentOf(id) === undefined)
-      // The empty crates and the drums stand in the collision world too: met once, by
-      // the body they have here.
+      // The drums stand in the collision world too: met once, by the body they have
+      // here.
       const pickups = new Set(scenery.lying().map(({ id }) => id))
       const boxes = scenery.obstacles
         .around(at.x, at.z, reach)

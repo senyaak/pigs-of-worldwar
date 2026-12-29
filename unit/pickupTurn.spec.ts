@@ -138,10 +138,6 @@ test('R2 …so a crate stored at 0 is reached further off along z than along x, 
     const [crate] = pickupsOf([pickup(PickupModel.Crate, yaw, true)])
     expect(reached(crate, { x: 0, y: 0, z: BETWEEN }), `at ${yaw}, off along z`).toBe(along === 'z')
     expect(reached(crate, { x: BETWEEN, y: 0, z: 0 }), `at ${yaw}, off along x`).toBe(along === 'x')
-    // One that holds nothing is walked into: the same box in the way.
-    const field = new ObstacleField([pickup(PickupModel.Crate, yaw, false)])
-    expect(field.blocks(0, BETWEEN, 0, 64), `empty at ${yaw}, off along z`).toBe(along === 'z')
-    expect(field.blocks(BETWEEN, 0, 0, 64), `empty at ${yaw}, off along x`).toBe(along === 'x')
   }
 })
 

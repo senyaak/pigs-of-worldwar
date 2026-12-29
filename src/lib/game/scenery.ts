@@ -14,6 +14,8 @@
 
 import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
+import { openCrate } from './crateRoll'
+import { exeRand } from './random'
 import { createScript } from './script'
 import { HELD_LIFT, createCrateTurn } from './crateTurn'
 import { countedRecords, createCrateHandovers } from './crateHandovers'
@@ -68,8 +70,8 @@ const BEARING_UNIT = (2 * Math.PI) / 4096
 export interface Collected {
   /** Skill id, or null on a health crate (lib/game/skills.ts). */
   skill: number | null
-  /** What the crate held — the map's own count, before the training ground
-   * makes it unlimited. */
+  /** What the crate held — the map's own count or the one rolled, before the
+   * training ground makes it unlimited. */
   amount: number
   /** What the pig actually got: its slot's new amount, or the health. */
   given: number
@@ -146,7 +148,7 @@ export interface Scenery {
    * first, then each crate the battle makes.
    */
   uncollected(): readonly Pickup[]
-  /** The centre of every pickup there is, the drums and the empty crates among
+  /** The centre of every pickup there is, the drums among
    * them, one that waits where it waits (`heldAt`): the exe's pickup list, in the
    * order made, which 34 HOMING MISSILE's snap (lib/game/snapObjects.ts) and
    * HIDE's choice (lib/game/hide.ts) walk with no look at whether it is drawn. */
@@ -194,7 +196,7 @@ export interface Scenery {
    * (lib/game/ambientWreck.ts), the same CRATE1 holding `amount` of `skill`, which
    * is woken as it is made (`objects/airship-crate-fall.md`). Its id. */
   fallFrom(skill: number, amount: number, at: Point): MapObject['id']
-  /** The body of a pickup — a crate, a medal, a drum, an empty crate — as it was
+  /** The body of a pickup — a crate, a medal, a drum — as it was
    * placed or last moved to; null for one no longer there. */
   bodyOf(id: MapObject['id']): PickupBody | null
   /** Every one on the map that is not awake, those under a canopy included. */
@@ -220,9 +222,6 @@ export interface Scenery {
   bursts(): number
   /** Which pickup on the map this is, or null for anything else, one off it included. */
   pickupModel(id: MapObject['id']): PickupModel | null
-  /** Whether something is written in it for a pig to take: never a drum, and not the few
-   * crates the maps leave empty (lib/game/obstacles.ts, `isPickup`). */
-  holds(id: MapObject['id']): boolean
   /**
    * The id the next object the battle makes takes — past every record's, and
    * past every one made before it, crates and HIDE's decoys alike: the order
@@ -315,7 +314,8 @@ export function createScenery(
    * crate the script MAKES is put (lib/game/scriptDrop.ts). */
   groundAt: (x: number, z: number) => number,
   /** The battle's one random stream, in [0, 1) (lib/game/random.ts) — the
-   * sergeant's line over a made crate is a roll. */
+   * sergeant's line over a made crate is a roll, and so is what a crate with
+   * nothing written in it hands over. */
   roll: () => number,
   emit: Emit,
   /** Whether a line of the sergeant's is still playing, `0x43BB10() == 3` —
@@ -324,9 +324,10 @@ export function createScenery(
   speaking: () => boolean
 ): Scenery {
   const obstacles = new ObstacleField(objects)
-  /** The crates that carry something. A collected one is spliced out, so the
+  /** The crates and the promotion points. A collected one is spliced out, so the
    * list is what is still on the ground. */
   const pickups: Pickup[] = pickupsOf(objects)
+  const rand = exeRand(roll)
   const script = createScript(objects, training)
   const places = new Map<number, Point>()
   for (const object of objects) places.set(object.id, restingPlaceOf(object))
@@ -359,7 +360,7 @@ export function createScenery(
   const clock = createCrateClock()
   /** The pickups awake, whatever woke them (`lift`). */
   const aloft = new Set<MapObject['id']>()
-  /** Every pickup's body, the ones that hold nothing among them: those stand in the
+  /** Every pickup's body, the drums among them: those stand in the
    * collision world as boxes. */
   const bodies = new Map<MapObject['id'], PickupBody>()
   /** …and which of them each is. */
@@ -597,22 +598,23 @@ export function createScenery(
     pig.carrying.length >= MAX_SLOTS && (pickup.kind === 'point' ? computer : pickup.skill !== null)
 
   /** The pickup at `index` handed to this pig, and off the map whatever the pig makes
-   * of it. */
-  const handOver = (pig: Pig, index: number): void => {
+   * of it. The skill it was, null for a health crate and a point. */
+  const handOver = (pig: Pig, index: number): number | null => {
     const pickup = pickups[index]
     // **A PROMOTION POINT IS NOT A CRATE.** It never reaches the pig's
     // inventory, it cannot be refused, and what it is worth is not in the
-    // record — the ten live ones all read the same (lib/game/obstacles.ts):
-    // one on the pig's medal tally (0x4659D2, lib/game/medalTally.ts). It
-    // leaves the map the way a crate does, command and all.
+    // record (lib/game/obstacles.ts): one on the pig's medal tally (0x4659D2,
+    // lib/game/medalTally.ts). It leaves the map the way a crate does, command
+    // and all.
     if (pickup.kind === 'point') {
       medalTaken(pig)
       takeOff(index, pickup)
       advance(pickup.id, places.get(pickup.id)?.y ?? 0)
       emit({ kind: 'promotionPoint', pig: pig.id, total: pig.medals })
-      return
+      return null
     }
-    const worth = worthOf(pickup, training)
+    const { skill, amount } = openCrate(pickup, rand)
+    const worth = worthOf({ skill, amount }, training)
     let result: GiveResult = 'taken'
     let given = worth
     let tooMany = false
@@ -641,7 +643,7 @@ export function createScenery(
     // 0x4aa659. So "one weapon at a time" is not lost with this — the
     // tutorial's swaps ride the placements, which is where the exe puts
     // them.
-    if (pickup.skill === null) {
+    if (skill === null) {
       // No ceiling: the original's heal adds and stops (lib/game/health.ts).
       heal(pig, worth)
       given = pig.health
@@ -660,20 +662,21 @@ export function createScenery(
         pig: pig.id
       })
     } else {
-      const stacked = pig.carrying.some((slot) => slot.skill === pickup.skill)
-      result = give(pig.carrying, pickup.skill, worth)
+      const stacked = pig.carrying.some((slot) => slot.skill === skill)
+      result = give(pig.carrying, skill, worth)
       // A kit of fifteen comes here only for a crate out of the air (0x466690). It is
       // told it has too many toys whether there was no slot for it or it has just gone
       // onto one, a defect of the exe (0x46577B → 0x46584A, docs/facts/exe-fixes.md).
       tooMany = (stacked || result === 'full') && pig.carrying.length >= MAX_SLOTS
-      given = amountOf(pig.carrying, pickup.skill)
+      given = amountOf(pig.carrying, skill)
     }
     takeOff(index, pickup)
     // A collected crate runs its own command — the exe does it from inside
     // the pickup class (0x464633).
     advance(pickup.id, places.get(pickup.id)?.y ?? 0)
-    if (result !== 'full') emit({ kind: 'collected', skill: pickup.skill, amount: pickup.amount, given, pig: pig.id })
-    if (tooMany) emit({ kind: 'refused', skill: pickup.skill, amount: pickup.amount, pig: pig.id })
+    if (result !== 'full') emit({ kind: 'collected', skill, amount, given, pig: pig.id })
+    if (tooMany) emit({ kind: 'refused', skill, amount, pig: pig.id })
+    return skill
   }
 
   /** Sunk or gone up: off the map, nothing handed over. */
@@ -761,7 +764,6 @@ export function createScenery(
       advance(id, fromY)
     },
     pickupModel: (id) => (gone.has(id) ? null : (models.get(id) ?? null)),
-    holds: (id) => pickups.some((one) => one.id === id),
     advance,
     holding: () => turn.holding(),
     crateTurn() {
@@ -827,8 +829,8 @@ export function createScenery(
         // (0x46650E..0x46651C, `objects/vehicle-touch.md`).
         touched(pickup.id)
         if (kitRefuses(pig, pickup, computer)) continue
-        handOver(pig, i)
-        if (pickup.kind === 'crate') handed = pickup.skill
+        const skill = handOver(pig, i)
+        if (pickup.kind === 'crate') handed = skill
       }
       return handed
     }

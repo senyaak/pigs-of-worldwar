@@ -68,7 +68,10 @@ table is the reference; this file says what it found.
   (`lib/game/kits.ts`), [../class-records.md](../class-records.md).
 - `[exe]` `[measured]` **Placed crates.** A record with field 14 = 19, whose
   contents go through the table 0x4D9DC8 (read at 0x4A5B7A, `Map::Load`
-  builds the crate at 0x4A5C0C).
+  builds the crate at 0x4A5C0C). A weapon crate with nothing written in it, on
+  SEPIA1, ICEFLOW, RIDGE and CMASS, gives one of the random drop's 31 skills
+  ([../rolled-crates.md](../rolled-crates.md)): skirmish maps all, and no skill
+  has its verdict from them.
 - `[exe]` `[measured]` **Objective drops.** A record whose command makes a
   crate when its object is finished: field 14 = 1 or 13, run by 0x4AA170 (a
   dummy broken, a crate taken, a pig, building or vehicle gone), or 7, run by

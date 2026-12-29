@@ -53,13 +53,11 @@ export const PIG_HOLD = 393 / 2
 /** How tall a pig is: its box, from its feet (lib/game/pigBox.ts). */
 export const PIG_HEIGHT = 2 * PIG_HALF[1]
 
+/** The health crate, CRATE2. */
+export const HEALTH_CRATE_TYPE = 68
+
 /**
  * The crate models: CRATE1, CRATE2, CRATE4.
- *
- * A crate is only a PICKUP when it actually carries something, and that is
- * the difference between the crates a pig collects and the ones it walks
- * round. All 11 CRATE4s carry nothing, and so do two CRATE1s and two
- * CRATE2s out of the 540.
  *
  * The records say a pickup is SOLID — every one of CAMP's eleven carries
  * shape kind 0 and a real box, 3×3×4 on a CRATE1 and 2×2×4 on a CRATE2 —
@@ -71,26 +69,24 @@ export const PIG_HEIGHT = 2 * PIG_HALF[1]
  * TARGET rather than its result, or a shove that resolves — is its own
  * piece of work; until then a crate is walked into and through.
  */
-export const CRATE_TYPES = new Set([67, 68, 388])
+export const CRATE_TYPES = new Set([67, HEALTH_CRATE_TYPE, 388])
 
 /**
  * The PROMOTION POINT, object type 395 — the campaign's own currency lying on
  * the ground, and the one thing on a map that is walked into and is not a
  * crate.
  *
- * Eleven records over the 61 shipped maps and ten of them live: DESVAL and
- * EMPLACE carry two each, MASHED, GUNS, LIBERATE, FJORDS, EYRIE and TESTER one
- * each, and BAY's is inert because its field 14 is 0 rather than the 19 that
- * means a record hands something over. All ten live ones are IDENTICAL —
- * field 15 reads `weapon 1, link 0` and field 16 is 1 — so nothing in the
- * record says how much it is worth and every one of them is worth the same.
+ * Eleven records over the 61 shipped maps: DESVAL and EMPLACE carry two each,
+ * MASHED, GUNS, LIBERATE, FJORDS, EYRIE, TESTER and BAY one each. Nothing in a
+ * record says how much it is worth, and every one of them is worth the same.
  */
 export const PROPOINT_TYPE = 395
 
-/** Something walked into rather than round: a crate with something in it, or
- * a promotion point. */
+/** Something walked into rather than round: a crate or a promotion point,
+ * whatever is written in it. The loader asks for the kind alone (exe:
+ * 0x4A5B40..0x4A5C0C), and so does the touch (0x4667DB..0x466829). */
 export const isPickup = (object: MapObject): boolean =>
-  (CRATE_TYPES.has(object.type) || object.type === PROPOINT_TYPE) && object.contents !== null
+  CRATE_TYPES.has(object.type) || object.type === PROPOINT_TYPE
 
 /**
  * Whether a record is something a pig can run into at all — whatever its box's
@@ -728,8 +724,8 @@ export class ObstacleField implements Obstruction {
   }
 
   /**
-   * This one is knocked LOOSE, a body of its own (lib/game/wokenPieces.ts; a drum or an
-   * empty crate, lib/game/wokenCrates.ts, until it lies still again), and a pig
+   * This one is knocked LOOSE, a body of its own (lib/game/wokenPieces.ts; a drum,
+   * lib/game/wokenCrates.ts, until it lies still again), and a pig
    * in the air no longer lands on it or runs into it here: the two of them are one
    * contact, which the piece answers for both (lib/game/propBody.ts, `AwakeBody`),
    * and the pig's landing refuses a body that moves (0x479AD0). To a pig on its feet,

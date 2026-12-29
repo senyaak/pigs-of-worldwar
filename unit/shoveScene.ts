@@ -44,8 +44,8 @@ export const thing = (id: number, name: string, x: number, size: { x: number; y:
     fields: new Int16Array(31)
   }) as unknown as MapObject
 export const mount = (name: string): MapObject => thing(BUILDING, name, 0, { x: 640, y: 352, z: 640 })
-/** A crate with nothing in it: a wall like any other prop. */
-export const crate = thing(CRATE, 'CRATE4', 4000, { x: 256, y: 256, z: 256 })
+/** A prop that is in the way. */
+export const crate = thing(CRATE, 'TREEG', 4000, { x: 256, y: 256, z: 256 })
 
 export interface Scene {
   game: Game

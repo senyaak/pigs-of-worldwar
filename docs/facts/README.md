@@ -107,6 +107,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from
 - [ranks.md](ranks.md) — a class's badge and stripes, the two rows past HERO, and what lies past the table
 - [remains.md](remains.md) — what a death leaves: the corpse's bang and noises by the tile it ends on, a pig dying in the swamp burns
+- [rolled-crates.md](rolled-crates.md) — a crate with nothing written in it is a pickup like any other and hands over a rolled weapon or health
 - [saves.md](saves.md) — an older save is brought up at the door; a save is repaired at the parser; nothing is kept but by SAVE ARMY, and what the file holds: a career ever chosen, the army's sound and keys
 - [scanner.md](scanner.md) — the battle map: the library's scanner, tilt, colours, filtering, who shows, minefields
 - [scenery-damage.md](scenery-damage.md) — a hit on a breakable piece of scenery: a fixed piece takes none, a hard hit gives a quarter of its health back once, and who never gets it

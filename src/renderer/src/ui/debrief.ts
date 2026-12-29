@@ -337,11 +337,11 @@ export function initDebrief(handlers: {
       // SPECIAL BONUS: the level's own tokens, the unearned greyed — and what
       // earns one is a PROMOTION POINT walked into on the field
       // (lib/game/scenery.ts), or BAY's free one, and a medal taken back
-      // costs one (`specialsWon`). `bonusPoints` is the exe's
-      // own table and is DISPLAY ONLY: the award counts what was actually
-      // earned, so a row is as long as the greater of the two and a point
-      // that was taken is never left off it.
-      const available = Math.max(bonusPoints(save.position), earned)
+      // costs one (`specialsWon`). The row is as long as the level's own table
+      // says and no longer (`bonusPoints`, 0x484D05, 0x484D0E), where the award
+      // counts whatever was earned: BAY's point with its free one pays two and
+      // lights the row's one token.
+      const available = bonusPoints(save.position)
       if (available > 0) {
         write(context, small, gameText(SPECIAL_TEXT), centre, layout.column.special)
       }
