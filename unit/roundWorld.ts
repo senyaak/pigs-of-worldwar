@@ -3,7 +3,7 @@
 // point. Game space, Y-down: `top` is the smaller y.
 
 import type { Bodies, HurtCrates } from '../src/lib/game/bodyTouch'
-import { crateTouching } from '../src/lib/game/bodyTouch'
+import { crateTouching, cratesStanding } from '../src/lib/game/bodyTouch'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import type { Obstacle } from '../src/lib/game/obstacles'
 import type { Pickup } from '../src/lib/game/pickups'
@@ -51,7 +51,8 @@ export function cratesOf(
   const hurt: { id: number; amount: number }[] = []
   return {
     contact: {
-      touching: (body) => crateTouching(body, crates, () => lift),
+      touching: (body, way) => crateTouching(body, crates, () => lift, way),
+      standing: () => cratesStanding(crates, () => lift),
       touched: (id) => void told.push(id),
       hurt: (id, amount) => void hurt.push({ id, amount })
     },

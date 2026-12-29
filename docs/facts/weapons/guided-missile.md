@@ -10,8 +10,10 @@ it (`three/battle/watch.ts`).
   cry, the ten-frame fuse, and the launch at the fuse's end, at the guns'
   full charge (`weapons/fire/gauge.md`, 0x493EEC; `weapons/missiles.md`,
   the fire arm 0x47AB08). It spends the turn.
-- `[exe]` **It leaves** from the rocket's muzzle, row 1 of 0x4D0EE0 off the
-  hand (`weapons/missiles.md`, 0x47CF68 → 0x47A076), along the aim — never
+- `[exe]` **It leaves** from beside the hand, at the x and y of the rocket's row, 1 of
+  0x4D0EE0 (`weapons/missiles.md`, 0x47CF68 → 0x47A076), its muzzle effect standing at
+  the whole row, the barrel's end (0x47A0DC, 0x47A128,
+  `weapons/fire/muzzle-in-box.md`), along the aim — never
   under 45° (0x46A86D) — and the pig's heading, at **249 a frame**, and flies
   straight at that speed: its velocity is set along its own angles every
   frame (0x436AAB), so it neither falls nor slows.

@@ -11,7 +11,7 @@
 // play through `pow.sfx`; this file is only the wiring.
 
 import { handling } from '../../../lib/game/events'
-import type { Emit, PigId } from '../../../lib/game/events'
+import type { Emit, PigId, Struck } from '../../../lib/game/events'
 import type { Point } from '../../../lib/game/pose'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
@@ -254,9 +254,12 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // noise — `doused`, below (lib/game/bullets.ts carries the verdict).
       // …unless the arm that ended it played its own: a dart on dry ground,
       // `dartGrounded`, or a flame, `flameOut`, below.
-      shotLanded: ({ at, hit, ownSound }) => {
-        if (hit === 'air' || hit === 'water' || ownSound) return
-        play(hit === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard, at)
+      // What it went into as it ended in the ground or the water is heard after them
+      // (`body`).
+      shotLanded: ({ at, hit, ownSound, body }) => {
+        const strike = (on: Struck): void => void play(on === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard, at)
+        if (hit !== 'air' && hit !== 'water' && !ownSound) strike(hit)
+        if (body !== undefined) strike(body)
       },
       // A DART ending on dry ground: the landscape handler's I_BULIT1 at
       // 100/100 (0x43806C..0x4380FC, lib/game/dart.ts).

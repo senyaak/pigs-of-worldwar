@@ -2,7 +2,7 @@
 // EMPLACED gun's round is born.
 //
 // Every other weapon in the game comes out of the pig's own hand: `bullets.ts`
-// asks `pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill])`. The emplaced
+// asks `pose.boneToWorld` for `birthOffset(skill)` off the hand. The emplaced
 // skills cannot: their records carry model **0** and attack clip **-1**, so
 // nothing goes in the trotters and the pig does not animate the shot
 // (`weapons/emplaced.md`). The gun is the carrier's, and the exe makes it an

@@ -364,9 +364,9 @@ export const shotSpeed = (kind: Projectile): number => launchSpeed(kind.speed, G
 /**
  * Fire one.
  *
- * `from` is the muzzle — the exe builds it off BONE 5 and the weapon's row of
- * the table at 0x4d0ee0, the same bone and the same table the bayonet's blade
- * comes out of, so the scene hands it in. `heading` is the pig's — or, for a
+ * `from` is where it is born: beside the hand, BONE 5 and the x and y of the weapon's
+ * row of the table at 0x4d0ee0 (lib/game/bullets.ts, `birthOffset`), or the tip of a
+ * mount's barrel, so the caller hands it in. `heading` is the pig's — or, for a
  * mount's gun, its barrel's (lib/game/barrel.ts, `barrelBearing`) — `aim` the
  * angle in the engine's 4096-to-the-turn units, positive UP: the sights', or
  * the mount's barrel's.

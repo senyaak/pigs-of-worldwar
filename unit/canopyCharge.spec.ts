@@ -319,8 +319,8 @@ test("R2 WHEN a gun's round hits it THEN the canopy goes to the touch, before th
     expect(more).toEqual([])
     expect(loss).toMatchObject({ vx: 0, vz: 0 })
     expect(loss.vy).toBeGreaterThan(0)
-    // (A flame's ball takes the canopy a step ahead of its hit, which is asked at
-    // its middle: senyaak/pigs-of-worldwar#881.)
+    // (A flame's ball takes the canopy a step ahead of its hit, which waits for the
+    // place its frame's sweep leaves it at, lib/game/roundSweep.ts.)
     if (skill === FLAME) expect(knock.vy).toBeGreaterThan(loss.vy)
     else expect(knock.vy).toBeCloseTo(loss.vy, 6)
     // exe: 0x478A99, 0x478A9D — 6 a frame for the shotgun's pellet, 48 for the rest.

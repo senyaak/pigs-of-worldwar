@@ -141,11 +141,11 @@
   frame between them, sum the same way
   ([../knock-and-throw.md](../knock-and-throw.md)).
 - `[measured]` **What the gun bench's dummy takes**
-  (`e2e/000/proving-bench-guns.spec.ts`, the nearest dummy, 2270 from the muzzle, on
+  (`e2e/000/proving-bench-guns.spec.ts`, the nearest dummy, 2560 from the pig, on
   the line of the aim): 9, 10 and 14 land one round, the one the sweep looses
-  straight on, for 20, 40 and 30. The rounds either side of it go by at 125 and
+  straight on, for 20, 40 and 30. The rounds either side of it go by at 140 and
   more to the side, past the 80 a pig is wide. 8 lands two for 15 each: its third,
-  32 up, goes over the pig's box from about 2000 on, and lands too on a dummy
+  32 up, goes over the pig's box from about 2460 on, and lands too on a dummy
   600 off.
 - `[exe]` **A hit on the shooter cuts its burst short.** `Pig::TakeDamage`
   clears the burst flag (0x467BD6) on every call with an amount that is not

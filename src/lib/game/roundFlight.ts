@@ -20,6 +20,7 @@
 // Pure, game space (Y-down), units a second like every speed in lib/game.
 
 import { FRAME_SECONDS, PLAIN_GRAVITY } from './ballistics'
+import type { FrameWay } from './frameWay'
 import type { Point } from './pose'
 import { advanceShot } from './projectile'
 import type { Projectile, Shot } from './projectile'
@@ -78,15 +79,15 @@ export function fall(shot: Shot, frame: number): void {
 
 /**
  * Fly for `delta` seconds, along each frame's straight line: `met` is asked at
- * steps no longer than `reach`, with where the step began, and `frameEnd` where each of the exe's frames
- * ends, with that frame's number, counted from 1 at the launch. What ended the
- * flight, or null.
+ * steps no longer than `reach`, with where the step began and the frame it is part
+ * of, and `frameEnd` where each of the exe's frames ends, with that frame's number,
+ * counted from 1 at the launch. What ended the flight, or null.
  */
 export function flyFrames<End>(
   shot: Shot,
   delta: number,
   reach: number,
-  met: (from: Point) => End | null,
+  met: (from: Point, way: FrameWay) => End | null,
   frameEnd: (frame: number) => End | null
 ): End | null {
   let left = delta
@@ -98,10 +99,14 @@ export function flyFrames<End>(
     const piece = ends ? toFrame : left
     const speed = Math.hypot(shot.vx, shot.vy, shot.vz)
     const steps = Math.max(1, Math.ceil((speed * piece) / reach))
+    /** What of this frame is flown already, in seconds: its line is straight, so it
+     * began that far back along it. */
+    const flown = (shot.age - frame + 1) * FRAME_SECONDS
+    const began = { x: shot.x - shot.vx * flown, y: shot.y - shot.vy * flown, z: shot.z - shot.vz * flown }
     for (let step = 0; step < steps; step++) {
       const from = { x: shot.x, y: shot.y, z: shot.z }
       advanceShot(shot, piece / steps)
-      const end = met(from)
+      const end = met(from, { from: began, ended: ends && step === steps - 1 })
       if (end !== null) return end
     }
     if (!ends) return null
@@ -138,15 +143,15 @@ function overAtFrameEnd(shot: Shot, kind: Projectile['kind'], frame: number): bo
 
 /**
  * Fly a gun's round that is not a dart for `delta` seconds. `met` is what it
- * meets where it now is, come there `from`, or null; `'air'` is a round that is over having met
- * nothing.
+ * meets where it now is, come there `from` in the frame `way`, or null; `'air'` is a
+ * round that is over having met nothing.
  */
 export function flyRound<Met>(
   shot: Shot,
   kind: Projectile['kind'],
   delta: number,
   reach: number,
-  met: (from: Point) => Met | null
+  met: (from: Point, way: FrameWay) => Met | null
 ): Met | 'air' | null {
   return flyFrames<Met | 'air'>(shot, delta, reach, met, (frame) => {
     fall(shot, frame)
