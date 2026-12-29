@@ -385,17 +385,19 @@ const THROW_CEILING = 1024
  * bearing starts straight behind the pig and turns by TEN of 4096 a frame
  * (0x4a3d88), **0.879°**, one way, up to 768 of 4096, 67.5° (0x4a3d92).
  *
- * Height is in neither: the elevation spring after them (0x4A0030 → `0x4A0900`)
- * holds the camera at the row's own ceiling over the point, **column 1 = 824,
- * 17.6° above level**, and the place wanted is kept 768 off the ground like every
- * view's but the TR cam's.
+ * Height is in neither. The exe bounds the view's pitch by the row's column 1,
+ * **824, 17.6° down**, and by 0x100, 67.5° down (0x4A0030 → `0x4A0900`), and leaves
+ * a camera between the two at its height. NOT the exe's here
+ * (senyaak/pigs-of-worldwar#1837): the camera is always taken to 17.6° over the
+ * point. The place wanted is kept 768 off the ground like every view's but the TR
+ * cam's.
  *
  * **It closes on the place it wants, it is not put there**: a third of the way a
  * frame on the flat, a fifth in height, and nothing within 20
  * (`frontend/pause-camera.md` § What every mode gets, 0x4A0C54..0x4A0D6C).
  *
- * The row's distance, 3000, is not read here. NOT modelled: the circle's x and z
- * are also held inside ±12288 (0x4a3e21..0x4a3e5e).
+ * The row's distance, 3000, does not set the circle. The rest of what is not the
+ * exe's yet is in docs/facts/camera.md, the ride's `[gap]`.
  */
 const FLIGHT_CEILING = 824
 /** `sub cx,0Ah` at 0x4a3d88 — of 4096, per exe frame. */
