@@ -3,7 +3,8 @@
 - `[exe]` **The line is ±12288, the same on every map.** ±0x3000, compiled into the
   walk, a fixed inset of eight tiles. What a map builds on it varies, and 27 maps,
   ESTU among them, build nothing. `terrain/boundary.md`. `WORLD_LIMIT`,
-  `lib/game/terrain.ts`.
+  `lib/game/terrain.ts`. A pig that walks at it at a slant slides on along it
+  ([walls-and-slopes.md](walls-and-slopes.md)).
 - `[exe]` `[play]` **On a map that builds nothing there, the stop is invisible, as in
   the original.** On ESTU a pig walking out halts in open ground with nothing to show
   why. Play, asked whether something showed there in the original, 2026-11-28: "так
