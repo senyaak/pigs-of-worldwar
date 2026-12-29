@@ -19,7 +19,7 @@ import { particleChannel } from '../src/lib/game/particleDraw'
 import type { Random } from '../src/lib/game/random'
 import { JET_HEAD_TYPE, JET_STEP, spawnJet } from '../src/lib/game/smokeJets'
 import { STREAMER_TRAIL, streamerMotes } from '../src/lib/game/streamers'
-import { JET_FLIGHT, jetSprite } from '../src/renderer/src/three/jetSprite'
+import { moteSprite } from '../src/renderer/src/three/moteSprite'
 import { carried, loneEffect } from './loneEffect'
 import type { Carried, LoneEffect } from './loneEffect'
 
@@ -313,18 +313,16 @@ test('a jet is drawn the exe size: a grey head, a trail in the row colour', { ta
   expect(particleChannel(16, 0x10, 0)).toBe(100)
   expect(particleChannel(8, 12, 0)).toBe(37)
 
-  const shown = jetSprite(one, 480, effect)
+  const shown = moteSprite(one, 480)
   expect(shown.width).toBe(500)
   // …at age 2, 98 of them, and the trail's puff below, at 7: 12 × 93 / 16 is 69, and
   // 8 × 69 / 16 is 34.
   expect(shown.colour).toEqual([98 / 255, 98 / 255, 98 / 255])
-  // How far it has flown sideways is halved, the remake's own (three/jetSprite.ts,
-  // JET_FLIGHT); its height is drawn as it is.
-  expect(shown.x).toBeCloseTo(1000 + (one.x - 1000) * JET_FLIGHT, 9)
-  expect(shown.z).toBeCloseTo(3000 + (one.z - 3000) * JET_FLIGHT, 9)
-  expect(shown.y).toBe(one.y)
+  // exe: effects/particle-sprite.md § The record, 0x489D21..0x489D3C — the draw hands the
+  // particle's own x, y and z on, no scale between: it is drawn where it has flown to.
+  expect(shown).toMatchObject({ x: one.x, y: one.y, z: one.z })
 
-  const puff = jetSprite(trail(effect)[0], 480, effect)
+  const puff = moteSprite(trail(effect)[0], 480)
   expect(puff.colour).toEqual([34 / 255, 34 / 255, 34 / 255])
   // exe: effects/streamers.md, § The particles — type 0x1E starts at size 4 and
   // grows by 4: 40 in the size law, so 500 across; at age 7, 42, so 525.

@@ -32,7 +32,6 @@ import {
   ORBIT_RADIUS,
   ORBIT_STEP,
   advanceBearing,
-  easeOver,
   orbitPoint
 } from '../src/lib/game/mapView'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
@@ -221,12 +220,8 @@ test('the map view FLIES, and the path is a figure-eight', { tag: '@nodata' }, (
   expect(reach(512)).toBeGreaterThan(ORBIT_RADIUS)
 
   // The bearing wraps rather than growing without end.
-  expect(advanceBearing(0, 1)).toBe(6)
-  expect(advanceBearing(4092, 1)).toBe(2)
-  expect(advanceBearing(0, ORBIT_FRAMES)).toBeCloseTo(0, 6)
-  // …and it advances on FRACTIONS of a frame, because our frames are not the
-  // exe's.
-  expect(advanceBearing(0, 0.5)).toBeCloseTo(3, 9)
+  expect(advanceBearing(0)).toBe(6)
+  expect(advanceBearing(4092)).toBe(2)
 })
 
 test('the look runs out at 126 frames, or when the flight comes near', { tag: '@nodata' }, () => {
@@ -235,18 +230,4 @@ test('the look runs out at 126 frames, or when the flight comes near', { tag: '@
   // `cmp eax,1286BB5h` is a SQUARED distance in XZ.
   expect(NEAR_ENOUGH).toBeCloseTo(Math.sqrt(0x1286bb5), 9)
   expect(Math.round(NEAR_ENOUGH)).toBe(4408)
-})
-
-test('an easing is the same curve however the frames are cut', { tag: '@nodata' }, () => {
-  // One frame of a sixth is a sixth.
-  expect(easeOver(1 / 6, 1)).toBeCloseTo(1 / 6, 9)
-  // Two frames of a sixth leave (5/6)² of the gap, and asking for two at once
-  // has to agree with asking for one twice — which is the whole point.
-  const once = easeOver(1 / 6, 2)
-  const twice = 1 - (1 - easeOver(1 / 6, 1)) * (1 - easeOver(1 / 6, 1))
-  expect(once).toBeCloseTo(twice, 12)
-  // Nothing at all for no time, and never past the whole gap.
-  expect(easeOver(1 / 6, 0)).toBe(0)
-  expect(easeOver(1 / 6, 1000)).toBeLessThanOrEqual(1)
-  expect(easeOver(1 / 6, -1)).toBe(0)
 })

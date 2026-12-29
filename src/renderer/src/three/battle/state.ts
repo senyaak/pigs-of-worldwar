@@ -3,11 +3,14 @@
 // and the scratch vectors the camera's sums run through.
 
 import type { Engine } from '../../../../lib/game/engine'
+import type { Stepped } from '../../../../lib/game/cameraSteps'
+import type { MapFlight } from '../../../../lib/game/mapFlight'
 import { newPlatesUp } from '../../../../lib/game/platesUp'
 import type { BattleView, PlatesUp } from '../../../../lib/game/platesUp'
 import type { BattleSnapshot } from '../../../../lib/game/snapshot'
 import { stanceNow } from './drawn'
 import type { Stance } from './drawn'
+import type { OpeningView } from './openingView'
 import * as THREE from 'three'
 
 export interface SceneState {
@@ -45,16 +48,12 @@ export interface SceneState {
   /** The last frame's own length, seconds — kept only so a spec can pair a
    * displacement with the time that produced it (three/debug.ts, `frame`). */
   lastFrame: number
-  /** The pause camera's flight (`survey.ts`): where it is on its figure-eight,
-   * which pig it looks at, how long it has, and whether it is flying at all. */
-  bearing: number
-  watching: number
-  dwell: number
-  flying: boolean
-  /** The flight and its aim, both in GAME space; the camera is world space. */
-  flightAt: THREE.Vector3
-  lookingAt: THREE.Vector3
-  worldPoint: THREE.Vector3
+  /** The flight over the map, the pause's and the pregame card's, while it has
+   * the camera (`survey.ts`). */
+  flight: Stepped<MapFlight> | null
+  /** What the card's close did with the camera, until the first turn takes it
+   * (`openingView.ts`). */
+  opening: OpeningView | null
 }
 
 export const createSceneState = (engine: Engine): SceneState => {
@@ -72,12 +71,7 @@ export const createSceneState = (engine: Engine): SceneState => {
     before: stance,
     after: stance,
     lastFrame: 0,
-    bearing: 0,
-    watching: -1,
-    dwell: 0,
-    flying: false,
-    flightAt: new THREE.Vector3(),
-    lookingAt: new THREE.Vector3(),
-    worldPoint: new THREE.Vector3()
+    flight: null,
+    opening: null
   }
 }
