@@ -81,6 +81,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     visited: visitedOf(core),
     ending: state.ending,
     clock: wholeHundredths(state.clock),
+    turnClock: wholeHundredths(state.clock - state.turnFrom),
     inside,
     aboard: inside === null ? 0 : indoors.occupants(inside.id),
     doorway: indoors.reachable(game.currentPig)

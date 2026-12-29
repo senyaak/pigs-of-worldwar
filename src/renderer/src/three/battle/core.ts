@@ -39,6 +39,7 @@ import type { MineGround } from '../mineGround'
 import type { MapProps } from '../props'
 import type { RemainsArt } from '../remains'
 import type { ShadowArt } from '../shadowArt'
+import type { TargetCrossArt } from '../targetCrossArt'
 import type { Terrain } from '../terrain'
 import type { WaterGrid } from '../waterGrid'
 import type { SceneHost } from '../scene'
@@ -119,6 +120,8 @@ export interface SceneCore {
   jetpackArt: JetpackArt
   mineArt: MineArt
   markArt: MarkArt
+  /** The crosses the targeting view has for its pigs (three/targetCrossArt.ts). */
+  crossArt: TargetCrossArt
   mineGround: MineGround
   /** The spots under every pig, pickup and projectile (three/shadowArt.ts). */
   shadowArt: ShadowArt
