@@ -1,6 +1,8 @@
 // THE DOOR'S CLIP AS THE BATTLE REMEMBERS IT: whose it is, and every word of it
 // forgotten when the clip is cut (lib/game/battle/doors.ts runs it).
 
+import { barrelBearing, barrelOf } from '../barrel'
+import type { Bearing } from '../barrel'
 import { advanceCarry } from '../doorway'
 import type { Pig } from '../game'
 import { flies } from '../hullLean'
@@ -17,6 +19,24 @@ export const inTheDoor = (state: BattleState, pig: Pig): boolean =>
  * (0x47CB25, 0x47C8C6). */
 export const actingCarried = ({ game, indoors, state }: Pick<BattleCore, 'game' | 'indoors' | 'state'>): boolean =>
   indoors.inside(game.currentPig) !== null || inTheDoor(state, game.currentPig)
+
+/**
+ * Which way the barrel of the acting pig's vehicle points, or null while the pig is in
+ * no vehicle that has one: what camera mode 4 looks along (three/chase.ts).
+ *
+ * `[exe]` mode 4 asks for the acting pig's state 3, a pig in a vehicle, and for a
+ * barrel on its carrier (0x4A23FA..0x4A2415), which a TANK and an AM_TANK have
+ * (lib/game/barrel.ts), and takes the barrel's own heading (0x4A2444, 0x43EB70). The
+ * state is written as the climb in ends (0x47CAA7) and goes as the way out ends
+ * (0x47C8BC): so not on the climb in, and all the way out.
+ */
+export const actingBarrel = ({ game, indoors, state }: Pick<BattleCore, 'game' | 'indoors' | 'state'>): Bearing['heading'] | null => {
+  const pig = game.currentPig
+  const leaving = state.leaving !== null && state.leaving.pig === pig ? state.leaving.from : null
+  const mount = indoors.inside(pig) ?? leaving
+  if (mount === null || mount.mount !== 'vehicle' || barrelOf(mount.mount, mount.kind) === null) return null
+  return barrelBearing(mount.mount, mount.box, mount.tilt, mount.lean).heading
+}
 
 /** Whether this pig is on its climb to a flying airship, and nothing has thrown
  * it: carried by the glide alone (`offItsFeet`, lib/game/doorway.ts). */
