@@ -34,6 +34,7 @@
 // step and swing in lib/game uses. Pure: numbers in, a point out.
 
 import { PIG_HALF } from './pigBox'
+import { rowDistance } from './rowDistance'
 import { cutSpot } from './subjectCut'
 
 /** A place in the press view's frame: the ground plane, and height UP. */
@@ -115,13 +116,6 @@ export const PRESS_FLAT_SHARE = 1 / 6
 /** …and a fifth in height (−0.2 at 0x4BD6A0; 0x4A0CFD..0x4A0D67). */
 export const PRESS_RISE_SHARE = 1 / 5
 
-/**
- * The distance the camera keeps from the pig: row 16's 1500, counted twice
- * while the acting pig is inside a building or vehicle (`[pig+0x170]`,
- * 0x4A0991..0x4A09C9).
- */
-export const pressRange = (inside: boolean): number => PRESS_RANGE * (inside ? 2 : 1)
-
 /** How far the camera looks DOWN onto `look`, radians, from `camera`. */
 const downOnto = (camera: Spot, look: Spot): number =>
   Math.atan2(camera.y - look.y, Math.hypot(camera.x - look.x, camera.z - look.z))
@@ -146,7 +140,7 @@ export const pressClimb = (look: Spot, from: number, down: number, ground: Groun
 /**
  * The spot the press view names this frame, from where the camera stands:
  *
- * 1. the distance put right in one go — the error against `pressRange` taken
+ * 1. the distance put right in one go — the error against row 16's (lib/game/rowDistance.ts) taken
  *    along the bearing to the pig on the flat and twice its share of the
  *    pitch in height (0x4A0960, 0x4A09F0..0x4A0A57);
  * 2. the camera turned about the pig in the ground plane until it looks along
@@ -163,7 +157,7 @@ export const pressSpot = (
   look: Spot,
   heading: number,
   ground: GroundAt,
-  inside: boolean
+  carried: boolean
 ): Spot => {
   const down = downOnto(camera, look)
   const spot = { ...camera }
@@ -171,7 +165,7 @@ export const pressSpot = (
   const dx = look.x - camera.x
   const dz = look.z - camera.z
   const flat = Math.hypot(dx, dz)
-  const error = Math.hypot(flat, look.y - camera.y) - pressRange(inside)
+  const error = Math.hypot(flat, look.y - camera.y) - rowDistance(PRESS_RANGE, carried)
   if (Math.abs(error) > PRESS_SLACK && flat > 0) {
     spot.x += (error * dx) / flat
     spot.z += (error * dz) / flat

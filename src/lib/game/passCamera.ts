@@ -52,6 +52,7 @@ import { NO_LOOK } from './handLook'
 import { easedLook, placeToward } from './placer'
 import type { PlacedCamera } from './placer'
 import type { GroundAt, Spot } from './pressCamera'
+import { rowDistance } from './rowDistance'
 import { CUT_RANGE, cutSpot } from './subjectCut'
 import { bearingPitch, rotate, spring, swing, turn, word } from './targetView'
 import { yawOfHeading } from './targeting'
@@ -150,7 +151,7 @@ export const easeOntoBody = (view: PassCamera, subject: PassSubject): void => {
  */
 export const comeRound = (view: PassCamera, subject: PassSubject, from: Spot, ground: GroundAt): void => {
   const { look } = view
-  let target = spring(from, look, CUT_RANGE * (subject.inside ? 2 : 1) + view.extra, 1)
+  let target = spring(from, look, rowDistance(CUT_RANGE, subject.inside) + view.extra, 1)
   const round = yawStep(view.yaw, turn(yawOfHeading(subject.heading) - 0x800))
   if (round !== 0) target = rotate(target, look, round, 1)
   const wanted = probeElevation(view, CUT_RANGE + view.extra, view.pitch, target, look, ground)
