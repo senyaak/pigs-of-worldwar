@@ -58,4 +58,5 @@ its reach like anything else; the pig inside is not.
 - `[gap]` A pickup with nothing in it, for which the exe rolls a gift, stops the hull
   whose driver has room for it: #1669.
 - `[gap]` A crate thrown at a hull that is itself in the air passes through it: #1345.
-- `[gap]` A death match's crates and what a drum touched under its parachute does: #1653.
+- `[gap]` A drum touched under its parachute, by a pig or a vehicle, is tossed and rings
+  the first time (0x466747..0x46677D); here a pig does nothing to it and a vehicle blows it up.
