@@ -38,6 +38,10 @@ const REACH = CROSS_SIDE / 2 + 3
  * settles: frame 15). */
 const FLIGHT_MS = 20 * EXE_FRAME_MS
 
+/** How far a channel may move and be the same thing drawn: two draws of one frozen frame
+ * differ in a few pixels of the picture, by 9 at most (measured over a hundred). */
+const SAME = 16
+
 interface CrossPatch {
   pig: number
   colour: readonly [number, number, number]
@@ -49,7 +53,7 @@ interface CrossPatch {
 
 /** Every cross that is whole in the picture, clear of any other, as painted now. */
 const crossesPainted = (page: Page): Promise<CrossPatch[]> =>
-  page.evaluate((reach) => {
+  page.evaluate(({ reach, same }) => {
     const debug = window.pow!.debug!
     const eye = debug.camera()
     const facing = debug.facing()
@@ -84,10 +88,10 @@ const crossesPainted = (page: Page): Promise<CrossPatch[]> =>
       const from = nth * offsets.length
       const changed = offsets
         .map((offset, k) => ({ offset, now: shown[from + k], was: without[from + k] }))
-        .filter(({ now, was }) => now.some((channel, k) => channel !== was[k]))
+        .filter(({ now, was }) => now.some((channel, k) => Math.abs(channel - was[k]) > same))
       return { pig: one.pig, colour: one.colour, mask: changed.map(({ offset }) => offset.join()), pixels: changed.map(({ now }) => now) }
     })
-  }, REACH)
+  }, { reach: REACH, same: SAME })
 
 /** The box about what a cross changed, from its middle's pixel. */
 const extent = ({ mask }: CrossPatch): { left: number; right: number; top: number; bottom: number } => {
@@ -126,7 +130,7 @@ const wears = ({ pig, pixels }: CrossPatch, colour: readonly [number, number, nu
 /** How many pixels of the whole picture change as every pig is put on it, or taken off. */
 const pigsPaint = (page: Page, on: boolean): Promise<number> =>
   page.evaluate(
-    (on) => {
+    ({ on, same }) => {
       const debug = window.pow!.debug!
       const eye = debug.camera()
       const facing = debug.facing()
@@ -140,9 +144,9 @@ const pigsPaint = (page: Page, on: boolean): Promise<number> =>
       const after = debug.pixelsFrom(eye, at, spots)
       debug.paintPigs(false)
       debug.paintCrosses(true)
-      return after.filter((one, k) => one.some((channel, at) => channel !== before[k][at])).length
+      return after.filter((one, k) => one.some((channel, at) => Math.abs(channel - before[k][at]) > same)).length
     },
-    on
+    { on, same: SAME }
   )
 
 /** Stand up to two of the other side's pigs on the field by the pig on turn, where the view
@@ -213,7 +217,13 @@ test('every pig is an X in its skin\'s colour, as big at any height, over whatev
   // …the same size at both heights: a pig in both is the same X.
   const again = painted.filter((one) => low.some((other) => other.pig === one.pig))
   expect(again.length).toBeGreaterThanOrEqual(1)
-  for (const one of again) expect(extent(one)).toEqual(extent(low.find((other) => other.pig === one.pig)!))
+  // The rim is told from the ground by its colour, so a pixel of it may be missed on either.
+  for (const one of again) {
+    const [then, now] = [extent(low.find((other) => other.pig === one.pig)!), extent(one)]
+    for (const edge of ['left', 'right', 'top', 'bottom'] as const) {
+      expect(Math.abs(then[edge] - now[edge]), `pig ${one.pig}, ${edge}: ${then[edge]}, ${now[edge]}`).toBeLessThanOrEqual(1)
+    }
+  }
 
   // NO PIG and no shadow of one (exe: 0x440C23, 0x440E23, before the shadow's 0x440D42).
   expect(await pigsPaint(page, false), 'nothing of a pig on the canvas').toBe(0)
@@ -222,12 +232,13 @@ test('every pig is an X in its skin\'s colour, as big at any height, over whatev
     page.evaluate(() => window.pow!.debug!.shadows().map((one) => one.of).filter((of) => of.startsWith('pig:')))
   expect(await casting()).toEqual([])
 
-  // NOTHING HIDES ONE (_d3d.dll 0x1000F3C7..0x1000F401): a building set down on a pig covers
-  // the ground and the pig's place, and the X over it is pixel for pixel what it was.
-  const [first] = painted
+  // NOTHING HIDES ONE (_d3d.dll 0x1000F3C7..0x1000F401): a building hung between a pig and
+  // the lens covers the pig's place, whatever tree it stood under, and its X is over it.
+  const first = painted.find((one) => enemies.includes(one.pig))
+  if (first === undefined) throw new Error('no cross of the pigs stood by, which do not blink')
   const shelter = parsePog(readFileSync(join(GAME_DIR, 'Maps', `${MAP}.POG`))).find((one) => one.name.toUpperCase() === 'SHELTER')
   if (shelter === undefined) throw new Error(`no shelter on ${MAP}`)
-  const covered = await page.evaluate(({ id, house }) => {
+  const covered = await page.evaluate(({ id, house, reach, same }) => {
     const debug = window.pow!.debug!
     const cross = debug.crosses().find((one) => one.pig === id)!
     const eye = debug.camera()
@@ -237,19 +248,21 @@ test('every pig is an X in its skin\'s colour, as big at any height, over whatev
     const times = (m: number[], [x, y, z]: number[]): number[] =>
       [0, 1, 2, 3].map((row) => m[row] * x + m[row + 4] * y + m[row + 8] * z + m[row + 12])
     const [x, y, , w] = times(projection, times(view, [cross.x, cross.y, cross.z]))
-    const middle: [number, number][] = [[Math.trunc(((x / w + 1) / 2) * width), Math.trunc(((1 - y / w) / 2) * height)]]
-    const read = (): number[] => {
+    const [left, top] = [Math.trunc(((x / w + 1) / 2) * width) - reach, Math.trunc(((1 - y / w) / 2) * height) - reach]
+    const patch = Array.from({ length: (2 * reach) ** 2 }, (_, k): [number, number] => [left + (k % (2 * reach)), top + Math.floor(k / (2 * reach))])
+    const read = (): number[][] => {
       debug.paintCrosses(false)
-      const [pixel] = debug.pixelsFrom(eye, at, middle)
+      const pixels = debug.pixelsFrom(eye, at, patch)
       debug.paintCrosses(true)
-      return pixel
+      return pixels
     }
     const bare = read()
-    // Game space, and well over the pig, so that it is between the pig and the lens.
-    debug.placeProp(house, { x: cross.x, y: -cross.y - 600, z: -cross.z })
-    return { bare, roofed: read() }
-  }, { id: first.pig, house: shelter.id })
-  expect(covered.roofed, 'the building is over the pig').not.toEqual(covered.bare)
+    // Game space.
+    debug.placeProp(house, { x: (cross.x + eye.x) / 2, y: -(cross.y + eye.y) / 2, z: -(cross.z + eye.z) / 2 })
+    const roofed = read()
+    return roofed.filter((pixel, k) => pixel.some((channel, n) => Math.abs(channel - bare[k][n]) > same)).length / patch.length
+  }, { id: first.pig, house: shelter.id, reach: REACH, same: SAME })
+  expect(covered, 'the building is over the pig').toBeGreaterThan(0.6)
   const over = (await crossesPainted(page)).find((one) => one.pig === first.pig)
   if (over === undefined) throw new Error('the cross under the building is gone')
   holdsAnX(over)
