@@ -209,7 +209,10 @@
     up there at its own card too. `[gap]` With the first step it is played it stands on the
     ground in the crate again, and hops up at the end: #1226.
     Out of anything else whose middle is under the pig's, a parked vehicle too, it goes up
-    and stands on top after a hop or two (`turns/shove-out.md` § Dead in the middle).
+    and stands on top after a hop or two (`turns/shove-out.md` § Dead in the middle),
+    unless a side of the thing is nearer to the pig's middle than its top all the way up:
+    that contact stops nobody (0x402610, 0x479AD0), and the pig falls back to its spot, look
+    after look. On the shipped maps that is BUTE's `MOONS`, record 73 (`[measured]`).
     `[exe]` Dead under the middle of a drum, a building or a tall prop, or a computer's
     full pig under that of a promotion point, the pig is thrown down, bounces a hand's
     breadth and settles where it was (0x4711D8, 0x4715A0). The next look finds the same pig
@@ -240,7 +243,7 @@
   0x4A8982), and the update makes it FLYING before it has moved. A way out runs in the
   update of the pig getting out (0x46E3E9), so that pig and those built before it step off
   standing, as at a turn's end, and those built after it fly (`turns/shove-out.md` § The
-  first step is not a flight). `lib/game/battle/dropAndShove.ts`, `ShovedFrom`;
+  order, by the caller). `lib/game/battle/dropAndShove.ts`, `ShovedFrom`;
   `unit/dropAndShove.spec.ts`, `unit/shovedFrom.spec.ts`.
 - `[gap]` A pig near the middle of a tall block that a landing sends off gets no hop here:
   40 off it, 0 up and 19 along where the exe's goes 11.6 up and 31 along (`[measured]`,

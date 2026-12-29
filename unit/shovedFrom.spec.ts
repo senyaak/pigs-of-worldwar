@@ -3,7 +3,7 @@
 // landing it is a flight's, and the hop is higher; out of a door it goes by which of the two
 // pigs was built first (lib/game/battle/dropAndShove.ts, `ShovedFrom`).
 //
-// `[exe]`, the disasm repo: `turns/shove-out.md` § The first step is not a flight, whose
+// `[exe]`, the disasm repo: `turns/shove-out.md` § The order, by the caller, whose
 // numbers `turns/shove-out.py`, section 4, runs: a pig off the middle of a box 512 a side on
 // level ground of type 0.
 

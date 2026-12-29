@@ -1,6 +1,6 @@
 // PHASE 002 (domain) — A PIG DEAD IN THE MIDDLE OF SOMETHING AT THE TURN'S END (#1811):
-// up and out over the top where the thing's middle is under the pig's, and where it is
-// over it, thrown down and back to the same spot, look after look, with no end. The exe's
+// up and out over the top where the thing's middle is under the pig's and its top is the
+// nearest face, and where it is over it, thrown down and back to the same spot, look after look, with no end. The exe's
 // own defect, built as it is (docs/facts/exe-fixes.md): what is held here is three looks of
 // it, and no run is endless.
 //

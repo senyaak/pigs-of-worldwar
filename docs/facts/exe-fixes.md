@@ -683,7 +683,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x4715A0), with the friction and restitution it had (0x46FF4C..0x46FF8A), and nothing
   counts the throws, so the wait begins again each time (0x495329..0x49533D). It takes a
   drum, a building, a prop more than 320 high, or a promotion point and a computer's pig
-  with fifteen skills. Source: `turns/shove-out.md` § Dead in the middle; #1811. No shipped
+  with fifteen skills. A thing whose middle is under the pig's holds it too when a side is
+  nearer to the pig's middle than the top all the way up: thrown straight up, the pig meets
+  the side alone, which stops nobody (0x402610, 0x479AD0), and falls back. BUTE's `MOONS`,
+  record 73, is one. Source: `turns/shove-out.md` § Dead in the middle; #1811. No shipped
   map puts a pig so. Built as the exe has it: `lib/game/battle/dropAndShove.ts`, pinned by
   `unit/deadMiddle.spec.ts` ([turns.md](turns.md)). A patch would send the pig off
   sideways. No patch is written.

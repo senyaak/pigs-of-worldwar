@@ -151,7 +151,7 @@ const anyYaw = (core: BattleCore): number => Math.floor(core.random() * ANGLE_UN
  * (0x4A8945), their contacts are answered next (0x4A8955), and the pigs' own updates come
  * last (0x4A8982), one after another in the order they were built. The update makes a pig
  * that was sent off FLYING (0x46D19F..0x46D1EE), so it depends on the caller whether that
- * comes before the pig's first step (`turns/shove-out.md` § The first step is not a flight).
+ * comes before the pig's first step (`turns/shove-out.md` § The order, by the caller).
  */
 export enum ShovedFrom {
   /** The waits of modes 13 and 14, outside the world update (0x49530B, 0x4953D5): the
