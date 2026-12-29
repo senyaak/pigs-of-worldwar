@@ -81,6 +81,7 @@ const field = (random: Random = CALM): Field => {
   const query = terrain(() => 0)
   const madness = createMadness((event) => heard.push(event))
   const run = createMadRun({
+    outOfPhysics: (pig) => pig.gone,
     pigs: () => pigs,
     query,
     obstacles: NO_OBSTACLES,
@@ -348,6 +349,7 @@ test.describe('#781: a pig walking home goes mad', () => {
     const madness = createMadness(() => {})
     const shared = { pigs: () => pigs, query, riding: () => false, wear, emit: (): void => {} }
     const home = createWalkHome({
+      outOfPhysics: (pig) => pig.gone,
       ...shared,
       obstacles: { ...NO_OBSTACLES, live: () => [] },
       training: false,
@@ -358,6 +360,7 @@ test.describe('#781: a pig walking home goes mad', () => {
       asks: (one) => run.asks(one)
     })
     const run = createMadRun({
+      outOfPhysics: (pig) => pig.gone,
       ...shared,
       obstacles: NO_OBSTACLES,
       madness,
@@ -428,6 +431,7 @@ test.describe('#537: thrown out of a wall, a mad pig faces the throw', () => {
     const acting = pigAt(-6000, -6000, 99)
     const pigs = [acting, pig]
     const run = createMadRun({
+      outOfPhysics: (pig) => pig.gone,
       pigs: () => pigs,
       query,
       obstacles: NO_OBSTACLES,

@@ -92,7 +92,7 @@ export const tossFrom = (core: BattleCore, one: Building, touched: readonly Pig[
 
 /**
  * **A pig walking home runs into a hull**, parked or in the air: `at` is where its
- * step is about to put it, its feet at the height they have. The pump runs before
+ * step was tried, its feet at the height they had. The pump runs before
  * the step's answer is read (0x46B753, 0x46B75C), so the hull is tossed whether the
  * pig then scrapes round it or stands.
  *

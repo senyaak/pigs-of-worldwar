@@ -19,6 +19,7 @@ export const quietWalkHome = ({
     obstacles: { ...NO_OBSTACLES, live: () => [] },
     training: false,
     riding: () => false,
+    outOfPhysics: (pig) => pig.gone,
     tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
     wear: () => {},
     worn: () => null,

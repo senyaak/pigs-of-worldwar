@@ -43,8 +43,15 @@
     holds it, until its box is off.
   - **The lower edge is a step up**: 81 over the foot of a 45° piece 512 wide,
     within the step-up's 128 (0x478EF9..0x4790D4), so CAMP's and ISLAND's ramps
-    are walked. On the two 256 wide, `M1S_ST01` and `STS_ST01`, it is 171 over the
-    foot, and **no pig walks up one: it is jumped onto**, and a running jump from
+    are walked. A grunt's step is 52, though, and one begun within 5 of that edge
+    on level ground ends where the plank is over 128 up: the pig goes aside along the
+    foot of the ramp (`objects/ramps.md` § A pig's step at the foot and the head,
+    0x47904F, 0x4790D9; `unit/walkLook.spec.ts`). `[measured]` by the exe's own
+    `TryMove`, straight at the 21 `BRID2_S` a pig can walk to, from 26 starts 2 apart
+    each: 484 of 546 walks go up, fewest on OASIS's #26, 10 of 26. Here 491 do, 11 on
+    that one: the exe cuts the ground's height to an even whole number, and with it
+    uncut its `TryMove` gives these same 491 (#1791). On the two 256 wide, `M1S_ST01`
+    and `STS_ST01`, it is 171 over the foot, and **no pig walks up one: it is jumped onto**, and a running jump from
     it reaches the floor above, 224 over its upper edge in ICEFLOW's (and DEMO2's)
     house and in SEPIA1's. `[measured]` by a throwaway flood of the pieces'
     surroundings on the 61 maps and a sweep of running jumps off the step.
