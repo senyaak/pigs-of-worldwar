@@ -14,8 +14,9 @@ How long a round flies straight, and what becomes of it then. The flight is
 - `[exe]` **The life by gun** (the switch at 0x4320D5): 15 frames for 12
   SHOTGUN and 13 SUPER SHOTGUN; 20 for 6 PISTOL, the SUPER GRENADE's fan (the
   pistol's kind) and both flames, 14 and the pillbox's 46; 25 for 9 MACHINE GUN
-  and 10 HEAVY M-GUN; 30 for 7 RIFLE, 8 RIFLE BURST and the darts 17 and 18; 90
-  for 11 SNIPER RIFLE; 1000 for 15 ROCKET, which never lives that long.
+  and 10 HEAVY M-GUN; 30 for 7 RIFLE, 8 RIFLE BURST and the darts 17 and 18; 80
+  for the pillbox's 45 HEAVY M-GUN (0x432112); 90 for 11 SNIPER RIFLE; 1000 for
+  15 ROCKET, which never lives that long.
 - `[exe]` **The two flames go out at their life** and never fall: on the frame
   that takes one past 20 it is over (0x436925), with sound 14, `FT_GRASS`, at
   100/100 where it is and no effect (0x434E1E).
@@ -33,8 +34,6 @@ How long a round flies straight, and what becomes of it then. The flight is
   plays nothing.
 - `[exe]` **The top of the world**: a height over 31766 is put back at 31766 (0x435F6A), so a bullet shot at the sky is held
   there until it falls; the 15 ROCKET is over there (0x435F85).
-- `[gap]` **45 HEAVY M-GUN's round has a life of a thousand frames**, not the
-  exe's 80 (0x432112): senyaak/pigs-of-worldwar#1201.
 - `[exe]` **A round that falls back on the pig that fired it hits it**
   ([launch-hold.md](launch-hold.md)).
 

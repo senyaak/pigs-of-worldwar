@@ -258,8 +258,8 @@ const GUNS: Record<number, Projectile> = {
    * 46's flame lives **twenty frames**, the hand flame thrower's life: the life
    * switch counts from kind 12, so kind 45 is its entry 33, whose arm is
    * 0x4320E2. It goes out there (`isFlame`, lib/game/roundFlight.ts).
-   * `[gap]` 45's round is the same switch's entry 32, eighty frames (0x432112);
-   * its row still has a thousand: senyaak/pigs-of-worldwar#1201.
+   * 45's round is the same switch's entry 32, **eighty frames** (0x432112), and
+   * then it falls like any bullet.
    *
    * **Both fire a BURST, the hand guns' own** (`weapons/fire/burst.md`): the
    * set-up map gives 45 the arm of 9 and 10 (0x479F1D -> 0x479C09) and 46 the
@@ -276,7 +276,7 @@ const GUNS: Record<number, Projectile> = {
    * 88 when all eleven land; from 46 it is 20, then four absorbed, then 4 —
    * 68 for seventeen.
    */
-  45: { id: 432, kind: 44, speed: 300, life: 1000, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [], kick: 0, turns: machineGunTurns(MOUNT_TURN) } },
+  45: { id: 432, kind: 44, speed: 300, life: 80, damage: 1024, blast: 0, burst: 5, cadence: { every: 4, first: 20, last: 60, noise: [], kick: 0, turns: machineGunTurns(MOUNT_TURN) } },
   46: { id: 433, kind: 45, speed: 150, life: 20, damage: 512, blast: 0, burst: 5, cadence: { every: 5, first: 20, last: 100, noise: [20, 60], kick: 0, turns: flameTurns(MOUNT_TURN) } },
   /** 17 MEDIC DART — damage 0 ("it heals, so it must not hurt") and the heal
    * arm's own cap of forty points (`heal` above). Its life of 30 does not end
