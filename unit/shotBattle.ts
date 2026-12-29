@@ -139,12 +139,31 @@ export const letGo = ({ engine, shooter }: ShotBattle, skill: number, aim: numbe
   if (!gone) throw new Error(`skill ${skill} did not go`)
 }
 
-/** Fire pressed with `skill` in hand, the way a player does. */
-export const press = (one: ShotBattle, skill: number): void => {
-  one.shooter.carrying.push({ skill, amount: 5 })
+/** `skill` in the shooter's hand, drawn. A weapon of its own unless the shooter
+ * sits in the mount whose it is. */
+export const draw = (one: ShotBattle, skill: number, own = true): void => {
+  if (own) one.shooter.carrying.push({ skill, amount: 5 })
   one.shooter.holding = skill
   one.step()
   one.until('the weapon drawn', () => one.engine.battle.view().mayAct, 5)
+}
+
+/** What is in hand pointed by the aim keys as far as `aim`, 4096ths over level:
+ * a burst's later rounds go by it. */
+export const point = (one: ShotBattle, aim: number): void => {
+  one.engine.battle.setAim(Math.sign(aim))
+  one.until(`the aim at ${aim}`, () => Math.abs(one.engine.battle.view().aimAngle) >= Math.abs(aim), 10)
+  one.engine.battle.setAim(0)
+}
+
+/** Fire pressed with `skill` in hand, the way a player does. */
+export const press = (one: ShotBattle, skill: number): void => {
+  draw(one, skill)
+  pressFire(one)
+}
+
+/** Fire tapped. */
+export const pressFire = (one: ShotBattle): void => {
   one.engine.battle.setFiring(true, true)
   one.step()
   one.engine.battle.setFiring(false, false)

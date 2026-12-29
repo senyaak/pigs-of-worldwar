@@ -292,8 +292,8 @@ export function createAttack(parts: AttackParts): Attack {
    * does not throw, it arms. */
   const arm = (skill: Pig['holding']): void => {
     firing = beginFiring()
-    // Out of the sights the moment the trigger goes, and they stay out until
-    // the key is actually let go.
+    // Out of the sights the moment the trigger goes, and they stay out until the
+    // pig is driven again (lib/game/battle.ts, `setSighting`).
     sights.refuse()
     parts.bark(skill)
   }
