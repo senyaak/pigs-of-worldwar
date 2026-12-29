@@ -260,12 +260,8 @@ disasm repo.
   § The handler, 0x4A1533..0x4A154D), so a mad pig, 60 a frame at most
   (`movement/walk-speed.md`), never gets more than about 7600 away from it
   once it follows. `e2e/002/madness-paint.spec.ts` holds the remake's camera
-  to that bound. **Not built as mode 2** (senyaak/pigs-of-worldwar#1463): the
-  remake rides the mad pig in the
-  chase rig (`madRun.watching()`, `three/battle/watch.ts`), which goes with
-  it from the first step and stands about 3000 off, where mode 2 would not
-  move until the pig was 7000 away ([../camera.md](../camera.md), Known gaps
-  of the blast view).
+  to that bound. Code: `maddened` in `lib/game/shotCamera.ts`; spec
+  `unit/shotCamera.spec.ts`.
 - `[exe]` **Any damage above zero leaves 25 frames at most** (`Pig::TakeDamage`,
   0x467BE1), so water and gunfire end it early; a later cloud can still rewind
   it. **A heal ends it at once** (`Pig::Heal`'s tail, 0x4680A6), and the

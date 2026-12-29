@@ -218,6 +218,18 @@ export interface BulletWorld {
    * seams (`BlastWorld`), optional here the way they are there: a bare spec's
    * rocket still hurts what is in reach, and throws nobody. */
   blast?: Pick<BlastWorld, 'fling' | 'spin' | 'buildings' | 'wake' | 'loosen' | 'pickups'>
+  /** The camera (lib/game/shotCamera.ts, lib/game/battle/hitCamera.ts).
+   * Optional the way `soak` is: a bare spec has none. */
+  camera?: RoundCamera
+}
+
+/** What a round tells the camera. */
+export interface RoundCamera {
+  /** It is leaving a muzzle, and the camera is handed it: a volley's last. */
+  round(shot: Shot): void
+  /** A round of `skill` has reached a pig, its knock still to come: the pig has
+   * the camera (0x478970..0x4789B4). `lying` for a corpse. */
+  struck(pig: Pig, skill: Shot['skill'], lying: boolean): void
 }
 
 /**
@@ -276,7 +288,7 @@ export interface Bullets {
    * GRENADE's burst makes, ten at a time (lib/game/bulletFan.ts). No report:
    * the noise is the burst's own. No camera rides it either: the arm that
    * makes them re-seats it on none (0x432E7C..0x433033 calls no camera
-   * routine, `weapons/missiles.md`), so `head` passes it by. Otherwise it is
+   * routine, `weapons/missiles.md`). Otherwise it is
    * the gun's round in every way, flown and resolved by the same update.
    * False when `skill` is not a gun.
    */
@@ -326,9 +338,6 @@ export interface Bullets {
    * the water put out, which is out of the physics while it sinks
    * (0x437D57..0x437D60; the sweep's candidates skip it, 0x406A3F). */
   spheres(): SightSphere[]
-  /** The newest one out of a MUZZLE, for the camera to ride — null when none
-   * is up. One `release` let go is never it. */
-  head(): Shot | null
   clear(): void
 }
 
@@ -337,8 +346,6 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** The DARTS among them, by the shot's name: what their frame step keeps
    * (lib/game/dart.ts). */
   const flights = new Map<Shot['id'], DartFlight>()
-  /** The ones `release` let go, by name: the camera rides none of them. */
-  const released = new Set<Shot['id']>()
   /** The pellets that end no launch hold, by name: all of a volley's but its last
    * (`loose`). */
   const ownerless = new Set<Shot['id']>()
@@ -441,6 +448,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * (0x470C70 at 0x478AB2, `damage/dying-body.md`).
    */
   const knockOver = (pig: Pig, shot: Shot, row: Projectile | null): void => {
+    // The camera first, whatever state the pig is in (0x478970, 0x4789EC).
+    world.camera?.struck(pig, shot.skill, isDead(pig))
     if (pig.gone) return
     if (world.knock) {
       const unit = row !== null && row.shove !== undefined ? fromExeSpeed(row.shove) : SHOT_SHOVE
@@ -698,7 +707,6 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** A round is off the list: what was kept of it by name goes too. */
   const forget = (shot: Shot): void => {
     flights.delete(shot.id)
-    released.delete(shot.id)
     ownerless.delete(shot.id)
   }
 
@@ -830,6 +838,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // The exe builds a volley's pellets with no owner but the last, the one its
       // camera rides (0x47A87B), so the others end no hold.
       if (pellet < count - 1) ownerless.add(shot.id)
+      else world.camera?.round(shot)
       if (isDart(row)) flights.set(shot.id, launchDart(shot, own ? mounted.carrier : undefined))
       // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
       // pistol's barrel sits ~115 world units past the hand bone and the
@@ -920,7 +929,6 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (!shot) return false
       shot.id = named++
       if (owner !== undefined) shot.owner = owner
-      released.add(shot.id)
       launch(shot)
       return true
     },
@@ -1008,14 +1016,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       }
       return out
     },
-    head() {
-      for (let i = flying.length - 1; i >= 0; i--) if (!released.has(flying[i].id)) return flying[i]
-      return null
-    },
     clear() {
       flying.length = 0
       flights.clear()
-      released.clear()
       ownerless.clear()
       burst = null
     }

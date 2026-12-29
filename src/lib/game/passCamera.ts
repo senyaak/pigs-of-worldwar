@@ -15,6 +15,9 @@
 //   the line in front of the body, at the height the cut gave it, the body
 //   sliding up the picture — out to 9200 and no further, until the next pig of
 //   the pass or the next turn;
+// - a pig alive under a settled camera — a corpse a round has got up — moves it
+//   not at all: the view stands still until the pig is dead again, and backs off
+//   from there (0x4A1E5F..0x4A1E61, `weapons/fire/hit-camera.md`);
 // - the next dead pig gets the cut and the backing off from the start;
 // - a pause that ends over a dead pig cuts once more, as far out as the camera
 //   was aiming to stand, and the backing off goes on from there
@@ -96,6 +99,9 @@ export interface Visited extends PassSubject {
   returns: number
   /** The look above its subject the mode before left, 4096ths. */
   look: number
+  /** It lay dead as a round's hit put mode 3 on it, and the round's knock got it
+   * up: the one cut was a dead pig's (lib/game/battle/hitCamera.ts). */
+  lying: boolean
 }
 
 /** Mode 3's camera. */
@@ -178,10 +184,12 @@ const backOff = (view: PassCamera, subject: PassSubject, ground: GroundAt): void
 }
 
 /** One step of the handler 0x4A19E0: the cut until it has settled on a dead
- * pig, the backing off after. */
+ * pig, the backing off after, and nothing at all while that pig is up again
+ * (0x4A1E5F..0x4A1E61). */
 export const stepPassCamera = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
-  if (view.settled) backOff(view, subject, ground)
-  else cut(view, subject, ground)
+  if (!view.settled) cut(view, subject, ground)
+  else if (subject.fallen) backOff(view, subject, ground)
+  else view.onCut = false
 }
 
 /**

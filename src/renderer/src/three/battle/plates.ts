@@ -24,7 +24,7 @@ export const stepPlates = ({ host, root, state }: SceneCore, delta: number): voi
   const look = root.worldToLocal(state.plateLook.add(host.camera.position)).sub(eye)
   stepPlatesUp(
     state.plates,
-    plateCamera(state.lastView, state.now.visited?.fallen === true),
+    plateCamera(state.lastView, state.now.visited !== null && (state.now.visited.fallen || state.now.visited.lying)),
     {
       x: eye.x,
       y: eye.y,

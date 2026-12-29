@@ -27,6 +27,10 @@
 //   camera stands, which the battle is told (`setLens`);
 // - a blade's hit asks for mode 2 on the pig struck, dead or alive, unless mode 2
 //   has the camera already (0x4760A2..0x4760BB, lib/game/strikes.ts), from there too;
+// - a shot the camera rode asks for it on a marker as it ends, and a MADNESS
+//   canister on the last pig it caught (lib/game/shotCamera.ts);
+// - some guns' hits ask for it on the pig hit (0x478995..0x4789A8,
+//   lib/game/battle/hitCamera.ts);
 // - the camera is updated once a frame after the frame's steps (0x49FEA0 at
 //   0x47FC3E), the battle clock running in hundredths
 //   (`scale/frame-rate.md` § The battle clock);
@@ -52,6 +56,7 @@ import { FRAME_SECONDS } from './ballistics'
 import {
   BURST_SLOTS,
   EMPTY_SLOTS,
+  HIT_SLOTS,
   lookByHand,
   openBlastView,
   ROW_REACH,
@@ -141,6 +146,14 @@ export interface BlastCamera {
    * the camera stands (0x49445E). The view turns onto the middle of its box. A
    * blade's hit asks the same of the pig it struck (0x4760A2..0x4760BB). */
   follow(pig: Pig): void
+  /** A round of a gun that asks for no cut has hit `pig` (0x478970..0x4789B4,
+   * `weapons/fire/hit-camera.md`): mode 2 with it as the subject, from where
+   * the camera stands behind `shooter`. With mode 2 up already the follow and
+   * the subject both go to it, and nothing else changes (0x49EC45, 0x49EC4B). */
+  struck(pig: Pig, shooter: Pig): void
+  /** The pig that is mode 2's subject, or null: none, the hand has dropped it,
+   * or the view stands frozen. */
+  subject(): Pig['id'] | null
   /** One battle step: a whole exe frame at a time, the hand first, then the
    * handler. */
   update(delta: number, look: BlastLook): void
@@ -311,6 +324,20 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       frozen = false
       carry = 0
     },
+    struck(pig, shooter) {
+      pointOf = middleOf
+      if (view !== null && !frozen) {
+        view.followed = pig.id
+        view.subject = { kind: SubjectKind.Pig, pig: pig.id }
+        return
+      }
+      const from = standing(shooter)
+      view = openBlastView(from.camera, from, { kind: SubjectKind.Pig, pig: pig.id }, read(), ground, ROW_REACH, HIT_SLOTS)
+      frozen = false
+      carry = 0
+    },
+    subject: () =>
+      view === null || frozen || view.subject === null || view.subject.kind !== SubjectKind.Pig ? null : view.subject.pig,
     update(delta, look) {
       carry += delta
       while (carry >= FRAME_SECONDS) {
