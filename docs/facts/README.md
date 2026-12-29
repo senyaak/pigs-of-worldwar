@@ -170,6 +170,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands, and takes its pig off the field
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts
 - [weapons/super-grenade.md](weapons/super-grenade.md) — the super grenade's end leaves no shot to press, and it bursts childless
+- [weapons/target-crosses.md](weapons/target-crosses.md) — in the targeting view an X in its skin's colour stands in the place of each pig: its size, who has one, the blink
 - [weapons/throw.md](weapons/throw.md) — a hand throw is heard as the pig: a line or a sniff, a grunt, four steps, a breath on a cold map; no report
 - [weapons/trails.md](weapons/trails.md) — every projectile lays the trail its kind carries: the rocket's 0x14 (200 behind a missile), the grenade's 0x15, the shotguns' 0x16, the airburst children's 0x17
 - [weapons/tripped-mine.md](weapons/tripped-mine.md) — a mine a round sets off blows at once; a pig's lies half a second first, or sinks in water; an anti-personnel one throws four shells

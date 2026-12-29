@@ -292,6 +292,11 @@ export interface DebugHooks {
   marks(): { text: string; x: number; y: number; z: number }[]
   /** Take the marks off the picture, or put them back, until the next frame. */
   paintMarks(live: boolean): void
+  /** Every cross the targeting view has up: whose, its middle, world space, and its
+   * colour, bytes (three/targetCrossArt.ts). */
+  crosses(): { pig: number; x: number; y: number; z: number; colour: readonly [number, number, number] }[]
+  /** Take the crosses off the picture, or put them back, until the next frame. */
+  paintCrosses(live: boolean): void
   /** The barrel hung on one record's carrier, off the drawn nodes
    * (three/mountArt.ts), or null where it has none. */
   barrel(id: number): {

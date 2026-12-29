@@ -69,10 +69,8 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // the field where the engine's mode 9 has it (lib/game/homingAim.ts,
   // three/chase.ts `target`).
   if (acting && state.now.target !== null) {
+    // No pig is drawn in it, this one included (three/battle/crosses.ts).
     chase.target(state.now.target, delta)
-    // A pig in a shelter or under a disguise is not drawn, here as anywhere.
-    const shot = pigShot(core, soldier.pig.id)
-    soldier.node.visible = shot === undefined || !unseen(shot)
     state.lastView = 'target'
     return
   }
