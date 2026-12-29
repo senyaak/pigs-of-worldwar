@@ -21,6 +21,7 @@
 import { test, expect } from '@playwright/test'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { EndCode } from '../src/lib/game/endOfGame'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
@@ -212,8 +213,9 @@ test('R2: at handover 30 both come down from exactly 2560 under a canopy, with t
     steps++
   }
   expect(engine.dropIn.running(), 'both are down').toBe(false)
-  // …and the card goes up on the frame after the landing, as the opening's does.
-  engine.update(STEP_SECONDS)
+  // …and the card goes up once the world has stood still for five frames
+  // (0x491175, 0x415420).
+  for (let still = 0; still < 6 * (FRAME_SECONDS / STEP_SECONDS); still++) engine.update(STEP_SECONDS)
   expect(events.slice(from).filter((event) => event.kind === 'turnBegan')).toHaveLength(1)
   for (const pig of [c1, c2]) {
     expect(pig.position.y).toBeCloseTo(restingY(query, pig.position.x, pig.position.z))

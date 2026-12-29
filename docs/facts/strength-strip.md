@@ -22,6 +22,10 @@ the screen's top left beside it. Read in `turns/strength-strip.md` (0x45EC50,
 - `[exe]` **Every turn's top runs it**, the ordinary one and both of mode 3's
   (all three meet at 0x48F961, `damage/respawn.md`), so a round whose first
   side misses its turn still has its strip.
+- `[exe]` **A round that opens on a wiped-out side's place has it too**, at the turn
+  that follows: `NextPlayer` asks about the round at every side it steps onto
+  (0x4965DD..0x496628). SUDDEN DEATH strikes there the same way
+  (0x497329..0x497344). `handoversCounted`.
 - `[exe]` **In a death match it also comes at every pig the respawn brings
   back**, the respawn's last call (0x467803). `lib/game/respawn.ts`.
 - `[exe]` **Every turn's start cuts the bar first**: the battle clock goes to 0

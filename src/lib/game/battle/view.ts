@@ -68,7 +68,7 @@ export const viewOf = (core: BattleCore): BattleView => {
     firing: attack.firing(),
     target: homingAim.pose(),
     handRow: state.handRow,
-    aftermath: state.aftermath,
+    aftermath: state.aftermath ?? state.crateLook?.look ?? null,
     walkAway:
       state.walkAway === null ? null : { swimming: core.everyone().filter((pig) => core.drowning.soaked(pig) > 0).length },
     // The sergeant's beat, so the scene can hold the camera on the pig he is
