@@ -18,12 +18,14 @@
   added straight to the effect's position, no matrix involved (`effects/ring.md`,
   0x48a0c0), so a bayonet's, out to 175 (`effects/melee-and-breaking.md`, row
   0x0A), is over half a pig; a cloud record starts on the effect's packed position
-  and flies by its own velocity (`effects/cloud.md`, 0x489740, 0x48A7E0, 0x489FA0).
-  `three/effects.ts` and `three/cloudSprite.ts` draw both with no scale, and
+  and flies by its own velocity (`effects/cloud.md`, 0x489740, 0x48A7E0, 0x489FA0);
+  and so does a setter particle, a burst's puff and a smoke jet's head and trail
+  among them, whose draw hands its position on as it is (`effects/system.md` § The
+  particle, 0x48A74B..0x48A774; `effects/particle-sprite.md` § The record,
+  0x489D21..0x489D3C, `_d3d.dll` 0x1000F04B). `three/ringMesh.ts`,
+  `three/cloudSprite.ts` and `three/moteSprite.ts` draw them with no scale;
   `e2e/002/bayonet-ring.spec.ts` reads the bayonet's ring on the canvas against the
-  pig. `[exe]` A burst's puffs and a smoke jet's sideways flight are still halved, the
-  remake's own (`PUFF_DRIFT`, `JET_FLIGHT`); drawing them 1:1 is
-  [#1005](https://github.com/senyaak/pigs-of-worldwar/issues/1005).
+  pig, and `unit/effectFlight.spec.ts` holds the puffs and the jets. `[exe]`
 - **There is one vertical unit: the map file's.** `[exe]` `terrain/height.md`
   § One unit: the exe halves every height as it loads the map
   (0x4A568B..0x4A5698) and everything that reads the ground, the drawing
