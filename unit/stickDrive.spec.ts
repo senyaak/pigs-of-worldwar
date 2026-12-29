@@ -9,7 +9,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { readControls } from '../src/lib/game/controls'
+import { NO_PAIRS, readControls } from '../src/lib/game/controls'
 import type { ControlMode, Held } from '../src/lib/game/controls'
 import { driveStep } from '../src/lib/game/drive'
 import { gunTurnStep } from '../src/lib/game/gunTurn'
@@ -25,6 +25,7 @@ const still: Held = {
   walk: 0,
   turn: 0,
   walkKeys: false,
+  pairs: NO_PAIRS,
   stick: STILL_STICK,
   aim: 0,
   sighting: false,
@@ -137,7 +138,17 @@ test.describe('R1: the stick walks and turns in play', () => {
     // input handler's, NORMAL's (0x492820); the menu, the beats and the
     // waits after a blow run other arms. The sights' own readers are #430's.
     const full = stick(127, -127)
-    const others: ControlMode[] = ['ending', 'dropping', 'starting', 'charging', 'armed', 'inventory', 'locked', 'sights']
+    const others: ControlMode[] = [
+      'ending',
+      'dropping',
+      'starting',
+      'charging',
+      'armed',
+      'inventory',
+      'locked',
+      'sights',
+      'throwView'
+    ]
     for (const mode of others) expect(readControls(mode, full), mode).toMatchObject({ walk: 0, turn: 0 })
   })
 })

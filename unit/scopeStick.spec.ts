@@ -11,7 +11,7 @@
 import { test, expect } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { readControls } from '../src/lib/game/controls'
+import { NO_PAIRS, readControls } from '../src/lib/game/controls'
 import type { Held } from '../src/lib/game/controls'
 import { scopeStick } from '../src/lib/game/scopeStick'
 import type { ScopeRamps } from '../src/lib/game/scopeStick'
@@ -124,6 +124,7 @@ const frame = (over: Partial<SightsFrame> = {}): SightsFrame => ({
   firing: false,
   turning: 0,
   walkKeys: false,
+  pairs: NO_PAIRS,
   stick: STILL_STICK,
   delta: FRAME_SECONDS,
   ray: NOTHING_HIT,
@@ -181,7 +182,7 @@ test.describe('R1 the sights take the stick', () => {
   })
 
   test('a key let go with the stick past half-way: the stick’s ramp goes on from the key’s', { tag: '@nodata' }, () => {
-    // exe: FORWARD's ramp writes `[game+0x300]` (0x495B5A..0x495B6D) and the
+    // exe: BACK's ramp writes `[game+0x300]` (0x495C04..0x495C28) and the
     // stick's ramp adds to the same field (0x495EB3..0x495EC6).
     const sights = scope()
     let keyStep = 0
@@ -219,6 +220,7 @@ test.describe('R1 the sights take the stick', () => {
       walk: 0,
       turn: 0,
       walkKeys: false,
+      pairs: NO_PAIRS,
       stick: at(127, 0),
       aim: 0,
       sighting: true,

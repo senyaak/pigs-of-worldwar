@@ -14,6 +14,7 @@
 import { test, expect } from '@playwright/test'
 
 import { createLobs } from '../src/lib/game/lobs'
+import type { Shot } from '../src/lib/game/projectile'
 import { createBullets } from '../src/lib/game/bullets'
 import type { Bullets } from '../src/lib/game/bullets'
 import { blastRadius, blastRange, lobOf } from '../src/lib/game/grenade'
@@ -184,9 +185,6 @@ test('R1: a 27 that bursts lets ten bullets go flat, evenly round, from where it
   })
   // No report of their own: the noise is the burst's (sound 12, 0x432F06).
   expect(shotEvents.filter((event) => event.kind === 'fired')).toHaveLength(0)
-  // exe: weapons/missiles.md — the arm re-seats the camera on none of them
-  // (the calls between 0x432E7C and 0x433033 hold no camera routine)
-  expect(bullets.head()).toBeNull()
 })
 
 // #678 R1a — a 27 lying on the ground bursts at its centre, over the ground
@@ -306,6 +304,7 @@ test('R1 (#625): effect 0x46 is drawn on parameter row 0 — the red fireball, t
 })
 
 test('a round out of a muzzle is the one the camera rides, and a released one never', { tag: '@nodata' }, () => {
+  const ridden: Shot[] = []
   const bullets = createBullets(
     {
       pigs: () => [],
@@ -316,7 +315,8 @@ test('a round out of a muzzle is the one the camera rides, and a released one ne
       obstacles: new ObstacleField([]),
       mines: { tread: () => false },
       pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
-      random: () => 0.5
+      random: () => 0.5,
+      camera: { round: (shot) => void ridden.push(shot), struck: () => {} }
     },
     () => {}
   )
@@ -327,6 +327,6 @@ test('a round out of a muzzle is the one the camera rides, and a released one ne
   expect(bullets.release(PISTOL, { x: 0, y: -300, z: 0 }, Math.PI, 0, 5)).toBe(true)
   expect(bullets.live()).toHaveLength(2)
   // exe: weapons/missiles.md — the SUPER GRENADE's arm re-seats the camera on
-  // no child, so the newest round is not the camera's when it was released
-  expect(bullets.head()).toBe(fired)
+  // no child: only the round out of the muzzle is handed to it
+  expect(ridden).toEqual([fired])
 })

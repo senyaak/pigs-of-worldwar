@@ -259,7 +259,6 @@ test('R1: laying a mine parks no shot, holds nobody and is no TNT for the camera
   expect(one.lobs.laid(layer.id)).toBeNull()
   expect(one.lobs.parked(layer.id)).toBe(false)
   expect(one.lobs.thrown()).toBe(0)
-  expect(one.lobs.head()).toBeNull()
 })
 
 test('R1: a mine out of a hand trails no smoke, where the MINE SHELL\'s own children do', { tag: '@nodata' }, () => {

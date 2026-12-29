@@ -34,6 +34,7 @@ import { restMine } from './mineWorld'
 const PISTOL = 6
 const RIFLE_BURST = 8
 const SHOTGUN = 12
+const FLAME_THROWER = 14
 const ROCKET = 15
 const HOMING = 34
 /** 4096ths of a turn: straight up. */
@@ -409,6 +410,23 @@ test('#739 R2 WHEN a burst fires THEN each round renews the window', { tag: '@no
   expect(hits(3 * HELD + 1)).toBe(true)
 })
 
+test('#1583 WHEN a burst’s round hits as the next one leaves THEN the next one does not burn its own shooter', { tag: '@nodata' }, () => {
+  // exe: weapons/projectile-contacts.md § When the shooter is back — every round's arm
+  // raises the bit again, and the round's first sweep (0x4A8945) comes before the pump
+  // hands over that step's touches (0x4A8955). Fired across the world's axes, a flame
+  // is 105 along each a frame on, where its 64 still touches the shooter's 80.
+  for (let off = 560; off <= 780; off += 10) {
+    const one = battle()
+    one.shooter.heading = Math.PI / 4
+    one.other.position = { ...one.other.position, x: off, z: off }
+    one.shooter.holding = FLAME_THROWER
+    expect(one.engine.shots.fire(one.shooter, 0)).toBe(true)
+    one.step(5 * HELD)
+    expect(one.hurt(one.other).length, `a pig at ${off}`).toBeGreaterThan(0)
+    expect(one.hurt(one.shooter), `with a pig at ${off}`).toEqual([])
+  }
+})
+
 test('#739 R2 WHEN a shotgun fires THEN one window covers its ten pellets, and the last one’s touch alone ends it', { tag: '@nodata' }, () => {
   const LAST = 9
   for (const [grounded, met] of [
@@ -420,7 +438,8 @@ test('#739 R2 WHEN a shotgun fires THEN one window covers its ten pellets, and t
     const pellets = [...one.engine.shots.live()]
     expect(pellets).toHaveLength(10)
     for (const [i, pellet] of pellets.entries()) put(pellet, (grounded as readonly number[]).includes(i) ? { x: 3000, y: 5, z: 0 } : FAR)
-    one.step()
+    // Past the pellet's own first frame, which its shooter is out for whatever has touched.
+    one.step(FRAME)
     const eighth = pellets[8]
     sendInto(eighth, MIDDLE)
     one.step()

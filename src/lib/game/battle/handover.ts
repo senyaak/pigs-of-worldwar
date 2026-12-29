@@ -296,6 +296,7 @@ const endGame = (core: BattleCore, won: boolean, end: EndCode): void => {
   // (0x48FB43, 0x48FB51), and the tour asks for mode 3 again
   // (lib/game/battle/ending.ts).
   state.visited = null
+  core.shotCamera.clear()
   emit({ kind: 'cameraReset' })
   celebrate(core)
   emit({ kind: 'missionOver', won, end, turns: game.turn })
@@ -461,11 +462,14 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   core.strikeCamera.clear()
   // …and the one on a charge the clock ran out over (lib/game/chargeCamera.ts).
   core.chargeCamera.clear()
+  // …and the one on a shot, or on what it left (lib/game/shotCamera.ts).
+  core.shotCamera.clear()
   // …and so is the one a blast took, after the suicide's cut short has gone
   // off above: the next turn's camera takes over (lib/game/blastCamera.ts).
   core.blastCamera.reset()
   // …and off the last pig the turn's end looked at (lib/game/passCamera.ts).
   state.visited = null
+  state.hitLying = null
   // …and off the crate that came down on a missed turn (lib/game/battle/arrival.ts).
   state.crateLook = null
   // …and a jetpack belongs to the pig that took off on it.

@@ -52,8 +52,6 @@ export interface Madness {
    * running timer, or null when none has one.
    */
   release(pigs: readonly Pig[]): Pig | null
-  /** The pig the last release handed the camera, or null. */
-  camera(): PigId | null
   /** Damage above zero landed on this pig: what is left is 25 frames at most
    * (0x467BE1). */
   hurt(pig: PigId, amount: number): void
@@ -79,7 +77,6 @@ export function createMadness(emit: Emit): Madness {
   const timers = new Map<PigId, number>()
   /** `[pig+0x3B0]`: who is released. */
   const released = new Set<PigId>()
-  let camera: PigId | null = null
 
   return {
     afflict(pig) {
@@ -93,10 +90,8 @@ export function createMadness(emit: Emit): Madness {
         released.add(pig.id)
         if (timers.has(pig.id)) held = pig
       }
-      if (held !== null) camera = held.id
       return held
     },
-    camera: () => camera,
     hurt(pig, amount) {
       if (amount <= 0) return
       const left = timers.get(pig)
@@ -109,7 +104,6 @@ export function createMadness(emit: Emit): Madness {
     settle() {
       timers.clear()
       released.clear()
-      camera = null
     },
     mad: (pig) => timers.has(pig.id),
     loose: (pig) => timers.has(pig.id) && released.has(pig.id),
@@ -127,7 +121,6 @@ export function createMadness(emit: Emit): Madness {
     clear() {
       timers.clear()
       released.clear()
-      camera = null
     }
   }
 }

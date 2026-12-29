@@ -89,9 +89,10 @@ object is finished.
   after it as it comes down (0x4A0A70; `renderer/src/three/battle/drawn.ts`,
   `watchedSpot`, `unit/watchedSpot.spec.ts`). Camera
   mode 2, the follow camera, refuses anything but a pig
-  (0x49EC2B..0x49EC3F); after a SUICIDE or a strike
-  bomb its subject is nothing, and the view stops dead where it stands until
-  the wait's way out (0x4A0EEB..0x4A0EF0). `turns/crate-turn-camera.md`.
+  (0x49EC2B..0x49EC3F); with nothing for its subject the view stops dead where
+  it stands until the wait's way out (0x4A0EEB..0x4A0EF0), and with a pig the
+  chase goes behind that pig ([camera.md](camera.md) § A crate switched on in the
+  wait). `turns/crate-turn-camera.md`.
   `lib/game/crateTurn.ts` (`crateTurnTakesCamera`),
   `lib/game/blastCamera.ts` (`freeze`); `unit/crateTurn.spec.ts`. `[exe]`
 
@@ -272,15 +273,10 @@ object is finished.
   the map's bound on a walk, a crush under a driven vehicle — leaves its
   pig's crate held until the next wait's crate turn.
 
-- `[gap]` **A made crate after an ordinary shot is watched here, where the
-  exe stops the view.** In the exe a projectile the camera rode puts up a
-  blast marker in camera mode 2, which drops it (0x4327FE, 0x4357F9..0x435886),
-  so the crate turn meets the follow camera with no subject and the crate is
-  not followed (`turns/crate-turn-camera.md` § The blast marker). The remake
-  does not raise mode 2 after an ordinary shot, so there the crate is watched;
-  after a SHOCKWAVE or a blade's hit the view stops dead where the exe chases
-  the pig it was on ([camera.md](camera.md) § Known gaps of the
-  blast view). Which projectile kinds clear the marker's flag,
-  and the follow camera on a pig (SHOCKWAVE, a blade's hit, the madness gas,
-  `EndTurn`) — the crate left alone and the chase behind that pig — are open
-  in the same note.
+- `[exe]` **Whether a made crate is watched after a shot** follows from where the
+  shot left the camera (`turns/crate-turn-camera.md`,
+  `weapons/blast-marker-by-kind.md`): not after one that ends in mode 2, a sunk
+  round and a MINE SHELL whose watched mine was refused among them; watched after
+  a ridden round that ended on land, after a planted watched mine and after a hit
+  that cut to its pig. `unit/hitCamera.spec.ts`; which shots are which,
+  [weapons/shot-camera.md](weapons/shot-camera.md).

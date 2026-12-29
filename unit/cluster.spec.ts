@@ -96,7 +96,7 @@ test('a cluster bursts into its own pop and five bomblets, vertical first', { ta
   const children = lobs.all()
   expect(children).toHaveLength(5)
   expect(children.every((one) => one.skill === BOMBLET)).toBe(true)
-  const vertical = lobs.head()!
+  const vertical = children[0]
   expect(vertical.vy).toBeLessThan(0)
   expect(Math.abs(vertical.vx)).toBeLessThan(1e-6)
   expect(Math.abs(vertical.vz)).toBeLessThan(1e-6)
@@ -107,26 +107,23 @@ test('a cluster bursts into its own pop and five bomblets, vertical first', { ta
   }
 })
 
-test("the camera's seat is the canister, then the vertical bomblet, then nobody", { tag: '@nodata' }, () => {
+test("the camera is handed the vertical bomblet, and a childless burst hands it to nobody", { tag: '@nodata' }, () => {
   const { throwIt, arm, lobs } = field()
-  expect(lobs.head()).toBeNull()
   throwIt()
-  // What left the hand is what the camera rides…
-  const canister = lobs.head()!
+  const [canister] = lobs.all()
   expect(canister.skill).toBe(CLUSTER)
+  expect(lobs.heir(canister)).toBeNull()
   arm()
   lobs.detonateNow(THROWER)
-  // …and the burst hands the seat to the head shard, the vertical one — NOT
-  // to whichever was pushed last. Play caught the renderer taking the tail
-  // and the camera parking on the burst (three/battle.ts).
-  const seat = lobs.head()!
-  expect(seat).not.toBe(canister)
-  expect(seat).toBe(lobs.all()[0])
-  expect(Math.abs(seat.vx) + Math.abs(seat.vz)).toBeLessThan(1e-6)
-  // A childless burst leaves nothing to ride.
+  // …the head shard, the vertical one — NOT whichever was pushed last. Play
+  // caught the renderer taking the tail and the camera parking on the burst.
+  const heir = lobs.heir(canister)
+  if (heir === null) throw new Error('the burst handed the camera nothing')
+  expect(heir).toBe(lobs.all()[0])
+  expect(Math.abs(heir.vx) + Math.abs(heir.vz)).toBeLessThan(1e-6)
   arm()
   lobs.detonateNow(THROWER)
-  expect(lobs.head()).toBeNull()
+  expect(lobs.heir(heir)).toBeNull()
 })
 
 test('each bomblet then bursts as its own 0x47 crack', { tag: '@nodata' }, () => {
