@@ -24,7 +24,9 @@
   (`lib/game/engine.ts`), and counts the exe's frames against `FRAME_SECONDS`
   inside it. A frame is 2.4 of those steps, not a whole number: a count of
   frames becomes steps as a whole (`Math.round(frames × 2.4)`), never one
-  rounded frame at a time, which would make every frame two steps.
+  rounded frame at a time, which would make every frame two steps. A walk's step is
+  settled once a frame and walked in pieces (`lib/game/stride.ts`,
+  [walls-and-slopes.md](walls-and-slopes.md)).
 - **The display's frame rate does not move the picture.** The scene draws
   between the engine's last two steps (`three/tween.ts`, `engine.alpha()`), so a
   frame that buys no step or two still draws the motion where it is in time.
