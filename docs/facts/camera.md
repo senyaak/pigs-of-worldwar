@@ -406,10 +406,12 @@
   drops at once: on nobody, from where the camera stands. Which shots, which
   piece of a cluster, a round that ends on land, a planted mine and a sunk
   projectile are in [shot-camera.md](weapons/shot-camera.md).
-- `[exe]` **So does the pop of a MADNESS canister**, on the last pig it caught
-  (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20, the pop at 0x432D0E, then
-  0x49F740(2, 0) at 0x432D22); on nobody when it caught none.
-  `lib/game/shotCamera.ts` (`maddened`), `unit/shotCamera.spec.ts`.
+- `[exe]` **So does the end of a MADNESS canister**, on the last pig it caught,
+  from the place and angles the ride round it had, whatever it looked at. When
+  it comes, and what it does with nobody caught, is in
+  [gas.md](weapons/gas.md) § 25 MADNESS (`weapons/madness-camera.md`, 0x432D22,
+  0x437D82). `lib/game/blastCamera.ts` (`maddened`),
+  `unit/madnessCamera.spec.ts`.
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
   mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
   (senyaak/pigs-of-worldwar#990). A pig that dies with no dying clip of its own
