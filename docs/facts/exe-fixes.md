@@ -676,6 +676,17 @@ and a mistake in it stops it. The remake handles every defect the same way
   have one are put under the deck; in 3,765 of them the hop follows. The change a patch
   would make: answer the object first, so that the pig stays on the deck, neither put
   under it nor hopped out. No patch is written.
+- **A pig dead in the middle of a tall thing holds the turn's end for ever.** The hop out
+  of a thing goes along the line from its middle to the pig's (0x47DDA7, 0x47DDBC). With
+  the two on the same whole x and z and the thing's middle over the pig's, that is straight
+  down. On level, dry, free ground the pig comes back to the spot it left (0x4711D8,
+  0x4715A0), with the friction and restitution it had (0x46FF4C..0x46FF8A), and nothing
+  counts the throws, so the wait begins again each time (0x495329..0x49533D). It takes a
+  drum, a building, a prop more than 320 high, or a promotion point and a computer's pig
+  with fifteen skills. Source: `turns/shove-out.md` § Dead in the middle; #1811. No shipped
+  map puts a pig so. Built as the exe has it: `lib/game/battle/dropAndShove.ts`, pinned by
+  `unit/deadMiddle.spec.ts` ([turns.md](turns.md)). A patch would send the pig off
+  sideways. No patch is written.
 - **Nothing bounds the wait that drops and shoves pigs.** A pig moved starts the wait's
   quiet again (0x49530B → 0x495329, 0x4953D5), and 0x47D800 counts nothing, so a pig that
   comes down where it has to be moved again holds the turn's end for as long as it does

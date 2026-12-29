@@ -63,6 +63,7 @@ import type { Oriented, Vec } from '../orientedBox'
 import { PIG_HALF, pigBoxOn, pigMiddle } from '../pigBox'
 import { ANGLE_UNITS, bearingOf, headingOfYaw } from '../targeting'
 import { PITCH, flingVelocity } from '../tumble'
+import type { Velocity } from '../tumble'
 import { climbingIn, cratesNow, outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 import { fling, flightOf, motionOf, tumbleInPlace } from './flight'
@@ -145,13 +146,22 @@ const held = (core: BattleCore, pig: Pig, others: readonly Pig[], things: readon
 /** A bearing any way at all, for two that stand in the same whole spot (0x47DBF9). */
 const anyYaw = (core: BattleCore): number => Math.floor(core.random() * ANGLE_UNITS)
 
+/** A pig sent off at `velocity`: one that stands is FLYING only past its first frame
+ * (0x46D1C6..0x46D1EE; `Airborne.shoved`), one in the air already is. */
+const shove = (core: BattleCore, pig: Pig, velocity: Velocity): void => {
+  const stood = flightOf(core, pig) === null
+  fling(core, pig, velocity, true)
+  const flight = flightOf(core, pig)
+  if (stood && flight !== null && flight.airborne !== null) flight.airborne.shoved = true
+}
+
 /** The other pig sent off this one: 45 degrees up, the way from this to it. */
 const sendOff = (core: BattleCore, pig: Pig, other: Pig): void => {
   const [from, to] = [pig.position, other.position]
   const same = Math.trunc(from.x) === Math.trunc(to.x) && Math.trunc(from.z) === Math.trunc(to.z)
   const yaw = same ? anyYaw(core) : bearingOf(from, to).yaw
   core.emit({ kind: 'pressedOut', at: { x: to.x, y: originY(to.y, other.body), z: to.z } })
-  fling(core, other, flingVelocity(EJECT_SPEED, headingOfYaw(yaw), PITCH), true)
+  shove(core, other, flingVelocity(EJECT_SPEED, headingOfYaw(yaw), PITCH))
 }
 
 /** This pig sent off a thing: along the line from the thing's middle to its own. */
@@ -164,7 +174,7 @@ const hopOff = (core: BattleCore, pig: Pig, thing: Obstacle): void => {
     ? flingVelocity(EJECT_SPEED, headingOfYaw(anyYaw(core)), PITCH)
     : flingVelocity(EJECT_SPEED, headingOfYaw(yaw), (pitch * 2 * Math.PI) / ANGLE_UNITS)
   core.emit({ kind: 'pressedOut', at: from })
-  fling(core, pig, velocity, true)
+  shove(core, pig, velocity)
 }
 
 /** Thrown as it is. A climb goes on through it: its skill and its place on the

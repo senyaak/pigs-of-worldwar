@@ -208,10 +208,17 @@
     clear, 180 up, on top of the crate (0x4711D8, 0x4798B0). One hop, and the turn goes on. It is
     up there at its own card too. `[gap]` With the first step it is played it stands on the
     ground in the crate again, and hops up at the end: #1226.
-    `[gap]` Dead under the middle of a drum or a building, or a computer's full pig under
-    that of a promotion point, the pig is thrown down and lies in it again, and the turn does
-    not end; #1811, which waits for the reading of what the exe makes of it
-    (senyaak/pigs-disasm#1082, its fourth question).
+    Out of anything else whose middle is under the pig's, a parked vehicle too, it goes up
+    and stands on top after a hop or two (`turns/shove-out.md` § Dead in the middle).
+    `[exe]` Dead under the middle of a drum, a building or a tall prop, or a computer's
+    full pig under that of a promotion point, the pig is thrown down, bounces a hand's
+    breadth and settles where it was (0x4711D8, 0x4715A0). The next look finds the same pig
+    on the same spot with the same friction and restitution (0x46FF4C..0x46FF8A), and on
+    level, dry, free ground the turn does not end: a defect of the exe's, built as it is
+    ([exe-fixes.md](exe-fixes.md); `unit/deadMiddle.spec.ts`).
+  - **The first step of such a hop moves a pig still standing** (0x4A8945,
+    0x46D1C6..0x46D1EE): what it meets turns its speed, and there is no thud, no kick and
+    no settle in it (`Airborne.shoved` in `lib/game/locomotion.ts`).
   - **Never moved**: a pig dead or dying, hidden, inside something or on its way out,
     or not yet on the field (0x47D857..0x47D89B). Nobody is hurt by it.
 

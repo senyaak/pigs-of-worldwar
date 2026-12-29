@@ -396,6 +396,14 @@ export interface Airborne {
    */
   hurled?: boolean
   /**
+   * Sent off out of something it stood in (0x47DCB9, 0x47DDBC), and not yet moved: the
+   * first frame moves a pig still STANDING, and only the update after it makes it FLYING
+   * (0x4A8945, 0x46D1C6..0x46D1EE, `turns/shove-out.md`). So what that frame meets
+   * answers its speed and asks no handler: no thud, no kick, no settle, and its own pair
+   * stays (0x476D51..0x477373, 0x477898). Gone when the frame is over.
+   */
+  shoved?: boolean
+  /**
    * Let go by a SPECIAL OPS airship (`Pig::DropFromAirship`, 0x471640): the
    * exe's `[pig+0x224]`, which the landscape callback sends down the FLYING
    * branch like a throw (0x477179) — so it is `hurled` too — and which wears
@@ -1060,7 +1068,7 @@ function fly(
   while (!spent(left) && state.airborne !== null && !(answered && spent(FRAME_SECONDS - left))) {
     const now: Airborne = state.airborne
     // Asked a frame at a time: the count turns a plain fall into FLYING between two.
-    const flies = isFlying(now)
+    const flies = isFlying(now) && now.shoved !== true
     const frame = (now.frame ??= beginFrame(now))
     const stretch = Math.min(left, frame.seconds)
     left -= stretch
@@ -1074,6 +1082,12 @@ function fly(
       state.touchedGround = { x: state.x, z: state.z }
       knock(now, offUnder(state, now, under))
       under.ground = null
+    }
+    if (now.shoved === true) {
+      now.shoved = false
+      if (under !== null && under.ground !== null) state.touchedGround = { x: state.x, z: state.z }
+      if (under !== null) knock(now, offUnder(state, now, under))
+      continue
     }
     if (under === null || (under.roof === null && under.ground === null)) {
       countFrame(state, now)
@@ -1148,8 +1162,12 @@ function flyStretch(
   const to = flightStep(state, a, frame, seconds)
   // A body in the air is STILL A BODY: the world step sweeps it where the
   // integration left it and answers what it met (0x416896, 0x4168B6), so the
-  // velocity an object is met with is the frame's last. Across first, then up.
-  const across = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: to.x, y: state.y, z: to.z }, a, obstruction)
+  // velocity an object is met with is the frame's last. Across first, then up: a pig on its
+  // way up meets nothing over or under it before the way up is made, or one thrown off the
+  // ground inside a tall thing would close on its underside where it stood (0x402610 looks
+  // where the step ended).
+  const along = a.vy < 0 ? { ...a, vy: 0 } : a
+  const across = sweepFlight({ x: state.x, y: state.y, z: state.z }, { x: to.x, y: state.y, z: to.z }, along, obstruction)
   state.x = across.at.x
   state.z = across.at.z
   bounceOff(state, a, frame, across.sides, flying)
