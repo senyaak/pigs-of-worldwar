@@ -42,7 +42,7 @@ import type { MapObject } from '../formats/pog'
 import { FRAME_SECONDS } from './ballistics'
 import { isDrum } from './crateBlast'
 import type { Emit } from './events'
-import { BLAST_BIAS, blastFalloff } from './grenade'
+import { blastFalloff, falloffRange } from './grenade'
 import { SPARK_CHANCE, SPARK_JITTER, SPARK_PITCH, SPARK_SPREAD } from './litDrum'
 import type { Spark } from './litDrum'
 import { createCountdowns, nudges } from './nudge'
@@ -139,9 +139,7 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
     world.touched(id)
     const { centre, half } = world.box(id)
     const away = Math.hypot(centre.x - blast.at.x, centre.y - blast.at.y, centre.z - blast.at.z)
-    // The divisor is of the struck body's own corner radius (0x48CC49).
-    const reach = Math.max(0, Math.trunc(blast.radius + Math.hypot(...half) - BLAST_BIAS))
-    hit(id, blastFalloff(blast.damage, away, reach))
+    hit(id, blastFalloff(blast.damage, away, falloffRange(blast.radius, half)))
   }
 
   /** One frame of a drum alight: it shakes, and may spark. */
