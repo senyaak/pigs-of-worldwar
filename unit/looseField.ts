@@ -6,6 +6,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { setDownGround } from '../src/lib/game/hullSetDown'
 import { cellsOf } from '../src/lib/game/mapCells'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { pickupModelOf } from '../src/lib/game/pickupModel'
 import type { PropBody } from '../src/lib/game/propBody'
 import { targetsOf } from '../src/lib/game/targets'
 import { createWokenPieces } from '../src/lib/game/wokenPieces'
@@ -17,17 +18,18 @@ import { terrain } from './fixture'
  * update (`objects/breakable-wake.md` § The heal-back). */
 export const WALL = 'STW04PPP'
 
-/** A record `up` over flat ground at 0 — its middle, as the map stores it. */
+/** A record `up` over flat ground at 0 — its middle, as the map stores it. Field 12 is
+ * a pickup's handover and anything else's health (0x4A6179, 0x4A5BA9). */
 export const record = (
   id: number,
   x: number,
   up: number,
   z: number,
   more: Partial<MapObject> = {},
-  health = 60
+  field12 = pickupModelOf(more.name ?? WALL) === null ? 60 : 0
 ): MapObject => {
   const fields = new Int16Array(31)
-  fields[12] = health
+  fields[12] = field12
   return {
     id,
     name: WALL,

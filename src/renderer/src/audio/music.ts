@@ -66,7 +66,7 @@ export const trackFor = (clip: number): string => trackFile(Math.max(0, Math.min
  * tail, 0x48264c; `speech/pigs.md`). So the sets run in SKIN order — British
  * Track03-06, American 07-10, French 11-14, German 15-18, Russian 19-22,
  * Japanese 23-26 — and set 6 (Track27-30) is never a pig's, no name coming
- * from Team Lard: it is the EVENT sting (`rand&3 + 24` on a supply drop and on
+ * from Team Lard: it is the EVENT sting (`rand&3 + 24` as a generated level opens and on
  * reinforcements, 0x496c25/0x49742f). Wrapped so no ask reaches past the
  * thirty clips.
  */
@@ -90,7 +90,7 @@ export function turnMusic(
 /**
  * The EVENT set — clips 24..27, i.e. Track27..Track30, the seventh set that
  * no side owns. The exe rolls one with `rand()&3 + 24` at exactly two sites:
- * a SUPPLY CRATE coming down (0x496c25) and hidden REINFORCEMENTS falling
+ * a battle's opening (0x496c25) and hidden REINFORCEMENTS falling
  * due (0x49742f). `speech/pigs.md`, 2026-08-24.
  */
 export const EVENT_SET = 6
