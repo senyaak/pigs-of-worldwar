@@ -43,10 +43,17 @@ Specs `unit/countedCrates.spec.ts`, `unit/arrivalMusic.spec.ts`,
   the turn waits under its GET READY card (0x45BDBD): no key ends the card and no clock
   runs until everything has lain still for five frames with no line of the sergeant's up
   (0x491119..0x4911E0). Then the acting pig has the camera back, with a cut.
+- `[exe]` **Whatever the last turn's shot left the camera on, the crate has it**: the
+  handover puts the camera in the turn's own mode before the walk (0x48FB43, 0x48FB51),
+  so the follow camera refuses nothing here, as it does in the wait at the turn's end
+  ([camera.md](camera.md) § A crate switched on in the wait). Spec
+  `unit/turnStartCamera.spec.ts`.
 - `[exe]` **A pig from off the field on the same handover has the camera instead**, the
   last one let in (0x4973FE, camera mode 3 at 0x49740C), and plays an event sting
   (0x49742F). Every 1.25 seconds of the wait the camera goes on to the next pig of the
-  list still under a canopy (0x491270..0x4912C0, 0x496CF0); on a crate it stays. On
+  list still under a canopy (0x491270..0x4912C0, 0x496CF0); on a crate it stays. In a
+  death match its pig may die on the way down: then it is on nobody and stands
+  (0x467228), until the acting pig has it. On
   EMPLACE a crate and four pigs share a handover, and a side fields seven at most
   (0x4973DF..0x4973E7): with its first four standing three pigs come and the fourth waits
   for room.

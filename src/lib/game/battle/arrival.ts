@@ -103,13 +103,14 @@ const stillEnough = (core: BattleCore, delta: number): boolean => {
 }
 
 /** Every 125 hundredths the camera goes from its pig to the next one of the list still
- * under a canopy (0x491270..0x4912C0, 0x496CF0). On a crate it stays (0x4912B1). */
+ * under a canopy (0x491270..0x4912C0, 0x496CF0). On a crate it stays (0x4912B1), and on
+ * nobody, its pig taken off the field on the way down (0x467228). */
 const hop = (core: BattleCore, delta: number): void => {
   const { game, dropIn, state } = core
   state.arrivalHop += delta
   if (state.arrivalHop <= HOP_SECONDS + ROUNDING) return
   state.arrivalHop -= HOP_SECONDS
-  if (state.crateLook !== null) return
+  if (state.crateLook !== null || core.shotCamera.view() !== null) return
   const next = game.nextOnList(state.visited ?? game.currentPig, (pig) => dropIn.underCanopy(pig))
   if (next !== null) state.visited = next
 }
@@ -133,6 +134,9 @@ export const arrivalWait = (core: BattleCore, delta: number): boolean => {
   state.arriving = false
   state.crateLook = null
   state.visited = null
+  // …and from nobody, where a death match took the pig it was on off the field again
+  // (0x467228; lib/game/battle/hitCamera.ts, `respawned`).
+  core.shotCamera.clear()
   emit({ kind: 'cameraReset' })
   return false
 }

@@ -32,7 +32,7 @@ const BLOW = { x: 9984, y: -3032, z: 2560 }
 
 /** The beat after a blow, one step at a time, with one made crate held for the
  * crate turn and nothing else going on. */
-function heldCrate(followCameraUp: boolean): { step: () => void; at: () => object | undefined; sent: () => boolean; froze: () => number } {
+function heldCrate(followCameraUp: boolean, subject: number | null = null): { step: () => void; at: () => object | undefined; sent: () => boolean; froze: () => number } {
   const game = new Game({
     players: [{ name: 'A', pigNames: ['one'] }],
     spawns: [{ x: 0, z: 0, heading: 0, pigClass: 14 }]
@@ -49,8 +49,9 @@ function heldCrate(followCameraUp: boolean): { step: () => void; at: () => objec
     state,
     airDrops,
     emit: () => {},
-    indoors: { all: () => [] },
-    blastCamera: { open: () => followCameraUp, freeze: () => froze++ },
+    indoors: { all: () => [], holdsBody: () => false },
+    blastCamera: { open: () => followCameraUp, freeze: () => froze++, subject: () => subject, reset: () => {} },
+    everyone: () => game.players.flatMap((player) => player.pigs),
     scenery: {
       holding: () => turn.holding(),
       counting: () => false,
@@ -131,6 +132,20 @@ test('R1 in the follow camera the step that switches the crate on leaves the spo
   // that is not a pig, with no write (0x49EC2B..0x49EC3F).
   expect(beat.at()).toEqual(BLOW)
   expect(beat.froze()).toBe(1)
+})
+
+test('#1130 R2 a follow camera with a pig for its subject leaves the chase on that pig, and the crate comes down unwatched', { tag: '@nodata' }, () => {
+  const beat = heldCrate(true, 0)
+  for (let k = 0; k < SETTLE / FRAME_SECONDS + 2 && !beat.sent(); k++) beat.step()
+  expect(beat.sent()).toBe(true)
+  // exe: turns/crate-turn-camera.md, the table of the three pictures — mode 2
+  // with a pig in `[cam+0x54]`: the crate is refused (0x49EC2B..0x49EC3F) and the
+  // chase takes that pig (0x4661D8).
+  const pig = { x: 0, y: 0, z: 0 }
+  expect(beat.at()).toEqual(pig)
+  expect(beat.froze()).toBe(0)
+  for (let k = 0; k < 10; k++) beat.step()
+  expect(beat.at()).toEqual(pig)
 })
 
 test('R1 refused by the follow camera, the view stops dead where it stands until the reset', { tag: '@nodata' }, () => {

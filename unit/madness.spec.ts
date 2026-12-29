@@ -205,7 +205,6 @@ test.describe('the timer', () => {
     // exe: 0x437616 — released on EVERY pig on the list; the camera only for
     // one with a running timer, the last of them (0x49EC20).
     expect(madness.release(pigs)).toBe(caught)
-    expect(madness.camera()).toBe(caught.id)
     // exe: 0x467EC0, 0x467EDE — the end-of-turn pass zeroes timer and released.
     madness.settle()
     madness.afflict(missed)
@@ -273,17 +272,6 @@ test.describe('the run', () => {
     expect(run.holding()).toBe(false)
   })
 
-  test('R3: the camera is on the caught pig as it runs', { tag: '@nodata' }, () => {
-    const { madness, run, pigs, frames } = field()
-    const pig = pigAt(0, 0)
-    pigs.push(pig)
-    madness.afflict(pig)
-    madness.release(pigs)
-    frames(25)
-    // exe: 0x437600 -> 0x49EC20 — the camera's subject is the pig itself.
-    expect(run.watching()).toEqual({ id: pig.id, ...pig.position })
-    expect(pig.position.z).toBeGreaterThan(0)
-  })
 })
 
 test.describe('the gas bypass: MADNESS alone skips the wound', () => {

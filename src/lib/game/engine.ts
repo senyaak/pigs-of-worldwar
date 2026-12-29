@@ -79,6 +79,7 @@ import { thingsOf } from './animalThings'
 import { isFishRecord } from './animals'
 import type { AmbientAirships } from './ambientAirships'
 import { createChargeCamera } from './chargeCamera'
+import { createShotCamera } from './shotCamera'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
@@ -95,7 +96,7 @@ import type { Homing } from './homing'
 import { homingShot } from './homingShot'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { SKILL } from './skills'
-import { ANGLE_UNITS } from './targeting'
+import { ANGLE_UNITS, HOMING_SKILL } from './targeting'
 import type { Hides } from './hide'
 import { createBullets } from './bullets'
 import type { Bullets } from './bullets'
@@ -1063,7 +1064,11 @@ export function createEngine(parts: EngineParts): Engine {
       // …and in a death match it comes back (lib/game/respawn.ts). The
       // respawn is built below, and nobody dies before the first step.
       scoreGame: game.scoreGame,
-      respawn: (pig) => respawns.respawn(pig)
+      // …the camera off it first of all (0x467228..0x46724A).
+      respawn: (pig) => {
+        battle.hitCamera.respawned(pig)
+        respawns.respawn(pig)
+      }
     },
     bus.emit
   )
@@ -1103,7 +1108,8 @@ export function createEngine(parts: EngineParts): Engine {
       side: () => game.currentPlayer.pigs,
       // An anti-personnel mine's shells are lobs (lib/game/trippedMine.ts). The
       // lobs are built below, and a mine only bursts inside a step.
-      drop: (skill, at, heading, aim, charge) => grenades.drop(skill, at, heading, aim, charge)
+      drop: (skill, at, heading, aim, charge) => grenades.drop(skill, at, heading, aim, charge),
+      camera: { planted: (mine) => shotCamera.planted(mine), refused: (mine) => shotCamera.refused(mine) }
     },
     bus.emit
   )
@@ -1207,7 +1213,13 @@ export function createEngine(parts: EngineParts): Engine {
       // …and the 15 ROCKET's burst throws, spins, wakes and breaks as every
       // blast does (lib/game/rocket.ts).
       blast: { fling, spin, buildings, wake, loosen, pickups },
-      made: (shot) => hangs.made(roundCarrier(shot))
+      made: (shot) => hangs.made(roundCarrier(shot)),
+      // …and the camera: on the round as it leaves (lib/game/shotCamera.ts), and
+      // on the pig it hits (lib/game/battle/hitCamera.ts).
+      camera: {
+        round: (shot) => shotCamera.round(shot),
+        struck: (pig, skill, lying) => battle.hitCamera.struck(pig, skill, lying)
+      }
     },
     bus.emit
   )
@@ -1289,7 +1301,8 @@ export function createEngine(parts: EngineParts): Engine {
       toss: (pig, velocity, from) => {
         pig.position = { ...from }
         battle.fling(pig, velocity, true, false, from)
-      }
+      },
+      camera: { lob: (shot) => shotCamera.lob(shot) }
     },
     bus.emit
   )
@@ -1379,6 +1392,23 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the one on a charge still lying as the clock runs out, which hands on
    * to mode 2 the same way (lib/game/chargeCamera.ts). */
   const chargeCamera = createChargeCamera({ blast: blastCamera })
+  /** …and the one on a shot that has left, which hands on to mode 2 the same
+   * way where it goes off or sinks (lib/game/shotCamera.ts). */
+  const shotCamera = createShotCamera({ blast: blastCamera, shooter: () => game.currentPig })
+  bus.on(
+    handling({
+      // 16's and 34's fire arms hand it their missile (0x47ABE6, 0x47B0F5)…
+      fired: ({ skill }) => {
+        if (skill === SKILL.GUIDED_MISSILE || skill === HOMING_SKILL) shotCamera.missile()
+      },
+      // …and a MADNESS canister's end the last pig it caught.
+      madLoose: ({ pig }) => {
+        const held = pigs().find((one) => one.id === pig)
+        if (held === undefined) console.warn(`engine: mad pig ${pig} is not on the list`)
+        else shotCamera.maddened(held)
+      }
+    })
+  )
   const airships = createAirships(
     {
       ceiling: query.peak,
@@ -1873,6 +1903,7 @@ export function createEngine(parts: EngineParts): Engine {
     animals,
     strikeCamera,
     chargeCamera,
+    shotCamera,
     blastCamera,
     hullWater,
     buildings,
@@ -2027,6 +2058,13 @@ export function createEngine(parts: EngineParts): Engine {
     // …and on the charge, once that is over.
     chargeCamera.update(grenades)
     mines.update(STEP_SECONDS)
+    // …and on the shot, once that is over, or the mine it left.
+    shotCamera.update({
+      rounds: shots,
+      lobs: grenades,
+      mines,
+      missile: () => guided.state().missile !== null || homing.state().missile !== null
+    })
     hangs.update(carriers())
     effects.walk()
     // …and the tail of every projectile's update: the box round it, cleared
@@ -2140,8 +2178,6 @@ export function createEngine(parts: EngineParts): Engine {
 
   /** …and a lob's, with the pose its model wears now (lib/game/projectilePose.ts). */
   const lobShotOf = (one: Lobbed): LobShot => ({ ...flightOf(one), pose: lobPose(one) })
-  /** The name of the bullet the camera rides, or null when it rides none. */
-  const idOf = (one: Shot | null): number | null => (one === null ? null : one.id)
 
   /** The hinge of the barrel a pig sits behind, or null while it sits behind
    * none (lib/game/barrel.ts, `barrelHinge`) — the barrel cam's anchor. */
@@ -2262,9 +2298,8 @@ export function createEngine(parts: EngineParts): Engine {
         target: view.target === null ? null : { ...view.target, camera: { ...view.target.camera } },
         dropping: battle.situation().dropping,
         bullets: shots.live().map(flightOf),
-        ridden: idOf(shots.head()),
         lobs: grenades.all().map(lobShotOf),
-        tracked: grenades.head()?.id ?? null,
+        shot: shotCamera.view(),
         missile: missileOf(guided.state().missile),
         handRow: view.handRow,
         pregame: view.pregame,

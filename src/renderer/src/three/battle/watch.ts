@@ -4,7 +4,6 @@
 import { unseen } from '../../../../lib/game/snapshot'
 import { aimRadians } from '../../../../lib/game/aim'
 import { barrelCamFor } from '../../../../lib/game/barrelCam'
-import { weaponLayer } from '../../../../lib/game/controls'
 import { HandRow } from '../../../../lib/game/handRow'
 import { StrikeLook } from '../../../../lib/game/strikeCamera'
 import { HAND_VIEW } from '../chase'
@@ -12,7 +11,6 @@ import type { View } from '../chase'
 import type { Soldier } from '../squad'
 import type { SceneCore } from './core'
 import { drawnAt, drawnStance, pigShot, watchedSpot } from './drawn'
-import { inFlight } from './subject'
 
 /**
  * Camera and marker onto a pig, wherever it happens to be standing — or
@@ -54,19 +52,6 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     chase.follow({ x: at.x, y: at.y, z: at.z, heading: homing.heading, swimming: false }, at.y, 0, delta, 'rideJet')
     soldier.node.visible = true
     state.lastView = 'rideJet'
-    return
-  }
-  const bullet = inFlight(core)
-  if (bullet && acting) {
-    const at = drawnAt(core, `${state.now.ridden !== null ? 'shot' : 'lob'}:${bullet.id}`, bullet)
-    const thrown = weaponLayer(pigShot(core, soldier.pig.id)?.holding ?? null) === 'lob'
-    if (thrown) chase.pursue(at, Math.atan2(bullet.vx, bullet.vz), delta)
-    else chase.watch(at, delta)
-    // A pig in a shelter is not drawn, here as anywhere: a round fired from a
-    // seat leaves its pig hidden.
-    const shot = pigShot(core, soldier.pig.id)
-    soldier.node.visible = shot === undefined || !unseen(shot)
-    state.lastView = thrown ? 'pursue' : 'watch'
     return
   }
   // WHAT THE BLOW LEFT BEHIND is watched. Mode 0 on the crate, which is

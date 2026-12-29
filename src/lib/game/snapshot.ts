@@ -41,6 +41,7 @@ import type { AirshipView } from './airships'
 import type { AmbientView } from './ambientAirships'
 import type { AnimalView } from './animalFlock'
 import type { ChargeView } from './chargeCamera'
+import type { ShotView } from './shotCamera'
 import type { StrikeView } from './strikeCamera'
 import type { Visited } from './passCamera'
 import type { PressCut } from './pressCamera'
@@ -293,16 +294,10 @@ export interface BattleSnapshot {
    * it is. */
   dropping: boolean
   bullets: FlightShot[]
-  /** Which of `bullets` the camera rides — its id, or null (lib/game/bullets.ts
-   * `head`). Not the array's tail: a SUPER GRENADE's fan of bullets is ridden
-   * by none, its arm re-seating the camera on no child (0x432E7C..0x433033,
-   * lib/game/bulletFan.ts). */
-  ridden: number | null
   lobs: LobShot[]
-  /** Which of `lobs` the camera rides — its id, or null (lib/game/lobs.ts
-   * `head`). Not the array's tail: a cluster's burst hands the seat to its
-   * vertical bomblet, which is pushed FIRST of the five. */
-  tracked: number | null
+  /** What of `bullets` and `lobs` the camera is on, or that it stands with
+   * nothing left to look at; null when no shot has it (lib/game/shotCamera.ts). */
+  shot: ShotView | null
   /** The GUIDED MISSILE the player is flying, or null — the camera rides it
    * (lib/game/guided.ts). */
   missile: GuidedShot | null

@@ -174,8 +174,12 @@ export interface BattleState {
    * stays through its dying and the wait after it, body gone or not, until the
    * pass finds the next, the sergeant speaks or the next turn starts; the pig
    * that reacts while he does (0x497917); each survivor the ending's tour
-   * comes to (0x490F70); and a pig coming in from off the field (0x4973FE). */
+   * comes to (0x490F70); a pig coming in from off the field (0x4973FE); and the
+   * pig a round has hit (lib/game/battle/hitCamera.ts). */
   visited: Pig | null
+  /** The one of those that lay dead as the round's hit put the camera on it, the
+   * mode not up before (`Visited.lying`). */
+  hitLying: Pig | null
   /** …and the one past that: the MISSION being over, the exe's mode 2
    * (lib/game/endOfGame.ts). Once this is set nothing ever clears it — a battle
    * that has ended has ended, and what happens next is whoever is presenting it
@@ -217,8 +221,9 @@ export interface BattleState {
    * (lib/game/battle/runOut.ts). */
   mineOwed: boolean
   /** The look above the pig the camera mode the turn ended in left, 4096ths:
-   * mode 4's after a weapon put away by the clock running out, else none
-   * (lib/game/battle/runOut.ts, lib/game/passCamera.ts). */
+   * mode 4's after a weapon put away by the clock running out or a RIFLE BURST's
+   * hit, else none (lib/game/battle/runOut.ts, lib/game/battle/hitCamera.ts,
+   * lib/game/passCamera.ts). */
   leftLook: number
   /** The skill the menu has fired, 53 or 55, until this step's fire answers it
    * (lib/game/battle/menuFire.ts). */
@@ -408,6 +413,7 @@ export const createState = (
   hurtWatch: null,
   selection: null,
   visited: null,
+  hitLying: null,
   ending: null,
   ended: false,
   endingPig: null,
