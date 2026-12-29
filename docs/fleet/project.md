@@ -216,9 +216,10 @@ Within that, reads before the builds that need them.
 - **Engine rules go in `lib/game`, pure and headless**, tested in `unit/`; the
   domains are checked by `npm run boundaries`.
 - **Never `Math.random` in `lib/game`**: the battle's seeded stream.
-- **A visible change gets an e2e spec** when unit cannot see it, and a drawn
-  subject is asserted on the canvas, not on a debug read
-  ([../testing.md](../testing.md)).
+- **A spec opens the app only for what is drawn**: a change of the picture gets
+  one short paint check on the canvas, not on a debug read. Behaviour and keys
+  are tested with no window ([../testing.md](../testing.md) § A window only for
+  the picture).
 - **Until rc1 the menus are keyboard and pad**, as the exe's are: no new mouse
   work, and no question of how the mouse should do something. The pointer
   already written is switched off and comes back as a mod after rc1
@@ -270,6 +271,9 @@ npm run build > _tmp/build.log 2>&1
 npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 2>&1
 ```
 
+The last line is left out when the change draws nothing new and touches no e2e
+spec.
+
 - **`verify` is the six quick checks side by side** (`scripts/verify.mjs`):
   `boundaries`, `catches`, `listings`, `links`, `typecheck` and `waits`, each
   also a script of its own.
@@ -310,6 +314,14 @@ npm run e2e:locked -- <each e2e spec the change touches or adds> > _tmp/e2e.log 
   - `e2e/002/machine-soak.spec.ts`: 5.5 minutes for each map and seed;
   - `e2e/002/load-blocks.spec.ts`: 30 seconds a load, so past three minutes only
     with a `POW_LOADS` over 6.
+- **One run with a window for each check**: the developer runs all the e2e specs
+  of the change in one command at the end of the work, the reviewer once a
+  round. After that only a test that failed runs again. The one run beside it
+  is the red one, when what is broken on purpose is the picture; behaviour and
+  keys are seen red with no window.
+- **A spec file that calls `launchApp` itself does not run**, unless the change
+  is to that file's own subject ([../testing.md](../testing.md) § A window only
+  for the picture).
 - **Each spec runs once to be seen red and once green at the end**, by the
   developer and again by the reviewer: no `--repeat-each`, no rerun "to be sure",
   no wider set of neighbouring specs, unless the issue is about a test that fails
@@ -374,9 +386,11 @@ whether they agree; a disagreement names the note and address, with the
 detail in a comment on the disasm side.
 
 **`## Play`, on a code PR**, is looked at by the developer and again by the
-reviewer, never left to the owner: drive the scene in the e2e harness, take a
-screenshot of it and open it ([../testing.md](../testing.md) § A debug read
-is not a paint check). The original is not run; the exe's reading is what the
+reviewer, never left to the owner. When the change draws something: drive the
+scene in the e2e harness, take a screenshot of it in the same run as the specs
+and open it ([../testing.md](../testing.md) § A debug read is not a paint
+check). When it does not, no window is opened: `## Play` says in words what the
+player notices, and which spec without a window shows it. The original is not run; the exe's reading is what the
 picture is held to.
 
 ## Merge
