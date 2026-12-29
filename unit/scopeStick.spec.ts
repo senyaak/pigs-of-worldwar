@@ -15,6 +15,7 @@ import { NO_PAIRS, readControls } from '../src/lib/game/controls'
 import type { Held } from '../src/lib/game/controls'
 import { scopeStick } from '../src/lib/game/scopeStick'
 import type { ScopeRamps } from '../src/lib/game/scopeStick'
+import { total } from '../src/lib/game/scopeKeys'
 import { createSights } from '../src/lib/game/sights'
 import type { SightsFrame } from '../src/lib/game/sights'
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
@@ -148,7 +149,7 @@ test.describe('R1 the sights take the stick', () => {
     const turns: number[] = []
     const push = frame({ stick: at(127, 127) })
     for (let pass = 0; pass < 4; pass++) {
-      turns.push(sights.turnStep(push))
+      turns.push(total(sights.turnStep(push)))
       const was = sights.angle()
       sights.advance(push)
       aims.push(sights.angle() - was)
@@ -178,7 +179,7 @@ test.describe('R1 the sights take the stick', () => {
       sights.advance(frame({ walkKeys: true, stick: at(127, 127) }))
     }
     expect(sights.angle()).toBe(was)
-    expect(sights.turnStep(frame({ walkKeys: true, stick: at(127, 127) }))).toBe(0)
+    expect(sights.turnStep(frame({ walkKeys: true, stick: at(127, 127) }))).toEqual([])
   })
 
   test('a key let go with the stick past half-way: the stick’s ramp goes on from the key’s', { tag: '@nodata' }, () => {

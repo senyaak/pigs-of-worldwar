@@ -47,28 +47,10 @@ export const AIM_TOP = 32
  * choice at the ordinary handler's 2 and 0x20; it is neither.
  *
  * Both also go through the sniper's zoom scaling in that arm (0x495b9a and
- * 0x495c50, `lib/game/zoom.ts`).
- *
- * Returns how many angle units this frame is worth, and advances the ramp.
+ * 0x495c50, `lib/game/zoom.ts`). The keys' ramp is lib/game/scopeKeys.ts.
  */
 export const SIGHT_RAMP = 1
 export const SIGHT_TOP = 0x10
-
-export function rampedStep(
-  ramp: { rate: number },
-  direction: number,
-  deltaSeconds: number,
-  step = SIGHT_RAMP,
-  top = SIGHT_TOP
-): number {
-  if (direction === 0) {
-    ramp.rate = 0
-    return 0
-  }
-  const frames = deltaSeconds / FRAME_SECONDS
-  ramp.rate = Math.min(top, (ramp.rate === 0 ? step : ramp.rate) + step * frames)
-  return direction * ramp.rate * frames
-}
 
 /**
  * Where a weapon comes up pointing (`Pig::ReadyWeapon`, 0x46912c).
@@ -189,7 +171,8 @@ export const createAim = (
 })
 
 /**
- * One frame of aiming. `direction` is -1 (down), 0 (nothing held) or +1 (up),
+ * One frame of aiming by the ordinary handler's keys; down the sights the keys are
+ * lib/game/scopeKeys.ts's. `direction` is -1 (down), 0 (nothing held) or +1 (up),
  * exactly as the two aim keys give it. Answers the step it took before the
  * clamp: the change `Pig::ChangeAimAngle` hands on to a mount whatever its own
  * clamp did with it (`weapons/emplaced.md`, 0x46A8A4).
@@ -199,22 +182,16 @@ export function updateAim(
   skill: number | null,
   direction: number,
   deltaSeconds: number,
-  /** What the sniper's magnification does to the step — the scope makes the
-   * aim finer the closer it is zoomed (lib/game/zoom.ts). Identity for
-   * everything else. */
-  scale: (step: number) => number = (raw) => raw,
-  /** The ramp to use: the ordinary handler's by default, the aim view's own
-   * `SIGHT_RAMP`/`SIGHT_TOP` when the sights are up. */
-  step = AIM_RAMP,
-  top = AIM_TOP,
   /** The mount's range, where the weapon is bolted to one (`clampAim`). */
   barrel: readonly [number, number] | null = null
 ): number {
   // Letting go drops the accumulator, so the next press starts slow again; a
   // fresh press is worth the step itself, not nothing, because the exe writes
-  // the step into the accumulator on the frame the key goes down. Both live
-  // in `rampedStep`, which the scope's sideways turn borrows.
-  const taken = scale(rampedStep(aim, direction, deltaSeconds, step, top))
+  // the step into the accumulator on the frame the key goes down.
+  const frames = deltaSeconds / FRAME_SECONDS
+  aim.rate =
+    direction === 0 ? 0 : Math.min(AIM_TOP, (aim.rate === 0 ? AIM_RAMP : aim.rate) + AIM_RAMP * frames)
+  const taken = direction * aim.rate * frames
   aim.angle = clampAim(skill, aim.angle + taken, barrel)
   return taken
 }
