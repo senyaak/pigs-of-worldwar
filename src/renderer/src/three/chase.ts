@@ -15,6 +15,7 @@ import { pressEase, pressLook, pressSpot } from '../../../lib/game/pressCamera'
 import { HAND_ROWS, HandRow, elevationOfColumn } from '../../../lib/game/handRow'
 import { CHASE_LOOK, HAND_LOOK, NO_LOOK, drawnLook, easeLook, lookRadians, restingLook } from '../../../lib/game/handLook'
 import type { Look } from '../../../lib/game/handLook'
+import { rowDistance } from '../../../lib/game/rowDistance'
 import { JET_AHEAD, JET_PITCH, JET_RANGE, JET_TURN } from '../../../lib/game/jetCamera'
 import type { PressCut, Spot } from '../../../lib/game/pressCamera'
 import type { TargetPose } from '../../../lib/game/homingAim'
@@ -397,10 +398,9 @@ export interface Stance {
   /** Whether the pig is IN the water — the ENGINE's answer, not the tile's
    * (lib/game/locomotion.ts). A pig on a bridge is over water and not in it. */
   swimming: boolean
-  /** Whether it is the acting pig in a building or a vehicle, or on its way in or
-   * out (`BattleSnapshot.carried`). Mode 4 stands twice its row's distance off one
-   * (0x4A09B3..0x4A09C9); a cut to it stands at the row's own and glides out from
-   * there (0x4A213F..0x4A2276). */
+  /** Whether the ACTING pig, which need not be this subject, is in a building or a
+   * vehicle or on its way in or out (`BattleSnapshot.carried`): the view then stands
+   * twice as far off (lib/game/rowDistance.ts). */
   carried?: boolean
 }
 
@@ -492,10 +492,6 @@ export const HAND_VIEW: Record<HandRow, View> = {
 
 /** The two of them: mode 4 on the pig itself. */
 const HAND_ROW_VIEWS: ReadonlySet<View> = new Set(Object.values(HAND_VIEW))
-
-/** How many times its row's distance mode 4 stands off a pig a building or a
- * vehicle carries (0x4A09B3..0x4A09C9). */
-const CARRIED_FAR = 2
 
 /**
  * Where each view stands on the one rig: how much of the chase's distance it
@@ -705,9 +701,9 @@ export interface Chase {
    * the tail aims it mode 0's 0x46 above the crate (`CHASE_LOOK`). When the
    * crate is still the turn hands the camera back to mode 4 on the acting pig
    * (`weapons/fire/empty-hand-camera.md`, 0x494614..0x494622,
-   * 0x49474F..0x49475E), whose look eases up from 0x46.
+   * 0x49474F..0x49475E), whose look eases up from 0x46. `carried` as in `Stance`.
    */
-  ride(at: { x: number; y: number; z: number }, heading: number, delta: number | null): void
+  ride(at: { x: number; y: number; z: number }, heading: number, carried: boolean, delta: number | null): void
   /**
    * **THE PRESS VIEW**, camera mode 0x10: fire pressed with a mine, a charge
    * or a hero or scout skill, and the camera slides round to a low
@@ -719,10 +715,9 @@ export interface Chase {
    * `feet` is where the pig's feet are in game space; the view looks at the
    * middle of its box above them, the exe's body position
    * (lib/game/pressCamera.ts, `pressLook`). `heading` is the pig's, and
-   * `inside` whether it is in a building or vehicle, which doubles the
-   * distance.
+   * `carried` as in `Stance`.
    */
-  press(feet: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
+  press(feet: { x: number; y: number; z: number }, heading: number, carried: boolean, delta: number | null): void
   /**
    * **THE PRESS VIEW AFTER A PAUSE**: standing where the pause's end cut it to,
    * aimed where it was aimed then, with no look above the pig, or the charge
@@ -732,11 +727,11 @@ export interface Chase {
   /**
    * **THE CHARGE THE CLOCK RAN OUT OVER**: the press view on a TNT still lying
    * (lib/game/chargeCamera.ts). `middle` is the middle of its box, game space,
-   * and `heading` the way the view takes it to face; `inside` is still the
+   * and `heading` the way the view takes it to face; `carried` is still the
    * acting pig's (0x4A0991). The look the view fades out is 0x46 and not mode
    * 4's own: a shot made mode 4's subject lowers it to that first (0x49ECC3).
    */
-  charge(middle: { x: number; y: number; z: number }, heading: number, inside: boolean, delta: number | null): void
+  charge(middle: { x: number; y: number; z: number }, heading: number, carried: boolean, delta: number | null): void
   /** Where the camera stands and looks, in the frame `target` takes: what the
    * battle's follow camera goes on from (lib/game/blastCamera.ts, `setLens`).
    * Without the shake, which is laid over the view and not part of it. */
@@ -885,7 +880,7 @@ export function createChase(
 
   /** The press view on `look`, height up (lib/game/pressCamera.ts): the pig
    * acting a skill out, or the charge the clock ran out over. */
-  const pressOn = (look: Spot, heading: number, inside: boolean, delta: number | null): void => {
+  const pressOn = (look: Spot, heading: number, carried: boolean, delta: number | null): void => {
     riding = null
     barrelled = null
     visiting = null
@@ -893,7 +888,7 @@ export function createChase(
     lookedAt = { ...look }
     const ground = (x: number, z: number): number => -query.surface(x, z)
     const next = (from: Spot, frames: number): Spot =>
-      pressEase(from, pressSpot(from, look, heading, ground, inside), frames)
+      pressEase(from, pressSpot(from, look, heading, ground, carried), frames)
     let eye: Spot = { x: at.x, y: at.y, z: -at.z }
     const snap = delta === null || !snapped
     // The look above the subject: the press view's own is none (0x49F794), so
@@ -1015,7 +1010,9 @@ export function createChase(
     // rig is built round a pig, so anything three times its height (a
     // canopy) needs the frame saying so rather than being cropped off.
     const back = face ? BACK : BACK + rise / (2 * Math.tan((camera.fov * Math.PI) / 360))
-    const far = at.carried === true && !cut && HAND_ROW_VIEWS.has(view) ? CARRIED_FAR : 1
+    // A cut to mode 4 stands at the row's own distance, and glides out from there
+    // (0x4A213F..0x4A2276).
+    const far = rowDistance(1, at.carried === true && !(cut && HAND_ROW_VIEWS.has(view)))
     const reach = back * stand.close * far
     // A view with an ELEVATION is placed by angle, the way the exe's own spring
     // places it: how high it stands follows how far out it is. Both are
@@ -1126,7 +1123,7 @@ export function createChase(
       rattle(delta)
       aimWithLook(sceneOf(drawn.look))
     },
-    ride(point, heading, delta) {
+    ride(point, heading, carried, delta) {
       riding = null
       barrelled = null
       visiting = null
@@ -1138,15 +1135,17 @@ export function createChase(
       // has no line-of-sight test anywhere in its camera code, which was
       // checked (lib/game/sightline.ts says where) — and play asked for it
       // because watching a grenade through a wall is no use.
+      const back = rowDistance(BACK, carried)
+      const lift = rowDistance(LIFT, carried)
       const seen = blocked
-        ? clearHeading(point, heading, BACK, LIFT, blocked)
+        ? clearHeading(point, heading, back, lift, blocked)
         : heading
       const target = new THREE.Vector3(point.x, -point.y, -point.z)
       lookedAt = spotOf(target)
       const position = new THREE.Vector3(
-        point.x - Math.sin(seen) * BACK,
-        -point.y + LIFT,
-        -(point.z - Math.cos(seen) * BACK)
+        point.x - Math.sin(seen) * back,
+        -point.y + lift,
+        -(point.z - Math.cos(seen) * back)
       )
       // The ground still has a say: a bullet skimming a slope must not put the
       // camera inside it.
@@ -1164,12 +1163,12 @@ export function createChase(
     },
     // The view's own frame is the game's ground plane with height UP; the
     // scene's is three's, z the game's negated (the root's half turn).
-    press(feet, heading, inside, delta) {
-      pressOn(pressLook({ x: feet.x, y: -feet.y, z: feet.z }), heading, inside, delta)
+    press(feet, heading, carried, delta) {
+      pressOn(pressLook({ x: feet.x, y: -feet.y, z: feet.z }), heading, carried, delta)
     },
-    charge(middle, heading, inside, delta) {
+    charge(middle, heading, carried, delta) {
       if (above.wanted === HAND_LOOK) above = { ...above, wanted: CHASE_LOOK }
-      pressOn({ x: middle.x, y: -middle.y, z: middle.z }, heading, inside, delta)
+      pressOn({ x: middle.x, y: -middle.y, z: middle.z }, heading, carried, delta)
     },
     lens() {
       const forward = camera.getWorldDirection(new THREE.Vector3())

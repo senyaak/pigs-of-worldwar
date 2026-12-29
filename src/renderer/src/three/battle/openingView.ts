@@ -41,7 +41,7 @@ const subjectOf = (core: SceneCore, id: Pig['id']): GlideSubject | null => {
     body: bodySpot(pig),
     heading: pig.heading,
     fallen: pig.dead,
-    inside: pigShot(core, core.state.now.acting)?.sheltered === true,
+    inside: core.state.now.carried,
     hanging: pig.arriving
   }
 }
