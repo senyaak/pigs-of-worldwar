@@ -118,12 +118,13 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   head at a charge up to about 0x610 and passes over it at a stronger one
   (`weapons/fire/muzzle-in-box.md` § What the player sees). `touch` in
   `lib/game/homing.ts`; `unit/muzzleInBox.spec.ts`.
-- `[gap]` **Along the rest of a frame its whole box is asked, and the ground
-  before the bodies.** The exe asks its middle on the way and its box where the
-  frame ends, every body before the ground (`movement/sweep.md` § The test,
-  0x4072B1, 0x4076C5). So a strong one aimed up can brush the head of a near pig
-  that the exe's passes over, and one aimed some 60° or more down at a touching pig
-  goes off on the ground at its feet where the exe's goes off on the pig.
+- `[exe]` **Of a body and the ground met at once the ground answers first**, as for a
+  gun's round ([shell-contacts.md](shell-contacts.md)): a mine in the tile goes off, and
+  water puts the missile out with no burst. On dry ground it goes off by either, once
+  (0x437F45, 0x43848F; `weapons/fire/body-and-ground.md`).
+- `[gap]` **Along the rest of a frame its whole box is asked.** The exe asks its middle on
+  the way and its box where the frame ends (`movement/sweep.md` § The test). So a strong
+  one aimed up can brush the head of a near pig that the exe's passes over.
   Owner: senyaak/pigs-of-worldwar#881.
 - `[exe]` **The touch itself does nothing to what it meets**: a pig turns
   kind 35 away (0x478735..0x478756), and a vehicle, a building, a prop at

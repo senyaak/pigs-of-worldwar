@@ -143,7 +143,9 @@ function shoot({ skill, aim = 0, at = { x: 160, z: 0 }, heading = Math.PI / 2, c
 /** Whether the pig was met: by a gun's round, or by the missile over the ground. */
 const met = (heard: BattleEvent[]): boolean =>
   heard.some(
-    (event) => (event.kind === 'shotLanded' && event.hit === 'flesh') || (event.kind === 'blasted' && event.effect === 0x49 && event.at.y < -1)
+    (event) =>
+      (event.kind === 'shotLanded' && (event.hit === 'flesh' || event.body === 'flesh')) ||
+      (event.kind === 'blasted' && event.effect === 0x49 && event.at.y < -1)
   )
 
 // exe: weapons/fire/muzzle-in-box.md § Hit or miss, gun by gun; at −1023 its script.
@@ -193,8 +195,9 @@ const PIG_AND_GROUND: { skill: number; aim: number; yaw: number; born: Spot; at:
 ]
 
 for (const { skill, aim, yaw, born, at } of PIG_AND_GROUND) {
-  test(`#1583 R1 WHEN ${skill} is aimed ${aim} at a touching pig ${yaw} round THEN it ends on the pig and not on the ground`, { tag: '@nodata' }, () => {
-    // exe: movement/sweep.md § The test — every body, 0x4072B1, then the landscape, 0x4076C5.
+  test(`#1583 R1 WHEN ${skill} is aimed ${aim} at a touching pig ${yaw} round THEN the pig is hit`, { tag: '@nodata' }, () => {
+    // exe: weapons/fire/body-and-ground.md — the ground answers first and the pig is hit
+    // all the same (0x4A8B8B, 0x478052); unit/bodyAndGround.spec.ts has the ground's part.
     const pose: Pose = { boneToWorld: () => ({ x: born[0], y: -born[1], z: born[2] }) }
     const heading = Math.PI / 2 - (yaw * Math.PI) / 2048
     for (const step of STEPS) expect(met(shoot({ skill, aim, at, heading, step, pose })), `steps of ${step}`).toBe(true)

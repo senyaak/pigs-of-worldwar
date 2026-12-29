@@ -78,7 +78,7 @@ function arriving(degrees: number, f: number, x: number, frames: number): Flown 
 
 /** One of the exe's frames, ended. */
 const frame = (flown: Flown): DartEnd | null =>
-  flyDart(flown.shot, flown.flight, FRAME_SECONDS, flown.world, (event) => flown.events.push(event))
+  flyDart(flown.shot, flown.flight, FRAME_SECONDS, flown.world, (event) => flown.events.push(event))?.end ?? null
 
 const perFrame = (perSecond: number): number => perSecond * FRAME_SECONDS
 const skims = (flown: Flown): number => flown.events.filter((one) => one.kind === 'skimmed').length
@@ -132,7 +132,7 @@ test('R1: a skim that leaves it heading down sends it on under the water to the 
   // The battle's own step, 1/60 s: the dart's frames are the exe's whatever
   // the step.
   for (let step = 0; step < 6000 && !ended; step++) {
-    ended = flyDart(flown.shot, flown.flight, 1 / 60, flown.world, (event) => flown.events.push(event))
+    ended = flyDart(flown.shot, flown.flight, 1 / 60, flown.world, (event) => flown.events.push(event))?.end ?? null
   }
   expect(ended).toBe('air')
   expect(flown.flight.frames).toBe(62)
