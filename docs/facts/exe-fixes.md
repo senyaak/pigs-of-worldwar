@@ -1442,6 +1442,16 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/pickup-bounds.md`; #813. Built as the exe has it: `hold` in
   `lib/game/wokenCrates.ts`, pinned by `unit/thrownCrate.spec.ts`
   ([thrown-crate.md](thrown-crate.md)). A patch would write +12288. None is written.
+- **A drum that burns out under its canopy leaves the canopy hanging.** In a death match a
+  drum driven into, sunk or thrown off the map while it burned comes back with the rest of
+  its fuse ([death-match.md](death-match.md) § The pickups). That is 40 frames at most and
+  a canopy lasts 45, so it goes up under it. The fuse's end goes straight to the blast and
+  the reset (0x46515A, 0x46516D), and neither tells the canopy to finish, as a touch
+  (0x4665CA) and the 45 frames (0x466189) do; the next release writes a new one over it
+  (0x46611C). So it hangs in the air, over nothing, for the rest of the battle. Source:
+  `objects/vehicle-touch.md` § Gone, or back in the score game; #1653. Built as the exe has
+  it: `burntOut` in `lib/game/airDrop.ts`, pinned by `unit/deathMatchPickups.spec.ts` R3
+  and `unit/hangingCanopy.spec.ts`. A patch would finish it with the drum. None is written.
 - **A pig that has just been given rounds is told it has too many toys.** A pig with
   fifteen skills that a crate still under its parachute comes down on is handed it. When it
   holds that skill the rounds are added, and the hand-over then goes to the test meant for a

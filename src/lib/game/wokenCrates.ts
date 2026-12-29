@@ -166,6 +166,9 @@ export interface WokenCrates extends Pick<SweptPickups, 'swept' | 'push'> {
   wake(id: MapObject['id']): void
   /** Put the middle of one awake here, its motion left alone; false for any other. */
   shift(id: MapObject['id'], to: Vec): boolean
+  /** One has come down under its canopy where it was to rest: over water it sinks, as
+   * one thrown there does, the same landing slot having both (0x466200, 0x46642F). */
+  cameDown(id: MapObject['id']): void
   /** It is gone by another road, and is no longer stepped. */
   forget(id: MapObject['id']): void
   /** Step them all, a whole exe frame at a time. */
@@ -238,6 +241,11 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     const at = { x: Math.trunc(contact.x), y: Math.trunc(contact.y), z: Math.trunc(contact.z) }
     const { x, z } = one.body
     if (!WATER_TYPES.has(world.ground.tileType(x, z)) || !world.isWater(at.x, at.z)) return stop(one)
+    return splash(one, at)
+  }
+
+  /** The landing slot's water arm, at the point where it touched. */
+  const splash = (one: WokenCrate, at: Vec): boolean => {
     // 0x46642F..0x4664C6: the sound at its pitch and the splash there, the count of
     // 25, and the update's first sink in this same frame's walk.
     const pitch = SPLASH_PITCH + (world.rand() & SPLASH_JITTER)
@@ -320,6 +328,14 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
       Object.assign(one.body, { x: to.x, y: to.y, z: to.z })
       show(one, one.body)
       return true
+    },
+    cameDown(id) {
+      const lying = world.bodyOf(id)
+      if (lying === null) throw new Error(`the pickup ${id} came down and has no body`)
+      const { x, y, z } = lying.at
+      if (!WATER_TYPES.has(world.ground.tileType(x, z)) || !world.isWater(x, z)) return
+      const one = wake(id, false)
+      if (one !== null) splash(one, { x, y: y + lying.half[1], z })
     },
     forget,
     swept: () => [

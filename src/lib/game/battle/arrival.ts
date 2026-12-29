@@ -32,9 +32,10 @@ const HOP_SECONDS = 125 / 100
 /** What a sum of steps may miss a whole number of frames by. */
 const ROUNDING = 1e-9
 
-/** Where a pickup is, in the air or down; null once it has been taken. */
+/** Where a pickup is, in the air or down; null once it has been taken, in a death match
+ * too, where the camera on it is let go (0x464772..0x46479F). */
 const whereIs = ({ airDrops, scenery }: BattleCore, id: MapObject['id']): Point | null => {
-  if (scenery.pickupModel(id) === null) return null
+  if (scenery.pickupModel(id) === null || scenery.heldAt(id) !== null) return null
   const at = scenery.at(id)
   const falling = airDrops.live().find((one) => one.id === id)
   return at === null || falling === undefined ? at : { ...at, y: falling.drop.y }
