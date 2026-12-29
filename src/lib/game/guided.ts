@@ -64,6 +64,7 @@ import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
 import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
+import { MuzzleId } from './muzzleFlash'
 import { TrippedBy } from './trippedMine'
 import type { Random } from './random'
 import type { Pig } from './game'
@@ -212,6 +213,9 @@ export interface GuidedWorld extends BlastWorld {
    * collider where it is (lib/game/projectileBody.ts): touching one sets it
    * off (0x438481, lib/game/bodyTouch.ts `shellTouching`). */
   shells: () => readonly ProjectileBody[]
+  /** Told of one that leaves, ahead of its muzzle's effect, which stands behind it in the
+   * world's list (lib/game/projectileEffects.ts). Optional the way `canopies` is. */
+  made?: () => void
 }
 
 /** The missile in the air. Game space; velocities are distances a frame. */
@@ -492,6 +496,9 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       stepped = 0
       world.holds?.raise(pig)
       emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
+      world.made?.()
+      // The last thing its shot does (0x47CD88).
+      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: from, heading: pig.heading, aim: angle } })
       return true
     },
     steer(input) {

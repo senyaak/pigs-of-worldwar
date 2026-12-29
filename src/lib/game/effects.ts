@@ -32,6 +32,8 @@ import { DARK_MOTE, throwDarkPuff } from './darkPuff'
 import type { Slot } from './effectPool'
 import { EMBER, MOTE_DEAD } from './motes'
 import type { Mote, MoteKind } from './motes'
+import { advanceMuzzle, beginMuzzle } from './muzzleFlash'
+import type { MuzzleFlash, MuzzleId } from './muzzleFlash'
 import { layMote, liveMotes, pace, particleAt, retire, stepSlots } from './particleSlots'
 import type { ParticleArray } from './particleSlots'
 import { BURSTS, CLOUDS, JET, RINGS, stageLetters } from './rowMinusOne'
@@ -854,7 +856,7 @@ export interface Effect {
   /** …of effect 6's dark particles (lib/game/darkPuff.ts). */
   readonly dark: Mote[]
   /** …and of every other type: a drum's flash as it catches, or a spark it throws
-   * (lib/game/litDrum.ts). */
+   * (lib/game/litDrum.ts), and a shot's muzzle effect (lib/game/muzzleFlash.ts). */
   readonly lit: Mote[]
   /** One of a target marker's five rings (lib/game/targetMarker.ts); null on every other
    * effect. */
@@ -866,6 +868,8 @@ export interface Effect {
   number: DamageNumber | null
   /** A chimney's smoke (lib/game/chimneySmoke.ts); null on every other effect. */
   chimney: ChimneySmoke | null
+  /** A shot's muzzle effect (lib/game/muzzleFlash.ts); null on every other effect. */
+  muzzle: MuzzleFlash | null
   /** Where it was made, and a child where its parent stands. */
   at: { x: number; y: number; z: number }
 }
@@ -920,6 +924,7 @@ const entry = ({ particles }: Pick<Berth, 'particles'>, at: Effect['at'], carrie
   hung: null,
   number: null,
   chimney: null,
+  muzzle: null,
   at: { ...at },
   ...carried
 })
@@ -1002,6 +1007,16 @@ export const numberEffect = (number: DamageNumber, at: Effect['at'], berth: Bert
 export const chimneyEffect = (at: Effect['at'], wind: number, berth: Berth): Effect =>
   entry(berth, at, { waits: false, fresh: true, kept: true, chimney: beginChimneySmoke(at, wind, berth.particles) })
 
+/**
+ * A shot's MUZZLE effect, ids 7, 8, 9 and 0x0C, lying `along`. The fire routine runs in the
+ * update of the pig that fires, so it is stepped in the step that made it (0x4A896B). A
+ * burst's round leaves when this step's frame has been owed already (lib/game/engine.ts,
+ * `shots.update`), so it is made with a frame of its own, which `owe` writes over for a
+ * press's.
+ */
+export const muzzleEffect = (id: MuzzleId, at: Effect['at'], along: MuzzleFlash['along'], berth: Berth): Effect =>
+  entry(berth, at, { waits: false, fresh: true, carry: 1, muzzle: beginMuzzle(id, at, along, berth.particles) })
+
 /** Make an effect INERT, `[+0xA0]` = 2: nothing of it is drawn any more, and its next
  * update, which does nothing, is its last (0x489C64, 0x48A5BB). Effect 0x03 lays its one
  * undrawn particle in it first, whoever it is, and leaves it so (0x48831D..0x48838B): its
@@ -1065,8 +1080,8 @@ const seen = (effect: Effect): boolean =>
  * Whether the battle's waits count it: stages still to go off, and what is on screen.
  * Not one that only stands in the list, and not the last frame of a cloud, a
  * burst or a jet that was first stepped a frame late, nor what a pig lets go, which a
- * smoking one does for seconds, nor what hangs on a projectile, which is waited on
- * itself, nor the puff of a let-go, nor a lit drum's, nor a target marker, nor a number,
+ * smoking one does for seconds, nor a shot's muzzle effect, nor what hangs on a
+ * projectile, which is waited on itself, nor the puff of a let-go, nor a lit drum's, nor a target marker, nor a number,
  * which has a wait of its own (lib/game/damage.ts), nor a chimney's smoke, which has no
  * end. The remake's own: what the exe waits on
  * instead is #1189.
@@ -1235,7 +1250,7 @@ function pass(effect: Effect, step: () => void): void {
 
 /** Its arm and the particle pass, in the module of what it carries, or the pass alone. */
 function stepCarried(effect: Effect, random: Random): void {
-  const { gas, puff, marker, hung, number, chimney, frame, at } = effect
+  const { gas, puff, marker, hung, number, chimney, muzzle, frame, at } = effect
   const [streamer = null] = [...effect.jets, ...effect.streamers]
   if (streamer !== null) advanceStreamer(streamer, random)
   else if (gas !== null) advanceGasPuffs(gas, frame, at, random)
@@ -1244,6 +1259,7 @@ function stepCarried(effect: Effect, random: Random): void {
   else if (hung !== null) advanceHung(hung, random)
   else if (number !== null) advanceNumber(number, frame, random)
   else if (chimney !== null) advanceChimneySmoke(chimney, at, random)
+  else if (muzzle !== null) advanceMuzzle(muzzle, frame, at, random)
   else stepSlots(effect.particles, random)
 }
 

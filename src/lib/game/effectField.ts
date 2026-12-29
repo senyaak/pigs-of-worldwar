@@ -49,6 +49,7 @@ import {
   makeInert,
   markerEffect,
   markerRingEffect,
+  muzzleEffect,
   numberEffect,
   puffEffect,
   rowRoom,
@@ -73,6 +74,8 @@ import { beginHurtPuff, puffRoom } from './hurtPuff'
 import type { PuffId } from './hurtPuff'
 import { FLASH_ROOM, SPARK_MOTES, throwFlash, throwSpark } from './litDrum'
 import type { Spark } from './litDrum'
+import { MUZZLE_ROOM, muzzleDirection, muzzleSpot } from './muzzleFlash'
+import type { Muzzle, MuzzleId } from './muzzleFlash'
 import { STREAMER_SLOTS, streamerCount } from './streamers'
 import { MARKER_RINGS, RING_PUFFS } from './targetMarker'
 
@@ -164,6 +167,10 @@ export interface EffectField {
    * its five rings, each one's speed and tint rolled now, off the battle's stream
    * (lib/game/targetMarker.ts). Stepped and waited on as that is too. */
   marker(at: Point): void
+  /** …and a SHOT left this muzzle: its effect, 7, 8, 9 or 0x0C, standing there and lying
+   * the way it says from then on (lib/game/muzzleFlash.ts). Stepped in the step that made
+   * it, a burst's round's too. */
+  muzzle(id: MuzzleId, muzzle: Muzzle): void
   /** …and a NUMBER floats off here, `value` points taken or given back: effect 0x35, which
    * the pool keeps (lib/game/damage.ts). Stepped as a marker is. */
   number(at: Point, value: number, style: NumberStyle): void
@@ -310,6 +317,10 @@ export function createEffectField(random: Random = Math.random, night = false): 
       const point = { x: Math.trunc(at.x), y: Math.trunc(at.y), z: Math.trunc(at.z) }
       if (make(MARKER_RINGS, (berth) => markerEffect(point, berth)) === null) return
       for (let n = 0; n < MARKER_RINGS; n++) make(RING_PUFFS, (berth) => markerRingEffect(point, berth, random))
+    },
+    muzzle(id, muzzle) {
+      const at = muzzleSpot(muzzle)
+      make(MUZZLE_ROOM[id], (berth) => muzzleEffect(id, at, muzzleDirection(muzzle), berth))
     },
     number: (at, value, style) =>
       void make(NUMBER_ROOM, (berth) => numberEffect(beginNumber(at, value, style, berth.particles), at, berth)),
