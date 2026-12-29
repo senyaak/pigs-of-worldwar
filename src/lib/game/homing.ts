@@ -61,6 +61,7 @@ import { blastReach } from './grenade'
 import { LOB_STEP } from './lobs'
 import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
+import { MuzzleId } from './muzzleFlash'
 import { TrippedBy } from './trippedMine'
 import type { Random } from './random'
 import { HAND_BONE } from './pose'
@@ -409,6 +410,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       // Its launch is heard: the fire arm's L_ROC, at pitch 90
       // (0x47AFE6, audio/battle.ts `homing`).
       emit({ kind: 'fired', skill: HOMING_SKILL })
+      // The last thing its shot does (0x47CD88).
+      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: from, heading: pig.heading, aim: angle } })
       return true
     },
     fire(pig, angle, charge, target) {

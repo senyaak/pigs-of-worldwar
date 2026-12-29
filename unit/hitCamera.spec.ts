@@ -211,7 +211,7 @@ test.describe('R2.3 several hits of one press', () => {
     expect(offTheMark(one, last)).toBeLessThan(60)
   })
 
-  test("a volley's pellet that hits before the last has left keeps the camera", { tag: '@nodata' }, () => {
+  test("a round that leaves after another of its press has hit does not take the camera back", { tag: '@nodata' }, () => {
     const one = shotBattle({ others: [AHEAD] })
     letGo(one, 12, LEVEL)
     const [last] = one.engine.shots.live()
