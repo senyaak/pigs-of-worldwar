@@ -9,9 +9,9 @@
 // pickups (0x497353..0x497394; lib/game/crateHandovers.ts), then the waiting pigs
 // (0x4973A2..0x49743C; lib/game/game.ts, `letIn`), and gives each one it lets go to
 // the camera, so the last has it. `[game+0x535]` goes up with any of them, and the
-// start of the turn waits for a still world before its card goes up (mode 4's arm,
-// 0x491119..0x4911E0). A missed turn's card waits for nothing: the byte outlives it,
-// and the next turn waits.
+// start of the turn waits for a still world before a key or the time-out can end its
+// card (mode 4's arm, 0x491119..0x4911E0). A missed turn's card waits for nothing: the
+// byte outlives it, and the next turn waits.
 
 import { beginAftermath, watchAftermath } from '../aftermath'
 import { fromExeFrames } from '../ballistics'

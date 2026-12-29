@@ -122,7 +122,7 @@ test('a computer pig that passes four turns running is sent an unlimited bazooka
   if (made === null) return
   const owner = game.currentPig
   // exe: 0x496F1D — four passes in a row, so the crate comes as the fifth turn
-  // starts: in the handover, before its card goes up (0x496E00 runs in mode 4,
+  // starts: in the handover, before its card starts to count (0x496E00 runs in mode 4,
   // START OF TURN, the pig at `[[game+0x4FC]+0x10]`), which waits for the crate.
   expect(startsOf(owner.id)).toBe(4)
   // …and no pig short of its fifth turn has had one.
@@ -146,7 +146,7 @@ test('a computer pig that passes four turns running is sent an unlimited bazooka
   const taken = (): boolean => heard.some((event) => event.kind === 'taken' && event.id === id)
   for (let f = 0; f < 15 * 20 && !taken(); f++) engine.update(FRAME)
   expect(taken(), 'the crate was collected').toBe(true)
-  // exe: 0x491119..0x4911E0 — before the card, which is this pig's fifth.
+  // exe: 0x491119..0x4911E0 — before the card counts, which is this pig's fifth.
   expect(startsOf(owner.id)).toBe(4)
   for (let f = 0; f < 15 * 5 && startsOf(owner.id) < 5; f++) engine.update(FRAME)
   expect(startsOf(owner.id), 'its fifth card').toBe(5)

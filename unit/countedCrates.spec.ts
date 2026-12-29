@@ -240,7 +240,7 @@ test('R2 it comes down as turn n + 1 starts, from 2560 over its spot, and the tu
   expect(airDrops.live()[0].drop.y).toBeCloseTo(rests - LIFT)
   // exe: 0x497376, 0x497384 — the camera is on it…
   expect(cameraOn(field)).toBe('crate:1')
-  // exe: 0x491119..0x491198 — …and no card, no clock while it falls.
+  // exe: 0x491119..0x491198 — …and the card cannot end, nor the clock start, while it falls.
   const clock = game.timeLeft
   let steps = 0
   while (airDrops.falling() > 0 && steps++ < 1000) {

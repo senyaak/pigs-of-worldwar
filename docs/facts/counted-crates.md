@@ -40,9 +40,9 @@ Specs `unit/countedCrates.spec.ts`, `unit/arrivalMusic.spec.ts`,
 ## What the player sees
 
 - `[exe]` **The camera is on the last one**, as on any crate coming down (0x497376), and
-  the turn waits: no card and no clock until everything has lain still for five frames
-  with no line of the sergeant's up (0x491119..0x4911E0). Then the acting pig has the
-  camera back, with a cut.
+  the turn waits under its GET READY card (0x45BDBD): no key ends the card and no clock
+  runs until everything has lain still for five frames with no line of the sergeant's up
+  (0x491119..0x4911E0). Then the acting pig has the camera back, with a cut.
 - `[exe]` **A pig from off the field on the same handover has the camera instead**, the
   last one let in (0x4973FE, camera mode 3 at 0x49740C), and plays an event sting
   (0x49742F). Every 1.25 seconds of the wait the camera goes on to the next pig of the
@@ -56,4 +56,8 @@ Specs `unit/countedCrates.spec.ts`, `unit/arrivalMusic.spec.ts`,
 
 ## Not built yet
 
+- `[gap]` When the wait is over the exe's card owes only what is left of its half a
+  second, and on a computer's turn of its one and a half, which ran meanwhile
+  (`turns/start-waits.md` § How long each lasts on a computer's turn). Here both start
+  when the wait ends. No issue yet.
 - `[gap]` In a death match a crate that is taken comes back by the same walk: #1653.
