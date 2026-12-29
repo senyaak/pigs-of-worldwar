@@ -6,7 +6,7 @@
 import { payScriptStep } from './aftermathBeat'
 import type { BattleCore } from './core'
 import { inTheDoor } from './doorClip'
-import { dropAndShove } from './dropAndShove'
+import { ShovedFrom, dropAndShove } from './dropAndShove'
 import { tireEveryone } from './exertion'
 import { runIntoPigs, stepIntoWalkers } from './homeThrow'
 import { leanHulls } from './lean'
@@ -70,7 +70,7 @@ export const worldBeat = (core: BattleCore, delta: number): void => {
   // The toggle asks after who is left on nothing first, and raises the beat whatever
   // the answer (0x47CA95..0x47CAA0).
   for (const pig of core.ejects.update(delta)) {
-    dropAndShove(core, pig.id)
+    dropAndShove(core, pig.id, ShovedFrom.WayOut)
     state.settleOwed = true
   }
   // …and every hull a pig walking home has tossed flies on, in every mode: the

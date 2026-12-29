@@ -480,10 +480,11 @@ export interface Stance {
   /** Whether the pig is IN the water — the ENGINE's answer, not the tile's
    * (lib/game/locomotion.ts). A pig on a bridge is over water and not in it. */
   swimming: boolean
-  /** Whether it is the acting pig inside a building or a vehicle. Mode 4 stands
-   * twice its row's distance off one (0x4A09B3..0x4A09C9); a cut to it stands at
-   * the row's own and glides out from there (0x4A213F..0x4A2276). */
-  inside?: boolean
+  /** Whether it is the acting pig in a building or a vehicle, or on its way in or
+   * out (`BattleSnapshot.carried`). Mode 4 stands twice its row's distance off one
+   * (0x4A09B3..0x4A09C9); a cut to it stands at the row's own and glides out from
+   * there (0x4A213F..0x4A2276). */
+  carried?: boolean
 }
 
 /** Which way the rig is pointing at the pig from. */
@@ -575,9 +576,9 @@ export const HAND_VIEW: Record<HandRow, View> = {
 /** The two of them: mode 4 on the pig itself. */
 const HAND_ROW_VIEWS: ReadonlySet<View> = new Set(Object.values(HAND_VIEW))
 
-/** How many times its row's distance mode 4 stands off a pig inside a building or
- * a vehicle (0x4A09B3..0x4A09C9). */
-const INSIDE_FAR = 2
+/** How many times its row's distance mode 4 stands off a pig a building or a
+ * vehicle carries (0x4A09B3..0x4A09C9). */
+const CARRIED_FAR = 2
 
 /**
  * Where each view stands on the one rig: how much of the chase's distance it
@@ -1110,7 +1111,7 @@ export function createChase(
     // rig is built round a pig, so anything three times its height (a
     // canopy) needs the frame saying so rather than being cropped off.
     const back = face ? BACK : BACK + rise / (2 * Math.tan((camera.fov * Math.PI) / 360))
-    const far = at.inside === true && !cut && HAND_ROW_VIEWS.has(view) ? INSIDE_FAR : 1
+    const far = at.carried === true && !cut && HAND_ROW_VIEWS.has(view) ? CARRIED_FAR : 1
     const reach = back * stand.close * far
     // A view with an ELEVATION is placed by angle, the way the exe's own spring
     // places it: how high it stands follows how far out it is. Both are

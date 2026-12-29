@@ -41,6 +41,10 @@ export const tapedBattle = (battle: Battle, tape: CommandTape): Battle => ({
     tape.put({ c: Command.Intent, walk, turn, walkKeys })
     battle.setIntent(walk, turn, walkKeys)
   },
+  setPairs(pairs) {
+    tape.put({ c: Command.Pairs, pairs })
+    battle.setPairs(pairs)
+  },
   setStick(bytes) {
     tape.put({ c: Command.Stick, bytes })
     battle.setStick(bytes)
@@ -141,6 +145,9 @@ export function playCommands(commands: readonly BattleCommand[], { battle, skill
     switch (one.c) {
       case Command.Intent:
         battle.setIntent(one.walk, one.turn, one.walkKeys)
+        break
+      case Command.Pairs:
+        battle.setPairs(one.pairs)
         break
       case Command.Stick:
         battle.setStick(one.bytes)

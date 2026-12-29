@@ -30,6 +30,7 @@ import { mountBarrel } from '../src/lib/game/mounts'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { createOwnAim } from '../src/lib/game/ownAim'
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
+import { NO_PAIRS } from '../src/lib/game/controls'
 import { createSights } from '../src/lib/game/sights'
 import { STILL_STICK } from '../src/lib/game/stick'
 import { SKILL } from '../src/lib/game/skills'
@@ -228,7 +229,7 @@ test.describe('R1 the motor', () => {
     one.sights.rearm(holding, [-0x200, 0x200])
     const aimFrame = (push: number): void => {
       one.sights.push(push)
-      one.sights.advance({ holding, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: FRAME_SECONDS, barrel: [-0x200, 0x200], ray: NOTHING_HIT })
+      one.sights.advance({ holding, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: FRAME_SECONDS, barrel: [-0x200, 0x200], ray: NOTHING_HIT })
       tiltBarrel(one.core, one.gunner)
       one.motors.update(FRAME_SECONDS)
     }
@@ -250,7 +251,7 @@ test.describe('R1 the motor', () => {
     const one = scene('PILLBOX')
     one.core.state.holding = SKILL.SKIP_TURN
     one.sights.push(1)
-    one.sights.advance({ holding: SKILL.SKIP_TURN, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: FRAME_SECONDS, ray: NOTHING_HIT })
+    one.sights.advance({ holding: SKILL.SKIP_TURN, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: FRAME_SECONDS, ray: NOTHING_HIT })
     tiltBarrel(one.core, one.gunner)
     one.motors.update(FRAME_SECONDS)
     // exe: weapons/emplaced.md, 0x4401F8..0x440200 — record +0x15 nought: the angle

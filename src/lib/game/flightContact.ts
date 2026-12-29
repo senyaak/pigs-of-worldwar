@@ -59,15 +59,19 @@ const between = (from: Vec, to: Vec, t: number): Vec => ({
  * (0x479B04..0x479B1A). Up is −y. */
 export const looksUp = ({ normal }: Roof): boolean => -normal.y >= LANDS_ON
 
+/** Whether a body at `motion` closes on a face (0x41211D..0x41212C). */
+const closes = ({ vx, vy, vz }: Motion, { normal }: Roof): boolean => vx * normal.x + vy * normal.y + vz * normal.z < 0
+
 /**
  * The way of a pig's feet from `from` to `to`, in the air at `motion`, up to the
  * first objects it closes on.
+ *
+ * `along` is the part of the motion this way is made with, where a step is made in two: a
+ * face that part does not close on by itself is left to the other.
  */
-export function sweepFlight(from: Vec, to: Vec, motion: Motion, obstruction: Obstruction): Swept {
+export function sweepFlight(from: Vec, to: Vec, motion: Motion, obstruction: Obstruction, along: Motion = motion): Swept {
   const closingAt = (feet: Vec): Roof[] =>
-    obstruction
-      .touches(feet)
-      .filter(({ normal }) => motion.vx * normal.x + motion.vy * normal.y + motion.vz * normal.z < 0)
+    obstruction.touches(feet).filter((face) => closes(motion, face) && closes(along, face))
   const legs = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) / EXTENT))
   let clear = from
   for (let leg = 1; leg <= legs; leg++) {
