@@ -22,6 +22,7 @@ import type { Lobbed } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { fromExeFrames } from '../src/lib/game/ballistics'
+import { STEP_SECONDS } from '../src/lib/game/engine'
 import { listen } from '../src/lib/game/battle/listeners'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { createState } from '../src/lib/game/battle/state'
@@ -149,6 +150,19 @@ test('the valve opens at frame 15 and a cloud goes every 5th', { tag: '@nodata' 
   gas.stream(shot)
   expect(count(heard, 'gasStreaming')).toBe(1)
   expect(count(heard, 'gasPuffed')).toBe(4)
+})
+
+test('#901: on the battle\'s own steps no cloud is late, the one on the frame of the shortest fuse with it', { tag: '@nodata' }, () => {
+  // exe: 0x4365A2..0x436601 - a cloud on every fifth count from 15 up, so 29 by
+  // 155, however the running sum of a frame's parts drifts here.
+  const { gas, heard } = field()
+  const shot = canister(0)
+  const steps = Math.round(fromExeFrames(155) / STEP_SECONDS)
+  for (let step = 0; step < steps; step++) {
+    shot.age += STEP_SECONDS
+    gas.stream(shot)
+  }
+  expect(count(heard, 'gasPuffed')).toBe(29)
 })
 
 test('the touch is fifteen FLAT, once per throw — later clouds only refresh the bit', { tag: '@nodata' }, () => {
