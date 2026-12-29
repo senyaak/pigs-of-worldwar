@@ -24,10 +24,6 @@ marker's command runs at the end of the death dispatcher (0x468AE5)
   down on the pig that stands on its spot, which the remake lands through it
   ([../facts/objectives.md](../facts/objectives.md)).
 - **What the made crate and the made medal do not show yet**: its blip on the
-  battle map; the follow camera after an ordinary shot, which in the exe
-  leaves the crate unwatched with the view stopped dead, and the follow camera
-  on a pig, which leaves it for the chase behind that pig
-  (`turns/crate-turn-camera.md`); and the settle
-  beat's own wait, so a dead pig's crate made with no wait open (the map's
-  bound on a walk, a crush) is held until the next one (0x495420)
-  ([../facts/objectives.md](../facts/objectives.md)).
+  battle map; and the settle beat's own wait, so a dead pig's crate made with no
+  wait open (the map's bound on a walk, a crush) is held until the next one
+  (0x495420) ([../facts/objectives.md](../facts/objectives.md)).

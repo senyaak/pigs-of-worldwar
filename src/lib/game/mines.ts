@@ -101,6 +101,7 @@ import type { Pig } from './game'
 import type { Lobbed } from './grenade'
 import type { Point } from './pose'
 import type { Random } from './random'
+import type { ShotCamera } from './shotCamera'
 import type { TerrainQuery } from './terrain'
 import type { Emit } from './events'
 
@@ -203,6 +204,9 @@ export interface MineWorld extends MineBlastWorld {
    * grenade's does (lib/game/grenade.ts), so it is a roll everyone must agree
    * on (lib/game/random.ts). */
   random: Random
+  /** The camera a MINE SHELL's mines may have (lib/game/shotCamera.ts), told of
+   * each one the turn's end plants or refuses. Optional: a bare spec has none. */
+  camera?: Pick<ShotCamera, 'planted' | 'refused'>
 }
 
 /** A tile whose mine bit is no longer what the map's file says: `live` false
@@ -286,7 +290,7 @@ export interface Mines {
    * of its flight not counted off them yet, less the step of its own it still
    * has coming.
    */
-  takeOver(shot: Pick<Lobbed, 'x' | 'y' | 'z' | 'heading'>, skill: Laid['skill'], left: Tripped['left'], carry: Tripped['carry']): void
+  takeOver(shot: Pick<Lobbed, 'id' | 'x' | 'y' | 'z' | 'heading'>, skill: Laid['skill'], left: Tripped['left'], carry: Tripped['carry']): void
   /** Burn the fuses down, blast whatever runs out — and walk the laid mines
    * through their arming click. */
   update(delta: number): void
@@ -486,7 +490,7 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
     bedAll(falling = []) {
       const lying = laid.splice(0, laid.length).map((mine) => ({
         mine,
-        refuse: (left: Tripped['left']): void => void counting.push(lyingMine(laidBody(mine), left, 0)),
+        refuse: (left: Tripped['left']): void => void counting.push(lyingMine(mine.id, laidBody(mine), left, 0)),
         planted: (): void => undefined
       }))
       for (const { mine, refuse, planted: gone } of [...lying, ...falling].sort((a, b) => a.mine.id - b.mine.id)) {
@@ -501,10 +505,12 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
           // MINE, not at the tile's centre: this is a projectile's own
           // destructor rather than the ground going off.
           emit({ kind: 'mineTripped', at: { x: mine.x, y: mine.y, z: mine.z } })
+          world.camera?.refused(mine)
           refuse(fuseOf(laidKind(mine.skill), world.random))
           continue
         }
         gone()
+        world.camera?.planted(mine.id)
         // …and one that CAN plant becomes the ground: a spent map tile is
         // live again under a fresh mine.
         spent.delete(k)
@@ -512,8 +518,8 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
         planted.set(k, { x: tile.x, z: tile.z, skill: mine.skill })
       }
     },
-    takeOver({ x, y, z, heading }, skill, left, carry) {
-      counting.push(lyingMine(laidBody({ x, y, z, heading, skill }), left, carry))
+    takeOver({ id, x, y, z, heading }, skill, left, carry) {
+      counting.push(lyingMine(id, laidBody({ x, y, z, heading, skill }), left, carry))
     },
     update(delta) {
       // **THE RESTORES that put a trodden tile's ground back** (`lingering`),

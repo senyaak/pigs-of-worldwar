@@ -33,7 +33,8 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
 - `[exe]` **While it is up the walk keys are its pad and nothing else**: the
   battle runs 0x495690 instead of the ordinary input handler (0x4916DA), so
   forward and back move the cursor along the view's yaw, the turn keys
-  across it, and the pig neither walks nor turns. The remake gives it the
+  across it, and the pig neither walks nor turns. Of a pair held together
+  FORWARD wins, and LEFT ([input.md](../input.md)). The remake gives it the
   guided missile's control set (`steering`, `lib/game/controls.ts`).
 - `[exe]` **The first FIRE press places the target, the second fires.** The
   first press, with the view up, puts the target down where the view looks,

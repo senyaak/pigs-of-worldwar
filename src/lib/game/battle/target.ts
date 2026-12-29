@@ -13,5 +13,5 @@ import type { BattleCore } from './core'
  * (lib/game/battle/waits.ts).
  */
 export const aimHoming = ({ homingAim, intent, stick }: BattleCore, acting: Pig, delta: number): void => {
-  homingAim.update(delta, acting, intent.walk, intent.turn, intent.aim, intent.walkKeys, stick.now)
+  homingAim.update(delta, acting, intent.walk, intent.turn, intent.aim, intent.walkKeys, intent.pairs, stick.now)
 }

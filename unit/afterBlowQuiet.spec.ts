@@ -66,10 +66,13 @@ function wait(): Wait {
     indoors: { all: () => [] },
     // No burst under way.
     shots: { busy: () => false, turning: () => 0, inBurst: () => false },
-    mines: { live: () => (busy ? 1 : 0) },
+    mines: { live: () => (busy ? 1 : 0), laid: () => [] },
+    // No follow camera up, and no shot has the camera.
+    blastCamera: { subject: () => null, open: () => false },
+    shotCamera: { clear: () => {} },
     airDrops: { watching: () => null, falling: () => 0 },
     corpses: { watching: () => null, playing: () => 0 },
-    madRun: { watching: () => null, holding: () => false, running: () => false },
+    madRun: { holding: () => false, running: () => false },
     // One crate waits for the first crate turn, and none for the next.
     scenery: { counting: () => false, crateTurn: () => (turns++ === 0 ? [137] : []) }
   }

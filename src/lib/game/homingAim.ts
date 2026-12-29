@@ -35,6 +35,7 @@
 
 import { FRAME_SECONDS } from './ballistics'
 import { originY } from './body'
+import type { KeyPairs } from './controls'
 import type { Emit } from './events'
 import type { Pig } from './game'
 import type { Point } from './pose'
@@ -98,9 +99,10 @@ export interface HomingAim {
    * PAGE DOWN on an air strike's bearing, then the camera, a whole exe frame
    * at a time. `walk` −1 back, +1 forward; `turn` −1 left, +1 right; `aim`
    * −1 down (PAGE UP), +1 up (PAGE DOWN). `walkKeys` is whether any walk key
-   * is down, a cancelling pair included, and `stick` the stick's bytes this
-   * pass: the stick moves the cursor only with no walk key down (0x49643F,
-   * lib/game/targetView.ts `stickTargetView`). */
+   * is down, a cancelling pair included, `pairs` which pair is held together,
+   * and `stick` the stick's bytes this pass: the stick moves the cursor only
+   * with no walk key down (0x49643F, lib/game/targetView.ts
+   * `stickTargetView`). */
   update(
     delta: number,
     pig: Pig,
@@ -108,6 +110,7 @@ export interface HomingAim {
     turn: number,
     aim: number,
     walkKeys: boolean,
+    pairs: KeyPairs,
     stick: StickBytes
   ): void
   /** Which press a fresh FIRE is for a pig holding `skill`. */
@@ -150,13 +153,14 @@ const subjectOf = (pig: Pig): Spot => ({
  * The walk keys as the targeting arm's d-pad (0x49620A): forward is UP, along
  * the camera's yaw; back is DOWN; the turn keys are LEFT and RIGHT, across it
  * — the same keys that fly the guided missile, in the same control set
- * (lib/game/controls.ts, `steering`).
+ * (lib/game/controls.ts, `steering`). A pair held together is both of its keys
+ * down: which of them moves the cursor is the arm's to say (`padTargetView`).
  */
-const padOf = (walk: number, turn: number): Pad => ({
-  up: walk > 0,
-  down: walk < 0,
-  left: turn < 0,
-  right: turn > 0
+const padOf = (walk: number, turn: number, pairs: KeyPairs): Pad => ({
+  up: walk > 0 || pairs.walk,
+  down: walk < 0 || pairs.walk,
+  left: turn < 0 || pairs.turn,
+  right: turn > 0 || pairs.turn
 })
 
 export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
@@ -184,12 +188,12 @@ export function createHomingAim(world: HomingAimWorld, emit: Emit): HomingAim {
       putAway(targeting)
       view = null
     },
-    update(delta, pig, walk, turn, aim, walkKeys, stick) {
+    update(delta, pig, walk, turn, aim, walkKeys, pairs, stick) {
       if (view === null) return
       carry += delta
       while (carry >= FRAME_SECONDS) {
         carry -= FRAME_SECONDS
-        padTargetView(view, padOf(walk, turn), ground)
+        padTargetView(view, padOf(walk, turn, pairs), ground)
         // The PAGE keys, for 57..59 alone (0x49633F).
         if (pig.holding !== null && STRIKES.has(pig.holding)) turnBearing(targeting, aim)
         // …and the stick, on a frame no walk key is down (0x49643F).

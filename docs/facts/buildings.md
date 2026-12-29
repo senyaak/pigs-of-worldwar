@@ -120,10 +120,9 @@ whole, for 40 `weapons/cluster.md` § 40 ARTILLERY CLUSTER, and for 42
   `weapons/fire/on-hit-body-switch.md`). The camera, on the shell, goes to
   the eighth (0x4347FD..0x43480C). It leaves with `L_ARTIL` (0x47B499) and
   lays the rocket's trail (kind 5, slot 1 of 0x436D68).
-- `[gap]` **The camera on the fire rain's upright droplet** is the lobs'
-  chase, not the exe's mode 1, which stands where it is and turns after the
-  droplet (0x43480C), built by
-  [#690](https://github.com/senyaak/pigs-of-worldwar/issues/690)'s R4 (its R1 is the MINE SHELL's upright mine-layer, the same mode).
+- `[exe]` **The camera on the fire rain's upright droplet** stands where it was
+  at the burst and turns after the droplet, mode 1 (0x43480C):
+  [weapons/shot-camera.md](weapons/shot-camera.md).
 - `[exe]` **The 1000 LBS SHELL is the biggest blast in the magazine**: row 9
   of 0x4C2198, speed 300, **a hundred points** over a 2048 field, force 5200,
   contact after two frames, no hand-detonate. It goes off as effect 0x51, the

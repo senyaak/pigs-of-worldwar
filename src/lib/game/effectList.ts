@@ -188,6 +188,7 @@ export function createEffectList(random: Random): EffectList {
           if (!newborn.has(one)) {
             if (one.carry < 1) continue
             one.carry -= 1
+            one.fresh = false
           }
           step(one, newborn)
         }

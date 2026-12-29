@@ -51,10 +51,12 @@ import { bodyCentre, shoveLob } from './shellShove'
 import type { Lob, LobCounts, Lobbed } from './grenade'
 import { countRefused, refusedFuse, uncounted } from './fallingMine'
 import type { FallingMine } from './fallingMine'
+import type { ShotCamera } from './shotCamera'
 import { createShotChain } from './shotChain'
 import { announceBurst, mend, sweepBurst } from './blast'
 import { burstPoint } from './burstPoint'
 import type { Gas } from './gas'
+import { muzzleOffset } from './bullets'
 import type { Bullets } from './bullets'
 import { fanRounds } from './bulletFan'
 import { ARM_FRAMES, SHELL_MINE, isMine } from './mines'
@@ -63,7 +65,8 @@ import { TrippedBy } from './trippedMine'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { isEmplaced, shotAim, shotHeading } from './barrel'
+import { isEmplaced, shotAim, shotHeading, shotMuzzle } from './barrel'
+import { muzzleOf } from './muzzleFlash'
 import type { Mounted } from './barrel'
 import { contains } from './orientedBox'
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
@@ -184,6 +187,9 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
    * the physics (lib/game/lobPig.ts); `lostCanopy` when this very touch took its canopy.
    * Optional the way `gas` is: a bare spec's pigs all stand on their feet. */
   pigBody?: (pig: Pig, lostCanopy: boolean) => PigBody | null
+  /** The camera a throw hands the shot to (lib/game/shotCamera.ts). Optional
+   * the way `gas` is: a bare spec has none. */
+  camera?: Pick<ShotCamera, 'lob'>
   /** Where the hand is (lib/game/pose.ts). */
   pose: Pose
   /** The battle's own stream (lib/game/random.ts). The fuse is thrown with a
@@ -336,22 +342,12 @@ export interface Lobs {
    * not reach. */
   at(): { x: number; y: number; z: number; fuse: number }[]
   /**
-   * The one the camera rides — null when none is up.
-   *
-   * The newest to leave the pig's hand, thrown or planted; and when it BURSTS
-   * INTO CHILDREN the head shard takes its place, which is the exe re-seating
-   * its camera on the cluster's vertical bomblet (`weapons/cluster.md`, mode
-   * 0x0B at 0x432BA8). One that goes off childless hands the seat to the
-   * newest still flying, so a burst among five does not drop the camera.
-   */
-  head(): Lobbed | null
-  /**
    * The child `shot` handed the camera when it burst into children — the head
-   * shard, the one every scattering destructor re-seats the camera on (see
-   * `head`) — or null for one that went off childless, was doused or is still
-   * up. The strike camera asks it of the fire bomb it rides, whose arm hands
-   * the camera its upright droplet (0x43447C..0x4344AE,
-   * lib/game/strikeCamera.ts).
+   * shard, the one every scattering destructor re-seats the camera on
+   * (`weapons/cluster.md`, 0x432BA8) — or null for one that went off childless,
+   * was doused or is still up. The camera on a shot asks it (lib/game/shotCamera.ts),
+   * and the strike's of the fire bomb it rides, whose arm hands the camera its
+   * upright droplet (0x43447C..0x4344AE, lib/game/strikeCamera.ts).
    */
   heir(shot: Lobbed): Lobbed | null
   clear(): void
@@ -374,13 +370,6 @@ export interface Lobs {
  */
 export const CLEARS_SEAT: ReadonlySet<Lob['kind']> = new Set([0, 3, 5, 7, 32, 39, 41, 42, 48, 51])
 
-/** One shot taken out of the list to go off, and whether `head()` is moved off
- * it as it goes (`reseat`) — not for a laid charge going off where it lies. */
-interface GoingOff {
-  shot: Lobbed
-  seats: boolean
-}
-
 /** A contact round's box met by the water (`intoWater`). */
 interface BoxInWater {
   met: BoxOnGround
@@ -402,8 +391,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const flying: Lobbed[] = []
   /** Named in the order they were thrown (lib/game/bullets.ts). */
   let named = 0
-  /** The one `head()` answers with (see the interface). */
-  let tracked: Lobbed | null = null
   /** The ones going off now, out of the world before their blasts sweep
    * (`spheres`); each leaves the set as it ends. */
   const going = new Set<Lobbed>()
@@ -467,33 +454,25 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     struck.delete(shot)
     going.delete(shot)
   }
-  /** `shot` is gone: whoever it made takes its seat — `born` is where they
-   * begin in `flying` — else the newest left, else nobody. */
-  const reseat = (shot: Lobbed, born: number): void => {
-    if (shot !== tracked) return
-    tracked = flying[born] ?? flying[flying.length - 1] ?? null
-  }
   /** `flying[i]` goes off: out of the list and among the `going` at once,
    * its blast in `off` for `goOff`. */
-  const takeOff = (off: GoingOff[], i: number, seats: boolean): void => {
+  const takeOff = (off: Lobbed[], i: number): void => {
     const [shot] = flying.splice(i, 1)
     going.add(shot)
-    off.push({ shot, seats })
+    off.push(shot)
   }
   /**
    * The ones `takeOff` took, each bursting in turn — every one of them already
    * out of the world, so none hides anything from another's blast
    * (`spheres`). Whoever a burst makes begins where `flying` ends now.
    */
-  const goOff = (off: readonly GoingOff[]): void => {
-    for (const { shot, seats } of off) {
-      const born = flying.length
+  const goOff = (off: readonly Lobbed[]): void => {
+    for (const shot of off) {
       detonate(shot)
       const row = lobOf(shot.skill)
       if (row !== null) {
         emit({ kind: 'detonated', at: burstPoint(bodyCentre(shot, row.kind)), projectile: row.kind, damage: row.damage })
       }
-      if (seats) reseat(shot, born)
       ended(shot)
     }
   }
@@ -548,8 +527,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // five, the SUPER AIRBURST's two whole airbursts (lib/game/grenade.ts,
     // `scatter`; the destructor arms 0x43290E, 0x4339A6, 0x4333DC and
     // 0x433763 read whole). `shardsOf` hands them over HEAD FIRST, which is
-    // the one the exe's camera re-seats on, so `reseat` puts `head()` on the
-    // right thing just by pushing them in order. Each is born its own `rise` above the
+    // the one the exe's camera re-seats on (`heir`). Each is born its own `rise` above the
     // burst so none is inside the one before it (Y-down: higher is smaller),
     // flies at its row's charge on its own row, and credits the same thrower.
     // They are born off the burst's own point, its centre made whole, like the
@@ -868,7 +846,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * press goes where it went. */
   const leaveAir = (shot: Lobbed): void => {
     flying.splice(flying.indexOf(shot), 1)
-    reseat(shot, flying.length)
     chain.retire(shot, undefined, false)
   }
 
@@ -1284,13 +1261,22 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         shot.within = mounted.carrier
       }
       flying.push(shot)
-      tracked = shot
+      world.camera?.lob(shot)
       chain.park(pig.id, shot)
       world.hangs?.made(shot)
       // …and the barrel is heard. Every weapon's fire arm plays a sound of its
       // own — the bazooka's is decoded (audio/battle.ts) — and a lob whose sound
       // nobody has read simply makes none.
       emit({ kind: 'fired', skill })
+      // …and a launcher's or a mount's muzzle effect, last of all (0x47CD88), off a point
+      // of its own; a throw makes none.
+      const effect = muzzleOf(skill)
+      if (effect !== null) {
+        const offset = muzzleOffset(skill)
+        const at = mounted || offset === null ? from : world.pose.boneToWorld(pig, HAND_BONE, offset)
+        if (at === null) throw new Error(`lobs: no hand to put skill ${skill}'s muzzle at`)
+        emit({ kind: 'flashed', effect, muzzle: shotMuzzle(pig, at, aim, mounted) })
+      }
       return true
     },
     plant(pig, charge) {
@@ -1316,7 +1302,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       shot.owner = pig.id
       flying.push(shot)
       if (!isMine(skill)) {
-        tracked = shot
         chain.park(pig.id, shot)
       }
       world.hangs?.made(shot)
@@ -1342,7 +1327,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // that sweeps at its own first update, later in the walk
       // (`effects/child-first-update.md`, 0x48A579). So no two going off in one
       // frame hide anything from each other's blast (`spheres`).
-      const off: GoingOff[] = []
+      const off: Lobbed[] = []
       for (let i = flying.length - 1; i >= 0; i--) {
         const shot = flying[i]
         const was = shot.age
@@ -1383,7 +1368,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           // off, as a droplet does anything it touches (0x43841E → 0x43845C,
           // lib/game/droplet.ts).
           const struck = row !== null && touchedAtRest(shot, row)
-          if (fuseOut(shot) || struck) takeOff(off, i, false)
+          if (fuseOut(shot) || struck) takeOff(off, i)
           continue
         }
         const spent = fly(shot, shot.age - delta)
@@ -1408,7 +1393,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           }
           continue
         }
-        takeOff(off, i, true)
+        takeOff(off, i)
       }
       goOff(off)
     },
@@ -1462,7 +1447,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       })
       // All of them are out of the world before any of their blasts sweeps
       // (`spheres`).
-      const off: GoingOff[] = []
+      const off: Lobbed[] = []
       for (const shot of reached) {
         const i = flying.indexOf(shot)
         if (i < 0) {
@@ -1471,7 +1456,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
         }
         // Its thrower is back at once, for this very blast (0x435E57..0x435E6A).
         world.holds?.setOff(shot.owner)
-        takeOff(off, i, true)
+        takeOff(off, i)
       }
       goOff(off)
     },
@@ -1500,11 +1485,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     thrown: () => flying.filter((one) => !one.doused && !isPlanted(one.skill)).length,
     all: () => flying,
     at: () => flying.map((one) => ({ x: one.x, y: one.y, z: one.z, fuse: one.fuse })),
-    head: () => tracked,
     heir: (shot) => heirs.get(shot) ?? null,
     clear() {
       flying.length = 0
-      tracked = null
       going.clear()
       down.clear()
       struck.clear()

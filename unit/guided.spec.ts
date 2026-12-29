@@ -37,7 +37,7 @@ import {
 import type { GuidedInput } from '../src/lib/game/guided'
 import { STILL_STICK, passStick, readStick, stillPair } from '../src/lib/game/stick'
 import type { StickBytes } from '../src/lib/game/stick'
-import { modeOf, readControls } from '../src/lib/game/controls'
+import { NO_PAIRS, modeOf, readControls } from '../src/lib/game/controls'
 import type { Held, Situation } from '../src/lib/game/controls'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { LAUNCH_HOLD } from '../src/lib/game/launchHold'
@@ -454,6 +454,7 @@ test('R1 while a walk key is down the stick is not read — a cancelling pair in
     walk: 0,
     turn: 0,
     walkKeys: true,
+    pairs: { walk: false, turn: true },
     stick: STILL_STICK,
     aim: 0,
     sighting: false,
@@ -477,7 +478,7 @@ test('R1 the battle hands the missile this pass\'s stick bytes', { tag: '@nodata
   const pair = stillPair()
   passStick(pair, [127, 0, 0, 0])
   passStick(pair, [-127, 0, 0, 0])
-  steerMissile({ guided, intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false }, stick: pair })
+  steerMissile({ guided, intent: { walk: 0, turn: 0, walkKeys: false, pairs: NO_PAIRS, aim: 0, sighting: false }, stick: pair })
   frame()
   expect(guided.state().missile!.yaw).toBe((start.yaw + 63) & 0xfff)
 })
@@ -665,13 +666,15 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     steering: true,
     armed: false,
     looking: false,
-    sighting: false
+    sighting: false,
+    downBarrel: false
   }
   expect(modeOf(situation)).toBe('steering')
   const held: Held = {
     walk: 1,
     turn: -1,
     walkKeys: true,
+    pairs: NO_PAIRS,
     stick: STILL_STICK,
     aim: 1,
     sighting: true,
@@ -683,6 +686,7 @@ test('while it flies the walk keys are its own control set, and FIRE still answe
     walk: 1,
     turn: -1,
     walkKeys: true,
+    pairs: NO_PAIRS,
     aim: 0,
     sighting: false,
     firing: true,

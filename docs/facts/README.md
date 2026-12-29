@@ -144,6 +144,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/guided-missile.md](weapons/guided-missile.md) — the guided missile is flown by the walk keys and blown up by FIRE
 - [weapons/hand-models.md](weapons/hand-models.md) — what a pig holds: 29 models, the last two the launchers
 - [weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md) — the bush and the whole stolen slot
+- [weapons/hit-camera.md](weapons/hit-camera.md) — a round that hits a pig hands it the camera: some guns cut to it, the others turn the view onto it
 - [weapons/homing-missile.md](weapons/homing-missile.md) — the homing missile's target snaps onto a pig, and the missile steers onto the point
 - [weapons/jetpack.md](weapons/jetpack.md) — the jetpack rides a straight line, falls, and bursts or lets go
 - [weapons/laid-charge.md](weapons/laid-charge.md) — a laid TNT is born in front of its layer, drops or is lifted onto what is under it, and lies level, unturned; an explosion throws it
@@ -163,6 +164,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/scope-zoom.md](weapons/scope-zoom.md) — the scope creeps in to ×4, or to the first body down an 8192 ray, past ×4 if it is farther; the ground alone never stops it
 - [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine
 - [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
+- [weapons/shot-camera.md](weapons/shot-camera.md) — where the camera goes as the shot it rides ends: the follow camera, a piece, or nowhere
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
 - [weapons/special-ops.md](weapons/special-ops.md) — special ops airlifts the pig to the point aimed at and lets it fall
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands, and takes its pig off the field

@@ -265,7 +265,6 @@ test.describe('where it lands', () => {
     const { lobs, heard, gunner } = field()
     expect(lobs.throwOne(gunner, 0x200, GAUGE_FULL / 2)).toBe(true)
     const shell = lobs.all()[0]
-    expect(lobs.head()).toBe(shell)
     until(lobs, () => count(heard, 'blasted') > 0)
     const blast = heard.find((one) => one.kind === 'blasted')
     if (blast?.kind !== 'blasted') throw new Error('no blast')
@@ -276,10 +275,9 @@ test.describe('where it lands', () => {
     expect(children.every((one) => one.skill === DROPLET && one.owner === gunner.id)).toBe(true)
     // exe: 0x4347FD..0x43480C — the shell was the camera's subject, so the
     // camera re-seats on the eighth, the one straight up.
-    const upright = lobs.head()
+    const upright = lobs.heir(shell)
     if (upright === null) throw new Error('the camera lost the shot')
     expect(upright.aim).toBe(0x400)
-    expect(lobs.heir(shell)).toBe(upright)
     // exe: 0x43468C — the seven round the SHELL's own yaw, none at +315°.
     const ring = children.filter((one) => one !== upright)
     const offsets = ring.map((one) => Math.round(yawFrom(yawOf(shell.heading), yawOf(one.heading)))).sort((a, b) => a - b)

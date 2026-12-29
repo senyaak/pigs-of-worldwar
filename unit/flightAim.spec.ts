@@ -32,8 +32,9 @@ const MUZZLE = { x: 0, y: -(GROUND + 600), z: 0 }
  * under test. */
 const SPEED = 500
 const CLIMB = (70 * Math.PI) / 180
-/** Heading 0 is game +z, so the camera stood behind it is at game −z. */
-const HEADING = 0
+/** The pig that fired it, its feet on the ground, facing the way it flies.
+ * Heading 0 is game +z, so the camera stood behind it is at game −z. */
+const PIG = { x: 0, y: -GROUND, z: 0, heading: 0 }
 const FRAMES = 30
 
 const flightAt = (frame: number): { x: number; y: number; z: number } => ({
@@ -64,13 +65,13 @@ const fly = (): Frame[] => {
   chase.seat({ x: 0, y: MUZZLE.y - 800, z: -1500 }, MUZZLE, null)
   // The entry frame seeds the aim point on the subject (0x49fcfe) and steps
   // nothing.
-  chase.pursue(flightAt(0), HEADING, null)
+  chase.pursue(flightAt(0), PIG, null)
   const aim = rigOf(flightAt(0))
   const frames: Frame[] = []
   const half = Math.tan((camera.fov * Math.PI) / 360)
   for (let frame = 1; frame <= FRAMES; frame++) {
     const shot = flightAt(frame)
-    chase.pursue(shot, HEADING, FRAME_SECONDS)
+    chase.pursue(shot, PIG, FRAME_SECONDS)
     const eye = rigOf(shot)
     // exe: weapons/fire/shot-camera-modes.md, 0x4a3bf0, 0x4a3c17 — x and z a
     // third of the way to the flight a frame…

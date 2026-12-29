@@ -45,9 +45,9 @@
   25 and 26 always have their own 0x15 there, hung by the constructor (0x43247B),
   so their first cloud is stepped at once. **41 GAS SHELL has nothing of its own**:
   kind 4 gets no effect from the constructor and none from the update's map
-  (0x436D68). The one effect its shot makes behind it, 0x0C at the muzzle, lays its
-  last puffs on its fifth update (0x48B76C) and is out on its tenth (age step 0x13,
-  0x486DFA), before the first cloud's fifteenth (0x4365AB). So its first cloud
+  (0x436D68). The one effect its shot makes behind it, 0x0C at the muzzle, is full
+  after its fourth update (15 slots, 0x48B76C) and out on its ninth (age step 0x13,
+  0x486DFA; [../effects.md](../effects.md)), before the first cloud's fifteenth (0x4365AB). So its first cloud
   waits a step, unless something else was made since, a pig's puff say, and the
   ones after it have an earlier cloud behind the shell.
   `lib/game/projectileEffects.ts`, `behind`; `unit/projectileEffectsBattle.spec.ts`.
@@ -260,12 +260,8 @@ disasm repo.
   § The handler, 0x4A1533..0x4A154D), so a mad pig, 60 a frame at most
   (`movement/walk-speed.md`), never gets more than about 7600 away from it
   once it follows. `e2e/002/madness-paint.spec.ts` holds the remake's camera
-  to that bound. **Not built as mode 2** (senyaak/pigs-of-worldwar#1463): the
-  remake rides the mad pig in the
-  chase rig (`madRun.watching()`, `three/battle/watch.ts`), which goes with
-  it from the first step and stands about 3000 off, where mode 2 would not
-  move until the pig was 7000 away ([../camera.md](../camera.md), Known gaps
-  of the blast view).
+  to that bound. Code: `maddened` in `lib/game/shotCamera.ts`; spec
+  `unit/shotCamera.spec.ts`.
 - `[exe]` **Any damage above zero leaves 25 frames at most** (`Pig::TakeDamage`,
   0x467BE1), so water and gunfire end it early; a later cloud can still rewind
   it. **A heal ends it at once** (`Pig::Heal`'s tail, 0x4680A6), and the
