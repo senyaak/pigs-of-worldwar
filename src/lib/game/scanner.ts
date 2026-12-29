@@ -349,8 +349,8 @@ export const HIDDEN_CLASSES = new Set([8, 9, 10])
  * hundred and fifty scenery models, and pointedly not DRUM or DRUM2, which
  * sit one place past the window.
  *
- * CRATE1 and CRATE4 share both marker and colour, so the map cannot tell a
- * weapon crate from an empty one.
+ * CRATE1 and CRATE4 share both marker and colour, so the map cannot tell the
+ * one from the other.
  */
 export const BLIP_OBJECTS: Readonly<Record<string, { icon: BlipIcon; colour: [number, number, number] }>> = {
   CRATE1: { icon: 'iconpkup', colour: [169, 148, 63] },

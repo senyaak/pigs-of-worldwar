@@ -57,8 +57,8 @@ const heldUp = (pig: Pig, pickup: Pickup): boolean =>
   pickup.kind === 'crate' && pickup.skill !== null && pig.carrying.length >= MAX_SLOTS
 
 export function createCanopyBodies(world: CanopyBodiesWorld): (pig: Pig, x: number, z: number) => CanopyBody[] {
-  /** The records of the pickup class that stand as solid boxes: the drums, and
-   * the crates that hold nothing. */
+  /** The records of the pickup class; the ones that stand as solid boxes are the
+   * drums. */
   const pickupBoxes = new Set(world.objects.filter(({ name }) => pickupModelOf(name) !== null).map(({ id }) => id))
 
   return (pig, x, z) => [

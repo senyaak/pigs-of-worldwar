@@ -527,8 +527,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // A HULL takes the round's own row whole, if its kind hurts one
     // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
     if (world.hulls) world.hulls.shot(stopper.id, shot.skill)
-    // …and so do a BUILDING (0x43F6C0, `objects/building-hits.md`) and a drum or
-    // an empty crate, which are boxes here.
+    // …and so do a BUILDING (0x43F6C0, `objects/building-hits.md`) and a drum,
+    // which is a box here.
     const bite = roundOnHull(shot.skill)
     if (bite !== null) {
       world.buildings?.hurt(stopper.id, bite)

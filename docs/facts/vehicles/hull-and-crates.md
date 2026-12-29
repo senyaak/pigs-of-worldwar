@@ -15,7 +15,7 @@
   slots, not onto the vehicle's menu; a health crate heals the pig and not the hull; a
   promotion point is the pig's (0x4668AD → 0x465420).
 - **With fifteen skills it blows up instead** (0x466851..0x466888): any weapon crate,
-  one of a skill the pig holds and an empty one included, as the kind is asked and not
+  one of a skill the pig holds and one with nothing written in it included, as the kind is asked and not
   what is in it, and with no line about too many toys. A health
   crate is taken all the same, and so is a promotion point, but for a computer's pig.
 - **With the acting pig not on that list it blows up** (0x466808..0x46682F).
@@ -55,8 +55,6 @@ its reach like anything else; the pig inside is not.
 
 ## Open
 
-- `[gap]` A pickup with nothing in it, for which the exe rolls a gift, stops the hull
-  whose driver has room for it: #1669.
 - `[gap]` A crate thrown at a hull that is itself in the air passes through it: #1345.
 - `[gap]` A drum touched under its parachute, by a pig or a vehicle, is tossed and rings
   the first time (0x466747..0x46677D); here a pig does nothing to it and a vehicle blows it up.

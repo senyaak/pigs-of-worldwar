@@ -1,26 +1,27 @@
 // The crates a pig collects by walking into them.
 //
-// A POG record hands something over when field 14 is 19 (lib/formats/pog.ts).
-// Field 15's high byte says WHAT — 0xFF is a health crate, anything else is
+// Every POG record of the crate kinds is one (lib/game/obstacles.ts, `isPickup`), and
+// field 14 at 19 says that something is written in it (lib/formats/pog.ts): field 15's
+// high byte says WHAT — 0xFF is a health crate, anything else is
 // a crate value that the loader turns into a skill id through the table at
 // 0x4D9DC8 (`movsx edi,[eax+4D9DC8h]` at 0x4A5B7A, lib/game/skills.ts) —
-// and field 16 is the amount.
+// and field 16 is the amount. With anything else in field 14, a command's opcode as
+// CMASS's CRATE1 has, nothing is (0x4A5B52..0x4A5B9C), and it hands over a roll
+// (lib/game/crateRoll.ts).
 //
 // What each kind does is `Pig::GiveSkill` at 0x465425:
 //
 // - a SKILL crate adds its amount to the pig's inventory, or takes a new
 //   slot (lib/game/inventory.ts);
 // - a HEALTH crate hands the amount straight to the pig — the exe shifts it
-//   left by 7 into its own internal health units and only rolls a random
-//   10/20/50 when the pickup carries no amount at all, which is the case
-//   for one dropped by a dying pig rather than placed on the map;
+//   left by 7 into its own internal health units;
 // - and while the TRAINING flag is up (0x5207A8) two things change: every
 //   skill arrives UNLIMITED (0x465625) and every health crate is worth 50
 //   (0x46597B), whatever the map said.
 //
 // Pure: objects in, pickups out, plus the reach test.
 
-import { PROPOINT_TYPE, boxOf, isPickup, orientedOf } from './obstacles'
+import { HEALTH_CRATE_TYPE, PROPOINT_TYPE, boxOf, isPickup, orientedOf } from './obstacles'
 import type { Obstacle } from './obstacles'
 import { overlap } from './orientedBox'
 import type { Vec } from './orientedBox'
@@ -31,6 +32,9 @@ import { UNLIMITED } from './inventory'
 
 /** What the training ground hands over for a health crate. */
 export const TRAINING_HEALTH = 50
+
+/** The loader's −1 for a skill or an amount no record says (0x4A5B99). */
+export const UNWRITTEN = -1
 
 // There is no ceiling to top a pig up TO: `Pig::Heal` (0x467fd0) adds and
 // stops, and nothing in it looks at the maximum the constructor worked out.
@@ -51,11 +55,11 @@ export interface Pickup {
   z: number
   /** Crate or promotion point (lib/game/obstacles.ts, `PROPOINT_TYPE`). */
   kind: PickupKind
-  /** Skill id, or null on a health crate. On a POINT this is what the record
-   * happens to say — all ten read weapon 1, one round — and nothing reads it:
-   * a point is taken by its KIND. */
+  /** Skill id, or null on a health crate; `UNWRITTEN` in a weapon crate that
+   * hands over a roll (lib/game/crateRoll.ts). On a POINT this is what the record
+   * happens to say, and nothing reads it: a point is taken by its KIND. */
   skill: number | null
-  /** Rounds of that skill, or health points. */
+  /** Rounds of that skill, or health points; `UNWRITTEN` where no record says. */
   amount: number
   /** The crate's own box, out of its record. A pickup is not IN the
    * collision world (lib/game/obstacles.ts), so this is only ever what it is
@@ -63,19 +67,23 @@ export interface Pickup {
   body: Obstacle
 }
 
-/** Every crate on a map that carries something. */
+/** What the record says is in it. */
+const writtenIn = ({ contents, type }: MapObject): Pick<Pickup, 'skill' | 'amount'> => {
+  if (contents === null) return { skill: type === HEALTH_CRATE_TYPE ? null : UNWRITTEN, amount: UNWRITTEN }
+  return { skill: contents.weapon === null ? null : skillFromCrate(contents.weapon), amount: contents.amount }
+}
+
+/** Every crate and promotion point on a map. */
 export function pickupsOf(objects: MapObject[]): Pickup[] {
   const pickups: Pickup[] = []
   for (const object of objects) {
-    if (!isPickup(object) || !object.contents) continue
-    const crateByte = object.contents.weapon
+    if (!isPickup(object)) continue
     pickups.push({
       id: object.id,
       x: object.x,
       z: object.z,
       kind: object.type === PROPOINT_TYPE ? 'point' : 'crate',
-      skill: crateByte === null ? null : skillFromCrate(crateByte),
-      amount: object.contents.amount,
+      ...writtenIn(object),
       body: boxOf(object)
     })
   }
@@ -94,10 +102,10 @@ export function reached(pickup: Pickup, feet: Vec): boolean {
 }
 
 /**
- * What a pickup is worth to the pig that reached it — the amounts the
- * training ground overrides included.
+ * What the contents of a crate are worth to the pig that reached it — the
+ * amounts the training ground overrides included.
  */
-export function worthOf(pickup: Pickup, training: boolean): number {
-  if (pickup.skill === null) return training ? TRAINING_HEALTH : pickup.amount
-  return training ? UNLIMITED : pickup.amount
+export function worthOf({ skill, amount }: Pick<Pickup, 'skill' | 'amount'>, training: boolean): number {
+  if (skill === null) return training ? TRAINING_HEALTH : amount
+  return training ? UNLIMITED : amount
 }

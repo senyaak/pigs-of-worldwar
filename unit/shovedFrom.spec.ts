@@ -17,7 +17,7 @@ import { BUILDING, CRATE, flings, put, scene, squeals, thing } from './shoveScen
 import type { Scene } from './shoveScene'
 
 const Z = 3000
-const BLOCK: MapObject = { ...thing(CRATE, 'CRATE4', 0, { x: 512, y: 512, z: 512 }), z: Z }
+const BLOCK: MapObject = { ...thing(CRATE, 'TREEG', 0, { x: 512, y: 512, z: 512 }), z: Z }
 /** Out of the way of the block and of whoever is in it. */
 const TANK = thing(BUILDING, 'TANK', -4000, { x: 640, y: 352, z: 640 })
 
