@@ -316,7 +316,7 @@ test('a round out of a muzzle is the one the camera rides, and a released one ne
       mines: { tread: () => false },
       pose: { boneToWorld: () => ({ x: 0, y: -300, z: 0 }) },
       random: () => 0.5,
-      camera: { round: (shot) => void ridden.push(shot), struck: () => {} }
+      camera: { round: (shot) => void ridden.push(shot), burstOver: () => {}, struck: () => {} }
     },
     () => {}
   )

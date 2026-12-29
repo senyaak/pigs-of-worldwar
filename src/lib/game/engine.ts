@@ -1216,6 +1216,7 @@ export function createEngine(parts: EngineParts): Engine {
       // on the pig it hits (lib/game/battle/hitCamera.ts).
       camera: {
         round: (shot) => shotCamera.round(shot),
+        burstOver: (last) => shotCamera.burstOver(last),
         struck: (pig, skill, lying) => battle.hitCamera.struck(pig, skill, lying)
       }
     },

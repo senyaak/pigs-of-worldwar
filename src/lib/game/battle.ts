@@ -872,7 +872,12 @@ export function createBattle(parts: BattleParts): Battle {
     },
     setSighting(held) {
       intent.sighting = held
-      sights.setHeld(held)
+      // The key brings the sights up only in the ordinary mode (0x4916F6), which
+      // the shot leaves until the pig is handed back or the turn is another's
+      // (0x494340, 0x494655): held through the shot, or let go and pressed again.
+      // A gauge filling is the ordinary mode still.
+      const { charging, locked, armed, steering, looking } = situationOf(core)
+      sights.setHeld(held && (charging || !(locked || armed || steering || looking)))
     },
     pauseOpened: core.hiddenBarrel.show,
     pauseClosed: () => giveCameraBack(core),

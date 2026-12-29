@@ -75,9 +75,11 @@ export interface Sights {
   /** Whether the aim view is HELD — the caller has already decided the weapon
    * allows one. */
   setHeld(held: boolean): void
-  /** Drop the sights and refuse them until the key is let go. Firing does
-   * this: the exe's aim camera is gated on `Pig::MayAct`, which has just gone
-   * false (0x492df1). */
+  /** Drop the sights, the key held or not. Firing does this: the shot's own pass
+   * asks for the weapon-in-hand view (0x469477, 0x4694CF) and leaves the ordinary
+   * mode (0x494584), the only one in which the key brings them up (0x4916F6).
+   * That the held key does not bring them back is the caller's of `setHeld`
+   * (lib/game/battle.ts, `setSighting`). */
   refuse(): void
   /** Which way the aim keys are pushing: -1 down, 0 nothing, +1 up. */
   push(direction: number): void
@@ -150,14 +152,6 @@ export interface Sights {
 export function createSights(): Sights {
   /** Whether the aim view is held down. */
   let held = false
-  /**
-   * Whether it has been REFUSED until the key is let go.
-   *
-   * Firing drops the sights, and they must not come back while the key is
-   * still down — holding it through the shot would snap the scope back over the
-   * flight.
-   */
-  let refused = false
   /** Which way the aim keys are pushing. */
   let push = 0
   /** The analogue aim byte's change, waiting for the frame's end. */
@@ -184,13 +178,10 @@ export function createSights(): Sights {
 
   return {
     setHeld(want) {
-      // Letting go always clears the refusal; holding it down never lifts it.
-      if (!want) refused = false
-      held = want && !refused
+      held = want
     },
     refuse() {
       held = false
-      refused = true
       // …and leaving the rifle cam puts the zoom back at once
       // (lib/game/zoom.ts), a turn ended in it included, which sees no `advance`.
       updateZoom(zoom, 0, false, NOTHING_HIT)
