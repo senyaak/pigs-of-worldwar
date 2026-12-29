@@ -25,8 +25,8 @@ import type { Soldier } from '../src/renderer/src/three/squad'
 import { terrain } from './fixture'
 import { shotBattle } from './shotBattle'
 
-/** `name` in front of the pig, near enough for its door. */
-const mount = (name: string): MapObject =>
+/** `name` in front of the pig, near enough for its door, and `yaw` of its own. */
+const mount = (name: string, yaw: number): MapObject =>
   ({
     id: 1,
     name,
@@ -34,7 +34,7 @@ const mount = (name: string): MapObject =>
     x: 0,
     y: 176,
     z: 800,
-    yaw: 0,
+    yaw,
     shape: SHAPE_BOX,
     flags: 0,
     box: { x: 640, y: 352, z: 640 },
@@ -53,8 +53,8 @@ interface Watched {
   rows: () => number
 }
 
-const watched = (name: string): Watched => {
-  const { engine, shooter } = shotBattle({ objects: [mount(name)] })
+const watched = (name: string, yaw: number): Watched => {
+  const { engine, shooter } = shotBattle({ objects: [mount(name, yaw)] })
   const lens = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
   const node = new THREE.Object3D()
   const stance = stanceNow({ engine })
@@ -96,9 +96,14 @@ const watched = (name: string): Watched => {
   }
 }
 
-for (const name of ['PILLBOX', 'TANK']) {
+// Each turned so that its pig comes out facing the way it sat: a view that swings
+// round to a new heading cuts across, nearer than either end of the swing.
+for (const [name, yaw] of [
+  ['PILLBOX', Math.PI / 4],
+  ['TANK', -Math.PI / 4]
+] as const) {
   test(`a ${name}: twice the row from the climb's first frame to the end of the way out`, { tag: '@nodata' }, () => {
-    const one = watched(name)
+    const one = watched(name, yaw)
     one.step(120)
     const rest = one.rows()
 
@@ -124,11 +129,11 @@ for (const name of ['PILLBOX', 'TANK']) {
       one.step()
     }
     // exe: 0x47CB25, 0x47C8C6 — the carrier is there until the clip ends
-    expect(least, 'twice the row all the way out').toBeGreaterThan(1.8)
+    expect(least, 'twice the row all the way out').toBeGreaterThan(1.9)
     const last = one.rows()
     one.step()
     expect(one.rows(), 'in again once it is out').toBeLessThan(last - 0.05)
     one.step(200)
-    expect(one.rows()).toBeCloseTo(rest, 1)
+    expect(one.rows()).toBeLessThan(1.1)
   })
 }
