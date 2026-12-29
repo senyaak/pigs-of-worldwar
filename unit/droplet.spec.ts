@@ -122,15 +122,16 @@ test('R1: its fuse is 100 + (rand & 7) + (rand & 0xF) frames after two of arming
     return () => values[i++]
   }
   // exe: 0x432066..0x4320AD — row +0x14 2 frames of state 0, then +0x18 100
-  // plus `rand() & 7`, then for kind 0x15 alone `rand() & 0xF`.
-  expect(fuseSeconds(ROW, rolls(0, 0))).toBeCloseTo(fromExeFrames(102), 9)
-  expect(fuseSeconds(ROW, rolls(0.999, 0))).toBeCloseTo(fromExeFrames(102 + 7), 9)
-  expect(fuseSeconds(ROW, rolls(0, 0.999))).toBeCloseTo(fromExeFrames(102 + 15), 9)
-  expect(fuseSeconds(ROW, rolls(0.999, 0.999))).toBeCloseTo(fromExeFrames(102 + 7 + 15), 9)
+  // plus `rand() & 7`, then for kind 0x15 alone `rand() & 0xF`. Off on its update
+  // 105 (0x436967, 0x436A68, 0x43614C), the first in the step it is made.
+  expect(fuseSeconds(ROW, rolls(0, 0))).toBeCloseTo(fromExeFrames(104), 9)
+  expect(fuseSeconds(ROW, rolls(0.999, 0))).toBeCloseTo(fromExeFrames(104 + 7), 9)
+  expect(fuseSeconds(ROW, rolls(0, 0.999))).toBeCloseTo(fromExeFrames(104 + 15), 9)
+  expect(fuseSeconds(ROW, rolls(0.999, 0.999))).toBeCloseTo(fromExeFrames(104 + 7 + 15), 9)
   // UNCHANGED: every other row rolls the one jitter (0x432080..0x432095).
   const grenade = lobOf(GRENADE)!
   expect(fuseSeconds(grenade, rolls(0.999, 0.999))).toBeCloseTo(
-    fromExeFrames(grenade.arming + grenade.fuse + FUSE_JITTER),
+    fromExeFrames(3 + 150 + FUSE_JITTER + 2),
     9
   )
 })
@@ -152,7 +153,7 @@ test('R1: let fall, it lies where it stops', { tag: '@nodata' }, () => {
   const shot = lobs.drop(DROPLET, { x: 0, y: -400, z: 0 }, 0, 0, 0)!
   steps(lobs, 40)
   // exe: weapons/artillery.md § 42 — nothing moves it once down, short of its
-  // 102-frame fuse.
+  // 104 frames.
   expect(lobs.all()).toEqual([shot])
   expect(Math.hypot(shot.x, shot.z)).toBeLessThan(1)
   expect(Math.abs(shot.y)).toBeLessThan(1)
@@ -164,10 +165,11 @@ test('R1: let fall, it lies where it stops', { tag: '@nodata' }, () => {
 test('R1: when its fuse runs out it is gone, with no blast, no sound and no effect', { tag: '@nodata' }, () => {
   const { lobs, events } = battle()
   lobs.drop(DROPLET, ORIGIN, 0, 0, 0)
-  // exe: rolls of 0 leave a fuse of 2 + 100 frames (0x432066..0x4320AD).
-  steps(lobs, 101)
+  // exe: rolls of 0 leave an arming of 2 and a fuse of 100 (0x432066..0x4320AD):
+  // off on update 105, frame 104's (0x436967, 0x436A68, 0x43614C).
+  steps(lobs, 103)
   expect(lobs.all()).toHaveLength(1)
-  steps(lobs, 2)
+  steps(lobs, 1)
   expect(lobs.all()).toHaveLength(0)
   // exe: its destructor slot is the common tail 0x4357F9 (`weapons/artillery.md`
   // § 42), which makes no effect and no sound: all that is said is that it is gone,

@@ -430,6 +430,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   /** …and its counts as that frame's update left them: what a douse in the
    * next stops them at (`intoWater`). */
   const counted = new WeakMap<Lobbed, LobCounts>()
+  const lastCounts = (shot: Lobbed): LobCounts => {
+    const last = counted.get(shot)
+    if (last === undefined) throw new Error(`lobs: a shot of skill ${shot.skill} met something before it began a frame`)
+    return last
+  }
+  /** Whether what `shot` meets in this frame finds it armed: in the state the
+   * frame before left it in, the update coming after the contacts (0x4A8955,
+   * then 0x4A895A). */
+  const armedInFrame = (shot: Lobbed, row: Lob): boolean => armed(lastCounts(shot), row)
   /** The box lobs already said to have gone under the ground (`land`). */
   const sunk = new WeakSet<Lobbed>()
   /**
@@ -699,7 +708,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       touched(shot)
       // A contact round goes off on it as on a pig, once it is armed: state 2's
       // own arm (0x4382EB → 0x438462).
-      if (row.contact && armed(shot, row)) return 'burst'
+      if (row.contact && armedInFrame(shot, row)) return 'burst'
       if (!row.contact) off.push({ box: orientedOf(crate.box), body, pair, awake: null })
     }
     const objects = off.length > 0
@@ -718,7 +727,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // One still arming has touched it all the same: the hold ends ahead of the test
     // of its state (0x43828C..0x4382A0, then 0x438462).
     touched(shot)
-    return armed(shot, row) ? 'burst' : 'none'
+    return armedInFrame(shot, row) ? 'burst' : 'none'
   }
 
   /**
@@ -955,7 +964,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * the projectile's update puts it back and finishes it (0x436044..0x43614C),
    * whatever its kind, so its destructor runs there as on land: a bazooka's
    * rocket bursts in the air (`weapons/fire/bazooka-after-skim.md` § What ends
-   * it). Not one still arming, in state 0 (0x43601C).
+   * it). Not one still arming, in state 0 (0x43601C): that is asked ahead of
+   * the switch that ends the arming (0x43695A), so of the update before.
    *
    * One that touched the ground or the water out there on this frame is inside
    * again before this is asked: the landscape handler puts it back first
@@ -963,7 +973,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * the burst is the next frame's; and a grenade on the ground is held at the
    * line until its fuse.
    */
-  const overTheEdge = (shot: Lobbed, row: Lob): boolean => armed(shot, row) && putBackInside(shot)
+  const overTheEdge = (shot: Lobbed, row: Lob): boolean => armedInFrame(shot, row) && putBackInside(shot)
 
   /** The landscape handler's first arms, in its order: back inside the map's
    * edge (0x437882..0x4379A5), then the buried mine under it there (0x437A6E). */
@@ -1049,9 +1059,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     // FIRST in the handler (0x437c74) and the douse sets the quiet flag the
     // destructor reads before anything else (0x4328c9), so nothing that goes
     // in the water goes off — contact weapon or not.
-    const stood = counted.get(shot)
-    if (stood === undefined) throw new Error(`lobs: a shot of skill ${shot.skill} doused before it began a frame`)
-    douseInWater(shot, level, stood)
+    douseInWater(shot, level, lastCounts(shot))
     emit({ kind: 'doused', at: on })
     return 'settled'
   }
@@ -1105,7 +1113,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (stillsOnTouch(row.kind)) return seat(shot, row)
     const radius = sphereOf(row)
     if (radius === null) {
-      // `[gap]` 59's FIRE BOMB is a timed BOX: it bursts in the air 8..15
+      // `[gap]` 59's FIRE BOMB is a timed BOX: it bursts in the air 10..17
       // frames after it is let go, but let go less than about a thousand over
       // the ground it can reach the ground first, and how its box meets the
       // ground and the water is not built (#921). Said once a bomb, the
@@ -1360,12 +1368,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
           // off, as a droplet does anything it touches (0x43841E → 0x43845C,
           // lib/game/droplet.ts).
           const struck = row !== null && touchedAtRest(shot, row)
-          if (shot.fuse <= 0 || struck) takeOff(off, i)
+          if (fuseOut(shot) || struck) takeOff(off, i)
           continue
         }
         const spent = fly(shot, shot.age - delta)
         // A mine clicks when its 25 frames of arming are up, in the air
-        // as on the ground: state 0 counts from its birth and its a2 of 1
+        // as on the ground: state 0 counts from its birth, whose own step has
+        // its first update (`fuseSeconds`), so the 26th is frame 25's, and its a2 of 1
         // plays L_MINETR as it parks (0x436961, 0x43699D). One that comes
         // down later is laid already armed (lib/game/mines.ts, `put`). The
         // water's contact is ahead of the update that would park it, and one

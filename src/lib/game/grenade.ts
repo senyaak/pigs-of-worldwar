@@ -126,7 +126,7 @@ export interface Lob {
    *
    * `[proj+0xB8]` is this field plus `rand() & 7`, written once in the
    * constructor (0x43208b, 0x432095). So a hundred and fifty frames and a
-   * little.
+   * little; `fuseSeconds` has the whole of a shot's life.
    */
   fuse: number
   /**
@@ -439,8 +439,8 @@ const LOBS: Record<number, Lob> = {
    * `weapons/laid-charge-rest.md`, 0x47B3EC). A material of 0.0999 on both
    * halves, which never gets to act: the landing stills it where it first
    * touches (lib/game/laidCharge.ts). And fifty
-   * frames of arming under a 125-frame fuse: **175 frames, which is seven
-   * seconds at the battle's 25 a second**, against the four the turn gives you to get
+   * frames of arming under a 125-frame fuse: **177 frames from the lay to the
+   * burst (`fuseSeconds`), a little over seven seconds at the battle's 25 a second**, against the four the turn gives you to get
    * clear (lib/game/spend.ts). Do not write that as a number of seconds
    * anywhere — it rides `FRAME_SECONDS`.
    *
@@ -810,7 +810,7 @@ const LOBS: Record<number, Lob> = {
   /** …and 59's FIRE BOMB, `FIRE_BOMB` (0x105): id 391 `WE_FIRB`, kind **3**,
    * read whole off 0x4C20A8 — speed 200, a blast of 2048, a force of 2600, damage 6400 (none read),
    * THREE frames of arming before a fuse of FIVE under an a2 of 2 (state 0,
-   * then state 1: timed, so it bursts in the air 8 + (rand & 7) frames after
+   * then state 1: timed, so it bursts in the air 10 + (rand & 7) frames after
    * it is let go), no hand-detonate, the 0.0999 material (409 / 409). Its
    * destructor 0x434248 has no blast (`blastless`): the sound, then three
    * droplets a third of a turn apart off its own yaw at aim 0x3E8 and charge
@@ -1007,9 +1007,31 @@ export const isLobbed = (skill: number | null): boolean => lobOf(skill) !== null
 export const FUSE_JITTER = 7
 
 /**
- * How long a grenade burns, in seconds — the row's own frames at the
- * battle's step (`fromExeFrames`). A hundred and fifty-three frames is a
- * touch over six seconds.
+ * The frames from the last a fuse counts, `fuse − timer` at nought, to the
+ * burst. State 1 stays while the timer is at most the fuse (`jbe`, 0x436A68),
+ * so the next update is the one that makes it state 6 (0x436A6E), and state 6
+ * marks it finished on the one after that (0x43614C), when the world's walk
+ * runs its destructor (0x4A8985..0x4A8990).
+ */
+export const FUSE_TAIL = 2
+
+/**
+ * How long a grenade lives, in seconds — the exe's frames at the battle's step
+ * (`fromExeFrames`): its arming, its fuse with the jitter, and `FUSE_TAIL`. A
+ * hundred and fifty-five frames, a touch over six seconds.
+ *
+ * It goes off on its update arming + fuse + jitter + 3: the timer is counted
+ * up before it is tested (0x436944), so it is out of state 0 on update arming
+ * + 1 (`jbe`, 0x436967), which starts it again from nought (0x4369E3). That is
+ * one frame fewer after the throw, because its first update comes in the
+ * throw's own step: the pig throws from its update (0x474DA8), the newborn
+ * goes to the end of the list the world is walking (0x4A7DDC..0x4A7E00), and
+ * its first physics step is the next frame's (0x4A8945 before 0x4A895A). So
+ * at `age` frames it has had `age` + 1 updates
+ * (`weapons/fire/grenade-state-machine.md`, `effects/child-first-update.md`).
+ *
+ * Every row with a fuse to run has arming frames before it: with none it would
+ * begin in state 1 (0x43203C) and be a frame shorter still.
  *
  * `random` is injectable so a spec can pin the jitter.
  */
@@ -1020,18 +1042,25 @@ export const fuseSeconds = (row: Lob, random: () => number = Math.random): numbe
   const jitter = Math.floor(random() * (FUSE_JITTER + 1))
   // …and the droplet's second roll, after the first (0x43209D..0x4320AD).
   const extra = row.fuseExtra === undefined ? 0 : Math.floor(random() * (row.fuseExtra + 1))
-  return fromExeFrames(row.arming + row.fuse + jitter + extra)
+  return fromExeFrames(row.arming + row.fuse + jitter + extra + FUSE_TAIL)
 }
 
 /**
- * Whether the shot is out of state 0, its row's +0x14 frames of ARMING: the
- * constructor starts a row with arming frames in state 0 and one without
- * straight in its own class (0x43200C, `weapons/cluster.md`). Both readers of
- * the state ask this: the body touch, which takes state 2 alone (0x438462,
- * lib/game/bodyTouch.ts), and the hand-detonate, which turns state 0 away
- * (0x435BB3..0x435BC0, `weapons/missiles.md`; lib/game/lobs.ts).
+ * Whether the update at the end of frame `age` has left the shot out of state
+ * 0, its row's +0x14 frames of ARMING: the constructor starts a row with
+ * arming frames in state 0 and one without straight in its own class
+ * (0x43200C, `weapons/cluster.md`). State 0 is left on update arming + 1
+ * (`jbe`, 0x436967), which is frame `arming`'s (`fuseSeconds`).
+ *
+ * What comes between two frames asks it of the shot as it stands: the
+ * hand-detonate, which turns state 0 away (0x435BB3..0x435BC0,
+ * `weapons/missiles.md`), and the plant pass. What a frame does ahead of its
+ * own switch on the state meets the state the frame BEFORE left, and asks it
+ * of that one's counts, so it finds the shot armed from frame arming + 1: the
+ * body touch, which takes state 2 alone (0x438462, lib/game/bodyTouch.ts), and
+ * the map's edge (0x43601C). lib/game/lobs.ts, `armedInFrame`.
  */
-export const armed = (shot: Lobbed, row: Lob): boolean => shot.age >= fromExeFrames(row.arming)
+export const armed = ({ age }: Pick<Lobbed, 'age'>, row: Lob): boolean => age >= fromExeFrames(row.arming)
 
 /**
  * The blast, DECODED end to end — `0x48CBA0`, which `Pig::OnHit`'s
