@@ -270,12 +270,25 @@
   The other four: `unit/carriedDistance.spec.ts`. The ride round a thrown weapon
   (mode 0x0D), the follow camera (mode 2), a round looked after (mode 1), the scope
   and the barrel cam never ask for a row's distance this way (`callers 4A0960`).
-- `[gap]` **Out of a TANK or an AM_TANK the exe's view swings round only when the
-  way out is over.** Until the clip's end the pig is still in state 3 with its
-  vehicle (0x47C8BC, 0x47C8C6), and mode 4 looks along that vehicle's barrel
-  (0x4A23FA..0x4A2451). Here the view turns to the pig's new facing from the first
-  frame out, which is right out of a building and out of a vehicle with no barrel
-  (0x4A2453). (senyaak/pigs-of-worldwar#1854)
+- `[exe]` **In a TANK or an AM_TANK mode 4 looks along the barrel, and out of one it
+  swings round only when the way out is over.** Mode 4 alone does it (0x4A2444 is
+  the one call of 0x43EB70 in the camera), for an acting pig in state 3 whose
+  carrier has a barrel (0x4A23FA..0x4A2451); a ridden missile it looks along itself
+  (0x4A23DB..0x4A23E6). The state comes as the climb in ends (0x47CAA7) and goes as
+  the way out does (0x47C8BC), so the climb in looks along the pig, and all the way
+  out along the barrel, though the pig is turned on its first frame (0x469C34). Then
+  the place the camera eases to goes the whole way round at once (0x4A2476). Out of a
+  building, and out of a vehicle with no barrel, that is on the first frame out
+  (0x4A2453). A barrel has no turn of its own: only its tilt on a leaning hull takes
+  it off the hull's heading. A cut to the view stands behind the pig's own facing
+  (0x4A21ED..0x4A2226). `weapons/fire/weapon-in-hand-camera.md` § Which way it looks.
+  Code: `actingBarrel` in `lib/game/battle/doorClip.ts`, `three/chase.ts` `want`;
+  spec `unit/barrelLook.spec.ts`.
+- `[gap]` **A TANK's barrel straight up on a level hull turns the exe's mode 4 to one
+  fixed side of the world**, whatever way the hull stands: the barrel's line over the
+  ground is cut to whole numbers and comes to nought (0x43EBFD, 0x43EC0C;
+  `weapons/fire/barrel-look.py`). Here the view stays along the hull
+  (senyaak/pigs-of-worldwar#1867).
 - `[exe]` **The aim key does not bring the aim view back from the shot to the end
   of the turn, held through it or let go and pressed again.** The shot (the press of a
   gun, the release or the full gauge of a thrown weapon) takes the sights, the
