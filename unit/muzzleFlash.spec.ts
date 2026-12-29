@@ -526,7 +526,9 @@ test('UNCHANGED #1695: the flame thrower, a throw and a charge make none', { tag
     const one = scene()
     one.pig.holding = skill
     expect(act(one), `skill ${skill}`).toBe(true)
-    one.step(5 * FRAME)
+    // 14's first round leaves on the 20th frame of its burst (exe: weapons/fire/burst.md).
+    one.step(25 * FRAME)
+    if (skill === 14) expect(one.heard.some((event) => event.kind === 'fired'), 'a round of 14 has left').toBe(true)
     // exe: 0x47CD88..0x47CD95 — their arms leave 0, and the tail goes to its end.
     expect(one.heard.filter((event) => event.kind === 'flashed'), `skill ${skill}`).toEqual([])
     expect(one.flashes(), `skill ${skill}`).toEqual([])
