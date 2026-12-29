@@ -22,6 +22,7 @@ import type { StickBytes } from '../stick'
 /** The kinds of call a poll makes. */
 export enum Command {
   Intent = 'intent',
+  Pairs = 'pairs',
   Stick = 'stick',
   Aim = 'aim',
   Sighting = 'sighting',
@@ -49,6 +50,7 @@ export enum Command {
 /** One call, with what it was called with. */
 export type BattleCommand =
   | { c: Command.Intent; walk: Intent['walk']; turn: Intent['turn']; walkKeys: Intent['walkKeys'] }
+  | { c: Command.Pairs; pairs: Intent['pairs'] }
   | { c: Command.Stick; bytes: StickBytes }
   | { c: Command.Aim; direction: number }
   | { c: Command.Sighting; held: boolean }
