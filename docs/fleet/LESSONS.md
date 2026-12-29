@@ -12,6 +12,7 @@ issues cite them.
 
 | # | Problem | Fix | Where |
 | - | ------- | --- | ----- |
+| L11 | The game window opened again and again for checks that need none: about 120 of 733 e2e tests read only numbers, keys were pressed in the app, and each developer and reviewer ran the specs several times over. | A window only for what is drawn, keys stood in for, specs with their own launch left out, one run with a window for each check. | `project.md` § Build rules, § Verify; `docs/testing.md` |
 | L10 | The e2e lock kept no order: whoever looked first after a release took it, so in run 20 one run waited 26 minutes while six other slots took it, one of them more than once (#1542). | Those who wait stand in a line, first come first served, and the log says each one's place. | `scripts/e2e-lock.mjs`; `project.md` § Verify |
 | L9 | Every e2e run was told to put `e2e/000/foundation.spec.ts` first, for the `.env` it wrote: in run 20 it was in 103 of the first 112 runs, starting the app twice each time to check the same thing; Playwright did not even keep it first (#186). | `e2e/setup.ts` writes the `.env` before every run; foundation runs only for its own subject. Replaces the second half of L4. | `project.md` § Verify |
 | L8 | The merger's steps deleted the branch before confirming GitHub had marked the PR merged; `in-progress` stayed on the closed issue. | Shared since fleet v1.0.0. | shared F22 |

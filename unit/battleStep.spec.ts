@@ -69,12 +69,14 @@ test('R1: a grenade flies the same arc in 15/25 of the time it took at 1/15', { 
 })
 
 test('R1: the decoded timers last what they lasted: the fuse, the crush, the wedge', { tag: '@nodata' }, () => {
-  // exe: weapons/fire.md — a grenade row's 150-frame fuse after 3 frames of
-  // arming; at 25 steps a second (scale/frame-rate.md, 0x48F02B) 6.12 s.
+  // exe: weapons/fire/grenade-state-machine.md, 0x436967, 0x436A68, 0x43614C —
+  // a grenade row's 150-frame fuse after 3 frames of arming goes off on its
+  // update 156, 155 frames after the throw's; at 25 steps a second
+  // (scale/frame-rate.md, 0x48F02B) 6.2 s.
   const row = lobOf(GRENADE)
   expect(row).not.toBeNull()
   if (row === null) return
-  expect(fuseSeconds(row, () => 0)).toBeCloseTo(6.12, 6)
+  expect(fuseSeconds(row, () => 0)).toBeCloseTo(6.2, 6)
   // exe: movement/walls.md, 0x46D7A4 — the crush counter's 250, ten seconds…
   expect(fromExeFrames(CRUSH_FRAMES)).toBeCloseTo(10, 6)
   // …and 0x46D8A9 — the wedge counter's 25, one second.

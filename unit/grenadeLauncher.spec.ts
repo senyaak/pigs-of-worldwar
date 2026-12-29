@@ -282,9 +282,10 @@ test('fired through the real attack: it leaves at the bazooka’s speed and burs
   expect(launcher.touched).toBe(true)
   expect(bazooka.touched).toBe(false)
   // THE FUSE. exe: weapons/fire/fire-table-sized.md — arming 3 then a fuse of 150 and up to
-  // seven more at random, the random part pinned at 0 here: 153 engine frames from the frame it left.
+  // seven more at random, the random part pinned at 0 here: off on its update 156, 155 frames
+  // from the one it left in (weapons/fire/grenade-state-machine.md, 0x436967, 0x436A68, 0x43614C).
   expect(launcher.burstAfter).not.toBeNull()
-  expect(Math.abs(launcher.burstAfter! - fromExeFrames(3 + 150))).toBeLessThanOrEqual(STEP + 1e-9)
+  expect(Math.abs(launcher.burstAfter! - fromExeFrames(155))).toBeLessThanOrEqual(STEP + 1e-9)
   // THE BURST. exe: weapons/fire/fire-table-sized.md, destructor 0x432DDE — effect 0x54
   // with the row's 1024, 2600 and 3840: one blast, thirty points at the core…
   expect(launcher.bursts.map((one) => one.effect)).toEqual([0x54])
