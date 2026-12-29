@@ -90,6 +90,8 @@ const shoots = (world: Ask, d: number, skill: number = SKILL.RIFLE): boolean | n
  * frame 23, 3427 out (lib/game/projectile.ts, the rows 411 and 433). */
 const FLAME = 14
 const PILLBOX_GUN = 46
+/** …and the pillbox's other gun, 45 HEAVY M-GUN. */
+const PILLBOX_M_GUN = 45
 /** 15 ROCKET: speed 300, life 1000 (the row 434). */
 const ROCKET = 15
 
@@ -152,6 +154,11 @@ test('R2: past the gun’s straight range the shot is declined', { tag: '@nodata
   // 9867 out. Flight 1 must stop no nearer than the target (0x41587D).
   expect(takesGunShot(SKILL.RIFLE, at(0), at(9867), ground())).toBe(true)
   expect(takesGunShot(SKILL.RIFLE, at(0), at(9868), ground())).toBe(false)
+  // 45, the pillbox's HEAVY M-GUN (kind 44, life 80, 0x432112), the same way:
+  // frame 83, 83 × 299 = 24817 out. Fired from far back, so that the ±16384
+  // cube (0x41606C..0x416149) does not stop it first.
+  expect(takesGunShot(PILLBOX_M_GUN, at(-12000), at(-12000 + 24817), ground())).toBe(true)
+  expect(takesGunShot(PILLBOX_M_GUN, at(-12000), at(-12000 + 24818), ground())).toBe(false)
 })
 
 test('R2: something on the line from the 6th frame end on, in the shooter’s 3 × 3 cells, declines it', { tag: '@nodata' }, () => {

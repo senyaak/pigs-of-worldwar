@@ -40,8 +40,7 @@ const FLAMES = [FLAME_THROWER, PILLBOX_FLAME]
 
 /** Every gun of the hand and the pillbox whose round falls past its life, with
  * the life the switch at 0x4320D5 gives its kind.
- * exe: weapons/fire/past-its-life.md. 45 HEAVY M-GUN's row does not have the
- * exe's 80 yet (senyaak/pigs-of-worldwar#1201), so its life is not asserted. */
+ * exe: weapons/fire/past-its-life.md. */
 const LIVES: readonly (readonly [skill: number, life: number])[] = [
   [PISTOL, 20],
   [RIFLE, 30],
@@ -50,7 +49,9 @@ const LIVES: readonly (readonly [skill: number, life: number])[] = [
   [10, 25],
   [SNIPER_RIFLE, 90],
   [12, 15],
-  [13, 15]
+  [13, 15],
+  // exe: 0x432112, kind 44.
+  [PILLBOX_M_GUN, 80]
 ]
 /** exe: 0x4AA0EC — plain gravity, 10 a frame squared. */
 const GRAVITY = 10
@@ -122,12 +123,14 @@ function rig(query: TerrainQuery, more: Partial<BulletWorld> = {}): Rig {
 const of = <K extends BattleEvent['kind']>(events: BattleEvent[], kind: K): Extract<BattleEvent, { kind: K }>[] =>
   events.filter((one): one is Extract<BattleEvent, { kind: K }> => one.kind === kind)
 
-/** Step exe frames until nothing is in the air, and how many it took: `within`
- * is twenty seconds, far longer than a round with the exe's life can stay up. */
-function flyOut({ bullets }: Rig, within = 500): number {
+/** Twenty seconds in exe frames, far longer than a round can stay up. */
+const COMES_DOWN_WITHIN = 500
+
+/** Step exe frames until nothing is in the air, and how many it took. */
+function flyOut({ bullets }: Rig): number {
   let frames = 0
   while (bullets.busy()) {
-    expect(frames, 'the round came down').toBeLessThan(within)
+    expect(frames, 'the round came down').toBeLessThan(COMES_DOWN_WITHIN)
     bullets.update(FRAME_SECONDS)
     frames++
   }
@@ -200,6 +203,14 @@ for (const [skill, life] of LIVES) {
   })
 }
 
+test('UNCHANGED: the lives of the rows that do not fall like a bullet', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/past-its-life.md, the switch at 0x4320D5 — 20 for kinds
+  // 23 and 45 (0x4320E2), 30 for the darts' 36 and 54 (0x4320EE), 1000 for the
+  // ROCKET's 46 (0x432148). The bullets' lives are asserted above.
+  const lives = [FLAME_THROWER, PILLBOX_FLAME, 17, 18, ROCKET].map((skill) => [skill, projectileOf(skill)?.life])
+  expect(lives).toEqual([[FLAME_THROWER, 20], [PILLBOX_FLAME, 20], [17, 30], [18, 30], [ROCKET, 1000]])
+})
+
 test('R1: gravity lands on the exe\'s frames whatever the battle\'s step', { tag: '@nodata' }, () => {
   const whole = rig(LOW)
   const cut = rig(LOW)
@@ -261,15 +272,12 @@ test('R1: a round that leaves the map ends at its edge, on the x and z it had a 
 })
 
 test('R1: every gun\'s round comes to an end, straight up, steeply and level, on the way out and back', { tag: '@nodata' }, () => {
-  for (const skill of [...LIVES.map(([one]) => one), PILLBOX_M_GUN, ROCKET, ...FLAMES]) {
+  for (const skill of [...LIVES.map(([one]) => one), ROCKET, ...FLAMES]) {
     for (const aim of [UP, AIM_UNITS / 6, AIM_UNITS / 12, LEVEL]) {
       for (const query of [FIELD, POND, LOW]) {
         const range = rig(query)
         range.loose(skill, { x: 0, y: -160, z: 0 }, aim)
-        // 45's row still has a life of a thousand
-        // (senyaak/pigs-of-worldwar#1201): straight up it is held at the top of
-        // the world that long before it falls.
-        flyOut(range, skill === PILLBOX_M_GUN ? 1200 : 500)
+        flyOut(range)
         expect(of(range.events, 'shotLanded'), `skill ${skill}, aim ${aim}`).toHaveLength(1)
       }
     }
