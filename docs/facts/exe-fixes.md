@@ -1418,13 +1418,27 @@ and a mistake in it stops it. The remake handles every defect the same way
   vehicle; #867. Built as the exe has it: `letGo` in `lib/game/ownAim.ts`, pinned by
   `unit/healFromVehicle.spec.ts` R4. A patch would lower the turret with the hand
   emptied. None is written.
+- **A pistol misses the pig right in front of it.** A gun's round starts beside the hand,
+  and nothing tests that spot (0x47A0DC; 0x479F60..0x47D080, 0x431F00..0x43854C). The first
+  test is the next frame's, along that frame's whole travel (0x41678C..0x4167D7,
+  0x41688B), and a round that starts it inside a box and ends it outside meets nothing. The
+  pistol's starts 154 in front of its pig, inside any pig nearer than about 74 to it: level
+  it goes through, and it hits a touching pig only aimed 56 to 67 degrees up or almost
+  straight down. The other guns' start nearer and hit, but aimed steeply down at a touching
+  pig they miss the same way: from about 51 degrees for the rifles and the darts, 65 for
+  the machine gun and the sniper rifle, 68 for the shotguns, 73 for the heavy machine gun.
+  Source: `weapons/fire/muzzle-in-box.md`; #1583. Built as the exe has it: `birthOffset` in
+  `lib/game/bullets.ts` and `lib/game/frameWay.ts`, pinned by `unit/muzzleInBox.spec.ts`
+  and `e2e/000/muzzle-in-box.spec.ts`
+  ([weapons/shell-contacts.md](weapons/shell-contacts.md)). A patch would test the spot
+  too. None is written.
 - **A medic's dart ends in the tank it is fired from, or under the ground.** It starts
   at the bottom of the hull, 96 under flat ground (0x47A0DC), and nothing takes the
   hull out of the physics (0x47AC0F). Aimed steeply it is met by its own tank
   (0x4063A2..0x40645C), and level or down it flies on under the ground. Source:
   `weapons/heal-from-vehicle.md` § The round and its own hull; #867. Built as the exe
-  has it: `SEAT_HAND` in `lib/game/seatShot.ts` and `leavesSeat` in
-  `lib/game/bullets.ts`, pinned by `unit/healFromVehicle.spec.ts` R4. A patch would
+  has it: `SEAT_HAND` in `lib/game/seatShot.ts` and `leftToEnd` in
+  `lib/game/frameWay.ts`, pinned by `unit/healFromVehicle.spec.ts` R4. A patch would
   start the round at the muzzle. None is written.
 - **A weak MEDICINE BALL bounces about inside the tank it was thrown from.** The
   throw takes the pig's own body out of the physics and not the hull's

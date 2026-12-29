@@ -175,10 +175,12 @@ object is finished.
   seeds it by the map id alone (0x484846, `debrief/notes.md` § The award), so
   nothing that happened in the battle is asked. The free medal lights the
   token of BAY's SPECIAL BONUS row and pays a point. Only a win pays it, as
-  the five slots are added and the award is paid on a win alone. It is BAY's
-  only medal: its own PROPOINT is inert, field 14 being 0. Its roof takes a
+  the five slots are added and the award is paid on a win alone. It is not BAY's
+  only medal: its own PROPOINT is taken like every other one, though its field 14
+  is 0 ([rolled-crates.md](rolled-crates.md)), but it comes down on the 255th
+  handover alone ([counted-crates.md](counted-crates.md)). Its roof takes a
   medal back (below), so blown up on a turn of the player's it leaves the sum
-  at nought: no token and no point. `freeBonus` in `lib/game/missions.ts`,
+  one lower: at nought with no point taken, no token and no point. `freeBonus` in `lib/game/missions.ts`,
   `specialsWon` in `lib/game/save.ts`; `unit/debrief.spec.ts`,
   `unit/specialBonus.spec.ts`, `e2e/001/debrief-token.spec.ts`. `[exe]`
 

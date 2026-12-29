@@ -198,9 +198,8 @@ test.describe('R2: and what blows up', () => {
   })
 
   test('an empty weapon crate with fifteen skills aboard goes up too, an empty health crate does not', { tag: '@nodata' }, () => {
-    for (const [name, type, bursts] of [['CRATE1', 67, 1], ['CRATE4', 70, 1], ['CRATE2', 68, 0]] as const) {
+    for (const [name, type, bursts] of [['CRATE1', 67, 1], ['CRATE4', 388, 1], ['CRATE2', 68, 0]] as const) {
       const one = field([pickup(name, type, null)])
-      expect(one.engine.scenery.holds(MET)).toBe(false)
       drive(one)
       fill(one.acting)
       one.step(200)

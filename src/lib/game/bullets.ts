@@ -24,9 +24,14 @@ import { roundFreezes } from './freeze'
 import type { Freeze } from './freeze'
 import type { Revival } from './revival'
 import type { Cadence, Projectile, Shot } from './projectile'
-import { contains } from './orientedBox'
 import { PIG_HALF, pigBoxOn } from './pigBox'
-import { boxesMet } from './boxesMet'
+import { reachOf } from './boxesMet'
+import type { SolidBody } from './boxesMet'
+import { orientedOf } from './obstacles'
+import { frameEnd, frameLength, lowestOf, pointMeets, sweepFrame, touchesLand } from './roundSweep'
+import type { Standing } from './roundSweep'
+import { ON_THE_FRAME } from './frameClock'
+import type { FrameWay } from './frameWay'
 import type { Obstacle, Obstruction } from './obstacles'
 import { FRAME_SECONDS, fromExeSpeed } from './ballistics'
 import { AIM_UNITS } from './aim'
@@ -50,7 +55,7 @@ import type { Mines } from './mines'
 import { TrippedBy } from './trippedMine'
 import type { Target } from './targets'
 import type { TerrainQuery } from './terrain'
-import type { Emit, PigId, ShotEnd } from './events'
+import type { Emit, PigId, RoundEnd, ShotEnd, Struck } from './events'
 import { HitBy } from './face/hit'
 import { ENDS_ON_A_MINE, bodied, mineTouching } from './bodyTouch'
 import type { Canopies, HurtCrates } from './bodyTouch'
@@ -101,8 +106,25 @@ const MUZZLE: Record<number, Point> = {
 }
 
 /** Where this skill's muzzle sits off the HAND bone (`MUZZLE`), or null for
- * a skill whose row is not transcribed. */
+ * a skill whose row is not transcribed. The muzzle effect stands there. */
 export const muzzleOffset = (skill: number): Point | null => MUZZLE[skill] ?? null
+
+/**
+ * …and where its round is born off that bone: beside the hand that holds the gun and
+ * not at the barrel's end. The row's z runs along the barrel, and the shot's routine
+ * hands the round's point a 0 for it (0x47A0BF, 0x47A0DC; `weapons/fire/muzzle-in-box.md`).
+ */
+export const birthOffset = (skill: number): Point | null => {
+  const row = muzzleOffset(skill)
+  return row && { ...row, z: 0 }
+}
+
+/** The two points a shot has off the hand: where its round is born, and where its
+ * muzzle effect stands. A mount's gun has one for both, its barrel's tip. */
+interface ShotFrom {
+  round: Point
+  flash: Point
+}
 
 /**
  * The furthest a round moves between two tests, half the width of the pig's box
@@ -190,7 +212,8 @@ export interface BulletWorld {
   /** Told of every round that leaves: what hangs an effect on it
    * (lib/game/projectileEffects.ts). Optional the way `soak` is. */
   made?: (shot: Shot) => void
-  /** Where the muzzle is (lib/game/pose.ts). */
+  /** Where the hand is, and so where a round is born and its muzzle effect stands
+   * (lib/game/pose.ts). */
   pose: Pose
   /** The battle's one stream of chance (lib/game/random.ts) — the pellet
    * jitter rolls from it, so lockstep holds. */
@@ -286,7 +309,7 @@ export interface Bullets {
    * 4096-to-the-turn units (lib/game/aim.ts). False when what it holds is not
    * a gun, or when there is no posed hand to fire it from.
    *
-   * `mounted` overrides the muzzle for a gun that is not IN the hand: an
+   * `mounted` overrides the hand for a gun that is not IN the hand: an
    * EMPLACED weapon's barrel belongs to the mount, its round is born at the
    * barrel's tip, leaves along the barrel's heading and elevation rather than
    * the pig's and `aim`, and passes out through the mount's own box
@@ -360,6 +383,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** The pellets that end no launch hold, by name: all of a volley's but its last
    * (`loose`). */
   const ownerless = new Set<Shot['id']>()
+  /** Whose body each round's own firing took out of the world: the pig's, or the mount's
+   * whose own gun it was. */
+  const raised = new Map<Shot['id'], { pig?: Pig['id']; mount?: Obstacle['id'] }>()
   /** Names them in the order they were fired, which is the same on any machine
    * stepping the same battle. */
   let named = 0
@@ -403,8 +429,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     Math.abs(shot.z - boots.z) < BOOTS_REACH &&
     Math.abs(shot.y - boots.y) < BOOTS_RISE
 
-  /** The ground and the water under a round that is not a dart. */
-  const landscape = (shot: Shot): ShotEnd | null => {
+  /** The ground and the water under a round that is not a dart: at its middle, or as
+   * its own `body` touches them where the sweep put it back. */
+  const landscape = (shot: Shot, body: SolidBody | null): ShotEnd | null => {
     // **WATER PUTS A ROUND OUT.** The landscape handler's water arm is the
     // same one a grenade meets (0x437bfb, lib/game/waterContact.ts), and
     // every gun's round but the two darts' (17, 18) is a kind it douses
@@ -416,7 +443,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       const level = world.query.surface(shot.x, shot.z)
       const row = projectileOf(shot.skill)
       if (!row) throw new Error(`a round of skill ${shot.skill} is not a gun's`)
-      if (shot.y >= level && dousedByWater(row.kind, shot)) {
+      if ((body === null ? shot.y : lowestOf(body)) >= level && dousedByWater(row.kind, shot)) {
         // The mine arm comes before the water arm in the same handler
         // (0x437a50, then 0x437bfb), as it does for a grenade.
         if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
@@ -426,12 +453,12 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         return 'water'
       }
     }
-    // The WORLD first. The exe's projectile update reads the terrain table
+    // The exe's projectile update reads the terrain table
     // itself — four sites inside 0x436xxx, the same `[tile] & 0x1F` lookup
     // the walk uses — so a shot is stopped by the ground, and the map's own
     // boxes stop it the same way (lib/game/obstacles.ts).
     const ground = world.query.height(shot.x, shot.z)
-    if (shot.y >= ground) {
+    if (body === null ? shot.y >= ground : touchesLand(body, world.query)) {
       // **…AND A MINE TILE GOES OFF UNDER IT.** Every projectile takes its
       // landscape contact through one handler, 0x4377d0, and the mine arm in
       // it (0x437a50) asks nothing of the kind, so a bullet is as good as a
@@ -494,14 +521,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * takes the damage. The first one alone: the touch puts the round in state
    * 6, and its handler does nothing for another after that (0x4382C2).
    */
-  const stoppedBy = (shot: Shot, stopper: Obstacle, touchHurts: boolean): ShotEnd => {
+  const stoppedBy = (shot: Shot, stopper: Obstacle, touchHurts: boolean): Struck => {
     const at = standing.findIndex((one) => one.id === stopper.id)
     if (at >= 0 && world.present(stopper.id) && touchHurts) breakInto(at, shot.skill)
     // A HULL takes the round's own row whole, if its kind hurts one
     // (`Projectile::OnHit` 0x43832D, lib/game/hullDamage.ts).
     if (world.hulls) world.hulls.shot(stopper.id, shot.skill)
-    // …and so do a BUILDING (0x43F6C0, `objects/building-hits.md`) and a drum or
-    // an empty crate, which are boxes here.
+    // …and so do a BUILDING (0x43F6C0, `objects/building-hits.md`) and a drum,
+    // which is a box here.
     const bite = roundOnHull(shot.skill)
     if (bite !== null) {
       world.buildings?.hurt(stopper.id, bite)
@@ -510,35 +537,35 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return 'hard'
   }
 
-  /** What a round meets standing on the landscape, where it now is, come there
-   * `from`: a box, a pig, a dummy. */
-  const meets = (shot: Shot, from: Point): ShotEnd | null => {
+  /** What a round meets standing on the landscape, where it now is: the first of the
+   * bodies it `reached`, a mine, a droplet or a dead pig's boots.
+   *
+   * `spent` says whether dry ground met in the same step has put the round in state 6
+   * already: it is asked as the first body is met, and answers the ground by then
+   * (`land`). A round that is spent hurts nothing by its own handler
+   * (0x4382B5..0x4382C2), and only the bodies whose own handlers ask nothing of it
+   * still answer: a crate under its canopy, and a pig (0x478052,
+   * 0x478710..0x478835). */
+  const meets = (shot: Shot, reached: readonly Standing[], spent: () => boolean): Struck | null => {
     /** A 15 ROCKET's touch hurts nothing: the box, the dummy and the pig it
      * meets take only its burst (lib/game/rocket.ts, `goesOffOnTouch`). */
     const own = projectileOf(shot.skill)
     const touchHurts = own === null || !goesOffOnTouch(own.kind)
-    /** The round's own body: its kind's collider, turned to its flight as every
-     * gun's row is (lib/game/projectileBody.ts). A gun's round and a dart are the
-     * null point, a flame a sphere of 64, the 15 ROCKET a box of 64. */
-    const shape: ProjectileBody =
-      own === null
-        ? { point: { x: shot.x, y: shot.y, z: shot.z } }
-        : bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
-    /** The mount a dart is leaving is asked at its frame's end (`leavesSeat`). */
-    const within = flights.get(shot.id)?.within
-    const { boxes } = boxesMet(world.obstacles, shape, from, (id) => id === within)
-    if (boxes.length > 0) return stoppedBy(shot, boxes[0], touchHurts)
+    const shape = shapeOf(shot)
+    const box = reached.flatMap((one) => ('obstacle' in one ? one.obstacle : [])).at(0)
+    if (box !== undefined && !spent()) return stoppedBy(shot, box, touchHurts)
     /** What it takes off a crate or a drum (lib/game/hullDamage.ts). */
     const bite = roundOnHull(shot.skill)
     // …and a CRATE, a body like any other (0x4382EB → 0x438462): the round ends
     // on it, hurts it (0x43832D, lib/game/pickupDamage.ts), and one still under its
     // canopy drops (0x4665B1).
     if (world.crates !== undefined) {
-      const crate = world.crates.touching(shape)
-      if (crate !== null) {
-        if (bite !== null) world.crates.hurt(crate.id, bite)
+      const crate = reached.flatMap((one) => ('crate' in one ? one.crate : [])).at(0)
+      if (crate !== undefined) {
+        const over = spent()
+        if (bite !== null && !over) world.crates.hurt(crate.id, bite)
         world.crates.touched(crate.id)
-        return 'hard'
+        if (!over) return 'hard'
       }
     }
     // …and another PROJECTILE.
@@ -547,25 +574,16 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // there and the mine stays (0x438429 → 0x43845C; the mine's own handler
       // does nothing to it, `weapons/projectile-contacts.md` § Meeting another
       // projectile). The 15 ROCKET passes on.
-      if (world.laid !== undefined && ENDS_ON_A_MINE.has(own.kind) && mineTouching(shape, world.laid()) !== null) return 'hard'
+      const onMine = world.laid !== undefined && ENDS_ON_A_MINE.has(own.kind) && mineTouching(shape, world.laid()) !== null
+      if (onMine && !spent()) return 'hard'
       // …and a fire-rain DROPLET: any round that touches one goes off there
       // (lib/game/droplet.ts).
-      if (world.droplets !== undefined && touchesDroplet(shape, world.droplets())) return 'hard'
+      if (world.droplets !== undefined && touchesDroplet(shape, world.droplets()) && !spent()) return 'hard'
     }
-    // Its own shooter among them, once the launch hold is over: nothing on the way
-    // from here to the damage asks whose the round is (`weapons/projectile-contacts.md`
-    // § Meeting its own shooter; lib/game/launchHold.ts).
-    for (const pig of bodied(world.pigs(), world.blast?.buildings, world.holds)) {
-      // Of the dead only a corpse still LYING is in the physics to be met
-      // (`Revival.lying`).
+    for (const pig of reached.flatMap((one) => ('pig' in one ? one.pig : []))) {
       const corpse = isDead(pig)
-      if (corpse && (world.dead === undefined || !world.dead.lying(pig))) continue
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      // The round's point in the pig's box or on a face of it (0x466F19,
-      // 0x479860; the point test 0x4063A2..0x40640C, `movement/box-point.md`).
-      // A flame and the 15 ROCKET are still asked at their point too: their own
-      // colliders are #881.
-      if (!contains(pigBoxOn(pig.position), shot)) continue
+      const over = spent()
       // A canopy goes to the touch itself, whatever the round, and before the
       // round's own arm: its knock lands on a pig already thrown.
       world.canopies?.touched(pig)
@@ -583,6 +601,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // winding, no knock, no face. The medic dart's row is 0, which the
       // decoy refuses (0x48D9AB). The noise is the round on wood, `hard`.
       if (pig.hidden && world.soak) {
+        if (over) continue
         world.soak(pig, damageOf(shot.skill), shot.owner)
         return 'hard'
       }
@@ -661,21 +680,96 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     for (let i = standing.length - 1; i >= 0; i--) {
       const dummy = standing[i]
       if (dummy.built === undefined || !world.present(dummy.id)) continue
-      if (!nearBoots(shot, dummy)) continue
+      if (!nearBoots(shot, dummy) || spent()) continue
       if (touchHurts) breakInto(i, shot.skill)
       return 'hard'
     }
     return null
   }
 
+  /** The pigs a round can meet: its own shooter among them, once the launch hold is
+   * over, for nothing on the way from here to the damage asks whose the round is
+   * (`weapons/projectile-contacts.md` § Meeting its own shooter; lib/game/launchHold.ts).
+   * Of the dead only a corpse still LYING is in the physics (`Revival.lying`). */
+  const inTheWay = (shot: Shot): readonly Pig[] =>
+    bodied(world.pigs(), world.blast?.buildings, world.holds).filter(
+      (pig) =>
+        pig.id !== firedBy(shot)?.pig && (!isDead(pig) || (world.dead !== undefined && world.dead.lying(pig)))
+    )
+
+  /** Who is out of the world for this round's FIRST frame, whatever another round of the
+   * burst has touched meanwhile: each round's firing raises the bit again, and its first
+   * sweep comes before the touches of that step are handed over (0x4A8945, then 0x4A8955;
+   * `weapons/projectile-contacts.md` § When the shooter is back). A round's age is in the
+   * exe's frames. */
+  const firedBy = (shot: Shot): { pig?: Pig['id']; mount?: Obstacle['id'] } | undefined =>
+    shot.age <= 1 + ON_THE_FRAME ? raised.get(shot.id) : undefined
+
+  /** The round's own body: its kind's collider, turned to its flight as every gun's row
+   * is (lib/game/projectileBody.ts). A gun's round and a dart are the null point, a flame
+   * a sphere of 64, the 15 ROCKET a box of 64. */
+  const shapeOf = (shot: Shot): ProjectileBody => {
+    const own = projectileOf(shot.skill)
+    if (own === null) return { point: { x: shot.x, y: shot.y, z: shot.z } }
+    return bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
+  }
+
+  /** Every body a round can meet within `reach` of `at`, but the mount whose own gun has
+   * just fired it. A tank whose pig fired a dart in it is among them (lib/game/seatShot.ts):
+   * nothing takes that hull out of the physics (0x47AC0F raises the pig's own body bit
+   * alone), so a dart aimed steeply, or up at all from under the bottom, ends in its own
+   * tank: the exe's defect, built as it is (docs/facts/exe-fixes.md). */
+  const standingBy = (shot: Shot, at: Point, reach: number): Standing[] => {
+    const mount = firedBy(shot)?.mount
+    return [
+      ...world.obstacles
+        .around(at.x, at.z, reach)
+        .filter(({ id }) => mount === undefined || id !== mount)
+        .map((obstacle) => ({ obstacle, box: orientedOf(obstacle) })),
+      ...(world.crates?.standing() ?? []).map((crate) => ({ crate, box: orientedOf(crate.box) })),
+      ...inTheWay(shot).map((pig) => ({ pig, box: pigBoxOn(pig.position) }))
+    ]
+  }
+
   /** Resolve one bullet where it now is: WHAT it ended in, or null for
    * still flying — 'flesh' is a pig, 'water' a round the water put out,
    * 'hard' everything else that stops a round, and the difference is a
-   * different impact noise (audio/battleAudio.ts). The landscape first, then
-   * what stands on it. A DART meets the landscape at its frame's end instead
-   * (lib/game/dart.ts), and only `meets` here. */
-  const land = (shot: Shot, from: Point): ShotEnd | null =>
-    flights.has(shot.id) ? meets(shot, from) : (landscape(shot) ?? meets(shot, from))
+   * different impact noise (audio/battleAudio.ts). A DART meets the landscape in
+   * lib/game/dart.ts, and only `meets` here. */
+  const land = (shot: Shot, from: Point, way: FrameWay): RoundEnd | null => {
+    const shape = shapeOf(shot)
+    if ('point' in shape) return answered(shot, null, pointMeets(shot, from, way, standingBy(shot, shot, SUBSTEP)))
+    // A FLAME AND THE 15 ROCKET HAVE A SIZE, and a frame of theirs that meets a body ends
+    // where the sweep leaves them: put back short of the body, when their middle goes into
+    // it from outside. The ground is asked there, with their own shape, and not on the way
+    // (lib/game/roundSweep.ts).
+    const swept = sweepFrame(shot, shape, way, standingBy(shot, frameEnd(shot, way), reachOf(shape) + frameLength(shot)))
+    if (swept.met.length === 0) return answered(shot, null, [])
+    if (!swept.arrived) {
+      const loose = meets(shot, [], () => false)
+      return loose && { end: loose, body: null }
+    }
+    shot.x = swept.at.x
+    shot.y = swept.at.y
+    shot.z = swept.at.z
+    return answered(shot, swept.body, swept.met)
+  }
+
+  /** What a round ends in, of the ground and of the bodies it `reached`.
+   *
+   * THE GROUND ANSWERS FIRST. The sweep asks it last, after every body (0x40751B,
+   * 0x4076C5), but each touch is put at the head of one list (0x409D24..0x409D37) and
+   * the pump takes them from the head (0x4A8B08, 0x4A8B8B): last in, first out. So of
+   * a round that touches a body and the ground in one step, the ground's part is played
+   * whatever the body is: the mine in the tile, the noise, the water's splash. Dry ground
+   * spends the round (0x437F31), and then only a pig is hurt; water does not (0x437CCE),
+   * and whatever it touched is (`weapons/fire/body-and-ground.md`). */
+  const answered = (shot: Shot, own: SolidBody | null, reached: readonly Standing[]): RoundEnd | null => {
+    const ground = landscape(shot, own)
+    const body = meets(shot, reached, () => ground === 'hard')
+    if (ground !== null) return { end: ground, body }
+    return body && { end: body, body: null }
+  }
 
   /** The water put it out: it stops dead where it touched, on the line, and
    * sinks (0x4A9EE0, 0x437D3B; lib/game/waterSink.ts). */
@@ -685,22 +779,6 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     shot.vy = 0
     shot.vz = 0
     shot.sink = startSink(shot)
-  }
-
-  /**
-   * A dart fired out of a seat, at the end of its first frame, against the mount it
-   * started in.
-   *
-   * `[exe]` Nothing takes that hull out of the physics (0x47AC0F raises the pig's own
-   * body bit alone), and the point is asked once, about the whole frame
-   * (`movement/sweep-point-mover.md`): ending inside, it is met (0x4063A2..0x40645C),
-   * as is one that began under the bottom and went in through it; going out, it is
-   * not. So a dart aimed steeply, or up at all from under the bottom, ends in its own
-   * tank: the exe's defect, built as it is (docs/facts/exe-fixes.md).
-   */
-  const leavesSeat = (shot: Shot, from: Point, mount: Obstacle['id']): ShotEnd | null => {
-    const { boxes } = boxesMet(world.obstacles, { point: { x: shot.x, y: shot.y, z: shot.z } }, from, (id) => id !== mount)
-    return boxes.length > 0 ? stoppedBy(shot, boxes[0], true) : null
   }
 
   /** It has touched something: its shooter is back (0x43828C, 0x437869), unless the
@@ -713,8 +791,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const dartWorld: DartWorld = {
     query: world.query,
     mines: world.mines,
-    meets,
-    leaves: leavesSeat,
+    meets: (shot, from, way, spent) => meets(shot, pointMeets(shot, from, way, standingBy(shot, shot, SUBSTEP)), spent),
     grounded: touched,
     reach: SUBSTEP
   }
@@ -723,17 +800,21 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const forget = (shot: Shot): void => {
     flights.delete(shot.id)
     ownerless.delete(shot.id)
+    raised.delete(shot.id)
     if (burst !== null && burst.pig.id === shot.owner) burst.last = null
   }
 
-  /** Where this pig's barrel is now — or null when it cannot be found. A
-   * burst asks again for every round: the exe works the muzzle out of bone 5
-   * on every call of the fire routine (`weapons/fire/shot-and-muzzle.md`). */
-  const barrelEnd = (pig: Pig, skill: number, mounted: Mounted | undefined): Point | null => {
+  /** Where a shot of this pig's leaves from now — or null when its hand cannot be
+   * found. A burst asks again for every round: the exe works both points out of
+   * bone 5 on every call of the fire routine (`weapons/fire/shot-and-muzzle.md`). */
+  const leavesFrom = (pig: Pig, skill: number, mounted: Mounted | undefined): ShotFrom | null => {
     // A gun that cannot find its own barrel does not go off — unless the
     // barrel is not the pig's at all, and the caller has handed one in.
-    if (mounted) return mounted.from
-    return world.pose.boneToWorld(pig, HAND_BONE, MUZZLE[skill] ?? { x: 0, y: 0, z: 0 })
+    if (mounted) return { round: mounted.from, flash: mounted.from }
+    const onBone = { x: 0, y: 0, z: 0 }
+    const round = world.pose.boneToWorld(pig, HAND_BONE, birthOffset(skill) ?? onBone)
+    const flash = world.pose.boneToWorld(pig, HAND_BONE, muzzleOffset(skill) ?? onBone)
+    return round && flash && { round, flash }
   }
 
   /**
@@ -758,12 +839,23 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * sound for it (bytes 11 and 33 of 0x4381C4 and 0x43856C are 6). On a PIG it
    * is heard beside the round's own noise in the body, which is the pig's
    * (0x478939). The water's douse goes past the arm (0x4328C9).
+   *
+   * `body` is what the same step's sweep met beside the ground or the water that ended
+   * it, and its noise is heard after theirs, as it would be alone: the ROCKET's touch
+   * has none, nor a flame's on anything but a pig.
    */
-  const tellEnd = (shot: Shot, end: ShotEnd | 'air', ownSound: boolean): void => {
+  const tellEnd = (shot: Shot, end: ShotEnd | 'air', ownSound: boolean, body: Struck | null): void => {
     const at = { x: shot.x, y: shot.y, z: shot.z }
     const row = projectileOf(shot.skill)
     const flame = row !== null && isFlame(row.kind) && end !== 'water'
-    emit({ kind: 'shotLanded', at, hit: end, ownSound: ownSound || (flame && end !== 'flesh') })
+    const silent = row !== null && (goesOffOnTouch(row.kind) || (isFlame(row.kind) && body !== 'flesh'))
+    emit({
+      kind: 'shotLanded',
+      at,
+      hit: end,
+      ownSound: ownSound || (flame && end !== 'flesh'),
+      ...(body !== null && !silent && { body })
+    })
     if (flame) emit({ kind: 'flameOut', at })
     // Its destructor runs whatever ended it, but not in water (0x4328C9). The
     // ROCKET's that met nothing is `goesOff`'s gap (#899).
@@ -799,33 +891,14 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     )
   }
 
-  /** Test a round where it is born — the muzzle, or a burst's point — and keep
-   * it unless that already ended it (`loose` has why). What hangs effects on it has been
-   * told of it by then. */
-  const launch = (shot: Shot): void => {
-    // Born here, it has come from nowhere else.
-    const landed = land(shot, shot)
-    if (landed) {
-      touched(shot)
-      flights.delete(shot.id)
-      if (landed !== 'water') forget(shot)
-      const blows = goesOff(shot, landed)
-      tellEnd(shot, landed, blows)
-      if (blows) blowUp(shot)
-    }
-    // …and one the water put out at birth stays, to sink.
-    if (landed === 'water') douse(shot)
-    if (!landed || landed === 'water') flying.push(shot)
-  }
-
   /**
    * ONE call of the fire routine: one report, and the round — or a fan's
-   * pellets — out of the muzzle at `from`. A burst makes one of these per
+   * pellets — off the hand at `from`. A burst makes one of these per
    * round, so each round is its own `fired` (`weapons/fire/burst.md`: the
    * arms of 8, 9, 10 and 14 each build one projectile, and all but 14's play
    * their sound).
    */
-  const loose = (pig: Pig, skill: number, from: Point, aim: number, mounted: Mounted | undefined): void => {
+  const loose = (pig: Pig, skill: number, from: ShotFrom, aim: number, mounted: Mounted | undefined): void => {
     const row = projectileOf(skill)
     if (!row) throw new Error(`skill ${skill} is not a gun`)
     // ONE call, ONE report — however many pellets it looses.
@@ -840,11 +913,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // The arm takes the shooter out of the world, once a call however many pellets
     // (0x47A77D, 0x47A78C), or the mount whose own gun it is (0x47B46D).
     world.holds?.raise(pig, mounted === undefined || own ? undefined : mounted.carrier)
-    const rounds: Shot[] = []
     for (let pellet = 0; pellet < count; pellet++) {
       const shot = fireShot(
         skill,
-        from,
+        from.round,
         shotHeading(pig, mounted) + (jitter() / AIM_UNITS) * 2 * Math.PI,
         shotAim(aim, mounted) + jitter()
       )
@@ -853,31 +925,23 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       shot.owner = pig.id
       // The exe builds a volley's pellets with no owner but the last, the one its
       // camera rides (0x47A87B), so the others end no hold.
+      raised.set(shot.id, mounted === undefined || own ? { pig: pig.id } : { mount: mounted.carrier })
       if (pellet < count - 1) ownerless.add(shot.id)
       else {
         world.camera?.round(shot)
         if (burst !== null) burst.last = shot
       }
-      if (isDart(row)) flights.set(shot.id, launchDart(shot, own ? mounted.carrier : undefined))
-      rounds.push(shot)
+      if (isDart(row)) flights.set(shot.id, launchDart(shot))
+      // Nothing asks about the spot it is born at (0x479F60..0x47D080,
+      // 0x431F00..0x43854C): its first test is its first frame's
+      // (lib/game/frameWay.ts).
+      flying.push(shot)
       world.made?.(shot)
     }
     // The muzzle's effect is the last thing a call makes (0x47CD88): behind the rounds in
-    // the world's list, and ahead of whatever they do where they are born.
+    // the world's list, and at the barrel's end, where no round starts.
     const effect = muzzleOf(skill)
-    if (effect !== null) emit({ kind: 'flashed', effect, muzzle: shotMuzzle(pig, from, aim, mounted) })
-    for (const shot of rounds) {
-      // **THE MUZZLE IS THE FLIGHT'S FIRST POINT, AND IT IS TESTED.** A
-      // pistol's barrel sits ~115 world units past the hand bone and the
-      // hand rides forward in the firing pose, so fired point-blank the
-      // round is BORN inside the target's own box — sometimes at its far
-      // wall. The update below only ever tests positions AFTER a substep,
-      // and a substep is SUBSTEP long, so everything deeper than the
-      // first 75-odd units used to be a dead zone the shot sailed clean
-      // through (play, mission 2: "пистолет в плотную использованый както
-      // мимо стрельнул").
-      launch(shot)
-    }
+    if (effect !== null) emit({ kind: 'flashed', effect, muzzle: shotMuzzle(pig, from.flash, aim, mounted) })
   }
 
   /**
@@ -891,8 +955,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (firesOn(cadence, frame)) {
       const pressed = { aim, mounted }
       const now = frame === 0 || world.gunner === undefined ? pressed : world.gunner.line(pig)
-      const from = barrelEnd(pig, skill, now.mounted)
-      // A round whose barrel cannot be found this frame is not loosed; the
+      const from = leavesFrom(pig, skill, now.mounted)
+      // A round whose hand cannot be found this frame is not loosed; the
       // burst goes on counting.
       if (from) loose(pig, skill, from, now.aim, now.mounted)
       if (cadence.kick !== 0) world.gunner?.kick(pig, cadence.kick)
@@ -933,7 +997,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       const skill = pig.holding
       const row = skill === null ? null : projectileOf(skill)
       if (skill === null || !row) return false
-      const from = barrelEnd(pig, skill, mounted)
+      const from = leavesFrom(pig, skill, mounted)
       if (!from) return false
       // A fresh press, a fresh hit counter — and only a fresh press: a
       // burst's later rounds count on into the same one, since 0x479BD0
@@ -959,7 +1023,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       shot.id = named++
       if (owner !== undefined) shot.owner = owner
       world.made?.(shot)
-      launch(shot)
+      flying.push(shot)
       return true
     },
     update(delta) {
@@ -979,6 +1043,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         }
         const flight = flights.get(shot.id)
         let done: ShotEnd | 'air' | null = null
+        /** What it met beside the ground or the water it ended in. */
+        let body: Struck | null = null
         /** Whether the arm that ended it played its own sound. */
         let ownSound = false
         if (flight) {
@@ -986,8 +1052,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // ground ends it with a sound and a picture of its own, told by
           // `dartGrounded` (lib/game/dart.ts); for the rest it is a hard end.
           const ended = flyDart(shot, flight, delta, dartWorld, emit)
-          ownSound = ended === 'ground'
-          done = ended === 'ground' ? 'hard' : ended
+          ownSound = ended?.end === 'ground'
+          done = ended === null ? null : ended.end === 'ground' ? 'hard' : ended.end
+          body = ended?.body ?? null
         } else {
           const row = projectileOf(shot.skill)
           if (!row) throw new Error(`a round of skill ${shot.skill} is not a gun's`)
@@ -995,16 +1062,19 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // THROUGH a body: a rifle covers 7500 units a second and a pig's box
           // is 160 across. Its life does not end it, a flame's aside
           // (lib/game/roundFlight.ts).
-          done = flyRound(shot, row.kind, delta, SUBSTEP, (from) => land(shot, from))
+          const ended = flyRound(shot, row.kind, delta, SUBSTEP, (from, way) => land(shot, from, way))
+          done = ended === 'air' || ended === null ? ended : ended.end
+          body = ended === 'air' || ended === null ? null : ended.body
         }
         if (done) {
           if (done !== 'air') touched(shot)
           flights.delete(shot.id)
+          raised.delete(shot.id)
           // Wherever it ended — a body, the ground, a box, thin air — the
           // camera's beat wants the spot, and the EAR wants to know which
           // (lib/game/battle.ts, audio/battleAudio.ts).
           const blows = goesOff(shot, done)
-          tellEnd(shot, done, ownSound || blows)
+          tellEnd(shot, done, ownSound || blows, body)
           // The water does not end it: it sinks first.
           if (done === 'water') douse(shot)
           else {
@@ -1050,6 +1120,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       flying.length = 0
       flights.clear()
       ownerless.clear()
+      raised.clear()
       burst = null
     }
   }

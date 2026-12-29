@@ -27,6 +27,9 @@
 // Game space (Y-down) throughout.
 
 import { boxesMet, touchesObstacle } from './boxesMet'
+import { leftToEnd } from './frameWay'
+import type { FrameWay } from './frameWay'
+import { orientedOf } from './obstacles'
 import type { Obstacle, Obstruction } from './obstacles'
 import type { Lob, Lobbed } from './grenade'
 import type { Pig } from './game'
@@ -151,26 +154,34 @@ export interface CrateMet {
  * map is (lib/game/boxesMet.ts). `lift` is how far a crate still coming down is
  * from its resting place — its descent's height less its ground
  * (lib/game/airDrop.ts), 0 for one on the ground — so the box is met where the
- * crate now is.
+ * crate now is. One the round's frame, `way`, began inside of waits for its end
+ * (lib/game/frameWay.ts).
  */
 export function crateTouching(
   body: ProjectileBody,
   crates: readonly Pickup[],
-  lift: (id: Pickup['id']) => number
+  lift: (id: Pickup['id']) => number,
+  way: FrameWay | null = null
 ): CrateMet | null {
-  for (const crate of crates) {
-    const by = lift(crate.id)
-    const box = { ...crate.body, top: crate.body.top + by, bottom: crate.body.bottom + by }
-    if (touchesObstacle(body, box)) return { id: crate.id, box }
+  for (const crate of cratesStanding(crates, lift)) {
+    if (way !== null && leftToEnd(way, orientedOf(crate.box))) continue
+    if (touchesObstacle(body, crate.box)) return crate
   }
   return null
 }
+
+/** Every crate, and its box where it now is. */
+export const cratesStanding = (crates: readonly Pickup[], lift: (id: Pickup['id']) => number): CrateMet[] =>
+  crates.map(({ id, body }) => {
+    const by = lift(id)
+    return { id, box: { ...body, top: body.top + by, bottom: body.bottom + by } }
+  })
 
 /** The crates as a flying round meets them. */
 export interface CrateContact {
   /** The crate the round's body touches, on the ground or still coming down
    * (`crateTouching`), or null. */
-  touching(body: ProjectileBody): CrateMet | null
+  touching(body: ProjectileBody, way?: FrameWay): CrateMet | null
   /** The crate's own side of the touch: one still under its canopy loses it
    * and drops (0x4665B1..0x46664E, lib/game/airDrop.ts `touched`). */
   touched(id: Pickup['id']): void
@@ -178,9 +189,12 @@ export interface CrateContact {
 
 /** …and as a gun's round and a droplet do, whose touch hurts one. */
 export interface HurtCrates extends CrateContact {
+  /** Every crate where it now is (`cratesStanding`): a gun's round is asked along its way
+   * (lib/game/roundSweep.ts). */
+  standing(): readonly CrateMet[]
   /** A round of a kind that hurts one has hit this body for `amount`, in 128ths, whole
-   * (0x43832D, lib/game/pickupDamage.ts). A drum and an empty crate stand among the map's
-   * boxes and are told by the same id; nothing for a box that is no pickup. */
+   * (0x43832D, lib/game/pickupDamage.ts). A drum stands among the map's
+   * boxes and is told by the same id; nothing for a box that is no pickup. */
   hurt(id: Pickup['id'], amount: number): void
 }
 
@@ -203,7 +217,7 @@ export interface Bodies {
 
 /**
  * Whether a round's own `body`, its middle come there `from` since the test
- * before, meets a BODY — a box (a building, a vehicle, a prop), a crate or a pig
+ * before, in the frame `way`, meets a BODY — a box (a building, a vehicle, a prop), a crate or a pig
  * (`pigTouching`) — and the other side's half of it.
  *
  * The other side takes nothing from the touch itself: a standing pig, a
@@ -215,14 +229,16 @@ export interface Bodies {
  * A gun's BARREL is no body to meet: it is out of the physics for good
  * (`objects/barrels.md`, 0x43E5F9), and a round meets its carrier's box.
  */
-export function bodyMet(body: ProjectileBody, from: Point, bodies: Bodies): boolean {
-  if (boxesMet(bodies.obstacles, body, from).boxes.length > 0) return true
-  const crate = bodies.crates.touching(body)
+export function bodyMet(body: ProjectileBody, from: Point, bodies: Bodies, way?: FrameWay): boolean {
+  const later = (box: Oriented): boolean => way !== undefined && leftToEnd(way, box)
+  if (boxesMet(bodies.obstacles, body, from, (_, box) => later(box)).boxes.length > 0) return true
+  const crate = bodies.crates.touching(body, way)
   if (crate !== null) {
     bodies.crates.touched(crate.id)
     return true
   }
-  const pig = pigTouching(body, bodied(bodies.pigs(), bodies.buildings, bodies.holds))
+  const pigs = bodied(bodies.pigs(), bodies.buildings, bodies.holds).filter((pig) => !later(pigBoxOn(pig.position)))
+  const pig = pigTouching(body, pigs)
   if (pig === null) return false
   bodies.canopies?.touched(pig)
   return true

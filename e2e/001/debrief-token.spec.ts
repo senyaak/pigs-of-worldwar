@@ -115,6 +115,13 @@ async function painted(
       const canvas = document.getElementById('debrief-screen') as HTMLCanvasElement
       const context = canvas.getContext('2d')
       if (!context) throw new Error('no 2d context')
+      // measured: the same bare page reads back otherwise, by up to 15 a channel, once
+      // within the first two reads after it opens, and the same from then on. Both
+      // pictures are taken past that.
+      for (let warm = 0; warm < 2; warm++) {
+        debrief.paint(angle, false, true)
+        context.getImageData(0, 0, canvas.width, canvas.height)
+      }
       debrief.paint(angle, false, true)
       const under = context.getImageData(0, 0, canvas.width, canvas.height).data
       debrief.paint(angle, true, true)
@@ -214,6 +221,31 @@ test("BAY's special token is lit with nothing picked up", async ({ app }) => {
   expect(lit.length).toBeGreaterThan(100)
   expect(dim).not.toEqual(lit)
   expect(bay).toEqual(lit)
+})
+
+test("#1669 R4: BAY won with its PROMOTION POINT taken shows one token, lit", async ({ app }) => {
+  const { page } = app
+  const angle = 0x300
+  /** Every pixel of the row's height the tokens paint, across the page. */
+  const row = async (position: number, tally: number): Promise<Pixel[]> => {
+    await page.evaluate(
+      ({ position, tally }) =>
+        (window as unknown as { pow: Pow }).pow.debrief?.open(position, tally),
+      { position, tally }
+    )
+    const lone = boxOf(LONE, angle)
+    const [seen] = await painted(page, angle, [{ ...lone, left: 200, right: 630 }])
+    return seen.pixels
+  }
+  const one = await row(ONE_BONUS, 1)
+  const bay = await row(BAY, 1)
+  await page.locator('#debrief-screen').screenshot({ path: 'test-results/debrief-token/bay-point-taken.png' })
+  await page.evaluate(() => (window as unknown as { pow: Pow }).pow.debrief?.close())
+
+  // exe: debrief/token.md, 0x484D05, 0x484D0E — the row is as long as the level's own
+  // count (0x4D3560), 1 on BAY, though the free one and the point make two earned.
+  expect(one.length).toBeGreaterThan(100)
+  expect(bay).toEqual(one)
 })
 
 test("#732 R1: BAY's free token is see-through once its roof took a medal back", async ({ app }) => {

@@ -402,6 +402,10 @@ export interface Stance {
    * vehicle or on its way in or out (`BattleSnapshot.carried`): the view then stands
    * twice as far off (lib/game/rowDistance.ts). */
   carried?: boolean
+  /** Which way the barrel of the vehicle the pig is in points
+   * (`BattleSnapshot.barrel`): mode 4 looks along it and not along the pig
+   * (0x4A23FA..0x4A2451). None, or null, and it looks along the subject. */
+  barrel?: number | null
 }
 
 /** Which way the rig is pointing at the pig from. */
@@ -988,8 +992,11 @@ export function createChase(
     // to one side and close in for a swing; back and over him for a lob.
     const stand = RIG[view]
     // Which way the camera looks: the pig's heading, swung round for the melee
-    // and the jetpack views.
-    const from = at.heading + (stand.turn ?? 0)
+    // and the jetpack views. Mode 4 looks along the barrel of the vehicle the acting
+    // pig is in, and a cut to it along the pig all the same (0x4A21ED..0x4A2226).
+    const inHand = HAND_ROW_VIEWS.has(view)
+    const along = inHand && !cut ? (at.barrel ?? at.heading) : at.heading
+    const from = along + (stand.turn ?? 0)
     // WHERE THE RIG POINTS, in game space. The chase and mode 4 point at the
     // pig; the TR cam and the jetpack's view point PAST him along his own yaw
     // and the TR cam OVER him as well.
@@ -1012,7 +1019,7 @@ export function createChase(
     const back = face ? BACK : BACK + rise / (2 * Math.tan((camera.fov * Math.PI) / 360))
     // A cut to mode 4 stands at the row's own distance, and glides out from there
     // (0x4A213F..0x4A2276).
-    const far = rowDistance(1, at.carried === true && !(cut && HAND_ROW_VIEWS.has(view)))
+    const far = rowDistance(1, at.carried === true && !(cut && inHand))
     const reach = back * stand.close * far
     // A view with an ELEVATION is placed by angle, the way the exe's own spring
     // places it: how high it stands follows how far out it is. Both are

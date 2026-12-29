@@ -337,8 +337,8 @@ test('14 FLAME THROWER: a twenty-frame wind-up, then seventeen rounds five frame
 })
 
 test('a burst is not over between its rounds, nor until its last frame has passed', { tag: '@nodata' }, () => {
-  // The rifle burst's first round lands at once on a body at the muzzle, and
-  // the gun is still busy until its last frame has passed (0x479E41).
+  // The rifle burst's first round lands in its first step on a body just before the
+  // hand, and the gun is still busy until its last frame has passed (0x479E41).
   const victim = pigAt(0, 100)
   const shooter = pigAt(0, 0, 99)
   shooter.holding = RIFLE_BURST
@@ -352,19 +352,20 @@ test('a burst is not over between its rounds, nor until its last frame has passe
       query: terrain(() => 0),
       obstacles: new ObstacleField([]),
       mines: { tread: () => false },
-      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 60 }) },
+      pose: { boneToWorld: () => ({ x: 0, y: -160, z: 10 }) },
       random: () => 0.5
     },
     () => {}
   )
   expect(bullets.fire(shooter, 0)).toBe(true)
+  bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
   expect(bullets.live()).toHaveLength(0)
   expect(bullets.busy()).toBe(true)
   expect(bullets.bursting()).toBe(true)
   // Up to frame 20, the third round's (0x479C97): from there the burst owes
   // nothing — the beat after a blow may begin on that round's landing — but it
   // is not over until the count passes its last frame (0x479E41).
-  for (let step = 0; step < 20 * STEPS_A_FRAME; step++) bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
+  for (let step = 1; step < 20 * STEPS_A_FRAME; step++) bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
   expect(bullets.bursting()).toBe(false)
   expect(bullets.busy()).toBe(true)
   for (let step = 0; step < STEPS_A_FRAME; step++) bullets.update(FRAME_SECONDS / STEPS_A_FRAME)
@@ -571,8 +572,8 @@ test('R1 a hit that leaves a pig under a point kills nobody, and still shoves it
   expect(flung).toHaveLength(1)
 })
 
-/** A range the spec places the muzzle on itself — the point-blank cases are
- * ABOUT where the round is born, so `range`'s fixed barrel will not do. */
+/** A range the spec places the round's birth on itself, where `range`'s fixed hand
+ * will not do. */
 function pointBlank(
   muzzle: { x: number; y: number; z: number },
   victim: Pig
@@ -580,7 +581,7 @@ function pointBlank(
   const events: BattleEvent[] = []
   const held = heldRig()
   const shooter = pigAt(0, 0, 99)
-  shooter.holding = 6 // PISTOL — the weapon play caught missing point-blank.
+  shooter.holding = 6 // PISTOL
   const bullets = createBullets(
     {
       pigs: () => [shooter, victim],
@@ -605,20 +606,6 @@ function pointBlank(
     events
   }
 }
-
-test('a point-blank shot lands — the muzzle itself is tested', { tag: '@nodata' }, () => {
-  // Two pigs body to body: centres 160 apart, the victim's box 80..240 down
-  // +z. The pistol's barrel reaches ~155-190 world units past the shooter's
-  // centre, so the round is BORN inside the box — and the update's first test
-  // used to come only after a first substep, 75+ units on, which
-  // for a deep spawn is already past the far wall. Play, mission 2:
-  // "пистолет в плотную использованый както мимо стрельнул".
-  const victim = pigAt(0, 160)
-  const { fire, events } = pointBlank({ x: 0, y: -160, z: 230 }, victim)
-  fire()
-  expect(events.some((one) => one.kind === 'damaged' && one.pig === victim.id)).toBe(true)
-  expect(events.some((one) => one.kind === 'shotLanded' && one.hit === 'flesh')).toBe(true)
-})
 
 test('a round born inside its shooter leaves it', { tag: '@nodata' }, () => {
   // exe: weapons/projectile-contacts.md § Meeting its own shooter, 0x47A24B — the

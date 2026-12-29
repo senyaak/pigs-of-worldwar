@@ -29,7 +29,7 @@
 //   hidden pig itself is still on the pig list, which skips states 8 and 1
 //   alone (0x497B93..0x497BA5), and stands on its decoy's spot: the pig pass
 //   takes it first;
-// - the pickups there are (lib/game/scenery.ts), drums and empty crates among them
+// - the pickups there are (lib/game/scenery.ts), drums among them
 //   and one that still waits out of sight where it waits, one the script holds back
 //   at the spot its record put it: the loader builds it
 //   at the record's x, y, z and only hides it, so it is on the list from load

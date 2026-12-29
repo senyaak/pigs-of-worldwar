@@ -13,7 +13,6 @@ import type { Bone } from '../src/lib/formats/hir'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
-import { muzzleOffset } from '../src/lib/game/bullets'
 import type { ClipFrames } from '../src/lib/game/clipPose'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
@@ -269,13 +268,11 @@ for (const lying of [Lying.Still, Lying.Dying]) {
   })
 }
 
-/** ABLE's gun fired at the body, `away` off and dead ahead of the barrel, until
- * its last round has ended. The skeleton here has no arms: the barrel lies
- * across, half its length (a model unit is half a world one) to the pig's side. */
+/** ABLE's gun fired at the body, `away` off and dead ahead, until
+ * its last round has ended. The round starts beside the hand, not at the barrel's end
+ * (exe: 0x47A0BF, 0x47A0DC), and the skeleton here has no arms: that is the pig's middle. */
 const shotAt = (one: Scene, skill: number, lying: Lying, away = 900): void => {
-  const muzzle = muzzleOffset(skill)
-  if (muzzle === null) throw new Error(`${skill} has no barrel`)
-  one.charlie.position = { x: -muzzle.z / 2, y: 0, z: away }
+  one.charlie.position = { x: 0, y: 0, z: away }
   dies(one)
   press(one, skill)
   one.heard.length = 0

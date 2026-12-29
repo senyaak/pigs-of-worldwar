@@ -135,9 +135,9 @@ export interface MapObject {
   shape: number
   box: { x: number; y: number; z: number }
   flags: number
-  /** What the record hands over when collected — a weapon and a count, or
-   * a health pack (weapon null). Null when it carries nothing, which is
-   * what tells a crate to collect from a crate to walk round. */
+  /** What is written in the record for a pig to have — a weapon and a count,
+   * or a health pack (weapon null) — or null where nothing is
+   * (lib/formats/pog.ts). */
   contents: { weapon: number | null; amount: number } | null
   fields: Int16Array
 }

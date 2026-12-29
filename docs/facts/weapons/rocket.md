@@ -40,5 +40,5 @@
 - `[gap]` **On the ground it bursts on the ground's face**, not lifted by its
   box: senyaak/pigs-of-worldwar#847. **One that meets nothing** ends where the
   exe ends it, at the sky's top or the map's edge ([round-life.md](round-life.md)),
-  but without its burst: senyaak/pigs-of-worldwar#899. **It meets a pig by the guns' test**, not by
-  its box of 64: senyaak/pigs-of-worldwar#881.
+  but without its burst: senyaak/pigs-of-worldwar#899. A pig it meets by its box of 64
+  ([shell-contacts.md](shell-contacts.md)).

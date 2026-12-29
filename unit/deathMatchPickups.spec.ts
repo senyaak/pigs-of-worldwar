@@ -189,10 +189,12 @@ const walkInto = ({ engine, game }: Field, x: number, z: number): void => {
   engine.scenery.collect(pig)
   pig.position = from
 }
-const shoot = ({ engine }: Field, id: number): void => {
+/** A round from 200 short of it: one born inside it would fly out and miss (0x41688B). */
+const shoot = ({ engine, until }: Field, id: number): void => {
   const at = engine.scenery.at(id)
   if (at === null) throw new Error(`no pickup ${id}`)
-  expect(engine.shots.release(SKILL.SNIPER_RIFLE, at, 0, 0, undefined)).toBe(true)
+  expect(engine.shots.release(SKILL.SNIPER_RIFLE, { ...at, z: at.z - 200 }, 0, 0, undefined)).toBe(true)
+  until('the round in it', () => !engine.shots.busy())
 }
 
 /** Every road by which a pickup ends, the pickup at (0, 0) being number 1. */
@@ -439,7 +441,7 @@ test('R3 it holds what it held, and has all its points again', { tag: '@nodata' 
   const { engine, game } = one
   /** A 7 RIFLE's round, 20 points (0xA00) of its 30. */
   const hurt = (): void => {
-    expect(engine.shots.release(SKILL.RIFLE, { x: 0, y: -96, z: 0 }, 0, 0, undefined)).toBe(true)
+    expect(engine.shots.release(SKILL.RIFLE, { x: 0, y: -96, z: -200 }, 0, 0, undefined)).toBe(true)
     one.step(6)
   }
   hurt()

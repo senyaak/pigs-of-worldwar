@@ -43,6 +43,7 @@ game's. After rc1 is played, each is wanted still or not.
 - **A pig puts its weapon away in the water.** #970
 - **A pig that skips its turn looks thoughtful.** #599
 - **A pig with nothing to aim walks on while the view key is held**, the camera only coming in over its shoulder. #1434
+- **A pistol hits a pig right in front of it.** #1583
 - **A slower battle clock**, fifteen steps a second. #412
 - **Pigs walk a third faster.** #388
 - **The beats after a blow wait in seconds**, the boots of a dead pig standing one second more. #477, #547

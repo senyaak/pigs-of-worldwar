@@ -24,7 +24,10 @@
   rocket at its shooter's feet does hurt it. FIRE setting a shot off in the air ends it
   at once (0x435E57..0x435E6A). A blast that reaches the shot ends it a frame later.
 - `[exe]` **A burst's every round starts the count again** (`weapons/fire/burst.md`),
-  so the pig is out from its first round to ten frames after its last.
+  so the pig is out from its first round to ten frames after its last. A round of it that
+  touches something brings the pig back only until the next one leaves, and each round's
+  own first frame always passes its shooter: the sweep comes before that step's touches
+  are handed over (0x4A8945, 0x4A8955).
 - `[exe]` **A shotgun has one count for its ten pellets**, and only the tenth, the one
   the camera rides, ends it early: the other nine are made with no owner (0x47A87B),
   and nobody's shot ends nothing (0x437869, 0x43828C).

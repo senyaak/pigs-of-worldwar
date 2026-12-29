@@ -63,11 +63,12 @@ const rig = (): { bullets: Bullets; laid: Point[]; ends: () => Extract<BattleEve
 }
 
 /** Whether a flame standing `across` and `along` off the mine's middle, `up`
- * over the ground, ends where it is: a round is tested where it is let go,
- * before it moves. */
+ * over the ground, ends where it is, held still for a frame. */
 const endsAt = (skill: number, across: number, up: number, along: number): boolean => {
   const { bullets, ends } = rig()
   expect(bullets.release(skill, { x: across, y: -up, z: along }, 0, 0, undefined)).toBe(true)
+  Object.assign(bullets.live()[0], { vx: 0, vy: 0, vz: 0 })
+  bullets.update(FRAME_SECONDS)
   return ends().length === 1
 }
 

@@ -34,6 +34,12 @@
   0x4848CF..0x4848EF, 0x4848DB). An ABORT lands on the same page.
   `ui/debriefRows.ts`, `markFront` in `lib/game/lossMark.ts`;
   `unit/editSquad.spec.ts` R2.
+- `[exe]` **The SPECIAL BONUS row is as long as the level's own table says**
+  (0x4D3560, 0x484D05, 0x484D0E), whatever was earned, and a token is lit while
+  its index is under the number earned (0x484CEB). The pay counts all that was
+  earned (0x48488B): BAY won with its PROMOTION POINT taken shows one token, lit,
+  and is paid for two. `bonusPoints` in `lib/game/missions.ts`, `ui/debrief.ts`;
+  `e2e/001/debrief-token.spec.ts`.
 - `[exe]` **RETRY rolls the team back; EDIT SQUAD keeps what the page left.**
   SPACE returns 0 and the wrapper copies the whole team back from the backup
   START MISSION wrote: squad, points, position, the dead, the page's marks

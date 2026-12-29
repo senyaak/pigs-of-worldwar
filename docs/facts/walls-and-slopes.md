@@ -102,6 +102,18 @@
 - `[gap]` A walk off an object's edge is still found at the end of an engine's step, up to
   a frame before the exe's, and there 113 of those 25706 walks part from the whole frames:
   one falls where the other does not.
+- `[exe]` **At the map's limit it slides on along the line.** The acting pig's step is
+  cut to ±12288 on x and on z, each by itself, so a pig that walks over the line at a
+  slant goes up to it and on beside it with the part of its step that runs along it. The
+  step is refused only with neither axis left: straight at the line, or in a corner of it,
+  where the pig runs on the spot (0x46B461..0x46B494, 0x478D40..0x478DD2, 0x46B76E,
+  0x46C35C; `terrain/boundary.md` § What stops a pig at the limit). What the cut leaves
+  goes by the rules here: the spot 64 ahead is asked about uncut, past the line too, and
+  the step up, the sides and the refusal are asked of the cut spot. A pig stopped there
+  keeps its height, or with the spot ahead clear has its feet put on the ground
+  (0x46B499..0x46B52C): it is never lifted onto a low thing it stands in. A pig on its way
+  home, and any but the acting one, is not held ([map-limit.md](map-limit.md)). `step` in
+  `lib/game/movement.ts`, spec `unit/limitSlide.spec.ts` (#1800).
 - `[exe]` **It goes to its left first, and keeps to the side it took.** Both sides
   are probed from where it stands, at the height it has, twice the step out,
   square to the way it faces, walking backwards too (0x47911A..0x47912C). With no

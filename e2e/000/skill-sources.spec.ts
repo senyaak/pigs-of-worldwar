@@ -18,6 +18,8 @@
 //   that hands them out is lib/game/classRecords.ts).
 // - CRATE — a POG record with field 14 = 19, its contents through 0x4D9DC8
 //   (lib/game/pickups.ts, read at 0x4A5B7A; `Map::Load` builds it at 0x4A5C0C).
+//   A crate with nothing written in it gives one of `RANDOM_DROP`'s 31 (0x465485);
+//   the table does not print it, and the last test names the maps.
 // - OBJECTIVE — a record whose COMMAND makes a crate: field 14 = 1 or 13 run by
 //   0x4AA170 (0x4AA298, 0x4AA5A8) when the object is finished, 7 run by
 //   0x4A7730 (0x4A7C55). The loader turns field 15's high byte into a skill
@@ -46,7 +48,8 @@ import { MOST_PLAYERS, existsForPlayers, parsePog } from '../../src/lib/formats/
 import type { MapObject } from '../../src/lib/formats/pog'
 import { CLASS_KIT, FAMILY_KIT } from '../../src/lib/game/kits'
 import { CAMPAIGN, MAP_NAMES } from '../../src/lib/game/missions'
-import { pickupsOf } from '../../src/lib/game/pickups'
+import { UNWRITTEN, pickupsOf } from '../../src/lib/game/pickups'
+import { ROLLED_SKILLS } from '../../src/lib/game/crateRoll'
 import { promotionsFrom } from '../../src/lib/game/ranks'
 import { BUILDING_NAMES } from '../../src/lib/game/buildings'
 import { SKILL_COUNT, skillFromCrate, skillName } from '../../src/lib/game/skills'
@@ -242,7 +245,7 @@ function measure(maps: GameMap[], strings: string[]): Row[] {
   }
   for (const map of reachable) {
     for (const pickup of pickupsOf(map.objects)) {
-      if (pickup.kind === 'crate' && pickup.skill !== null) push(crateHits, pickup.skill, map.name)
+      if (pickup.kind === 'crate' && pickup.skill !== null && pickup.skill !== UNWRITTEN) push(crateHits, pickup.skill, map.name)
     }
     for (const object of map.objects) {
       const opcode = object.fields[14]
@@ -403,6 +406,20 @@ test('R1: 23 CONFUSION, 24 FREEZE and 25 MADNESS', () => {
   expect(line(madness)).toBe(
     '25 MADNESS GAS | SKIRMISH | kit - | family - | marker - | crate DBOWL×12 CMASS×9 DEMO2 | objective - | mount - | door - | drop random,generated'
   )
+})
+
+test('#1669: a placed crate that hands over a roll gives no skill a new verdict', () => {
+  // exe: 0x4654B4..0x4655C7 — the random drop's own hand-over.
+  expect([...ROLLED_SKILLS].sort((a, b) => a - b)).toEqual(RANDOM_DROP)
+  const maps = shippedMaps().filter((map) =>
+    pickupsOf(map.objects).some((one) => one.kind === 'crate' && one.skill === UNWRITTEN)
+  )
+  // measured: skirmish maps all, so each of the 31 is met at least there…
+  expect(maps.map(({ name, part }) => `${name} ${part}`).sort()).toEqual(['CMASS other', 'DEMO2 other', 'ICEFLOW other', 'RIDGE other', 'SEPIA1 other'])
+  // …which each is without them.
+  for (const skill of ROLLED_SKILLS) {
+    expect([Verdict.Campaign, Verdict.Skirmish, Verdict.CampaignEnemy], `${skill}`).toContain(rows[skill].verdict)
+  }
 })
 
 test('R1: 30 GRENADE LAUNCHER, with two or more players', () => {

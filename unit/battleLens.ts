@@ -21,6 +21,8 @@ export interface BattleLens {
   view: () => string
   /** How far the lens stands from a point of the game's (Y-down). */
   off: (point: Point) => number
+  /** Which way the lens looks over the ground, a heading. */
+  facing: () => number
 }
 
 export const battleLens = ({ engine, game }: { engine: Engine; game: Game }): BattleLens => {
@@ -50,6 +52,10 @@ export const battleLens = ({ engine, game }: { engine: Engine; game: Game }): Ba
       followSubject(core, soldier, delta ?? 0)
     },
     view: () => state.lastView,
-    off: ({ x, y, z }) => lens.position.distanceTo(new THREE.Vector3(x, -y, -z))
+    off: ({ x, y, z }) => lens.position.distanceTo(new THREE.Vector3(x, -y, -z)),
+    facing() {
+      const ahead = lens.getWorldDirection(new THREE.Vector3())
+      return Math.atan2(ahead.x, -ahead.z)
+    }
   }
 }

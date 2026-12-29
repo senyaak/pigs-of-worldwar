@@ -2,16 +2,18 @@
 // crates collected and mines found underfoot.
 
 import { aimRadians } from '../aim'
+import { FRAME_SECONDS } from '../ballistics'
 import { offItsFeet } from '../doorway'
 import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
 import { leans } from '../hullLean'
-import { heldOffGround, updateLocomotion } from '../locomotion'
+import { TURN_REQUEST, heldOffGround, updateLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
 import { withPigs } from '../obstacles'
+import { total } from '../scopeKeys'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 import { climbingToAirship, glideOn, inTheDoor } from './doorClip'
@@ -94,15 +96,16 @@ export const drivePig = (
   if (scoped) state.jumpRequested = false
 
   // Down the sights the turn keys drive the SCOPE, and so does the stick
-  // (lib/game/scopeStick.ts) — both come back out of the sights as one number, so the
-  // camera, the model and the shot read it off the heading and cannot
-  // disagree (lib/game/sights.ts).
+  // (lib/game/scopeStick.ts): both come back out of the sights as the requests
+  // `Pig::Turn` gets, and it hands them to the pig on its feet or to the
+  // PILLBOX it sits in (0x46AF56..0x46AF63), so the camera, the model and the
+  // shot read them off one heading and cannot disagree (lib/game/sights.ts).
   const scoping = scoped && attack.firing() === null
-  const swung = sights.turnStep({
+  const asked = sights.turnStep({
     holding: state.holding,
     mayAct,
     firing: attack.firing() !== null,
-    turning,
+    turning: gun !== null && !committed(core) ? intent.turn : turning,
     pairs: intent.pairs,
     barrel,
     delta
@@ -110,7 +113,7 @@ export const drivePig = (
 
   state.loco.x = acting.position.x
   state.loco.z = acting.position.z
-  state.loco.heading = acting.heading + aimRadians(swung)
+  state.loco.heading = acting.heading + aimRadians(gun === null ? total(asked) : 0)
   // Its steps into objects are remembered on the pig itself (lib/game/sidestep.ts).
   state.loco.steps = acting.steps
   // The WOUND rides the drive: the stride, the run cycle and the unarmed
@@ -179,7 +182,11 @@ export const drivePig = (
     // and then (0x4781DF), and mode 13 reads no keys (0x49518A).
     driveHull(core, acting, driving, delta)
   } else if (gun && !committed(core)) {
-    turnGun(core, gun, intent.turn, delta)
+    // Down the barrel cam by the sights' ramp or stick, a pass's request at a
+    // time, and by the ordinary turn otherwise.
+    if (scoping) {
+      for (const { units, passes } of asked) turnGun(core, gun, units / TURN_REQUEST, passes * FRAME_SECONDS)
+    } else turnGun(core, gun, intent.turn, delta)
   }
   // …and what it makes of every pig it is in now, its own jump included
   // (lib/game/battle/pigMeeting.ts).

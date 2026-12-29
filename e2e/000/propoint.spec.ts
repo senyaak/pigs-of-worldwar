@@ -7,8 +7,8 @@
 // up to five on a level where the maps place at most two.
 //
 // It is a spec rather than a comment because the number is what makes the
-// feature testable in play at all: EIGHT maps out of sixty-one carry a live
-// one, so "I never saw it" is the expected experience on the other fifty-three.
+// feature testable in play at all: NINE maps out of sixty-one carry one, so
+// "I never saw it" is the expected experience on the other fifty-two.
 
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
@@ -44,23 +44,26 @@ test('PROPOINT is type 395, and nothing else is', () => {
   expect([...(byName.get('PROPOINT') ?? [])]).toEqual([PROPOINT_TYPE])
 })
 
-test('EIGHT maps carry a live one, and BAY’s is inert', () => {
-  const live: string[] = []
+test('#1669 R5: NINE maps carry one, and every one is a pickup, BAY’s too', () => {
   const all: string[] = []
+  const unwritten: string[] = []
   for (const file of maps()) {
     const name = file.replace(/\.pog$/i, '')
     for (const object of objectsOf(file)) {
       if (object.type !== PROPOINT_TYPE) continue
       all.push(name)
-      // Field 14 is what says a record hands something over. BAY's PROPOINT
-      // carries 0 there where every other one carries 19, so the map draws it
-      // and the game has nothing to give for it.
-      if (isPickup(object)) live.push(name)
+      // exe: 0x4A5B40..0x4A5C0C, 0x4667DB..0x466829 — the loader and the touch
+      // ask for the kind and not for field 14, which is 0 on BAY's and 19 on
+      // every other.
+      expect(isPickup(object), name).toBe(true)
+      expect(pickupsOf([object]).map(({ kind }) => kind), name).toEqual(['point'])
+      if (object.contents === null) unwritten.push(name)
     }
   }
   expect(all.length).toBe(11)
-  expect(live.length).toBe(10)
-  expect([...new Set(live)].sort()).toEqual([
+  expect(unwritten).toEqual(['BAY'])
+  expect([...new Set(all)].sort()).toEqual([
+    'BAY',
     'DESVAL',
     'EMPLACE',
     'EYRIE',
@@ -70,7 +73,6 @@ test('EIGHT maps carry a live one, and BAY’s is inert', () => {
     'MASHED',
     'TESTER'
   ])
-  expect(all.filter((name) => !live.includes(name))).toEqual(['BAY'])
 })
 
 test('a point is a pickup of its own KIND, never a crate', () => {
@@ -80,8 +82,8 @@ test('a point is a pickup of its own KIND, never a crate', () => {
   expect(points.length).toBe(1)
   // …and the crates on the same map are untouched by it.
   expect(pickups.filter((one) => one.kind === 'crate').length).toBeGreaterThan(0)
-  // What the record SAYS is inside is read and never used: all ten read the
-  // same, which is why the kind carries the meaning.
+  // What the record SAYS is inside is read and never used: it reads the
+  // same on ten of the eleven, which is why the kind carries the meaning.
   const record = objects.find((one) => one.type === PROPOINT_TYPE)
   expect(record?.contents).toEqual({ weapon: 1, amount: 1 })
 })

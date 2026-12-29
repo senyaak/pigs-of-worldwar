@@ -149,10 +149,9 @@ export function commandOf(object: MapObject, training: boolean): Command | null 
  * label is on the map from the first frame; so is CAMP's bayonet crate, whose
  * low byte is 0.
  *
- * The pickup arm tests the low byte and not field 14. `isPickup` asks for
- * contents, which only field 14 = 19 gives; over the 61 shipped POGs every
- * pickup with a wait label is one of CAMP's eight crates, all of field 14 = 19
- * (`script/held-crates.py`), so the two tests pick out the same records.
+ * The pickup arm tests the low byte and not field 14, and neither does this;
+ * over the 61 shipped POGs every pickup with a wait label is one of CAMP's
+ * eight crates, all of field 14 = 19 (`script/held-crates.py`).
  */
 export function startsAbsent(object: MapObject, training: boolean): boolean {
   if (ABSENT_OPCODES.includes(object.fields[14])) return true

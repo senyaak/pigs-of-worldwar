@@ -96,8 +96,8 @@ export interface MapObject {
    */
   flags: number
   /**
-   * What the record hands over, or null for something that hands over
-   * nothing.
+   * What is written in the record for a pig to have, or null where nothing
+   * is.
    *
    * Field 14 is a KIND tag, not a flag — the exe branches on 0, 1, 7, 13
    * and 19 at 0x4a624a, and CAMP alone uses 0, 19, 20, 21, 22 and 23. The
@@ -110,9 +110,9 @@ export interface MapObject {
    * carry 0, 3, 4, 5, 6 and 7 in it, health crates included. Read it off
    * `fields[15]` if it turns out to matter.
    *
-   * Contents are also what tells a crate to collect from a crate to walk
-   * round: CRATE4 never carries anything, and nor do two CRATE1s and two
-   * CRATE2s.
+   * A pickup with nothing written in it is a pickup all the same
+   * (lib/game/obstacles.ts, `isPickup`), and a crate then hands over a roll
+   * (lib/game/crateRoll.ts): every CRATE4, two CRATE1s and two CRATE2s.
    */
   contents: Contents | null
   /** All 31 s16 fields exactly as stored, for the ones still undecoded. */

@@ -44,7 +44,8 @@ import { startSink } from './waterSink'
 import type { Sink } from './waterSink'
 import type { RefusedFuse } from './fallingMine'
 import type { Fan } from './bulletFan'
-import { PIG_CORNER_RADIUS } from './pigBox'
+import type { Oriented } from './orientedBox'
+import { PIG_CORNER_RADIUS, PIG_HALF } from './pigBox'
 import type { Obstacle } from './obstacles'
 
 /**
@@ -1097,12 +1098,19 @@ export const BLAST_BIAS = 512
  */
 export const BLAST_PIG_TERM = PIG_CORNER_RADIUS
 
-/** How far the falloff runs for a blast of this size — the exe's own divisor, cut
- * to a whole number (0x48CC4F), 707 for a grenade's 1024; measured against a PIG,
- * which is what every blast in this engine is measured against. A MINE has a blast
- * and no row (lib/game/mines.ts), which is why the number comes in on its own. */
-export const blastReach = (blast: number): number =>
-  Math.max(0, Math.trunc(blast + BLAST_PIG_TERM - BLAST_BIAS))
+/**
+ * **How far the falloff runs for a blast of `radius` on a body whose box has these
+ * half-extents**: the exe's own divisor, the box's corner radius in it, cut to a whole
+ * number (0x48CC40..0x48CC4F). The bigger the body, the less a blast fades over it.
+ */
+export const falloffRange = (radius: number, half: Oriented['half']): number =>
+  Math.max(0, Math.trunc(radius + Math.hypot(...half) - BLAST_BIAS))
+
+/** …and on a PIG: 707 for a grenade's 1024. It is what a charge carries
+ * (lib/game/blast.ts, `Charge.reach`); any other body's is made from the radius
+ * (`blastRadius`). A MINE has a blast and no row (lib/game/mines.ts), which is why the
+ * number comes in on its own. */
+export const blastReach = (blast: number): number => falloffRange(blast, PIG_HALF)
 
 /** …and back: the RADIUS a reach was made from — the effect's phantom sphere,
  * `[eff+0x60]`, the row's +0x04 — which is what a blast's sweep reaches a
