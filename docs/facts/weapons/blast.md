@@ -35,12 +35,18 @@
   its own size too ([pickup-damage.md](../pickup-damage.md)). `unit/blastBodySize.spec.ts`.
   `[gap]` A disguised pig's decoy is still measured as the pig
   ([#1289](https://github.com/senyaak/pigs-of-worldwar/issues/1289)).
+  `[gap]` A `TANK` and an `AM_TANK` are measured by their kind's box, not their
+  record's: a grenade falls off over 956 on a placed `TANK` where the exe has 931
+  ([#1870](https://github.com/senyaak/pigs-of-worldwar/issues/1870)).
 - `[exe]` **Blast points are cut to whole points, not rounded, off a pig, a building and
   a vehicle** (`weapons/fire/blast-range-and-rim.md`, 0x477C4A; the heal the same,
   0x47790A; `objects/buildings.md`, 0x4406F4; `objects/vehicle-wreck.md`, 0x49C69E). **A
-  breakable takes the fraction too** (`damage/dummy.md`, 0x48EB2E..0x48EB36): the whole
-  points show (0x48DA4B), and a share under one is taken with no number (0x48D9B6), so
-  any of it at all breaks a dummy. `pointsAt` and `shareOf` in `lib/game/blast.ts`.
+  breakable takes the fraction too** (`damage/dummy.md`, 0x48EB2E..0x48EB36): a share
+  under a point is taken with no number (0x48D9B6), so any of it at all breaks a dummy.
+  A number of whole points floats over a target, its stand or the dummy only
+  (0x48D9C2..0x48D9D4, 0x48DA4B). `[gap]` Here it floats over a building set's pieces
+  instead ([#1341](https://github.com/senyaak/pigs-of-worldwar/issues/1341)).
+  `pointsAt` and `shareOf` in `lib/game/blast.ts`.
 - `[exe]` **A blast catches a pig in a square round the burst**, its sides along the
   world's axes, 80 past the row's radius: 1104 for a grenade along x and along z, where
   it still deals eleven of its thirty, and up to 1561 on a diagonal

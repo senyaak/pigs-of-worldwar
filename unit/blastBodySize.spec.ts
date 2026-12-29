@@ -126,7 +126,8 @@ test('R1 a building: the bigger it is, the more the same grenade takes', { tag: 
 test('R1 R2 a breakable: by its own size, the fraction taken and the whole points shown', { tag: '@nodata' }, () => {
   // exe: 0x48CC40..0x48CC4F — a wall 64 × 512 × 512, 363.45: over 875, and what is left
   // of 3840 is 2155 (0x48CC5D..0x48CC6F). The breakable's contact hands it on uncut
-  // (0x48EB2E..0x48EB36, damage/dummy.md): 16.84 off, and `amount >> 7` shown (0x48DA4B).
+  // (0x48EB2E..0x48EB36, damage/dummy.md): 16.84 off. The 16 is the number the remake floats over a
+  // wall; the exe floats none there (0x48D9C2..0x48D9D4), which is #1341.
   expect(offPiece(record('STW04PPP', [8, 8, 1]), GRENADE)).toEqual({ taken: 2155 / 128, standing: true, shown: [16] })
 })
 
