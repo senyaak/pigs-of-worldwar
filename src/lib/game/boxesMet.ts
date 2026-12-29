@@ -52,14 +52,14 @@ export function middleBefore(body: ProjectileBody, at: Vec, was: Vec): Vec {
 }
 
 /** How far a body reaches from its middle at the most… */
-const reachOf = (body: SolidBody): number => ('sphere' in body ? body.radius : Math.hypot(...body.box.half))
+export const reachOf = (body: SolidBody): number => ('sphere' in body ? body.radius : Math.hypot(...body.box.half))
 
 /** …and its extent, slot +0x14: a sphere's radius (0x406650), a box's smallest
  * half-side (0x402210). */
-const extentOf = (body: SolidBody): number => ('sphere' in body ? body.radius : Math.min(...body.box.half))
+export const extentOf = (body: SolidBody): number => ('sphere' in body ? body.radius : Math.min(...body.box.half))
 
 /** The same body, its middle at `centre`. */
-const movedTo = (body: SolidBody, centre: Vec): SolidBody =>
+export const movedTo = (body: SolidBody, centre: Vec): SolidBody =>
   'sphere' in body ? { sphere: centre, radius: body.radius } : { box: { ...body.box, centre } }
 
 /** Whether a projectile's body touches this box where it stands. */

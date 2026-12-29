@@ -25,9 +25,11 @@ import type { Freeze } from './freeze'
 import type { Revival } from './revival'
 import type { Cadence, Projectile, Shot } from './projectile'
 import { PIG_HALF, pigBoxOn } from './pigBox'
-import { boxesMet } from './boxesMet'
-import { beganIn, boxEntry } from './boxEntry'
-import { leftToEnd } from './frameWay'
+import { reachOf } from './boxesMet'
+import type { SolidBody } from './boxesMet'
+import { orientedOf } from './obstacles'
+import { frameEnd, frameLength, lowestOf, pointMeets, sweepFrame, touchesLand } from './roundSweep'
+import type { Standing } from './roundSweep'
 import { ON_THE_FRAME } from './frameClock'
 import type { FrameWay } from './frameWay'
 import type { Obstacle, Obstruction } from './obstacles'
@@ -58,7 +60,7 @@ import { HitBy } from './face/hit'
 import { ENDS_ON_A_MINE, bodied, mineTouching } from './bodyTouch'
 import type { Canopies, HurtCrates } from './bodyTouch'
 import { touchesDroplet } from './droplet'
-import { UNTURNED, bodyOf, flightAxes, meetsBox } from './projectileBody'
+import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody, SphereBody } from './projectileBody'
 import { sightSphere } from './blastSweep'
 import type { Sweep } from './blastSweep'
@@ -427,8 +429,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     Math.abs(shot.z - boots.z) < BOOTS_REACH &&
     Math.abs(shot.y - boots.y) < BOOTS_RISE
 
-  /** The ground and the water under a round that is not a dart. */
-  const landscape = (shot: Shot): ShotEnd | null => {
+  /** The ground and the water under a round that is not a dart: at its middle, or as
+   * its own `body` touches them where the sweep put it back. */
+  const landscape = (shot: Shot, body: SolidBody | null): ShotEnd | null => {
     // **WATER PUTS A ROUND OUT.** The landscape handler's water arm is the
     // same one a grenade meets (0x437bfb, lib/game/waterContact.ts), and
     // every gun's round but the two darts' (17, 18) is a kind it douses
@@ -440,7 +443,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       const level = world.query.surface(shot.x, shot.z)
       const row = projectileOf(shot.skill)
       if (!row) throw new Error(`a round of skill ${shot.skill} is not a gun's`)
-      if (shot.y >= level && dousedByWater(row.kind, shot)) {
+      if ((body === null ? shot.y : lowestOf(body)) >= level && dousedByWater(row.kind, shot)) {
         // The mine arm comes before the water arm in the same handler
         // (0x437a50, then 0x437bfb), as it does for a grenade.
         if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
@@ -455,7 +458,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // the walk uses — so a shot is stopped by the ground, and the map's own
     // boxes stop it the same way (lib/game/obstacles.ts).
     const ground = world.query.height(shot.x, shot.z)
-    if (shot.y >= ground) {
+    if (body === null ? shot.y >= ground : touchesLand(body, world.query)) {
       // **…AND A MINE TILE GOES OFF UNDER IT.** Every projectile takes its
       // landscape contact through one handler, 0x4377d0, and the mine arm in
       // it (0x437a50) asks nothing of the kind, so a bullet is as good as a
@@ -534,8 +537,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return 'hard'
   }
 
-  /** What a round meets standing on the landscape, where it now is, come there
-   * `from` in the frame `way`: a box, a pig, a dummy.
+  /** What a round meets standing on the landscape, where it now is: the first of the
+   * bodies it `reached`, a mine, a droplet or a dead pig's boots.
    *
    * `spent` says whether dry ground met in the same step has put the round in state 6
    * already: it is asked as the first body is met, and answers the ground by then
@@ -543,33 +546,22 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * (0x4382B5..0x4382C2), and only the bodies whose own handlers ask nothing of it
    * still answer: a crate under its canopy, and a pig (0x478052,
    * 0x478710..0x478835). */
-  const meets = (shot: Shot, from: Point, way: FrameWay, spent: () => boolean): Struck | null => {
+  const meets = (shot: Shot, reached: readonly Standing[], spent: () => boolean): Struck | null => {
     /** A 15 ROCKET's touch hurts nothing: the box, the dummy and the pig it
      * meets take only its burst (lib/game/rocket.ts, `goesOffOnTouch`). */
     const own = projectileOf(shot.skill)
     const touchHurts = own === null || !goesOffOnTouch(own.kind)
-    /** The round's own body: its kind's collider, turned to its flight as every
-     * gun's row is (lib/game/projectileBody.ts). A gun's round and a dart are the
-     * null point, a flame a sphere of 64, the 15 ROCKET a box of 64. */
-    const shape: ProjectileBody =
-      own === null
-        ? { point: { x: shot.x, y: shot.y, z: shot.z } }
-        : bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
-    // One the frame began inside of waits for its end, as a tank does whose pig fired
-    // a dart in it (lib/game/seatShot.ts). Nothing takes that hull out of the physics
-    // (0x47AC0F raises the pig's own body bit alone), so a dart aimed steeply, or up
-    // at all from under the bottom, ends in its own tank: the exe's defect, built as
-    // it is (docs/facts/exe-fixes.md).
-    const { boxes } = boxesMet(world.obstacles, shape, from, (id, box) => leftToEnd(way, box) || id === firedBy(shot)?.mount)
-    if (boxes.length > 0 && !spent()) return stoppedBy(shot, boxes[0], touchHurts)
+    const shape = shapeOf(shot)
+    const box = reached.flatMap((one) => ('obstacle' in one ? one.obstacle : [])).at(0)
+    if (box !== undefined && !spent()) return stoppedBy(shot, box, touchHurts)
     /** What it takes off a crate or a drum (lib/game/hullDamage.ts). */
     const bite = roundOnHull(shot.skill)
     // …and a CRATE, a body like any other (0x4382EB → 0x438462): the round ends
     // on it, hurts it (0x43832D, lib/game/pickupDamage.ts), and one still under its
     // canopy drops (0x4665B1).
     if (world.crates !== undefined) {
-      const crate = world.crates.touching(shape, way)
-      if (crate !== null) {
+      const crate = reached.flatMap((one) => ('crate' in one ? one.crate : [])).at(0)
+      if (crate !== undefined) {
         const over = spent()
         if (bite !== null && !over) world.crates.hurt(crate.id, bite)
         world.crates.touched(crate.id)
@@ -588,18 +580,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       // (lib/game/droplet.ts).
       if (world.droplets !== undefined && touchesDroplet(shape, world.droplets()) && !spent()) return 'hard'
     }
-    for (const pig of inTheWay(shot)) {
+    for (const pig of reached.flatMap((one) => ('pig' in one ? one.pig : []))) {
       const corpse = isDead(pig)
       const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
-      // The round's point gone into the pig's box, by a face or where it now is
-      // (0x466F19, 0x479860; 0x405F00, lib/game/boxEntry.ts): the 15 ROCKET at a
-      // touching pig aimed up is in by its side and out over its head in one step.
-      // A flame and the 15 ROCKET are still asked at their point too: their own
-      // colliders are #881. A pig the frame began inside of is asked where it ends
-      // and with the round's own shape, which can still touch one its middle has left.
-      const box = pigBoxOn(pig.position)
-      if (leftToEnd(way, box)) continue
-      if (!(beganIn(box, way.from) ? meetsBox(shape, box) : boxEntry(box, from, shot) !== null)) continue
       const over = spent()
       // A canopy goes to the touch itself, whatever the round, and before the
       // round's own arm: its knock lands on a pig already thrown.
@@ -722,24 +705,30 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const firedBy = (shot: Shot): { pig?: Pig['id']; mount?: Obstacle['id'] } | undefined =>
     shot.age <= 1 + ON_THE_FRAME ? raised.get(shot.id) : undefined
 
-  /** Whether the frame a round of some size is flying began inside a pig and ends with
-   * the round still touching it, so the pig is what it meets, there
-   * (lib/game/frameWay.ts). */
-  const endsOnPig = (shot: Shot, way: FrameWay): boolean => {
+  /** The round's own body: its kind's collider, turned to its flight as every gun's row
+   * is (lib/game/projectileBody.ts). A gun's round and a dart are the null point, a flame
+   * a sphere of 64, the 15 ROCKET a box of 64. */
+  const shapeOf = (shot: Shot): ProjectileBody => {
     const own = projectileOf(shot.skill)
-    if (own === null) throw new Error(`a round of skill ${shot.skill} is not a gun's`)
-    const move = { x: shot.vx, y: shot.vy, z: shot.vz }
-    const end = {
-      x: way.from.x + move.x * FRAME_SECONDS,
-      y: way.from.y + move.y * FRAME_SECONDS,
-      z: way.from.z + move.z * FRAME_SECONDS
-    }
-    const shape = bodyOf(own.kind, end, flightAxes(move) ?? UNTURNED)
-    if ('point' in shape) return false
-    return inTheWay(shot).some((pig) => {
-      const box = pigBoxOn(pig.position)
-      return beganIn(box, way.from) && meetsBox(shape, box)
-    })
+    if (own === null) return { point: { x: shot.x, y: shot.y, z: shot.z } }
+    return bodyOf(own.kind, shot, flightAxes({ x: shot.vx, y: shot.vy, z: shot.vz }) ?? UNTURNED)
+  }
+
+  /** Every body a round can meet within `reach` of `at`, but the mount whose own gun has
+   * just fired it. A tank whose pig fired a dart in it is among them (lib/game/seatShot.ts):
+   * nothing takes that hull out of the physics (0x47AC0F raises the pig's own body bit
+   * alone), so a dart aimed steeply, or up at all from under the bottom, ends in its own
+   * tank: the exe's defect, built as it is (docs/facts/exe-fixes.md). */
+  const standingBy = (shot: Shot, at: Point, reach: number): Standing[] => {
+    const mount = firedBy(shot)?.mount
+    return [
+      ...world.obstacles
+        .around(at.x, at.z, reach)
+        .filter(({ id }) => mount === undefined || id !== mount)
+        .map((obstacle) => ({ obstacle, box: orientedOf(obstacle) })),
+      ...(world.crates?.standing() ?? []).map((crate) => ({ crate, box: orientedOf(crate.box) })),
+      ...inTheWay(shot).map((pig) => ({ pig, box: pigBoxOn(pig.position) }))
+    ]
   }
 
   /** Resolve one bullet where it now is: WHAT it ended in, or null for
@@ -748,19 +737,36 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * different impact noise (audio/battleAudio.ts). A DART meets the landscape in
    * lib/game/dart.ts, and only `meets` here. */
   const land = (shot: Shot, from: Point, way: FrameWay): RoundEnd | null => {
-    // THE GROUND ANSWERS FIRST. The sweep asks it last, after every body (0x40751B,
-    // 0x4076C5), but each touch is put at the head of one list (0x409D24..0x409D37) and
-    // the pump takes them from the head (0x4A8B08, 0x4A8B8B): last in, first out. So of
-    // a round that goes into a body and into the ground in one step, the ground's part
-    // is played whatever the body is: the mine in the tile, the noise, the water's
-    // splash. Dry ground spends the round (0x437F31), and then only a pig is hurt;
-    // water does not (0x437CCE), and whatever it touched is
-    // (`weapons/fire/body-and-ground.md`).
-    //
-    // The ground stops no frame short of the pig it ends on: a flame born in one burns
-    // it, though its middle is in the ground before that.
-    const ground = !way.ended && endsOnPig(shot, way) ? null : landscape(shot)
-    const body = meets(shot, from, way, () => ground === 'hard')
+    const shape = shapeOf(shot)
+    if ('point' in shape) return answered(shot, null, pointMeets(shot, from, way, standingBy(shot, shot, SUBSTEP)))
+    // A FLAME AND THE 15 ROCKET HAVE A SIZE, and a frame of theirs that meets a body ends
+    // where the sweep leaves them: put back short of the body, when their middle goes into
+    // it from outside. The ground is asked there, with their own shape, and not on the way
+    // (lib/game/roundSweep.ts).
+    const swept = sweepFrame(shot, shape, way, standingBy(shot, frameEnd(shot, way), reachOf(shape) + frameLength(shot)))
+    if (swept.met.length === 0) return answered(shot, null, [])
+    if (!swept.arrived) {
+      const loose = meets(shot, [], () => false)
+      return loose && { end: loose, body: null }
+    }
+    shot.x = swept.at.x
+    shot.y = swept.at.y
+    shot.z = swept.at.z
+    return answered(shot, swept.body, swept.met)
+  }
+
+  /** What a round ends in, of the ground and of the bodies it `reached`.
+   *
+   * THE GROUND ANSWERS FIRST. The sweep asks it last, after every body (0x40751B,
+   * 0x4076C5), but each touch is put at the head of one list (0x409D24..0x409D37) and
+   * the pump takes them from the head (0x4A8B08, 0x4A8B8B): last in, first out. So of
+   * a round that touches a body and the ground in one step, the ground's part is played
+   * whatever the body is: the mine in the tile, the noise, the water's splash. Dry ground
+   * spends the round (0x437F31), and then only a pig is hurt; water does not (0x437CCE),
+   * and whatever it touched is (`weapons/fire/body-and-ground.md`). */
+  const answered = (shot: Shot, own: SolidBody | null, reached: readonly Standing[]): RoundEnd | null => {
+    const ground = landscape(shot, own)
+    const body = meets(shot, reached, () => ground === 'hard')
     if (ground !== null) return { end: ground, body }
     return body && { end: body, body: null }
   }
@@ -785,7 +791,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const dartWorld: DartWorld = {
     query: world.query,
     mines: world.mines,
-    meets,
+    meets: (shot, from, way, spent) => meets(shot, pointMeets(shot, from, way, standingBy(shot, shot, SUBSTEP)), spent),
     grounded: touched,
     reach: SUBSTEP
   }

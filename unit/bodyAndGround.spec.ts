@@ -8,6 +8,11 @@
 // spent round's own handler does nothing (0x4382B5..0x4382C2), so what it alone would hurt
 // is not hurt; a pig's handler asks nothing of the round (0x478052, 0x478710..0x478835).
 // Water puts the round out and does not spend it (0x437CCE), so whatever it touched is hurt.
+//
+// That is a point's step. A flame and the 15 ROCKET have a size: one whose middle goes into
+// a body from outside is put back one extent short of it (0x407247..0x40725E) and the ground
+// is asked there, with its own shape (0x40764A, 0x4076C5). So they meet both only at the
+// body's very foot.
 
 import { expect, test } from '@playwright/test'
 
@@ -43,8 +48,6 @@ type Thing = 'pig' | 'hidden pig' | 'dummy' | 'building' | 'vehicle' | 'crate'
 
 /** Where the thing stands, from x = 100 on. */
 const BODY = { x: [100, 260], y: [-320, 0], z: [-80, 80] } as const
-/** …and a crate a little into the ground, since one is asked at the round's point alone. */
-const SUNK = { ...BODY, y: [-320, 100] } as const
 const THING = 5
 /** What a vehicle that is hurt counts as here: its row is lib/game/hullDamage.ts's. */
 const TOLD = -1
@@ -77,6 +80,8 @@ interface Outcome {
   mine: boolean
   /** The splash. */
   splash: boolean
+  /** How long it flew, in seconds. */
+  flown: number
 }
 
 interface Range {
@@ -86,18 +91,19 @@ interface Range {
   wet?: boolean
   /** Some 53° down from 30 over the ground, 5 short of the thing, unless told. */
   up?: number
+  short?: number
   aim?: number
 }
 
 /** One round of `skill` let go at the thing, flown to its end. */
-function shoot({ skill, thing, step, wet = false, up = 30, aim = -600 }: Range): Outcome & { heard: BattleEvent[]; told: number[] } {
+function shoot({ skill, thing, step, wet = false, up = 30, short = 5, aim = -600 }: Range): Outcome & { heard: BattleEvent[]; told: number[] } {
   const heard: BattleEvent[] = []
   const lost: number[] = []
-  const born = { x: 95, y: -up, z: 0 }
+  const born = { x: BODY.x[0] - short, y: -up, z: 0 }
   let trod = 0
   /** An amount in 128ths, as points. */
   const take = (_id: number, amount: number): void => void lost.push(amount / 128)
-  const crates = cratesOf(thing === 'crate' ? [crateIn(THING, SUNK)] : [])
+  const crates = cratesOf(thing === 'crate' ? [crateIn(THING, BODY)] : [])
   const boxed = thing === 'dummy' || thing === 'building' || thing === 'vehicle'
   const bullets = createBullets(
     {
@@ -127,7 +133,8 @@ function shoot({ skill, thing, step, wet = false, up = 30, aim = -600 }: Range):
     const shooter = { ...pigAt(0, false), id: 1, holding: skill, heading: Math.PI / 2 }
     expect(bullets.fire(shooter, aim)).toBe(true)
   } else expect(bullets.release(skill, born, Math.PI / 2, aim, undefined)).toBe(true)
-  for (let gone = 0; gone < 2 && bullets.busy(); gone += step) bullets.update(step)
+  let flown = 0
+  for (; flown < 2 && bullets.busy(); flown += step) bullets.update(step)
   expect(bullets.busy()).toBe(false)
   expect(heard.filter(({ kind }) => kind === 'shotLanded')).toHaveLength(1)
   // A box hurt is told of as a drum too: only the crate standing there counts.
@@ -137,6 +144,7 @@ function shoot({ skill, thing, step, wet = false, up = 30, aim = -600 }: Range):
     hurt: lost[0] ?? null,
     mine: trod > 0 && heard.some(({ kind }) => kind === 'mineTripped'),
     splash: heard.some(({ kind }) => kind === 'doused'),
+    flown,
     heard,
     told: crates.told
   }
@@ -196,7 +204,58 @@ test('#1583 WHEN the 15 ROCKET goes into a pig or a building and the ground at o
     expect(dry.heard.filter(({ kind }) => kind === 'detonated'), 'its burst').toHaveLength(1)
     const wet = shoot({ skill: ROCKET, thing, step, wet: true })
     expect(wet.splash, 'the splash').toBe(true)
-    expect(wet.heard.filter(({ kind }) => kind === 'detonated'), 'no burst').toEqual([])
+    expect(wet.heard.filter(({ kind }) => kind === 'detonated' || kind === 'blasted'), 'no burst').toEqual([])
+  }
+})
+
+test('#1583 WHEN a flame comes down at a dummy THEN at its very foot the mine goes off and it is not hurt, and higher up it is hurt and the mine stays', { tag: '@nodata' }, () => {
+  // exe: 0x407247..0x40725E, 0x4076C5 — its own sweep (0x406AD0) run over these shots: the
+  // ball is over the ground where it is put back from 130 up on, and touches it below.
+  for (const [skill, loss] of [[FLAME_THROWER, 6], [MOUNTED_FLAME, 4]] as const) {
+    for (const step of STEPS) {
+      for (const up of [70, 85, 100, 115]) {
+        const { hurt, mine } = shoot({ skill, thing: 'dummy', step, up, short: 80 })
+        expect({ hurt, mine }, `${skill} from ${up}, steps of ${step}`).toEqual({ hurt: null, mine: true })
+      }
+      for (const up of [130, 160, 200]) {
+        const { hurt, mine } = shoot({ skill, thing: 'dummy', step, up, short: 80 })
+        expect({ hurt, mine }, `${skill} from ${up}, steps of ${step}`).toEqual({ hurt: loss, mine: false })
+      }
+    }
+  }
+})
+
+test('#1583 WHEN a flame comes down at a pig THEN the pig is burnt, and only at its very foot does the mine go off too', { tag: '@nodata' }, () => {
+  // exe: the ball meets the pig wherever it touches it at the frame's end (0x4322AE, 0x404200).
+  for (const [skill, loss] of [[FLAME_THROWER, 30], [MOUNTED_FLAME, 20]] as const) {
+    for (const step of STEPS) {
+      for (const [up, both] of [[70, true], [100, true], [115, true], [130, false], [200, false]] as const) {
+        const { hurt, mine } = shoot({ skill, thing: 'pig', step, up, short: 80 })
+        expect({ hurt, mine }, `${skill} from ${up}, steps of ${step}`).toEqual({ hurt: loss, mine: both })
+      }
+    }
+  }
+})
+
+test('#1583 WHEN a flame flies at a dummy THEN it burns it as it gets there and not before', { tag: '@nodata' }, () => {
+  // Its frame is swept whole, and of it 98 are to go, 37 a hundredth of a second: head on,
+  // the ball put back 64 only just fails to touch the face, and is asked again half of that
+  // nearer (exe: 0x40752D..0x407692).
+  const { hurt, flown } = shoot({ skill: FLAME_THROWER, thing: 'dummy', step: 0.01, up: 200, aim: 0, short: 130 })
+  expect(hurt).toBe(6)
+  expect(flown).toBeCloseTo(0.03, 6)
+})
+
+test('#1583 WHEN the 15 ROCKET comes down at a pig over a mined tile THEN it bursts short of the pig, over the ground, and the mine stays', { tag: '@nodata' }, () => {
+  // exe: 0x407247..0x40725E — put back by its box's half side, 32: the sweep leaves it 50 and
+  // 65 up.
+  for (const step of STEPS) {
+    for (const [up, over] of [[130, 50], [145, 65]] as const) {
+      const { mine, heard } = shoot({ skill: ROCKET, thing: 'pig', step, up, short: 80 })
+      expect(mine, `from ${up}, steps of ${step}`).toBe(false)
+      const bursts = heard.flatMap((event) => (event.kind === 'detonated' ? event.at : []))
+      expect(bursts.map(({ y }) => Math.abs(-y - over) <= 1), `from ${up}, steps of ${step}`).toEqual([true])
+    }
   }
 })
 

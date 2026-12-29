@@ -163,14 +163,19 @@ export function crateTouching(
   lift: (id: Pickup['id']) => number,
   way: FrameWay | null = null
 ): CrateMet | null {
-  for (const crate of crates) {
-    const by = lift(crate.id)
-    const box = { ...crate.body, top: crate.body.top + by, bottom: crate.body.bottom + by }
-    if (way !== null && leftToEnd(way, orientedOf(box))) continue
-    if (touchesObstacle(body, box)) return { id: crate.id, box }
+  for (const crate of cratesStanding(crates, lift)) {
+    if (way !== null && leftToEnd(way, orientedOf(crate.box))) continue
+    if (touchesObstacle(body, crate.box)) return crate
   }
   return null
 }
+
+/** Every crate, and its box where it now is. */
+export const cratesStanding = (crates: readonly Pickup[], lift: (id: Pickup['id']) => number): CrateMet[] =>
+  crates.map(({ id, body }) => {
+    const by = lift(id)
+    return { id, box: { ...body, top: body.top + by, bottom: body.bottom + by } }
+  })
 
 /** The crates as a flying round meets them. */
 export interface CrateContact {
@@ -184,6 +189,9 @@ export interface CrateContact {
 
 /** …and as a gun's round and a droplet do, whose touch hurts one. */
 export interface HurtCrates extends CrateContact {
+  /** Every crate where it now is (`cratesStanding`): a gun's round is asked along its way
+   * (lib/game/roundSweep.ts). */
+  standing(): readonly CrateMet[]
   /** A round of a kind that hurts one has hit this body for `amount`, in 128ths, whole
    * (0x43832D, lib/game/pickupDamage.ts). A drum and an empty crate stand among the map's
    * boxes and are told by the same id; nothing for a box that is no pickup. */

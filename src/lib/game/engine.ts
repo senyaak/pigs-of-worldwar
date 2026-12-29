@@ -83,7 +83,7 @@ import { createShotCamera } from './shotCamera'
 import { createStrikeCamera, strikeShot } from './strikeCamera'
 import { createBlastCamera } from './blastCamera'
 import { createJetpack, packBody } from './jetpack'
-import { crateTouching, lobBody, mineBox, pigBox } from './bodyTouch'
+import { crateTouching, cratesStanding, lobBody, mineBox, pigBox } from './bodyTouch'
 import type { Canopies, HurtCrates } from './bodyTouch'
 import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
@@ -1143,6 +1143,7 @@ export function createEngine(parts: EngineParts): Engine {
    * (lib/game/bodyTouch.ts, `bodyMet`). */
   const crates: HurtCrates = {
     touching: (body, way) => crateTouching(body, scenery.remaining(), (id) => descending(id) ?? 0, way),
+    standing: () => cratesStanding(scenery.remaining(), (id) => descending(id) ?? 0),
     touched: (id) => {
       airDrops.touched(id)
       // The contact slot's head, for any toucher (0x46651C).
