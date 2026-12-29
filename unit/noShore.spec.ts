@@ -193,6 +193,7 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
  * until it dies: in the middle of the acting pig's turn. */
 const lookForShore = (query: TerrainQuery, death: Death, soaked: number, steps: number): void => {
   const home = createWalkHome({
+    outOfPhysics: (pig) => pig.gone,
     pigs: () => [death.victim],
     query,
     obstacles: { ...NO_OBSTACLES, live: () => [] },

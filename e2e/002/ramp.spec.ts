@@ -212,8 +212,10 @@ test('a pig walks up the ramp and onto the deck', () => {
   const deck = CAMP.find((one) => one.name === 'BRID2_C')!
 
   // At the foot of the lower ramp, facing up it: the run is along −x, so the
-  // heading whose forward is (sin h, cos h) = (−1, 0).
-  const foot = { x: 4160, z: ramps[1].z }
+  // heading whose forward is (sin h, cos h) = (−1, 0). From here a step of 52 ends
+  // low enough on the slope; one begun nearer the plank's edge ends over the
+  // step-up's reach, and the pig goes aside (unit/walkLook.spec.ts).
+  const foot = { x: 4190, z: ramps[1].z }
   const state = createLocomotion(query, foot.x, foot.z, -Math.PI / 2)
   expect(near(-state.y, -query.height(foot.x, foot.z), ART), 'starts on the ground').toBe(true)
 

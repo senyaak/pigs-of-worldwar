@@ -59,7 +59,7 @@ import { fartPuff } from './fart'
 import { standsWounded, winded } from './exertion'
 import type { Pig } from './game'
 import { isDead, woundBand } from './health'
-import { ANIM, TURN_REQUEST, createLocomotion, stepAhead, updateLocomotion } from './locomotion'
+import { ANIM, TURN_REQUEST, createLocomotion, updateLocomotion } from './locomotion'
 import type { Intent, LocomotionState } from './locomotion'
 import { snortRed, steamEars } from './madPuffs'
 import type { Madness } from './madness'
@@ -122,6 +122,8 @@ export function createMadRun(world: {
   madness: Pick<Madness, 'mad' | 'loose' | 'countDown'>
   /** A pig inside a building or a mount: out of the field, and not run. */
   riding: (pig: Pig) => boolean
+  /** A pig no sweep finds, riding or not (lib/game/battle/bodies.ts `outOfPhysics`). */
+  outOfPhysics: (pig: Pig) => boolean
   tumbles: Pick<Tumbles, 'has' | 'adopt'>
   random: Random
   /** Where its ears, its snout and its rump are (lib/game/pose.ts). */
@@ -139,7 +141,7 @@ export function createMadRun(world: {
 
   const others = (pig: Pig): Point[] =>
     world.pigs()
-      .filter((one) => one !== pig && !isDead(one) && !one.gone)
+      .filter((one) => one !== pig && !isDead(one) && !world.outOfPhysics(one))
       .map((one) => ({ ...one.position }))
 
   /** The stand it is left in when the madness is over, as everybody's
@@ -230,10 +232,9 @@ export function createMadRun(world: {
     loco.walkGrant = walkGrantFor(pig.record)
     loco.winded = winded(pig)
     if (pig !== acting) loco.armed = false
-    const inTheWay = withPigs(world.obstacles, others(pig), { ...pig.position })
-    const ahead = stepAhead(loco, query, world.obstacles, own.intent.walk, delta)
-    const feet = loco.y
-    updateLocomotion(loco, query, own.intent, delta, inTheWay)
+    const bodies = others(pig)
+    const inTheWay = withPigs(world.obstacles, bodies, { ...pig.position })
+    updateLocomotion(loco, query, own.intent, delta, inTheWay, undefined, withPigs(world.obstacles, bodies))
     // A hop is asked for once.
     own.intent.jump = false
     pig.position = { x: loco.x, y: loco.y, z: loco.z }
@@ -246,7 +247,7 @@ export function createMadRun(world: {
       return
     }
     world.wear(pig, loco.clip)
-    if (ahead !== null) stepped(pig, { ...ahead, y: feet })
+    if (loco.tried !== null) stepped(pig, loco.tried)
   }
 
   return {

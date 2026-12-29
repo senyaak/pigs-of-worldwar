@@ -119,6 +119,7 @@ const scene = (training = false): Scene => {
     obstacles: { ...NO_OBSTACLES, live: () => [] },
     training,
     riding: () => false,
+    outOfPhysics: (pig) => pig.gone,
     tumbles: {
       has: () => false,
       aloft: () => false,
