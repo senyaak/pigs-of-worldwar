@@ -149,6 +149,7 @@ export const advanceHands = (
     // …and the stick, which down the sights is read only on a pass no walk
     // key is down (0x495E7A, lib/game/scopeStick.ts).
     walkKeys: core.intent.walkKeys,
+    pairs: core.intent.pairs,
     stick: core.stick.now,
     barrel,
     inside: housing !== null,

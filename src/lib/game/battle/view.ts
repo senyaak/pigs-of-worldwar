@@ -4,6 +4,7 @@
 import type { Battle, BattleView } from '../battle'
 import { wholeHundredths } from '../battleClock'
 import { layerSights, weaponLayer } from '../controls'
+import { isGun } from '../projectile'
 import type { Pig } from '../game'
 import { isDead } from '../health'
 import type { Visited } from '../passCamera'
@@ -166,6 +167,7 @@ export const situationOf = (core: BattleCore): ReturnType<Battle['situation']> =
       state.settleOwed ||
       state.sarge !== null,
     sights: layerSights(weaponLayer(game.currentPig.holding)) && !dropIn.running(),
+    downBarrel: isGun(game.currentPig.holding),
     // The input layer does not open the skill menu then (input/battleInput.ts).
     menuShut: menuShut(core),
     // The machine is playing: the input layer reads this and drives nothing

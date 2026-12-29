@@ -98,7 +98,7 @@ test('R2: the modes the exe passes flag 0 are the ones the stick is the d-pad in
   // drop), 2 END OF GAME, 4 START OF TURN, 8 PAUSE MODE and 10 MENU MODE (the
   // skill menu, 0x492A7B); 1 in every other, NORMAL and PIG SELECTION included.
   const dpad: ControlMode[] = ['dropping', 'ending', 'starting', 'inventory']
-  const play: ControlMode[] = ['battle', 'sights', 'charging', 'steering', 'armed', 'locked']
+  const play: ControlMode[] = ['battle', 'sights', 'throwView', 'charging', 'steering', 'armed', 'locked']
   for (const mode of dpad) expect(stickIsDpad(mode, false), mode).toBe(true)
   for (const mode of play) expect(stickIsDpad(mode, false), mode).toBe(false)
   // The pause is mode 8, whatever set it froze.
