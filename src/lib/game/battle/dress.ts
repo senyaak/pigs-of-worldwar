@@ -14,7 +14,7 @@ import { ANIM } from '../locomotion'
 import { weaponOf } from '../weapons'
 import type { Weapon } from '../weapons'
 import { ArmsPose, updateArmsPose } from './armsPose'
-import { dressBurst } from './burst'
+import { dressBurst, standsInBurst } from './burst'
 import type { BattleCore } from './core'
 import { flinchCalm, flinchStand } from './flinch'
 import { swims } from './swimmer'
@@ -67,10 +67,11 @@ const cycleOf = (core: BattleCore): IdleCycleWorld => ({
  * One frame of a pig standing about. One inside a building or a vehicle does
  * not stand: its arm of the update never asks the picker (0x46E112..0x46E428,
  * `objects/inside-update.md`), so nothing is rolled for it, and it keeps the clip
- * it has, held still (lib/game/engine.ts).
+ * it has, held still (lib/game/engine.ts). Nor does one whose burst runs
+ * (lib/game/battle/burst.ts).
  */
 const idle = (core: BattleCore, pig: Pig, acting: Pig): void => {
-  if (core.indoors.holdsBody(pig)) return
+  if (core.indoors.holdsBody(pig) || standsInBurst(core, pig)) return
   standAbout(cycleOf(core), pig, idleFacts(core, pig, acting))
 }
 

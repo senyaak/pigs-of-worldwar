@@ -51,6 +51,13 @@
   32 above the aim and the sights are left 48 up; the pig keeps facing the same
   way. The kick is a change of the aim like any other: it stops at the sights'
   own stop and is refused to a pig that may not act. `weapons/fire/burst.md`.
+- `[exe]` **8's three rounds leave from one pose.** While the burst runs the pig's
+  update runs it and nothing after it (0x46E438, 0x46E43D), so the stand and its
+  idle picker (0x46F237..0x46F4EA) wait: the pig stands still in the clip, and on
+  the frame of it, it fired the first round in. Only the arms go up with the kick,
+  and the muzzle with them, about 4 a round. `weapons/fire/burst.md`,
+  `anim/standing-arm.md`. Built as `standsInBurst` (lib/game/battle/burst.ts), in
+  the turn's own beat and in the one after a blow. `unit/burstSweep.spec.ts`.
 - `[exe]` **The machine guns and the flame thrower sweep the pig.** 9 and 10 turn
   it 9 of 4096ths left on each of the wind-up's twenty frames and 9 right on each
   frame after it, a round leaving before its own frame's turn (0x479CF5,
@@ -137,7 +144,9 @@
   (`e2e/000/proving-bench-guns.spec.ts`, the nearest dummy, 2270 from the muzzle, on
   the line of the aim): 9, 10 and 14 land one round, the one the sweep looses
   straight on, for 20, 40 and 30. The rounds either side of it go by at 125 and
-  more to the side, past the 80 a pig is wide.
+  more to the side, past the 80 a pig is wide. 8 lands two for 15 each: its third,
+  32 up, goes over the pig's box from about 2000 on, and lands too on a dummy
+  600 off.
 - `[exe]` **A hit on the shooter cuts its burst short.** `Pig::TakeDamage`
   clears the burst flag (0x467BD6) on every call with an amount that is not
   zero, whatever the cause — a blow, water, poison, a fall — and the pig's
@@ -198,10 +207,11 @@
   `weapons/fire/burst.md` § Thrown and down again mid-burst). The remake drops the
   get-up as the turn takes its clip, and the pig stands about after, rounds left or
   none.
-- `[gap]` **A burst stops every other clip of its shooter**, whose arms the update
-  does not reach while it runs (0x46E43D): the flight's, with its spin, and the
+- `[gap]` **A burst stops its shooter's flight and get-up too**, whose arms the update
+  does not reach while it runs (0x46E43D): the flight's clip, with its spin, and the
   get-up of 8's, which waits for the burst's end and with no round left never plays:
-  the idle clip takes its place. The remake plays them on.
+  the idle clip takes its place. The remake plays them on
+  (senyaak/pigs-of-worldwar#1803).
 - `[gap]` **A burst in the water runs the worn clip at its own rate**, where the exe
   moves its cursor by the turn, 9/32 of a step and backwards to the left
   (0x46C3F1..0x46C406).

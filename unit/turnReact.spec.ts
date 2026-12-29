@@ -90,7 +90,7 @@ const turnOf = (acting: Pig, computer: boolean, roll: () => number) => {
     },
     poison: { poisoned: () => false },
     indoors: { inside: () => null, holdsBody: () => false },
-    shots: { turning: () => 0 },
+    shots: { turning: () => 0, inBurst: () => false },
     random: roll,
     afflicted: () => false,
     flinch: createFlinch({ pigs: () => [acting], afflicted: () => false }),
