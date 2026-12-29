@@ -597,6 +597,8 @@ export interface DebugParts {
    * lift and a distance, which the terrain clamp can eat on a slope.
    */
   view: () => string
+  /** Whether the flight over the map looks at the acting pig (three/battle/survey.ts). */
+  flownOnActing: () => boolean
   /**
    * **WHERE THE MACHINE IS THINKING**, and how much of it has come back.
    *
@@ -1099,6 +1101,7 @@ export function exposeBattleDebug(parts: DebugParts): void {
       },
       /** …and which of the rig's views put it there (three/chase.ts). */
       view: () => parts.view(),
+      flownOnActing: () => parts.flownOnActing(),
       brain: () => parts.brain(),
       /**
        * Where the camera is LOOKING, as a unit vector.

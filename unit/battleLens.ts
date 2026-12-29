@@ -28,7 +28,7 @@ export const battleLens = ({ engine, game }: { engine: Engine; game: Game }): Ba
   const chase = createChase(lens, terrain(() => 0))
   const soldiers = new Map<Pig['id'], Soldier>()
   const stance = stanceNow({ engine })
-  const state = { now: engine.snapshot(), before: stance, after: stance, lastView: '' }
+  const state = { now: engine.snapshot(), before: stance, after: stance, lastView: '', flight: null, opening: null }
   const core = {
     engine,
     state,

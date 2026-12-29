@@ -45,14 +45,16 @@
 // and the arithmetic the exe's (lib/game/targetView.ts). Stepped one exe frame
 // per call. Pure: numbers in, numbers out.
 
-import { heldOffGround, probeElevation, wholeSpot } from './cameraProbe'
+import { probeElevation, wholeSpot } from './cameraProbe'
 import type { ProbeMemo } from './cameraProbe'
 import type { Pig } from './game'
-import { NO_LOOK, stepLook } from './handLook'
+import { NO_LOOK } from './handLook'
+import { easedLook, placeToward } from './placer'
+import type { PlacedCamera } from './placer'
 import type { GroundAt, Spot } from './pressCamera'
 import { rowDistance } from './rowDistance'
 import { CUT_RANGE, cutSpot } from './subjectCut'
-import { bearingPitch, distance, ftol, rotate, spring, swing, turn, word } from './targetView'
+import { bearingPitch, rotate, spring, swing, turn, word } from './targetView'
 import { yawOfHeading } from './targeting'
 
 /** The target starts this far above the camera (0x4A1E6D). */
@@ -64,13 +66,6 @@ export const LOOK_SHARE = 0.3330000042915344
 export const BACK_OFF = 20
 /** …while it is under this (0x4A1FA9): so it ends on 8200. */
 export const EXTRA_BOUND = 0x2000
-/** The tail moves the camera only when the target is further off than this
- * (`cmp eax, 0x14; jle`, 0x4A0C6D)… */
-export const TAIL_STILL = 0x14
-/** …by these shares of the way, 1/6 on the flat and 1/5 in height (the
- * doubles 0x4BD6A8 and 0x4BD6A0). */
-export const TAIL_FLAT = 0.166667
-export const TAIL_HEIGHT = 0.2
 /** The elevation is held between level (row 3's column 1, 1024, 0x4D953C) and
  * 67.5° down, in the `+0x400` frame (0x4A0900). */
 export const ELEVATION_LEVEL = 1024
@@ -106,21 +101,13 @@ export interface Visited extends PassSubject {
 }
 
 /** Mode 3's camera. */
-export interface PassCamera extends ProbeMemo {
-  camera: Spot
-  /** 4096ths, `[cam+0x8C]` and `[cam+0x88]`: the pitch above level. */
-  yaw: number
-  pitch: number
-  /** The point it looks at, `[cam+0x64]`: the body, caught up with. */
-  look: Spot
+export interface PassCamera extends PlacedCamera, ProbeMemo {
   /** How much further out than the cut it aims to stand, `[cam+0x7A]`. */
   extra: number
   /** It has cut to a dead pig and backs off from here on (`[cam+0x5C]`). */
   settled: boolean
   /** This step was a cut, not a step of the backing off. */
   onCut: boolean
-  /** The look above the subject in use, 4096ths, `[cam+0x6C]`. */
-  tilt: number
 }
 
 /** The cut, 0x4A1AB9..0x4A1C7F, aimed at the body: 1000 out and the extra
@@ -151,37 +138,35 @@ const yawStep = (from: number, to: number): number => {
 const elevationGap = (now: number, wanted: number): number =>
   turn(now + 0x400) - Math.max(Math.min(turn(wanted + 0x400), ELEVATION_LEVEL), ELEVATION_STEEPEST)
 
-/** 0x4A0A70: the look point a third of the way to the body. */
-const eased = (look: number, body: number): number => word(look - ftol((look - body) * LOOK_SHARE))
+/** The look point a third of the way to the body (0x4A0A70). */
+export const easeOntoBody = (view: PassCamera, subject: PassSubject): void => {
+  view.look = easedLook(view.look, wholeSpot(subject.body), LOOK_SHARE)
+}
 
-/** The settled branch, 0x4A1E5F..0x4A208B, and the common tail 0x4A0B50. */
-const backOff = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
-  view.onCut = false
-  const body = wholeSpot(subject.body)
-  const from = view.camera
-  view.look = { x: eased(view.look.x, body.x), y: eased(view.look.y, body.y), z: eased(view.look.z, body.z) }
-  if (view.extra < EXTRA_BOUND) view.extra += BACK_OFF
+/**
+ * What the settled branch and the glide onto a canopy (lib/game/openingGlide.ts)
+ * share, 0x4A1EEA..0x4A208B and 0x4A1D4C..0x4A1E29: from `from`, the place 1000
+ * and the extra from the look point, on the pig's front and swung off ground
+ * that stands in the way, handed to the placer.
+ */
+export const comeRound = (view: PassCamera, subject: PassSubject, from: Spot, ground: GroundAt): void => {
   const { look } = view
-  let target: Spot = { x: from.x, y: word(from.y + TARGET_RAISE), z: from.z }
-  target = spring(target, look, rowDistance(CUT_RANGE, subject.inside) + view.extra, 1)
+  let target = spring(from, look, rowDistance(CUT_RANGE, subject.inside) + view.extra, 1)
   const round = yawStep(view.yaw, turn(yawOfHeading(subject.heading) - 0x800))
   if (round !== 0) target = rotate(target, look, round, 1)
   const wanted = probeElevation(view, CUT_RANGE + view.extra, view.pitch, target, look, ground)
   const climb = elevationGap(view.pitch, wanted)
   if (climb !== 0) target = swing(target, look, view.yaw, -climb)
-  target = heldOffGround(target, ground)
-  if (distance(target, from) > TAIL_STILL)
-    view.camera = {
-      x: word(from.x + ftol((target.x - from.x) * TAIL_FLAT)),
-      y: word(from.y + ftol((target.y - from.y) * TAIL_HEIGHT)),
-      z: word(from.z + ftol((target.z - from.z) * TAIL_FLAT))
-    }
-  const aim = bearingPitch(view.camera, look)
-  view.yaw = aim.yaw
-  // The tail writes the pitch with the tilt in it, and the next step's probe and
-  // elevation read that one (0x4A0E22..0x4A0E35, 0x4A204B).
-  view.tilt = stepLook(view.tilt, 0)
-  view.pitch = turn(aim.pitch + view.tilt)
+  placeToward(view, target, ground)
+}
+
+/** The settled branch, 0x4A1E5F..0x4A208B. */
+const backOff = (view: PassCamera, subject: PassSubject, ground: GroundAt): void => {
+  view.onCut = false
+  easeOntoBody(view, subject)
+  if (view.extra < EXTRA_BOUND) view.extra += BACK_OFF
+  const { x, y, z } = view.camera
+  comeRound(view, subject, { x, y: word(y + TARGET_RAISE), z }, ground)
 }
 
 /** One step of the handler 0x4A19E0: the cut until it has settled on a dead
