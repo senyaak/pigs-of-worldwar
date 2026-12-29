@@ -260,7 +260,8 @@
   - a mine the ground refused a BIG_GUN's MINE SHELL, mode 0x0A: 10000 (0x4A4565);
   - the charge the clock ran out over, mode 0x10: 3000 (0x4A3949);
   - the backing off from a dying pig, mode 3: 1000 more (0x4A1FD1), and not its cut
-    (0x4A1B6E). Spec `unit/passCamera.spec.ts`.
+    (0x4A1B6E). Spec `unit/passCamera.spec.ts`. The glide onto a canopy as a mission
+    opens is the same mode and the same rule (0x4A1D6F).
 
   The other four: `unit/carriedDistance.spec.ts`. The ride round a thrown weapon
   (mode 0x0D), the follow camera (mode 2), a round looked after (mode 1), the scope
