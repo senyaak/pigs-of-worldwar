@@ -145,12 +145,13 @@ test('R2: a thrown grenade reads 7 for one to eight frames, then 6 down to 1 a s
     // State 0, the arming count, prints nothing (0x45E290).
     expect(runs[0].text).toBeNull()
     lasts(runs[0].seconds, 3)
-    expect(runs.slice(1).map((one) => one.text)).toEqual(['7', '6', '5', '4', '3', '2', '1'])
+    expect(runs.slice(1).map((one) => one.text)).toEqual(['7', '6', '5', '4', '3', '2', '1', null])
     lasts(runs[1].seconds, jitter + 1)
     for (const run of runs.slice(2, 7)) lasts(run.seconds, 25)
-    // …and it goes off after 1: the last frame the exe reads 0 + 1 on has no
-    // step of its own here (the fuse's end is the remake's, lib/game/grenade.ts).
-    lasts(runs[7].seconds, 24)
+    // …and it goes off a frame after 1, state 6's, which prints nothing
+    // (0x436A6E, 0x45E290).
+    lasts(runs[7].seconds, 25)
+    lasts(runs[8].seconds, 1)
   }
 })
 
@@ -160,7 +161,7 @@ test('R2: TNT reads 6 for a moment, then 5 down to 1', { tag: '@nodata' }, () =>
   const runs = thrown(TNT, () => 0.5)
   expect(runs[0].text).toBeNull()
   lasts(runs[0].seconds, 50)
-  expect(runs.slice(1).map((one) => one.text)).toEqual(['6', '5', '4', '3', '2', '1'])
+  expect(runs.slice(1).map((one) => one.text)).toEqual(['6', '5', '4', '3', '2', '1', null])
   // `rand() & 7` of 0.5 is 4: five frames of 6.
   lasts(runs[1].seconds, 5)
 })

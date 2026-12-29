@@ -18,7 +18,8 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   stops.
 - `[exe]` **Its fuse is 100 + (rand & 7) + (rand & 0xF) frames, after its two
   of arming.** The constructor adds the second roll for kind 0x15 alone
-  (0x432066..0x4320AD). `fuseSeconds`, `Lob.fuseExtra`.
+  (0x432066..0x4320AD). It is gone 104 to 126 frames after it is made
+  ([lob-fuse.md](lob-fuse.md)). `fuseSeconds`, `Lob.fuseExtra`.
 - `[exe]` **It burns out with nothing.** Its destructor slot is the common
   tail 0x4357F9: no blast, no sound, no effect. `Lob.burnsOut`. The tail marks the
   ground as it does for every projectile ([../scorches.md](../scorches.md)).
@@ -74,10 +75,6 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
 - `[gap]` **A trodden mine counting down is not met**: the remake keeps it
   outside the projectiles
   ([#740](https://github.com/senyaak/pigs-of-worldwar/issues/740)).
-- `[gap]` **Its fuse ends three frames early**, as every lob's does: the exe
-  counts a frame's timer before it tests it and finishes a shot the update
-  after its state 6 (0x436938..0x436967, 0x436A62..0x436A6E), and the remake
-  ends a lob as its arming and fuse run out: senyaak/pigs-of-worldwar#901.
 - `[gap]` **The jetpack's pack does not meet a droplet**: senyaak/pigs-of-worldwar#900.
 - `[gap]` **The droplet arm's own squeal is not played.** The arm plays sound
   0x59 or 0x5A at 100, behind a gate on the pig's body that is not read

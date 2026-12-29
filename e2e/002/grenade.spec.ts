@@ -141,7 +141,8 @@ test('the gauge fills while F is held and the throw comes on the release', async
 
   // Letting go arms the same ten-frame fuse a gun's press arms, and then it is
   // in the air with the row's own 150 frames on it, three of arming and a
-  // jitter of up to seven — 153..160, which is **6.12 to 6.40 seconds** at the
+  // jitter of up to seven, off on its update 156..163, the first of them in the
+  // throw's own step — 155..162 frames, which is **6.20 to 6.48 seconds** at the
   // engine's 25 Hz.
   //
   // **Read on the very step it is born in.** The clock is held before the
@@ -154,11 +155,11 @@ test('the gauge fills while F is held and the throw comes on the release', async
   const { fuse } = await theLob(page)
   // To the number, then: a whole count of the exe's frames, 40 ms each, less
   // the one step of ours the lob was born in, 1/60 s (docs/facts/time.md). The
-  // count is 3 + 150 + `rand() & 7` (exe: weapons/fire/grenade-state-machine.md,
-  // 0x432066, 0x432072..0x432095).
+  // count is 3 + 150 + `rand() & 7` + 2 (exe: weapons/fire/grenade-state-machine.md,
+  // 0x432066, 0x432072..0x432095, 0x436967, 0x436A68, 0x43614C).
   const frames = (fuse + STEP_SECONDS) / fromExeFrames(1)
   expect(frames, 'the fuse at its birth is a whole count of frames').toBeCloseTo(Math.round(frames), 6)
-  expect([153, 154, 155, 156, 157, 158, 159, 160]).toContain(Math.round(frames))
+  expect([155, 156, 157, 158, 159, 160, 161, 162]).toContain(Math.round(frames))
   await letClockGo(page)
 
   // …and it goes off on its own, without having hit anything.
