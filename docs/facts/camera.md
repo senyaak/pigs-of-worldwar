@@ -95,7 +95,8 @@
   38 SUPER TNT of the acting pig still lying as the time runs out, the view
   leaves the pig and glides from where it stood to the charge
   (0x490055..0x49009D). It frames it as it frames a pig: 1500 from it and 768
-  over the ground at the least, twice as far with the pig indoors, looking at
+  over the ground at the least, twice as far with the pig in a building or a vehicle or on its way through the
+  door, looking at
   the middle of its box, half its height over the ground (64 or 96 of the
   exe's). It comes round by the charge's own turn, which landing put back to
   none, so to the same side of it on the map whichever way the pig faced
@@ -242,22 +243,52 @@
   0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
   the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
   `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
-- `[exe]` **Round a pig in a building or a vehicle mode 4 stands twice its row's
-  distance off** (0x4A09B3..0x4A09C9): 7000 round a pillbox after its 45 or 46. A
-  cut to it stands at the row's own and glides out from there
-  (0x4A213F..0x4A2276). It does so from the first frame of the climb in, which
-  names the carrier (building 0x46A2BB, vehicle 0x469FB4), to the end of the way
-  out, whose clip's end forgets it (building 0x47CB25, vehicle 0x47C8C6;
-  `objects/getting-inside.md` § The four door arms). `CARRIED_FAR` in
-  `three/chase.ts`, `carried` in `lib/game/snapshot.ts`; specs
-  `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
-  `e2e/002/pillbox-burst-camera.spec.ts`.
-- `[gap]` **Out of a TANK or an AM_TANK the exe's view swings round only when the
-  way out is over.** Until the clip's end the pig is still in state 3 with its
-  vehicle (0x47C8BC, 0x47C8C6), and mode 4 looks along that vehicle's barrel
-  (0x4A23FA..0x4A2451). Here the view turns to the pig's new facing from the first
-  frame out, which is right out of a building and out of a vehicle with no barrel
-  (0x4A2453). (senyaak/pigs-of-worldwar#1854)
+- `[exe]` **While the acting pig is in a building or a vehicle, a view that keeps a
+  row's distance keeps twice of it**, mode 9 excepted (0x4A0991..0x4A09C9). It is the
+  ACTING pig that is asked about, whatever the camera is on. It is so from the first
+  frame of the climb in, which names the carrier (building 0x46A2BB, vehicle
+  0x469FB4), to the end of the way out, whose clip's end forgets it (building
+  0x47CB25, vehicle 0x47C8C6; `objects/getting-inside.md` § The four door arms).
+  `lib/game/rowDistance.ts`, `carried` in `lib/game/snapshot.ts`. The views it is
+  met in:
+  - the weapon in hand, mode 4: 7000 round a pillbox after its 45 or 46. A cut to it
+    stands at the row's own and glides out from there (0x4A213F..0x4A2276). Specs
+    `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
+    `e2e/002/pillbox-burst-camera.spec.ts`;
+  - the throw view, mode 0x12: 3400 (0x4A484D). `[gap]` The exe first takes off the row what
+    the camera is short of 768 over the ground under it (0x4A4814..0x4A482E), so on flat
+    ground it stands about 2986 off, and about 1490 off a pig on foot
+    (`weapons/fire/tr-cam.md` § The distance); here it is always 3400 and 1700
+    (senyaak/pigs-of-worldwar#1434);
+  - a crate coming down, mode 0: 6144 (0x4A111C);
+  - a mine the ground refused a BIG_GUN's MINE SHELL, mode 0x0A: 10000 (0x4A4565);
+  - the charge the clock ran out over, mode 0x10: 3000 (0x4A3949);
+  - the backing off from a dying pig, mode 3: 1000 more (0x4A1FD1), and not its cut
+    (0x4A1B6E). Spec `unit/passCamera.spec.ts`. The glide onto a canopy as a mission
+    opens is the same mode and the same rule (0x4A1D6F).
+
+  The other four: `unit/carriedDistance.spec.ts`. The ride round a thrown weapon
+  (mode 0x0D), the follow camera (mode 2), a round looked after (mode 1), the scope
+  and the barrel cam never ask for a row's distance this way (`callers 4A0960`).
+- `[exe]` **In a TANK or an AM_TANK mode 4 looks along the barrel, and out of one it
+  swings round only when the way out is over.** Mode 4 alone does it (0x4A2444 is
+  the one call of 0x43EB70 in the camera), for an acting pig in state 3 whose
+  carrier has a barrel (0x4A23FA..0x4A2451); a ridden missile it looks along itself
+  (0x4A23DB..0x4A23E6). The state comes as the climb in ends (0x47CAA7) and goes as
+  the way out does (0x47C8BC), so the climb in looks along the pig, and all the way
+  out along the barrel, though the pig is turned on its first frame (0x469C34). Then
+  the place the camera eases to goes the whole way round at once (0x4A2476). Out of a
+  building, and out of a vehicle with no barrel, that is on the first frame out
+  (0x4A2453). A barrel has no turn of its own: only its tilt on a leaning hull takes
+  it off the hull's heading. A cut to the view stands behind the pig's own facing
+  (0x4A21ED..0x4A2226). `weapons/fire/weapon-in-hand-camera.md` § Which way it looks.
+  Code: `actingBarrel` in `lib/game/battle/doorClip.ts`, `three/chase.ts` `want`;
+  spec `unit/barrelLook.spec.ts`.
+- `[gap]` **A TANK's barrel straight up on a level hull turns the exe's mode 4 to one
+  fixed side of the world**, whatever way the hull stands: the barrel's line over the
+  ground is cut to whole numbers and comes to nought (0x43EBFD, 0x43EC0C;
+  `weapons/fire/barrel-look.py`). Here the view stays along the hull
+  (senyaak/pigs-of-worldwar#1867).
 - `[exe]` **The aim key does not bring the aim view back from the shot to the end
   of the turn, held through it or let go and pressed again.** The shot (the press of a
   gun, the release or the full gauge of a thrown weapon) takes the sights, the

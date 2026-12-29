@@ -11,6 +11,7 @@ import type { Visited } from '../passCamera'
 import { pigMiddle } from '../pigBox'
 import type { Spot } from '../pressCamera'
 import type { BattleCore } from './core'
+import { actingBarrel, actingCarried } from './doorClip'
 import { pigMayAct } from './mayAct'
 import { pigMayHaveMenu } from './menuGate'
 import { selecting } from './selection'
@@ -37,7 +38,7 @@ const visitedOf = (core: BattleCore): Visited | null => {
     body: bodyOf(core, pig),
     heading: pig.heading,
     fallen: isDead(pig),
-    inside: indoors.inside(game.currentPig) !== null,
+    inside: actingCarried(core),
     returns: state.cameraReturns,
     look: state.leftLook,
     lying: state.hitLying === pig
@@ -84,6 +85,8 @@ export const viewOf = (core: BattleCore): BattleView => {
     clock: wholeHundredths(state.clock),
     turnClock: wholeHundredths(state.clock - state.turnFrom),
     inside,
+    carried: actingCarried(core),
+    barrel: actingBarrel(core),
     aboard: inside === null ? 0 : indoors.occupants(inside.id),
     doorway: indoors.reachable(game.currentPig)
   }

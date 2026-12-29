@@ -13,7 +13,7 @@
 // Pure, and game space (Y-down) like the rest of lib/game.
 
 import { catches, catchesPig } from './blastCatch'
-import { blastFalloff, blastRadius } from './grenade'
+import { blastFalloff, blastRadius, falloffRange } from './grenade'
 import { blastPush, sweepFalloff } from './blastPush'
 import type { Velocity } from './tumble'
 import { DAMAGE_UNIT } from './projectile'
@@ -22,6 +22,7 @@ import { heal, hurtPig, isDead, maxHealthFor } from './health'
 import { blowExertion, exert } from './exertion'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { originY } from './body'
+import type { Oriented } from './orientedBox'
 import type { Point } from './pose'
 import { PROP_MASS } from './propBody'
 import type { PropBody } from './propBody'
@@ -44,8 +45,9 @@ import type { SweptPickups } from './sweptPickups'
 export interface Charge {
   /** Points at the core, in 128ths — a row's +0x0C (lib/game/projectile.ts). */
   damage: number
-  /** How far the falloff runs: `blastRange(row)` for a lob, and the same
-   * arithmetic off its own row for anything else. */
+  /** How far the falloff runs on a PIG: `blastRange(row)` for a lob, and the same
+   * arithmetic off its own row for anything else. Another body's is its own size's
+   * (`falloffRange`, lib/game/grenade.ts). */
   reach: number
   /**
    * The EFFECT id its destructor spawns — what the bang looks like.
@@ -260,11 +262,10 @@ export const blastThrow = (force: number, radius: number, off: Point): Velocity 
 }
 
 /**
- * **The points a blast comes to this far from it, CUT and not rounded**: the
+ * **The points a blast comes to this far from it on a PIG, CUT and not rounded**: the
  * falloff's 128ths to whole points toward zero. `[exe]` a pig's hurt
- * (0x477C3C..0x477C4D), its heal (0x477900..0x47790D) and a building's blow
- * (0x4406F4) alike. Whether the blast catches the body at all is `catches`
- * (lib/game/blastCatch.ts).
+ * (0x477C3C..0x477C4D) and its heal (0x477900..0x47790D) alike. Whether the blast
+ * catches the body at all is `catches` (lib/game/blastCatch.ts).
  */
 const pointsAt = (charge: Charge, distance: number): number =>
   Math.trunc(blastFalloff(charge.damage, distance, charge.reach) / DAMAGE_UNIT)
@@ -326,6 +327,9 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
   const unseen: Seen = sight === undefined ? () => false : hiddenFrom({ at, effect, radius }, sight)
   const took = (dx: number, dy: number, dz: number): number =>
     pointsAt(charge, Math.hypot(dx, dy, dz))
+  // What is left for any other body, in 128ths, by its own size (0x48CC40..0x48CC4F).
+  const shareOf = ({ half }: Oriented, { x, y, z }: Point): number =>
+    blastFalloff(charge.damage, Math.hypot(x - at.x, y - at.y, z - at.z), falloffRange(radius, half))
   const spinBy = (pig: Pig, x: number, y: number, z: number): void => {
     const spin = world.spin
     if (spin === undefined || force <= 0) return
@@ -415,13 +419,16 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
       // With ten bodies awake the wake has broken it (0x4A978E).
       if (standing[i] !== dummy) continue
     }
-    const amount = took(off.x, off.y, off.z)
-    if (amount <= 0) continue
+    // Its share is handed on uncut (0x48EB2E..0x48EB36, `damage/dummy.md`).
+    const share = shareOf(dummy.box, dummy)
+    if (share <= 0) continue
     // The breakable's own TakeDamage (lib/game/pieceDamage.ts): a fixed piece
     // refuses the hit before its number is made (0x48D999).
-    const hit = takeDamage(dummy, amount)
+    const hit = takeDamage(dummy, share / DAMAGE_UNIT)
     if (hit === PieceHit.Refused) continue
-    emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
+    // The number is the whole points, and under one there is none (0x48D9B6, 0x48DA4B).
+    const amount = Math.trunc(share / DAMAGE_UNIT)
+    if (amount > 0) emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
     if (hit === PieceHit.Broke) {
       standing.splice(i, 1)
       emit({
@@ -436,14 +443,16 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
   if (world.pickups !== undefined) sweepPickups({ at, radius, force, effect }, charge.damage, world.pickups, unseen)
   if (buildings === undefined || !hurtsBuildings(effect)) return
   // …and the BUILDINGS, through their own contact handler (lib/game/wreck.ts):
-  // the same falloff, the number over it, and a gun's clang on half the blows.
+  // the falloff over its own size, cut to whole points (0x4406F4), the number over it,
+  // and a gun's clang on half the blows.
   const fallen: Wreckable[] = []
   for (let i = buildings.standing.length - 1; i >= 0; i--) {
     const building = buildings.standing[i]
     if (buildings.firing(building.id)) continue
-    if (!catches(sphere, { box: buildings.collider(building) })) continue
+    const box = buildings.collider(building)
+    if (!catches(sphere, { box })) continue
     if (unseen(building, building.id)) continue
-    const amount = took(building.x - at.x, building.y - at.y, building.z - at.z)
+    const amount = Math.trunc(shareOf(box, building) / DAMAGE_UNIT)
     if (amount <= 0) continue
     building.health -= amount
     const spot = { x: building.x, y: building.y, z: building.z }
@@ -466,8 +475,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
       if (buildings.firing(one.hull.id)) continue
       if (!catches(sphere, { box: one.box })) continue
       if (unseen(one.at, one.hull.id)) continue
-      const away = Math.hypot(one.at.x - at.x, one.at.y - at.y, one.at.z - at.z)
-      hulls.blasted(one, blastOnHull(blastFalloff(charge.damage, away, charge.reach)))
+      hulls.blasted(one, blastOnHull(shareOf(one.box, one.at)))
     }
   }
   // Each one that went: off the map, its blast and its streamer made, its pigs

@@ -19,18 +19,34 @@
   missiles, the 15 ROCKET and the pack put their centre on the ground there
   ([#847](https://github.com/senyaak/pigs-of-worldwar/issues/847)).
 
-- `[exe]` **The damage falls off over the row's radius + 195.96 − 512, cut to a whole
-  number.** Whole inside 512 units, then down in a line to a quarter at 512 and that
-  divisor: 707 for a grenade, its quarter at 1219. A pig's term is the corner radius of
-  the box it is given, 160 × 320 × 160 (`weapons/fire/blast-range-and-rim.md`,
-  0x466F19, 0x4056E2, 0x48CC4F; `lib/game/pigBox.ts`). The distance and what the hit
-  loses are cut to whole numbers as well (0x48CC2A, 0x48CC5D). `blastReach` and
-  `blastFalloff` in `lib/game/grenade.ts`; `unit/reach.spec.ts` pins the points at a
-  distance. The exe's term is the
-  struck body's own collider's; the remake measures every body with the pig's.
-- `[exe]` **Blast points are cut to whole points, not rounded**
-  (`weapons/fire/blast-range-and-rim.md`, 0x477C4A; the heal the same, 0x47790A; a
-  building's blow, `objects/buildings.md`, 0x4406F4). `pointsAt` in `lib/game/blast.ts`.
+- `[exe]` **The damage falls off over the row's radius + the struck body's own corner
+  radius − 512, cut to a whole number** (`weapons/fire/blast-range-and-rim.md`,
+  0x48CC40..0x48CC4F). Whole inside 512 units, then down in a line to a quarter at 512
+  and that divisor. A pig's corner radius is 195.96, that of the box it is given,
+  160 × 320 × 160 (0x466F19, 0x4056E2; `lib/game/pigBox.ts`): 707 for a grenade, its
+  quarter at 1219. The distance and what the hit loses are cut to whole numbers as well
+  (0x48CC2A, 0x48CC5D). `blastReach` and `blastFalloff` in `lib/game/grenade.ts`;
+  `unit/reach.spec.ts` pins the points at a distance.
+- `[exe]` **So the bigger the body, the more the same blast takes off it at the same
+  distance.** The corner radius is √(a² + b² + c²) over the half-extents of the box it
+  is caught by (`falloffRange`, `lib/game/grenade.ts`). A grenade 1024 from the middle,
+  its thirty points at the core: 13 off a pig, 15 a dummy, 16 a tent (`TENT_S`), 16.8 a
+  wall, 17 a `TANK`, 18 a `CARRY`, 20 a `PILLBOX`, 21 a `BIG_GUN`; a crate or a drum by
+  its own size too ([pickup-damage.md](../pickup-damage.md)). `unit/blastBodySize.spec.ts`.
+  `[gap]` A disguised pig's decoy is still measured as the pig
+  ([#1289](https://github.com/senyaak/pigs-of-worldwar/issues/1289)).
+  `[gap]` A `TANK` and an `AM_TANK` are measured by their kind's box, not their
+  record's: a grenade falls off over 956 on a placed `TANK` where the exe has 931
+  ([#1870](https://github.com/senyaak/pigs-of-worldwar/issues/1870)).
+- `[exe]` **Blast points are cut to whole points, not rounded, off a pig, a building and
+  a vehicle** (`weapons/fire/blast-range-and-rim.md`, 0x477C4A; the heal the same,
+  0x47790A; `objects/buildings.md`, 0x4406F4; `objects/vehicle-wreck.md`, 0x49C69E). **A
+  breakable takes the fraction too** (`damage/dummy.md`, 0x48EB2E..0x48EB36): a share
+  under a point is taken with no number (0x48D9B6), so any of it at all breaks a dummy.
+  A number of whole points floats over a target, its stand or the dummy only
+  (0x48D9C2..0x48D9D4, 0x48DA4B). `[gap]` Here it floats over a building set's pieces
+  instead ([#1341](https://github.com/senyaak/pigs-of-worldwar/issues/1341)).
+  `pointsAt` and `shareOf` in `lib/game/blast.ts`.
 - `[exe]` **A blast catches a pig in a square round the burst**, its sides along the
   world's axes, 80 past the row's radius: 1104 for a grenade along x and along z, where
   it still deals eleven of its thirty, and up to 1561 on a diagonal
@@ -47,7 +63,6 @@
     catches nothing (0x406B01).
   - `[gap]` Past the falloff's end, inside the square, the remake does nothing to what
     it caught: the exe's pull, heal and gas there are #865.
-  - `[gap]` The struck body's own term in the divisor is #1260.
 - `[exe]` **A blast's throw has no core.** It falls off from the burst itself, as
   1 − 3d/4R over the row's radius, d to the body's centre (`weapons/fire/phantom-sweep.md`,
   0x40A500; `weapons/fire/blast-push-projectile.md`, 0x40A726..0x40A7D5): a grenade
