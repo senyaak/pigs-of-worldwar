@@ -74,9 +74,10 @@ test('R1 R2 down the rifle cam FORWARD looks down, BACK up, and the ANGLE keys d
     const level = await aimOf(page)
 
     // exe: weapons/fire/aim-view-input.md § The ANGLE keys — not read here.
-    await hold(page, 'aimUp', TWENTY_PASSES)
-    await hold(page, 'aimDown', TWENTY_PASSES)
-    expect(await aimOf(page), 'an ANGLE key aimed').toBe(level)
+    for (const key of ['aimUp', 'aimDown'] as const) {
+      await hold(page, key, TWENTY_PASSES)
+      expect(await aimOf(page), `${key} aimed`).toBe(level)
+    }
     const rest = await facingOf(page)
 
     // exe: 0x495B83..0x495B95 — FORWARD lowers the aim, the view with it.
