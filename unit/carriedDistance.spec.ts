@@ -23,7 +23,7 @@ import { terrain } from './fixture'
 import { draw, letGo, mountAhead, press, shotBattle } from './shotBattle'
 import type { ShotBattle, ShotBattleSetup } from './shotBattle'
 
-/** exe: the mode table 0x4D9528, column 0 — rows 0, 0x0A, 0x10 and 0x12. */
+/** exe: the mode table 0x4D9528, column 0 — rows 0, 0x0A and 0x10. Mode 0x12's 1700 is its handler's own (0x4A4827), without what the exe takes off it near the ground (docs/facts/camera.md). */
 const CHASE_ROW = 3072
 const JET_ROW = 5000
 const PRESS_ROW = 1500

@@ -255,7 +255,11 @@
     stands at the row's own and glides out from there (0x4A213F..0x4A2276). Specs
     `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
     `e2e/002/pillbox-burst-camera.spec.ts`;
-  - the throw view, mode 0x12: 3400 (0x4A484D);
+  - the throw view, mode 0x12: 3400 (0x4A484D). `[gap]` The exe first takes off the row what
+    the camera is short of 768 over the ground under it (0x4A4814..0x4A482E), so on flat
+    ground it stands about 2986 off, and about 1490 off a pig on foot
+    (`weapons/fire/tr-cam.md` § The distance); here it is always 3400 and 1700
+    (senyaak/pigs-of-worldwar#1434);
   - a crate coming down, mode 0: 6144 (0x4A111C);
   - a mine the ground refused a BIG_GUN's MINE SHELL, mode 0x0A: 10000 (0x4A4565);
   - the charge the clock ran out over, mode 0x10: 3000 (0x4A3949);
