@@ -25,6 +25,7 @@ import type { Pig } from '../src/lib/game/game'
 import { give } from '../src/lib/game/inventory'
 import { createLocomotion } from '../src/lib/game/locomotion'
 import { NOTHING_HIT } from '../src/lib/game/scopeRay'
+import { NO_PAIRS } from '../src/lib/game/controls'
 import { createSights } from '../src/lib/game/sights'
 import { SKILL } from '../src/lib/game/skills'
 import { STILL_STICK } from '../src/lib/game/stick'
@@ -157,7 +158,7 @@ for (const skill of AIMLESS) {
 }
 
 test('#1148 R1: a pig got out of its mount with such a weapon in hand has its aim at 0 on the first aim key', { tag: '@nodata' }, () => {
-  const frame = { holding: SKILL.EJECT_PIG, mayAct: true, firing: false, turning: 0, walkKeys: false, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
+  const frame = { holding: SKILL.EJECT_PIG, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
   const sights = createSights()
   sights.rearm(SKILL.EJECT_PIG, null, true)
   const inside = sights.angle()

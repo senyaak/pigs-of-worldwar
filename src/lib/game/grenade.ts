@@ -893,8 +893,8 @@ export interface Shard {
  * dead-vertical fifth of the cluster and the airburst, the mortar's third
  * round the ring, the super's second. So
  * the rule is one line — the upright where there is one, the end of the ring
- * where there is not — and `lobs.ts` need only push them in the order given
- * for `head()` to be looking at the right thing.
+ * where there is not — and `lobs.ts` hands the camera the first
+ * (`Lobs.heir`).
  */
 export const shardsOf = (row: Lob, heading: number): Shard[] | null =>
   row.scatter === undefined ? null : scattered(row.scatter, heading)

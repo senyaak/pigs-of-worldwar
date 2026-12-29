@@ -51,6 +51,25 @@ export const payScriptStep = (core: BattleCore): void => {
 const quietAsked = ({ state }: BattleCore, acting: Pig): number =>
   state.spent || isDead(acting) ? SETTLE : SETTLE_KEPT
 
+/** The wait's camera on what moves, once a step. */
+const follow = ({ airDrops, corpses, everyone }: BattleCore, aftermath: Aftermath): void => {
+  // The pig a crate turn left the chase on: nothing takes it off
+  // (lib/game/crateTurn.ts).
+  if (aftermath.keeps !== null) {
+    const kept = everyone().find((pig) => pig.id === aftermath.keeps)
+    if (kept === undefined) console.warn(`aftermathBeat: pig ${aftermath.keeps} is not on the list`)
+    else watchAftermath(aftermath, kept.position, `pig:${kept.id}`)
+    return
+  }
+  // Follow the crate down; a spot with nothing coming stays the spot.
+  const crate = airDrops.watching()
+  if (crate) watchAftermath(aftermath, crate, `crate:${crate.id}`)
+  // …and a body through its death: mode 15 watches the dying pig
+  // (lib/game/corpses.ts, `watching`).
+  const body = corpses.watching()
+  if (body) watchAftermath(aftermath, body, `pig:${body.id}`)
+}
+
 /**
  * The beat after a blow, while it runs; true while it has the frame.
  *
@@ -65,7 +84,7 @@ export const aftermathBeat = (
   delta: number,
   standing: Aftermath | null = core.state.aftermath
 ): boolean => {
-  const { anim, grenades, swings, corpses, airDrops, emit, attack, state } = core
+  const { anim, grenades, swings, airDrops, emit, attack, state } = core
   // …but nothing is answered at all while the blow is being shown.
   if (state.aftermath) {
     state.jumpRequested = false
@@ -122,6 +141,16 @@ export const aftermathBeat = (
       anim.animating(acting) ||
       settling(core)
     if (advanceAftermath(state.aftermath, delta, held, quietAsked(core, acting))) {
+      // The laid mines become the ground before the crate turn is asked
+      // (0x4952B7, 0x4952DD), and one the ground refuses goes off first: the
+      // wait counts from nought again once it has.
+      if (state.spent && core.mines.laid().length > 0) {
+        core.mines.bedAll()
+        if (core.mines.live() > 0) {
+          state.aftermath.quiet = 0
+          return true
+        }
+      }
       // **THE CRATE TURN** (lib/game/crateTurn.ts): once the quiet frames are
       // counted, a crate or a medal a command made is switched on and sent
       // down, and the wait stays (0x4952DD → 0x4661A0). The counter starts
@@ -133,11 +162,24 @@ export const aftermathBeat = (
         // subject in the pass that switches it on (0x4661B9, 0x4661C9), and
         // the chase follows it down through `airDrops.watching()` below —
         // unless the follow camera, mode 2, has the view: then it is refused,
-        // and the view stops where it stands (0x49EC2B..0x49EC3F,
+        // and the chase takes the pig that camera has for its subject, or with
+        // none the view stops where it stands (0x49EC2B..0x49EC3F,
         // 0x4A0EEB..0x4A0EF0).
         const crate = airDrops.watching()
-        if (!crateTurnTakesCamera(core.blastCamera.open())) core.blastCamera.freeze()
-        else if (crate) watchAftermath(state.aftermath, crate, `crate:${crate.id}`)
+        const subject = core.blastCamera.subject()
+        const kept = subject === null ? undefined : core.everyone().find((pig) => pig.id === subject)
+        if (kept !== undefined) {
+          core.blastCamera.reset()
+          state.aftermath.keeps = kept.id
+          watchAftermath(state.aftermath, kept.position, `pig:${kept.id}`)
+        } else if (!crateTurnTakesCamera(core.blastCamera.open())) core.blastCamera.freeze()
+        else {
+          state.aftermath.keeps = null
+          // …mode 3 and a camera left with nobody among the views it takes.
+          state.visited = null
+          core.shotCamera.clear()
+          if (crate) watchAftermath(state.aftermath, crate, `crate:${crate.id}`)
+        }
         return true
       }
       // **THE CAMERA NEVER GOES BACK TO THE SHOOTER.** The exe's wait is
@@ -154,17 +196,7 @@ export const aftermathBeat = (
         emit({ kind: 'cameraReset' })
       }
     } else {
-      // Follow the crate down; a spot with nothing coming stays the spot.
-      const crate = airDrops.watching()
-      if (crate) watchAftermath(state.aftermath, crate, `crate:${crate.id}`)
-      // …and a MAD pig through its run: the camera is handed the last caught
-      // pig when the canister ends (0x437600 -> 0x49EC20, lib/game/madRun.ts).
-      const mad = core.madRun.watching()
-      if (mad) watchAftermath(state.aftermath, mad, `pig:${mad.id}`)
-      // …and a body through its death: mode 15 watches the dying pig
-      // (lib/game/corpses.ts, `watching`).
-      const body = corpses.watching()
-      if (body) watchAftermath(state.aftermath, body, `pig:${body.id}`)
+      follow(core, state.aftermath)
       // Standing about is only what a pig does once it has finished. Asking
       // for a clip is what CANCELS a committed one, so this line
       // unconditionally was the interruption.

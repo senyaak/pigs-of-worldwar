@@ -268,8 +268,9 @@
   0x49474F..0x49475E), whose look eases up from 0x46. Code: `CHASE_LOOK`
   in `lib/game/handLook.ts`, `ride` in `three/chase.ts`; spec
   `unit/restCamera.spec.ts`. The remake watches the crate a blow sets down
-  this way (the aftermath); the crates the turn opens with, the random drop
-  and a map command's countdown crate have no camera of their own here.
+  this way (the aftermath), and the last of the crates a turn opens with
+  ([counted-crates.md](counted-crates.md)); the random drop and a map
+  command's countdown crate have no camera of their own here.
 - **The `chase` view** is left only for a pig the turn is not given to, such
   as the first survivor of an ending until the tour moves on; the exe has that
   pig in mode 4 (0x48FB51), and this view draws no look.
@@ -371,15 +372,24 @@
   `weapons/fire/weapon-in-hand-stamp.md`. Code: `lib/game/battle/runOut.ts`,
   `lib/game/blastCamera.ts` (`follow`, `setLens`); spec
   `unit/runOutCamera.spec.ts`.
-- `[exe]` **A crate switched on in the wait stops it dead.** The crate turn
-  asks for the chase on the crate; mode 2 refuses a subject that is not a pig
-  and, its own being nothing after a SUICIDE or a strike bomb (after SHOCKWAVE
-  it is the user: the known gaps below), mode 0 finds
-  none and writes nothing, so the view stays where it stood, the aim-view key
-  turning it no more, until the turn hands the camera on
+- `[exe]` **A crate switched on in the wait is not watched from it.** The crate
+  turn asks for the chase on the crate, and mode 2 refuses a subject that is not
+  a pig. Its own being nothing (a SUICIDE, a strike bomb, an ordinary shot),
+  mode 0 finds none and writes nothing, so the view stays where it stood, the
+  aim-view key turning it no more, until the turn hands the camera on. Its own
+  being a pig (SHOCKWAVE's user, the pig the clock ran out on, the last mad pig,
+  the pig a round hit), the ordinary chase goes behind that pig
   ([objectives.md](objectives.md); `turns/crate-turn-camera.md`, 0x49EC2B..0x49EC3F,
-  0x4A0EEB..0x4A0EF0). `lib/game/blastCamera.ts` (`freeze`),
-  `unit/crateTurn.spec.ts`.
+  0x4A0EEB..0x4A0EF0). `lib/game/blastCamera.ts` (`freeze`, `subject`),
+  `unit/crateTurn.spec.ts`, `unit/hitCamera.spec.ts`.
+- `[exe]` **The end of a shot the camera rode raises it**, on a marker the view
+  drops at once: on nobody, from where the camera stands. Which shots, which
+  piece of a cluster, a round that ends on land, a planted mine and a sunk
+  projectile are in [shot-camera.md](weapons/shot-camera.md).
+- `[exe]` **So does the pop of a MADNESS canister**, on the last pig it caught
+  (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20, the pop at 0x432D0E, then
+  0x49F740(2, 0) at 0x432D22); on nobody when it caught none.
+  `lib/game/shotCamera.ts` (`maddened`), `unit/shotCamera.spec.ts`.
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
   mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
   (senyaak/pigs-of-worldwar#990). A pig that dies with no dying clip of its own
@@ -389,19 +399,10 @@
   dispatcher, 0x468ABF..0x468ADE; `weapons/fire/shockwave-camera.md` § A pig
   that dies while the view is up), so the view rests on where it died; not
   built, after any blast: the view freezes after SUICIDE and goes back to the
-  user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A crate switched on while the subject is a pig sends
-  the camera to the ordinary chase behind that pig
-  (`turns/crate-turn-camera.md` § What the player sees); not built, so after
-  SHOCKWAVE, or a clock run out with empty hands, the view stops dead as it does
-  after SUICIDE
-  (senyaak/pigs-of-worldwar#1504). A pig that
+  user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A pig that
   SUICIDE's or a strike's view follows is looked at in its model's origin, the
   hip, where the exe looks at the middle of its box, 160 over its feet
-  (`PRESS_LOOK_RISE`, senyaak/pigs-of-worldwar#1505). The end of a madness
-  canister asks for it on the last caught pig (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20,
-  the pop at 0x432D0E, then 0x49F740(2, 0) at 0x432D22), not built either
-  (senyaak/pigs-of-worldwar#1463): the remake rides the mad pig in the chase
-  meanwhile ([weapons/gas.md](weapons/gas.md)).
+  (`PRESS_LOOK_RISE`, senyaak/pigs-of-worldwar#1505).
 
 - `[exe]` **A FLIGHT MAY LEAVE THE TOP OF THE FRAME.** Mode 0x0D looks at an
   aim point of its own, never at the flight: each frame it moves a third of
@@ -414,22 +415,39 @@
   0x0D). Code: `pursue` in `three/chase.ts` (`AIM_CHASE`, `AIM_RISE`,
   `AIM_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
   `e2e/002/grenade-aim.spec.ts`.
-- `[exe]` **THE FLIGHT IS RIDDEN AT THE SEPARATION IT LOCKED AT**, nothing
-  added. Once mode 0x0D has swung in behind the flight it stamps the
-  separation it has then; from there the camera stands two thirds of the
-  live separation from the flight, never under the stamp and never past
-  10000, so behind an ordinary lob it holds the distance it locked at
-  (`weapons/fire/shot-camera-modes.md` § Mode 0x0D, 0x4a3ccb..0x4a3e09). The
-  remake's own quarter wider on a grenade's flight is gone (#720). Code:
-  `pursue` in `three/chase.ts`; spec `unit/shotCameraStill.spec.ts`.
+- `[exe]` **THE RIDE LINES UP WITH THE THROWING PIG AND WIDENS AS THE SHOT
+  LEAVES IT.** Mode 0x0D goes about the aim point, never about the flight. The
+  camera swings round until it looks the way the acting pig faces, whatever way
+  the flight is going by then, and from there it wants a place on a circle about
+  the point: two thirds of the acting pig's distance from the point, no less
+  than its own distance from it as it lined up and no more than 10000. Both
+  distances are in space, height included; the radius is laid out flat
+  (`weapons/fire/shot-camera-modes.md` § Mode 0x0D, 0x4a3c40,
+  0x4a3ccb..0x4a3e09). It closes on that place a third of the gap a frame on the
+  flat and a fifth in height, and not at all within 20
+  (`frontend/pause-camera.md` § What every mode gets, 0x4a0c54..0x4a0d6c). A
+  piece a shell bursts into is ridden by the same pig. Code: `pursue` in
+  `three/chase.ts`, handed the pig by `three/battle/shotWatch.ts`; specs
+  `unit/rideCircle.spec.ts`, `e2e/002/ride-circle.spec.ts`.
+- `[gap]` **The same ride's sense, height, start and limits are not the exe's
+  yet** (senyaak/pigs-of-worldwar#1837). It circles the other way round
+  (0x4a3d88). The camera is taken to 17.6° over the point from wherever it
+  stands and looks straight at the point; in the exe row 0x0D's 824 is only the
+  lowest the view may stand, 0x100 the highest (0x4a0900), so a camera between
+  the two keeps its height, and the tilt of 0x46 puts the lowest at about 23.7°
+  (0x4a0e14..0x4a0e35). The point starts on the shot, where the exe's starts
+  where the view before it looked; a piece a shell bursts into goes on with the
+  ride, where the exe's starts over (0x432bda, 0x49f753); the circle is not held
+  inside ±12288 (0x4a3e21..0x4a3e5e), nor lifted over ground that rises between
+  the point and the camera (0x4a0030).
 - `[exe]` **MODE 1 NEVER MOVES, WHATEVER COMES AT IT.** It writes no position
   and the camera code has no collision query, so a subject flying at the lens
   turns the camera and moves it not at all
   (`weapons/fire/shot-camera-modes.md` § MODE 1 DOES NOT MOVE THE CAMERA,
   0x4a11e0). No camera of the remake rises off a subject that comes close:
   the remake's own 640 lift in modes 1, 0x0D and the crate's chase is gone
-  (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; spec
-  `unit/shotCameraStill.spec.ts`.
+  (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; specs
+  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`.
 - `[exe]` **A BLADE'S HIT TAKES IT, on the pig struck**, dead or alive, from where
   the camera stands; with mode 2 up already it leaves it be
   (`damage/blade-on-corpse.md`, 0x4760A2..0x4760BB). The five blades and the
@@ -446,12 +464,5 @@
   subject); a throw that raises nothing leaves the camera in its mode, on the
   acting pig. The remake's own watch on a thrown body is gone (#720). Code:
   `three/battle/subject.ts`; spec `e2e/002/fling-camera.spec.ts`.
-- **Known gaps of the thrown pig's camera.** After an ordinary shot the
-  camera rode, its blast marker raises mode 2 (`turns/crate-turn-camera.md`
-  § The blast marker, 0x4357F9..0x435886); which projectile kinds clear that
-  flag is unread (senyaak/pigs-disasm#903), so it is not built
-  (senyaak/pigs-of-worldwar#1130) and the remake rides the blast spot in the
-  chase meanwhile (the aftermath). A round that hits a pig sets a hit camera
-  of its own (`weapons/fire/hit-by-projectile.md`, 0x478977, its kind tests
-  0x47897C..0x478993), whose mode is unread; not built (the read is
-  senyaak/pigs-disasm#965).
+- `[exe]` **A round that hits a pig hands it the camera**, by a cut or by
+  turning mode 2 onto it, by the gun: [hit-camera.md](weapons/hit-camera.md).

@@ -31,6 +31,8 @@ import { ArmsPose } from './battle/armsPose'
 import { tickBeat } from './battle/clockTick'
 import type { ClockTickView } from './battle/clockTick'
 import { giveCameraBack } from './battle/cameraBack'
+import { createHitCamera } from './battle/hitCamera'
+import type { HitCamera } from './battle/hitCamera'
 import { createCore } from './battle/core'
 import { answerAction, drawAgain } from './battle/actionKey'
 import type { ActionPress } from './battle/actionKey'
@@ -107,6 +109,7 @@ import type { Airships } from './airships'
 import type { AmbientAirships } from './ambientAirships'
 import type { AnimalFlock } from './animalFlock'
 import type { ChargeCamera } from './chargeCamera'
+import type { ShotCamera } from './shotCamera'
 import type { StrikeCamera } from './strikeCamera'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
@@ -207,6 +210,9 @@ export interface BattleParts {
   /** …and the one a charge still lying takes as the clock runs out
    * (lib/game/chargeCamera.ts). */
   chargeCamera: ChargeCamera
+  /** …and the camera on a shot that has left, and on what comes after it
+   * (lib/game/shotCamera.ts). */
+  shotCamera: ShotCamera
   /** …and the camera a blast takes, mode 2 (lib/game/blastCamera.ts). */
   blastCamera: BlastCamera
   /** What water costs a TANK or a CARRY resting on it, and whether that held
@@ -434,6 +440,9 @@ export interface Battle {
   /** Tank controls: walk -1|0|1 (back/stop/forward), turn -1|0|1, and
    * whether a walk key is down at all (`Intent['walkKeys']`). */
   setIntent(walk: Intent['walk'], turn: Intent['turn'], walkKeys: Intent['walkKeys']): void
+  /** Which pairs of walk keys are held together, which the axes of `setIntent`
+   * lose (`Intent['pairs']`). None until it is called. */
+  setPairs(pairs: Intent['pairs']): void
   /** This pass's stick bytes; last pass's are kept beside them
    * (lib/game/stick.ts). */
   setStick(bytes: StickBytes): void
@@ -553,6 +562,9 @@ export interface Battle {
      * (lib/game/blastCamera.ts). */
     looking: boolean
     sights: boolean
+    /** …and whether that view is down the weapon, the rifle or the barrel cam,
+     * and not the throw camera's (`Situation['downBarrel']`). */
+    downBarrel: boolean
     /** The skill menu does not open: the acting pig is off the ground, wedged,
      * in the water or acting a skill out (0x468B90 at 0x492A29), or a planted
      * charge's wait has run this turn (`[game+0x519]`, 0x492A36;
@@ -675,6 +687,8 @@ export interface Battle {
   /** The shooter behind a burst, which the burst kicks and turns
    * (lib/game/battle/burst.ts). */
   readonly gunner: Gunner
+  /** What a round's hit does to the camera (lib/game/battle/hitCamera.ts). */
+  readonly hitCamera: HitCamera
   /** Warp the acting pig — the debug surface the e2e suite drives through. */
   warp(x: number, z: number, heading: number): void
 }
@@ -848,6 +862,9 @@ export function createBattle(parts: BattleParts): Battle {
       intent.turn = turn
       intent.walkKeys = walkKeys
     },
+    setPairs(pairs) {
+      intent.pairs = pairs
+    },
     setStick: (bytes) => passStick(core.stick, bytes),
     jump() {
       state.jumpRequested = true
@@ -929,6 +946,7 @@ export function createBattle(parts: BattleParts): Battle {
     awakeBodies: () => awakeCount(core),
     motion: (pig) => motionOf(core, pig),
     gunner: createGunner(core),
+    hitCamera: createHitCamera(core),
     warp(x, z, heading) {
       swings.reset()
       heals.reset()
@@ -940,6 +958,7 @@ export function createBattle(parts: BattleParts): Battle {
       core.airStrike.reset()
       core.strikeCamera.clear()
       core.chargeCamera.clear()
+      core.shotCamera.clear()
       core.blastCamera.reset()
       core.jetpack.reset()
       core.guided.reset()

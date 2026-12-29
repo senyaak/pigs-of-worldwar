@@ -245,16 +245,13 @@ export const listen = (core: BattleCore): void => {
       // (`corpses.watching()`, beside the crate's) keeps following it. A pig
       // the turn's end found dead has the camera from the pass instead, the
       // exe's mode 15 (0x4977FC; `visited`, lib/game/battle/hurtWatch.ts).
-      // **A MADNESS CANISTER ENDS: the camera goes to a caught pig** — the last
-      // on the list with a running timer (0x437600 -> 0x49EC20), then the hit
-      // camera (0x49F740(2, 0), 0x432D0E). The beat it runs in is the blow's
-      // own, held by `settling()` for as long as anybody is mad, and the
-      // per-frame mirror (`madRun.watching()`) keeps it on the running pig.
+      // **A MADNESS CANISTER ENDS**, some pig caught: the beat it runs in is the
+      // blow's own, held by `settling()` for as long as anybody is mad. The
+      // camera on the last of them is mode 2 (lib/game/shotCamera.ts).
       madLoose: ({ pig }) => {
         const loose = everyone().find((one) => one.id === pig)
         if (!loose) return
-        if (state.aftermath) watchAftermath(state.aftermath, loose.position, `pig:${pig}`)
-        else state.aftermath = beginAftermath(loose.position, `pig:${pig}`)
+        if (!state.aftermath) state.aftermath = beginAftermath(loose.position, `pig:${pig}`)
       },
       dying: ({ pig, wet, unwatched }) => {
         const dead = everyone().find((one) => one.id === pig)

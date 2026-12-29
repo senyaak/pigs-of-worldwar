@@ -162,11 +162,13 @@ function fireSuper(): {
   expect(attack.begin(pig, SUPER)).toBe('charging')
   // Held the whole way: the gauge tops out and throws by itself.
   let settled = false
+  let thrown: Lobbed | null = null
   for (let i = 0; i < 2400 && !settled; i++) {
     attack.update(1 / 60, pig, SUPER)
     lobs.update(1 / 60)
     // The frame the super went off in: who the camera rides now.
-    if (effects.length === 1 && head === null) head = lobs.head()
+    thrown ??= lobs.all()[0] ?? null
+    if (effects.length === 1 && head === null && thrown !== null) head = lobs.heir(thrown)
     settled = attack.settled()
   }
   /** Then a plain throw of `skill` from the same pig, and the effects of every

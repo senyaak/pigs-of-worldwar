@@ -1,15 +1,11 @@
-// PHASE 002 (domain) — the shot cameras make only the exe's moves: mode 1
-// never moves, however close its subject comes, and mode 0x0D rides at the
-// separation it locked at, with nothing added. three/chase.ts (`watch`,
-// `pursue`).
+// PHASE 002 (domain) — camera mode 1 never moves, however close its subject
+// comes. three/chase.ts (`watch`). The ride of mode 0x0D is
+// `rideCircle.spec.ts`.
 //
-// Every rule asserted is the disasm repo's `weapons/fire/shot-camera-modes.md`:
+// The rule asserted is the disasm repo's `weapons/fire/shot-camera-modes.md`
 // § MODE 1 DOES NOT MOVE THE CAMERA (the handler 0x4a11e0 writes no position;
-// the camera code has no collision query), and § Mode 0x0D, phase two (the
-// radius is the separation it had when it got behind the flight, clamped
-// between that and 10000 at 0x4a3d65, and the camera is put at the subject
-// plus that radius at 0x4a3e09). The rig is driven headless: a camera, a flat
-// map, `seat` to stand the camera somewhere, then one exe frame at a time.
+// the camera code has no collision query). The rig is driven headless: a camera,
+// a flat map, `seat` to stand the camera somewhere, then one exe frame at a time.
 
 import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
@@ -48,32 +44,5 @@ test('R2: mode 1 does not move the camera when its subject flies at the lens', {
     const forward = camera.getWorldDirection(new THREE.Vector3())
     const to = rigOf(subject).sub(camera.position).normalize()
     expect(forward.angleTo(to), `frame ${frame}: the camera is not on the subject`).toBeLessThan(1e-6)
-  }
-})
-
-test('R3: mode 0x0D rides a grenade at the separation it locked at, with nothing added', { tag: '@nodata' }, () => {
-  const { camera, chase } = rig()
-  // The test's flight: level along game +z (heading 0) at 20 a frame, 400 up.
-  // The camera is stood 1500 straight behind it, so it is lined up on the
-  // first frame and locks there. The path is this spec's input.
-  const flight = (frame: number): { x: number; y: number; z: number } => ({ x: 0, y: -400, z: frame * 20 })
-  chase.seat({ x: 0, y: -1200, z: -1500 }, flight(0), null)
-  chase.pursue(flight(0), 0, null)
-  const flatFrom = (frame: number): number => {
-    const at = flight(frame)
-    return Math.hypot(camera.position.x - at.x, -camera.position.z - at.z)
-  }
-  // exe: weapons/fire/shot-camera-modes.md § Mode 0x0D — lined up, it stamps
-  // the separation it has at that moment (0x44E850 into [cam+0x7A])…
-  const locked = flatFrom(0)
-  expect(locked, 'locked 1500 behind the flight').toBeCloseTo(1500, 6)
-  for (let frame = 1; frame <= 100; frame++) {
-    chase.pursue(flight(frame), 0, FRAME_SECONDS)
-    // …0x4a3d65 — the radius is two thirds of the separation, held to no less
-    // than the stamp and no more than 10000; a flight this slow never takes
-    // two thirds past the stamp, so the radius is the stamp, and 0x4a3e09
-    // stands the camera that far from the subject on the flat. No quarter is
-    // added.
-    expect(flatFrom(frame), `frame ${frame}: the ride is not at the locked separation`).toBeCloseTo(locked, 6)
   }
 })

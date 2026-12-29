@@ -1,5 +1,5 @@
 // THE CAMERA A BLAST TOOK: camera mode 2 after 51 SUICIDE, 56 SHOCKWAVE,
-// a strike's bomb or a blade's hit, standing and looking where the engine has it
+// a strike's bomb, a shot's end, a blade's or a round's hit, standing and looking where the engine has it
 // (lib/game/blastCamera.ts) — it holds where the view before left it and
 // follows the pig the blast throws; SHOCKWAVE's comes back to its user.
 

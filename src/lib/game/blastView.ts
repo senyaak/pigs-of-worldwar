@@ -97,6 +97,11 @@ export const EMPTY_SLOTS: LatchSlots = { yaw: 0, pitch: 0 }
  * the look is. The stack address is the machine's; the code address stands for
  * it. */
 export const BURST_SLOTS: LatchSlots = { yaw: 0x4bb92a, pitch: 0x4bb92a }
+/** …and as a round's hit does (`weapons/fire/hit-camera.md` § Mode 2: the burst
+ * guns): the sound of the impact, played just before (0x478939), leaves a code
+ * address in the yaw's slot and nought in the pitch's (0x43AEEB), so the latch
+ * goes up at once here too. */
+export const HIT_SLOTS: LatchSlots = { yaw: 0x43aef0, pitch: 0 }
 /** The hand lets go 150 hundredths after its last frame (0x4A163B). */
 export const HAND_BACK = 150
 /** A slow pig is let go only past 300 hundredths since the follow last

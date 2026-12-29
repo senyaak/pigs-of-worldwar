@@ -118,6 +118,9 @@ export interface MineBody extends Point {
 
 /** One mine going off: trodden on, shot, or laid and REFUSED its tile. */
 export interface Tripped extends MineBody {
+  /** The laid mine it was, by its name (`Laid.id`), or null for one trodden on:
+   * what the camera on it knows it by (lib/game/shotCamera.ts). */
+  of: Laid['id'] | null
   /**
    * The exe's frames its fuse has left. It is in state 1, the fuse, down to
    * nought; the frame below that is state 6 (0x436A6E), and the next one
@@ -153,6 +156,7 @@ export function trippedMine(at: Point, antiPersonnel: boolean, by: TrippedBy, ra
   const kind = antiPersonnel ? MineKind.BuriedAntiPersonnel : MineKind.Buried
   const fuse = fuseOf(kind, random)
   return {
+    of: null,
     x: at.x,
     y: at.y + chargeHalfHeight(kind),
     z: at.z,
@@ -179,8 +183,9 @@ export const laidBody = (mine: Omit<Laid, 'id' | 'arming'>): MineBody => ({
  * of it, and `carry` seconds not yet counted off them: one the plant pass
  * turned down, put in state 1 with its counter at nought (0x43759D,
  * 0x4375A7) where it lies, or come down since (lib/game/fallingMine.ts). */
-export const lyingMine = (body: MineBody, left: Tripped['left'], carry: Tripped['carry']): Tripped => ({
+export const lyingMine = (of: Laid['id'], body: MineBody, left: Tripped['left'], carry: Tripped['carry']): Tripped => ({
   ...body,
+  of,
   left,
   lands: null,
   sink: null,
