@@ -17,7 +17,8 @@
   laid mine the plant refused (0x43759D, 2 then 1). A mine a round set off is
   never in the fuse and shows nothing. A grenade reads 7 for one
   to eight frames, then 6 down to 1 a second each; TNT 6 for a moment, then 5
-  down to 1; nothing at all during the arming count before either. Bullets,
+  down to 1; nothing at all during the arming count before either, nor on the
+  one frame of state 6 before it goes off ([lob-fuse.md](lob-fuse.md)). Bullets,
   rockets and contact shells carry nothing (the same note, § Which projectiles
   are in state 1 or state 3).
 - `[exe]` **It is drawn for everybody.** The draw reads no side, class, pig on

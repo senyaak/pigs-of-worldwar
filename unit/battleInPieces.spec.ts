@@ -168,6 +168,7 @@ const build = async (
       shadow: skin('shad_org'),
       ptp0: skin('ptp0'),
       ptp1: skin('ptp1'),
+      cross: skin('cross'),
       groundMarks: new Map([['print', skin('print')]]),
       soldiers: [
         { base: classArt(0), nation: 0, models: threeBodies(() => ({ model: model(2), textures: [skin('EYES000.TIM')] })) }

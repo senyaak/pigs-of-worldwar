@@ -353,17 +353,19 @@ test('36 ANTI-PERSONNEL trodden: its own flavour of tile, 20 points, and a softe
   expect(line.outside.throws).toEqual([])
 })
 
-test('37 TNT: a 175-frame fuse, 50 points over a 2048 field', async () => {
+test('37 TNT: a burst on its 178th update at the soonest, 50 points over a 2048 field', async () => {
   const bench = await openBench()
   const { engine, pig } = bench
   inHand(bench, TNT)
   pressFire(bench)
   stepUntil(bench, () => engine.grenades.all().length > 0, 'the TNT is put down')
   const [charge] = engine.grenades.all()
-  // exe: weapons/mines.md, 0x4C288C: arming 50 + fuse 125 (0x4C2890) + `rand & 7`.
+  // exe: weapons/mines.md, 0x4C288C: arming 50 + fuse 125 (0x4C2890) + `rand & 7`,
+  // off on update 178 at the soonest, the first in the step it is put down
+  // (weapons/fire/grenade-state-machine.md, 0x436967, 0x436A68, 0x43614C).
   const frames = (charge.fuse + charge.age) / FRAME_SECONDS
-  expect(frames).toBeGreaterThanOrEqual(175)
-  expect(frames).toBeLessThanOrEqual(182)
+  expect(frames).toBeGreaterThanOrEqual(177 - 1e-9)
+  expect(frames).toBeLessThanOrEqual(184 + 1e-9)
 
   const core = { x: charge.x, y: charge.y, z: charge.z }
   const line = lineUp(bench, core, TNT_RIM)

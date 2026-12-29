@@ -21,13 +21,12 @@ import type { Page } from '@playwright/test'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { holding, tap, weaponOut } from '../controller'
+import { tap, weaponOut } from '../controller'
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
+import { openTargetView } from '../targetView'
 import { EXE_FRAME_MS, viewOf } from '../view'
 import { skyFogFor } from '../../src/lib/game/sky'
-
-const HOMING_MISSILE = 34
 
 /** A whole fade, either way: 16 drawn frames (exe: library/sky-fade.md,
  * 0x100033A9..0x100033BC down, 0x100033EB..0x1000340B up), and a drawn frame is
@@ -48,16 +47,15 @@ interface Spot {
 interface SkyDebug {
   currentPig(): { x: number; z: number }
   currentNodeY(): number
-  carrying(): { skill: number }[]
   lensFrom(eye: Spot, at: Spot): { width: number; height: number }
   pixelsFrom(eye: Spot, at: Spot, spots: readonly (readonly [number, number])[]): Rgb[]
   paintPigs(live: boolean): void
+  paintCrosses(live: boolean): void
 }
 
 interface Pow {
   debug: SkyDebug
   battle: { pause(wanted?: boolean): boolean }
-  give(skill: number): boolean
 }
 
 /** What the lens shows: the sky's pixels and the far ground's. */
@@ -66,8 +64,8 @@ interface Picture {
   ground: Rgb[]
 }
 
-/** The lens, frozen: the world paused, the pigs off the picture, and the pause
- * put back as it was found. */
+/** The lens, frozen: the world paused, the pigs off the picture and the crosses the
+ * targeting view has for them, and the pause put back as it was found. */
 const picture = (page: Page, eye: Spot, at: Spot): Promise<Picture> =>
   page.evaluate(
     ({ eye, at }) => {
@@ -77,28 +75,15 @@ const picture = (page: Page, eye: Spot, at: Spot): Promise<Picture> =>
       const row = (fraction: number): [number, number][] =>
         Array.from({ length: 9 }, (_, k) => [Math.floor((width * (k + 1)) / 10), Math.floor(height * fraction)])
       debug.paintPigs(false)
+      debug.paintCrosses(false)
       const [sky, ground] = [row(0.06), row(0.8)].map((spots) => debug.pixelsFrom(eye, at, spots))
       debug.paintPigs(true)
+      debug.paintCrosses(true)
       battle.pause(false)
       return { sky, ground }
     },
     { eye, at }
   )
-
-/** Take `skill` out of the menu and stop there: `chooseSkill` runs on until the
- * weapon is drawn, and by then the view has been up for longer than a fade. */
-async function takeFromMenu(page: Page, skill: number): Promise<void> {
-  const cell = await page.evaluate(
-    (skill) => (window as unknown as { pow: Pow }).pow.debug.carrying().findIndex((slot) => slot.skill === skill),
-    skill
-  )
-  expect(cell, `${skill} is not in the menu`).toBeGreaterThanOrEqual(0)
-  // exe: 0x492FFD — every opening puts the cursor on the first cell.
-  await tap(page, 'skills')
-  for (let step = 0; step < cell; step++) await tap(page, 'turnRight')
-  await tap(page, 'fire')
-  expect(await holding(page), `${skill} is in hand`).toBe(skill)
-}
 
 const brightness = ([r, g, b]: Rgb): number => r + g + b
 const apart = (a: Rgb, b: readonly number[]): number => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
@@ -134,11 +119,7 @@ test('the targeting view dims the sky to black and lifts the haze, and both come
   await page.screenshot({ path: test.info().outputPath('views-sky-before.png') })
 
   // 34 in hand opens the targeting view (weapons/targeting.md, 0x493C6C).
-  expect(await page.evaluate((skill) => (window as unknown as { pow: Pow }).pow.give(skill), HOMING_MISSILE)).toBe(true)
-  await tap(page, 'action')
-  expect(await holding(page), 'the hand emptied').toBeNull()
-  await takeFromMenu(page, HOMING_MISSILE)
-  await advanceUntil(page, 'the targeting view', async () => (await viewOf(page)) === 'target')
+  await openTargetView(page)
   await advance(page, FADE_MS)
   await page.screenshot({ path: test.info().outputPath('views-sky-target.png') })
   const up = await picture(page, eye, at)

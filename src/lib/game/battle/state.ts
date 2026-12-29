@@ -367,6 +367,9 @@ export interface BattleState {
    * began, run in every mode (`scale/frame-rate.md`): what the computer's
    * jetpack times its let-go by (lib/game/jetpackArm.ts). */
   clock: number
+  /** Where `clock` stood as `Game::NextTurn` last began. The exe's own restarts there
+   * (0x48F4E5): what goes by the turn's clock reads the difference. */
+  turnFrom: BattleState['clock']
 }
 
 export const createState = (
@@ -453,5 +456,6 @@ export const createState = (
   pressCut: null,
   cameraReturns: 0,
   homeTouches: new Map(),
-  clock: 0
+  clock: 0,
+  turnFrom: 0
 })

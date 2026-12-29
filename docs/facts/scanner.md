@@ -89,9 +89,9 @@
   `unit/insideBlip.spec.ts`, `e2e/002/inside-blip.spec.ts`.
 - `[gap]` **In the targeting view the map keeps the blip of the pig on turn
   alone**: the exe hands the library no other pig there (0x440B3B..0x440B9B) and
-  stands a flag over each in the field instead
-  (senyaak/pigs-of-worldwar#1381). The remake's map still shows every pig
-  (senyaak/pigs-of-worldwar#1641).
+  stands a cross at each in the field instead
+  ([weapons/target-crosses.md](weapons/target-crosses.md)). The remake's map
+  still shows every pig (senyaak/pigs-of-worldwar#1648).
 - `[gap]` **Which of two blips on one spot lies on top**: the library lays them
   far to near by the depth each model carries (dll 0x10008DB0), and the remake
   in squad order, the crates last. `scanner/inside-blip.md` § What is still open;

@@ -29,7 +29,7 @@ wreck, ICE's and RUMBLE's crates and the generated level's hand it out
 - `[exe]` **A fire bomb bursts in the AIR, with a bang and no blast, into four
   burning droplets.** Row 3 at 0x4C20A8: speed 200, three frames of arming,
   a fuse of five, timed, no hand-detonate, the 409/409 material;
-  so it bursts 8 + (rand & 7) frames after it is let go. Its destructor
+  so it bursts 10 + (rand & 7) frames after it is let go ([lob-fuse.md](lob-fuse.md)). Its destructor
   0x434248 plays `E_1000P` at 100, pitch 0x54 + (rand & 0x20)
   (0x43425C..0x434270), spawns no effect, takes nothing off anybody and
   throws nobody, and lets go four fire-rain droplets
