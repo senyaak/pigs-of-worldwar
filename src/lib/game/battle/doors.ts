@@ -25,7 +25,7 @@ import { setWedge } from '../wedge'
 import { withPigs } from '../obstacles'
 import { outByDeath } from './bodies'
 import type { BattleCore } from './core'
-import { dropAndShove } from './dropAndShove'
+import { ShovedFrom, dropAndShove } from './dropAndShove'
 import { glideOn } from './doorClip'
 import { footingAt } from './handover'
 import { stowWeapon } from './weaponOut'
@@ -211,9 +211,9 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
     // two on a water tile (0x47CA79..0x47CAA0).
     game.moveCurrentPig(x, y, z, heading)
     if (mount === 'building') {
-      if (dropAndShove(core, acting.id)) state.settleOwed = true
+      if (dropAndShove(core, acting.id, ShovedFrom.WayOut)) state.settleOwed = true
     } else if (!query.isWater(x, z)) {
-      dropAndShove(core, acting.id)
+      dropAndShove(core, acting.id, ShovedFrom.WayOut)
       state.settleOwed = true
     }
     return true
