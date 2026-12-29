@@ -16,6 +16,7 @@ import { pickupsOf, reached, worthOf } from './pickups'
 import type { Pickup } from './pickups'
 import { createScript } from './script'
 import { HELD_LIFT, createCrateTurn } from './crateTurn'
+import { countedRecords, createCrateHandovers } from './crateHandovers'
 import { ARRIVAL_COUNT, createCrateCountdown } from './crateCountdown'
 import { createCrateClock } from './crateClock'
 import { DROP_HEIGHT } from './parachute'
@@ -38,7 +39,7 @@ import { originY } from './body'
 import { HEIGHT_SCALE } from './terrain'
 import type { Point } from './pose'
 import type { PickupBody } from './wokenCrates'
-import type { Pig } from './game'
+import type { Game, Pig } from './game'
 import type { MapObject } from '../formats/pog'
 import type { Emit } from './events'
 
@@ -87,6 +88,12 @@ enum MadeHold {
   Countdown = 'countdown'
 }
 
+/** A pickup on the exe's list, and where its centre is. */
+export interface ListedPickup {
+  id: MapObject['id']
+  at: Point
+}
+
 export interface Scenery {
   /** The map's boxes, as things to walk into. */
   readonly obstacles: ObstacleField
@@ -127,56 +134,62 @@ export interface Scenery {
    */
   metInPassing(pig: Pig, id: Pickup['id'], how: { descending: boolean; computer: boolean }): boolean
   /** What is still on the ground AND placed — the pickups an AI weighs
-   * walking to; a script-held record is not on the map yet, nor a made one
-   * the crate turn or its own count has still to switch on
-   * (lib/game/crateTurn.ts, lib/game/crateCountdown.ts). */
+   * walking to; a script-held record is not on the map yet, nor one the crate
+   * turn, its own count or a handover has still to switch on
+   * (lib/game/crateTurn.ts, lib/game/crateCountdown.ts, lib/game/crateHandovers.ts). */
   remaining(): readonly Pickup[]
   /**
    * Every pickup not yet collected, one the script still holds back included:
    * the loader builds that one too and only hides it, so it stays on the exe's
    * object list from load (`script/notes.md` § A held-back object is on the
-   * object list all the time, 0x4A5C42) — what 34 HOMING MISSILE's snap walks
-   * (lib/game/snapObjects.ts). In the order made: the map's records first,
-   * then each crate the battle makes.
+   * object list all the time, 0x4A5C42). In the order made: the map's records
+   * first, then each crate the battle makes.
    */
   uncollected(): readonly Pickup[]
+  /** The centre of every pickup there is, the drums and the empty crates among
+   * them, one that waits where it waits (`heldAt`): the exe's pickup list, in the
+   * order made, which 34 HOMING MISSILE's snap (lib/game/snapObjects.ts) and
+   * HIDE's choice (lib/game/hide.ts) walk with no look at whether it is drawn. */
+  listed(): readonly ListedPickup[]
   /** Where a record the script still holds back stands — the spot its record
-   * put it, which the hide leaves alone (0x4A5BD9..0x4A5BF6) — or a made one
-   * waiting for the crate turn or its count, `HELD_LIFT` over its place
-   * (lib/game/crateTurn.ts, lib/game/crateCountdown.ts); null for one on the
-   * map. */
+   * put it, which the hide leaves alone (0x4A5BD9..0x4A5BF6) — or one waiting
+   * for the crate turn, its count or a handover, `HELD_LIFT` over where it was
+   * made (0x46450D..0x464559); null for one on the map. */
   heldAt(id: number): Point | null
   /**
    * How many pickups are ALIVE — the exe's `[0x51ED94]`, which the pickup
    * constructor counts up (0x464393) and its destructor down (0x46461A): every
-   * crate and point not yet taken, a script-held one included, since the
-   * loader builds those too and only leaves them unplaced (`script/notes.md`,
-   * 0x4A62E2).
+   * crate, point and drum not yet taken, one held back by the script or by a
+   * count included, since the loader builds those too and only leaves them
+   * unplaced (`script/notes.md`, 0x4A62E2).
    */
   alive(): number
   /**
    * The records on the map whose command would still pay a MEDAL — opcode 2
    * or 8, not yet run (`MEDAL_OPCODES`, lib/game/sergeant.ts) — what the
    * sergeant's first hint is gated on (0x498090..0x4980C1). A record the
-   * script still holds back is left out, the exe's `[obj+0x30]` being 0 for it
-   * (0x4A62F2); whether a PIG carrying one is on the map is the battle's to ask.
+   * script or a count still holds back is left out, the exe's `[obj+0x30]` being 0
+   * for it (0x4A62F2, 0x464559); whether a PIG carrying one is on the map is the battle's to ask.
    */
   medalCommands(): number[]
   /**
    * Make a crate holding `amount` of `skill` at a pig whose SOLES are at `at` —
    * one the battle makes out of nothing, with a SKILL id in it rather than a crate
-   * byte: the skip-turn ladder's (lib/game/skipLadder.ts) and a land death's
-   * (lib/game/deathSpill.ts), model 0x14, the art of CRATE1.
+   * byte: a land death's (lib/game/deathSpill.ts), model 0x14, the art of CRATE1.
    *
    * `[exe]` Its CENTRE is put at the pig's body centre, 160 over the soles
-   * (0x4684F7, `damage/remains.md`; 0x497084, `objects/pickup-height.md` § The
-   * height), and it is born asleep: its bottom hangs 64 over the ground until
-   * something wakes it (lib/game/wokenCrates.ts). It is turned about the vertical by
-   * `bearing`, 4096ths of a circle: the one a land death's lies along (0x4684DA),
-   * 0 for the ladder's (0x496F64). `[gap]` The ladder's is held back and comes down
-   * under a canopy (docs/facts/thrown-crate.md).
+   * (0x4684F7, `damage/remains.md`), and it is born asleep: its bottom hangs 64 over
+   * the ground until something wakes it (lib/game/wokenCrates.ts). It is turned about
+   * the vertical by `bearing`, 4096ths of a circle, the one it lies along (0x4684DA).
    */
   handOut(skill: number, amount: number, at: Point, bearing: number): void
+  /**
+   * …and the skip-turn ladder's (lib/game/skipLadder.ts), which waits for handover
+   * `count` as the map's own do (lib/game/crateHandovers.ts): `HELD_LIFT` over that
+   * same body centre (0x497084, 0x46450D), not turned (0x496F64), to come down onto
+   * the ground under the pig if nobody takes it on the way.
+   */
+  handDown(skill: number, amount: number, at: Point, count: Game['handovers']): void
   /** …and one made in the AIR, its centre at `at`: the downed ambient airship's
    * (lib/game/ambientWreck.ts), the same CRATE1 holding `amount` of `skill`, which
    * is woken as it is made (`objects/airship-crate-fall.md`). Its id. */
@@ -236,6 +249,13 @@ export interface Scenery {
    * order made — the first is the one handed to the camera (0x4661C9).
    */
   crateTurn(): number[]
+  /**
+   * The handovers have come to this many: every pickup that waited for it is
+   * switched on and sent down under its canopy from where it waits (0x497353..
+   * 0x497394; lib/game/crateHandovers.ts). The ids, in the order made: the last
+   * keeps the camera (0x497376).
+   */
+  handedOver(handovers: Game['handovers']): MapObject['id'][]
   /** Whether a crate or a medal an arrival made is still counting its fifty
    * frames: the pickup update's `[0x537FC0]`, which every wait holds on
    * (0x464B87; lib/game/crateCountdown.ts). */
@@ -320,13 +340,20 @@ export function createScenery(
   /** The tile each pig was last seen in — the exe's words `[obj+0x2C]`,
    * `[obj+0x2E]`, which only a re-file or a move inside the tile rewrites. */
   const tiles = new Map<Pig['id'], { tx: number; tz: number }>()
+  const placeOf = (id: MapObject['id']): Point => {
+    const place = places.get(id)
+    if (place === undefined) throw new Error(`scenery: object ${id} has no place`)
+    return place
+  }
   /** The made pickups waiting for the crate turn (lib/game/crateTurn.ts). */
   const turn = createCrateTurn()
   /** The made pickups counting their own frames (lib/game/crateCountdown.ts). */
   const countdown = createCrateCountdown()
-  /** Whether a made pickup is still waiting, hidden 0xA00 up and out of the
-   * world, for either (0x46450D..0x464559). */
-  const waits = (id: number): boolean => turn.held(id) || countdown.held(id)
+  /** The pickups waiting for a handover (lib/game/crateHandovers.ts). */
+  const handovers = createCrateHandovers()
+  /** Whether a pickup is still waiting, hidden 0xA00 up and out of the
+   * world, for any of the three (0x46450D..0x464559). */
+  const waits = (id: number): boolean => turn.held(id) || countdown.held(id) || handovers.held(id) !== null
   /** The made pickups holding the turn clock until they are down
    * (lib/game/crateClock.ts). */
   const clock = createCrateClock()
@@ -388,18 +415,25 @@ export function createScenery(
 
   /**
    * A CRATE1 the battle makes out of nothing, holding `amount` of `skill`, its
-   * centre at `at`, turned by `bearing` — the art's record, never a crate byte for
+   * centre where `centreOf` its record puts it, turned by `bearing` — the art's record, never a crate byte for
    * 0x4D9DC8 to turn into something else, so the record's own contents are left
    * empty. Its id.
    */
-  const madeCrate = (skill: number, amount: number, at: Point, bearing: number): MapObject['id'] => {
+  const madeCrate = (
+    skill: number,
+    amount: number,
+    at: Point,
+    bearing: number,
+    centreOf: (record: MapObject) => Point['y'] = () => at.y
+  ): MapObject['id'] => {
     const crate = CRATE_RECORDS.supply
     const x = Math.round(at.x)
     const z = Math.round(at.z)
     // The record gives the model and the box; the centre is the maker's.
     const record = crateRecord({ name: crate.name, fields: crateFields(crate, x, z, 0, 0) }, nextId++, at.y)
     const turn = aboutY(bearing * BEARING_UNIT)
-    field(record, { x, y: at.y, z }, turn, { id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
+    const centre = { x, y: centreOf(record), z }
+    field(record, centre, turn, { id: record.id, x, z, kind: 'crate', skill, amount, body: boxOf(record) })
     return record.id
   }
 
@@ -432,15 +466,15 @@ export function createScenery(
     return record.id
   }
 
-  /** 0x466010: a made pickup switched on and sent down under its canopy from
-   * where the hold put it, `HELD_LIFT` over its resting place. */
-  const switchOn = (id: number): void => {
-    const place = places.get(id)
-    if (place === undefined) {
+  /** 0x466010: a pickup that waited switched on and sent down under its canopy from
+   * where the hold put it, `HELD_LIFT` over `y`: where it was made, its resting
+   * place for all but the skip-turn ladder's. */
+  const switchOn = (id: number, y = places.get(id)?.y): void => {
+    if (y === undefined) {
       console.warn(`scenery: made pickup ${id} has no place`)
       return
     }
-    drop(id, place.y, HELD_LIFT)
+    drop(id, y, HELD_LIFT)
   }
 
   /** The pickup's contact slots: the hold its arrival raised is let go, once
@@ -473,6 +507,14 @@ export function createScenery(
     emit({ kind: 'shown', id, visible: false })
     // Off the map means off it entirely: an invisible dummy is not something
     // to walk into either.
+    obstacles.remove(id)
+  }
+
+  // …and the map's own that wait for a handover, built hidden and out of the world
+  // the same way (0x46450D..0x464559).
+  for (const { id, count } of countedRecords(objects, training)) {
+    handovers.hold({ id, count, y: placeOf(id).y })
+    emit({ kind: 'shown', id, visible: false })
     obstacles.remove(id)
   }
 
@@ -647,6 +689,17 @@ export function createScenery(
 
   const remaining = (): Pickup[] => pickups.filter((one) => !script.absent(one.id) && !waits(one.id) && !aloft.has(one.id))
 
+  const heldAt = (id: MapObject['id']): Point | null => {
+    const place = places.get(id)
+    if (place === undefined) return null
+    if (script.absent(id)) return place
+    if (!waits(id)) return null
+    return { x: place.x, y: (handovers.held(id) ?? place).y - HELD_LIFT, z: place.z }
+  }
+
+  /** The pickups there are, whatever is in them. */
+  const there = (): MapObject['id'][] => [...models.keys()].filter((id) => !gone.has(id))
+
   return {
     obstacles,
     objects,
@@ -656,21 +709,21 @@ export function createScenery(
     waiting: () => script.waiting(),
     remaining,
     uncollected: () => pickups,
-    heldAt(id) {
-      const place = places.get(id)
-      if (place === undefined) return null
-      if (script.absent(id)) return place
-      // A made one waiting for the crate turn or its count is where the hold
-      // put it, 0xA00 over its place (0x46450D..0x464559).
-      if (waits(id)) return { x: place.x, y: place.y - HELD_LIFT, z: place.z }
-      return null
-    },
-    alive: () => pickups.length,
-    medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id)),
+    listed: () => there().map((id) => ({ id, at: heldAt(id) ?? placeOf(id) })),
+    heldAt,
+    alive: () => there().length,
+    medalCommands: () => script.live(MEDAL_OPCODES).filter((id) => !script.absent(id) && !waits(id)),
     claimId: () => nextId++,
     handOut(skill, amount, at, bearing) {
-      // What it holds is a skill id as the ladder pushes it (0x496FD5).
       madeCrate(skill, amount, pigMiddle(at), bearing)
+    },
+    handDown(skill, amount, at, count) {
+      const middle = pigMiddle(at)
+      const ground = groundAt(at.x, at.z)
+      // What it holds is a skill id as the ladder pushes it (0x496FD5).
+      const id = madeCrate(skill, amount, middle, 0, (record) => ground - placedBody(record).half[1])
+      handovers.hold({ id, count, y: middle.y })
+      emit({ kind: 'shown', id, visible: false })
     },
     fallFrom(skill, amount, at) {
       // `[exe]` 0x464150 with the wreck's skill and an amount of 1 (0x49AD93,
@@ -715,6 +768,11 @@ export function createScenery(
       const switched = turn.take()
       for (const id of switched) switchOn(id)
       return switched
+    },
+    handedOver(count) {
+      const switched = handovers.due(count)
+      for (const { id, y } of switched) switchOn(id, y)
+      return switched.map(({ id }) => id)
     },
     counting: () => countdown.counting(),
     countDown(delta) {

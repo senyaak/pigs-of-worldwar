@@ -268,8 +268,9 @@
   0x49474F..0x49475E), whose look eases up from 0x46. Code: `CHASE_LOOK`
   in `lib/game/handLook.ts`, `ride` in `three/chase.ts`; spec
   `unit/restCamera.spec.ts`. The remake watches the crate a blow sets down
-  this way (the aftermath); the crates the turn opens with, the random drop
-  and a map command's countdown crate have no camera of their own here.
+  this way (the aftermath), and the last of the crates a turn opens with
+  ([counted-crates.md](counted-crates.md)); the random drop and a map
+  command's countdown crate have no camera of their own here.
 - **The `chase` view** is left only for a pig the turn is not given to, such
   as the first survivor of an ending until the tour moves on; the exe has that
   pig in mode 4 (0x48FB51), and this view draws no look.

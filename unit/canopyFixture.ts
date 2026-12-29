@@ -81,6 +81,6 @@ export const standing = (
     box: { x: size.across, y: size.tall, z: size.across },
     contents: null,
     // No command of the map's script on it (lib/game/script.ts).
-    fields: [],
+    fields: new Int16Array(31),
     ...over
   }) as unknown as MapObject

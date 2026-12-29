@@ -128,42 +128,44 @@ test('a full hand or a full field shuts the ladder', { tag: '@nodata' }, () => {
   expect(pass(crowdedPair, pig, 4, { ...OPEN, pickups: 10, cap: pickupCap(2) })[3]).toBeNull()
 })
 
-test("#1075 R3: the crate is born with its centre at the pig's body centre, a crate like any other", { tag: '@nodata' }, () => {
+test("#1666 R6: the crate is made held, 2560 over the pig's body centre, and let go it comes down for the pig", { tag: '@nodata' }, () => {
   const heard: BattleEvent[] = []
+  const sent: { id: number; fromY: number; lift: number }[] = []
   const pig = pigAt(1200, -300, -800)
   const scenery = createScenery(
     [],
     false,
     false,
     () => pig,
-    () => {
-      throw new Error("the ladder's crate is not let down by parachute here, a [gap] of docs/facts/thrown-crate.md")
-    },
-    () => {
-      throw new Error("the ladder's crate stands where the pig does, not on a sampled ground")
-    },
+    (id, fromY, lift) => sent.push({ id, fromY, lift }),
+    () => -300,
     () => 0,
     (event) => heard.push(event),
     () => false
   )
   expect(scenery.alive()).toBe(0)
-  scenery.handOut(29, UNLIMITED, pig.position, 0)
+  scenery.handDown(29, UNLIMITED, pig.position, 8)
 
   // exe: 0x496FD9 — model 0x14, the art of CRATE1 (`skills/crate-makers.md`).
   const made = heard.find((event) => event.kind === 'crateMade')
   if (made?.kind !== 'crateMade') throw new Error('no crate was made')
   expect(made.name).toBe('CRATE1')
   // exe: 0x496F65..0x496FC3 — the constructor is handed the pig's body centre, 160
-  // over its soles (0x479878), and that is where it is born: its bottom 64 over
-  // the ground (objects/pickup-height.md § The height, 96 its half-height).
-  expect(made.at).toEqual({ x: 1200, y: -300 - 160, z: -800 })
-  expect(scenery.remaining()[0].body.bottom).toBe(-300 - 64)
+  // over its soles (0x479878); with a count (0x496FC8) it goes 0xA00 higher, not
+  // drawn and out of the physics (0x46450D..0x464559).
+  expect(scenery.heldAt(made.id)).toEqual({ x: 1200, y: -300 - 160 - 0xa00, z: -800 })
+  expect(heard).toContainEqual({ kind: 'shown', id: made.id, visible: false })
+  expect(scenery.remaining()).toEqual([])
   // exe: 0x464393 — a made pickup counts among the live ones.
   expect(scenery.alive()).toBe(1)
+  expect(scenery.collect(pig)).toBeNull()
 
-  // …and walking into it hands over the skill as pushed, not through the crate
-  // table: 29, unlimited.
-  expect(scenery.collect(pig)).toBe(29)
+  // exe: 0x497353..0x497394 — the count it was given is the handovers' own.
+  expect(scenery.handedOver(8)).toEqual([made.id])
+  expect(sent).toEqual([{ id: made.id, fromY: -300 - 160, lift: 0xa00 }])
+  // …and the touch hands over the skill as pushed, not through the crate table: 29,
+  // unlimited.
+  expect(scenery.metInPassing(pig, made.id, { descending: true, computer: true })).toBe(true)
   expect(amountOf(pig.carrying, 29)).toBe(UNLIMITED)
   expect(scenery.alive()).toBe(0)
 })

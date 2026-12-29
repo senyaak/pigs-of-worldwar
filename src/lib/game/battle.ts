@@ -24,6 +24,7 @@ import type { WokenCrates } from './wokenCrates'
 import type { PickupDamage } from './pickupDamage'
 import type { Anim } from './anim'
 import { aftermathBeat } from './battle/aftermathBeat'
+import { arrivalsFall } from './battle/arrival'
 import { ambientGate } from './battle/ambientGate'
 import { animalGate } from './battle/animalGate'
 import { ArmsPose } from './battle/armsPose'
@@ -745,6 +746,9 @@ export function createBattle(parts: BattleParts): Battle {
     // whatever their wait is doing (0x494945, lib/game/battle/steer.ts).
     steerCanopy(core)
 
+    // What a handover brought down falls on, whichever beat has the frame.
+    arrivalsFall(core, delta)
+
     // The beat at the end of a turn (mode 13, and 14 after a dying), the dying
     // and hurt pigs watched (modes 15 and 16), then the sergeant's remark.
     if (walkAwayBeat(core, delta)) return
@@ -757,7 +761,7 @@ export function createBattle(parts: BattleParts): Battle {
     // A pig's crate or medal made at its drop point, or a pig out of a vehicle on
     // dry ground: mode 13 with the turn kept.
     if (settleBeat(core, delta)) return
-    // Pigs from off the field coming down at the top of the turn, its card held.
+    // Crates and pigs coming down at the top of the turn, its card held.
     if (arrivalBeat(core, delta)) return
     // The first frame START OF TURN is over: the sergeant's counts start again, then
     // what the turn brings its pig, the poison's ten or a tent's healing, ahead of

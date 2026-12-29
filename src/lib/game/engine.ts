@@ -933,7 +933,16 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and HIDE: the disguise, the decoy and every way it is shed
    * (lib/game/hide.ts). */
   const hides = createHide(
-    { pigs, objects, clips: world.clips, claimId: () => scenery.claimId(), pose, random, training },
+    {
+      pigs,
+      objects,
+      pickups: () => scenery.listed().map(({ at }) => at),
+      clips: world.clips,
+      claimId: () => scenery.claimId(),
+      pose,
+      random,
+      training
+    },
     bus.emit
   )
   /** The decoy's soak, for the rounds, the blasts and the droplets: a hit on
