@@ -105,6 +105,7 @@ const runMad = (
     obstacles: NO_OBSTACLES,
     madness,
     riding: () => false,
+    outOfPhysics: (pig) => pig.gone,
     tumbles: { has: (one) => aloft && one === pig, adopt: () => {} },
     random: () => rolls[at++ % rolls.length],
     pose: POSE,

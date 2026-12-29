@@ -81,23 +81,28 @@
   thing in the remake and called it right: "это потому что постепенно сдвиг в
   бок идёт и обход цели — не проход насквозь." That corrects "passes through"
   to "goes round"; it does not say the original stops.
-- `[gap]` **A pig can stand for good at a corner the exe's pig brushes past** (#1801).
-  With the feet down the exe looks a whole request ahead, 64, and with that spot clear
-  takes the step whatever stands where it ends; the step up, the sides and the refusal
-  are asked only when it is not (0x46AB36..0x46AC1B, 0x46B3E3..0x46B52C;
-  `movement/pig-ground-step.md` § In the walk). Here only the walk home asks that
-  (`wayIsFree`, `lib/game/locomotion.ts`). A driven or mad pig is asked at the end of its
-  own step, so where that meets a corner, a tree's or a bridge end's mostly, and both
-  sides twice the step out are blocked too, it pushes on one spot until it is turned.
-  `[measured]` over every object of 61 maps from 16 sides, 53942 walks of 4 s: 41 end
-  so, none of them where the pig stood before the sidestep (#941).
-  The rule by itself is no cure: this engine's step is a sixtieth's, 22, against the
-  exe's 52, and with the look left at 64 the pig goes through a corner in 73 walks of
-  100, where whole frames of the exe's do in 28.
-  The short step shows in the slide as well: a pig stops 0 to 22 short of an object where
-  the exe's stops 0 to 52 short, and from nearer it slides into a corner more often.
-  `[measured]` on six maps, eight starts a walk, 60 and more through an object: 1.8 walks
-  of 100, against 0.9 with whole frames.
+- `[exe]` **It looks a whole request ahead, 64, and with that spot clear takes the step
+  whatever stands where it ends**, its feet on the ground there, also inside something
+  low. The step up, the sides and the refusal are asked only when that spot is met or the
+  feet are up, and then of the place where the whole step ends, 52 on for a grunt
+  (0x46AB36..0x46AC1B, 0x46B3E3..0x46B52C, 0x478E73; `movement/pig-ground-step.md` § In
+  the walk, `movement/step.md`). So a pig brushes through a thin corner, a tree's or a
+  sign's mostly, and stops 0 to 52 short of what it cannot pass. The look meets no body
+  the sweep leaves out: one in a mount or climbing in, a hidden one, a dying one
+  (0x406A3F, `movement/sweep.md`). `beginStride` in `lib/game/locomotion.ts`, spec
+  `unit/walkLook.spec.ts` (#1801).
+- `[exe]` **All of that is settled once a frame of 40 ms**, and here too: the engine
+  steps a sixtieth, and asking at the end of each such step, 22 on, sent the pig other
+  ways than the exe's. The frame's step is settled whole and then walked in pieces, on
+  the facing it was settled on (`lib/game/stride.ts`). `[measured]` 25706 walks of 4 s at
+  every solid object of the 61 maps, against the same rules run in whole frames: of the
+  18145 that neither fall nor come to the world's limit, 18140 end within 1 of where whole
+  frames end; asked every sixtieth it was about 2200. In a tall object's box at one of the
+  instants both share: 8.5 walks of 100, 8.5 in whole frames, 4.4 asked every sixtieth.
+  Left standing for good with the spot 64 ahead clear: none, where it was 30.
+- `[gap]` A walk off an object's edge is still found at the end of an engine's step, up to
+  a frame before the exe's, and there 113 of those 25706 walks part from the whole frames:
+  one falls where the other does not.
 - `[exe]` **It goes to its left first, and keeps to the side it took.** Both sides
   are probed from where it stands, at the height it has, twice the step out,
   square to the way it faces, walking backwards too (0x47911A..0x47912C). With no

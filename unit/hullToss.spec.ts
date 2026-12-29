@@ -482,6 +482,7 @@ test.describe('a pig that runs into a hull', () => {
       obstacles: one.obstacles,
       training: false,
       riding: () => false,
+      outOfPhysics: (pig) => pig.gone,
       tumbles: { has: () => false, aloft: () => false, adopt: () => {}, flight: () => undefined, drop: () => {} },
       wear: () => {},
       worn: () => null,
