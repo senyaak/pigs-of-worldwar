@@ -75,7 +75,7 @@ test('7 RIFLE: one round, 9000 of reach, 20 points and a knock of 48', async () 
   expectKnock(knock, [48])
 })
 
-test('8 RIFLE BURST: three rounds, 9000 of reach, 15 points a round and each round adding 48', async () => {
+test('8 RIFLE BURST: three rounds, 9000 of reach, 15 points and a knock of 48 for each of the two that land, the third kicked over', async () => {
   const { rounds, reach, damage, lost, knock } = await fireAtDummy(RIFLE_BURST)
   // exe: weapons/fire/burst.md, 0x479C97: three rounds a press, at frames 0, 10 and
   // 20, each a whole call of the fire routine.
@@ -83,12 +83,16 @@ test('8 RIFLE BURST: three rounds, 9000 of reach, 15 points a round and each rou
   // exe: weapons/fire/projectile-class.md, 0x4320D5: kind 14, speed 300 for 30 frames.
   expect(reach).toBeCloseTo(300 * 30, 3)
   // exe: weapons/fire/damage.md: row +0x0C 1920; 0x478796: kind 0x0E has `edi` 1,
-  // so each round that lands pays its own 15 — and all three land here.
-  expect(damage).toEqual([15, 15, 15])
-  expect(lost).toBe(45)
+  // so each round that lands pays its own 15. The first two land. The third leaves 32
+  // of 4096ths up (weapons/fire/burst.md, 0x479CBD): from a muzzle some 220 over the
+  // ground it is past the top of a pig's box, 320 (movement/collision-box.md,
+  // 0x466F19), from about 2000 on, and the dummy stands 2270 off, before the two
+  // knocks take it further.
+  expect(damage).toEqual([15, 15])
+  expect(lost).toBe(30)
   // exe: weapons/fire/hit-by-projectile.md, 0x478A9D: the literal 0x30 a round, and
   // 0x4A9260 ADDS it to the speed the body has by then, ten frames on.
-  expectKnock(knock, [48, 48, 48])
+  expectKnock(knock, [48, 48])
 })
 
 test('9 MACHINE GUN: eleven rounds, 7500 of reach, the first round ×5 and the one that goes straight on landing', async () => {

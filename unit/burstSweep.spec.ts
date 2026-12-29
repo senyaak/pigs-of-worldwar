@@ -45,6 +45,13 @@ const CLIPS: ClipFrames[] = Array.from({ length: 100 }, (_, clip) => {
   const frameCount = clip === ANIM.TURN ? TURN_FRAMES : CLIP_FRAMES
   return { frameCount, rotations: new Float32Array(frameCount * BONES * 3) }
 })
+/** The same clips with a hip that turns: each its own way, and on through its frames,
+ * so a hand hung off the hip is somewhere else in another clip or on another frame. */
+const SWAYING: ClipFrames[] = CLIPS.map((clip, index) => {
+  const rotations = new Float32Array(clip.rotations.length)
+  for (let frame = 0; frame < clip.frameCount; frame++) rotations[frame * BONES * 3 + 1] = index * 0.05 + frame * 0.02
+  return { ...clip, rotations }
+})
 /** The hands are held over the ground, so the rounds are born clear of it. */
 const SKELETON: Bone[] = Array.from({ length: BONES }, (_, bone) => (bone === 0 ? { parentIndex: -1, x: 0, y: 0, z: 0 } : { parentIndex: 0, x: 0, y: -400, z: 0 }))
 
@@ -85,7 +92,7 @@ interface Scene {
 
 /** The acting pig facing +z with `skill` out and its turn begun, on its feet or
  * in the pillbox, and the other side's at `other`; water in the tiles `wet` names. */
-const scene = (skill: number, inPillbox = false, other = { x: 9000, z: 9000 }, wet: (x: number) => boolean = () => false): Scene => {
+const scene = (skill: number, inPillbox = false, other = { x: 9000, z: 9000 }, wet: (x: number) => boolean = () => false, clips = CLIPS): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting'] },
@@ -110,7 +117,7 @@ const scene = (skill: number, inPillbox = false, other = { x: 9000, z: 9000 }, w
       blocks: terrainBlocks(() => 0, tile),
       terrainArt: [],
       objects: inPillbox ? [pillbox] : [],
-      clips: CLIPS,
+      clips,
       skeleton: SKELETON,
       map: 'SPEC',
       parachutes: false
@@ -588,3 +595,45 @@ test('the rifle\'s kick turns no pig: it does not wear the turn', { tag: '@nodat
   const at = scene(RIFLE_BURST)
   press(at, () => expect(at.engine.anim.wornBy(at.pig).index).not.toBe(ANIM.TURN))
 })
+
+for (const [when, blown] of [
+  ['', false],
+  [', in the beat after a blow too', true]
+] as const) {
+  test(`#1793 R1: 8 RIFLE BURST's three rounds leave from the pose its pig fired the first in${when}`, { tag: '@nodata' }, () => {
+    const at = scene(RIFLE_BURST, false, undefined, undefined, SWAYING)
+    const { engine, pig } = at
+    /** Where each round left from, over the ground. */
+    const from = new Map<number, { x: number; z: number }>()
+    const worn = new Set<string>()
+    let told = false
+    press(at, (frame) => {
+      for (const shot of engine.shots.live()) {
+        const ago = shot.age * FRAME_SECONDS
+        if (!from.has(shot.id)) from.set(shot.id, { x: shot.x - shot.vx * ago, z: shot.z - shot.vz * ago })
+      }
+      if (blown && !told && frame > 3) {
+        told = true
+        at.blast()
+      }
+      const { index, revision, elapsed } = engine.anim.wornBy(pig)
+      if (frame < 20) worn.add(`${index} ${revision} ${elapsed}`)
+      if (blown && frame > 5 && frame < 20) expect(engine.battle.view().aftermath, `frame ${frame}`).not.toBeNull()
+    })
+    // exe: weapons/fire/burst.md, 0x46E438 then 0x46E43D: while the burst's flag is
+    // up the pig's update runs the burst and leaves, ahead of the stand and its
+    // picker (0x46F237..0x46F4EA): the clip and its cursor are the first round's.
+    expect(worn.size).toBe(1)
+    const [first, ...later] = from.values()
+    expect(later).toHaveLength(2)
+    for (const [k, one] of later.entries()) {
+      expect(one.x, `round ${k + 2}`).toBeCloseTo(first.x, 3)
+      expect(one.z, `round ${k + 2}`).toBeCloseTo(first.z, 3)
+    }
+    // The burst over, the pig stands about again.
+    const { elapsed, revision } = engine.anim.wornBy(pig)
+    for (let k = 0; k < 3; k++) at.step()
+    const after = engine.anim.wornBy(pig)
+    expect(after.revision !== revision || after.elapsed > elapsed).toBe(true)
+  })
+}

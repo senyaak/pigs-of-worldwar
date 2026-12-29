@@ -300,6 +300,9 @@ export interface Bullets {
    * fires. The beat after a blow waits for the burst's last round, not its
    * first, to land. */
   bursting(): boolean
+  /** Whether this pig's burst runs, from the press's round to the end of the count:
+   * the exe's flag `[pig+0x228]`. */
+  inBurst(pig: PigId): boolean
   /** What the burst under way turns this pig by now (`BurstTurn.request`), 0
    * when it turns it not at all: what the turning body wears
    * (lib/game/battle/burst.ts). */
@@ -983,6 +986,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       }
       return false
     },
+    inBurst: (pig) => burst !== null && burst.pig.id === pig,
     turning: (pig) => (burst !== null && burst.pig.id === pig ? burstTurnOn(burst.cadence, burst.frame) : 0),
     cut(pig) {
       if (burst && burst.pig.id === pig) burst = null
