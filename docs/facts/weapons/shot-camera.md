@@ -21,8 +21,8 @@ does when the shot is over, read in `weapons/blast-marker-by-kind.md`; built in
   while it lies. Planted, it lets the camera go, and the view stands
   (0x4A7ED0..0x4A7EF3). A mine the ground refuses takes the camera, in mode 0x0A
   (0x4375B8, 0x4375C7), the last refused of several; where it goes off, mode 2.
-- `[exe]` **25 MADNESS**: mode 2 at the pop, on the last pig caught
-  ([gas.md](gas.md)).
+- `[exe]` **25 MADNESS**: mode 2 at the pop, on the last pig caught, and at once
+  as it goes under with one caught ([gas.md](gas.md)).
 - `[exe]` **A ridden round — 6, 7, 11, 12, 13, 17, 18 — that hits no pig and ends
   on land** raises nothing: the camera keeps mode 1 with nobody to look at and
   stands (0x434E0F, 0x434E14, 0x4A125E). One that hits a pig:

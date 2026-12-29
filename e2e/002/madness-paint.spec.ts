@@ -19,8 +19,9 @@ import { MAD_FRAMES } from '../../src/lib/game/madness'
 type Page = import('@playwright/test').Page
 
 /** exe: `weapons/gas.md` § MADNESS — the pop hands the camera the caught pig
- * (0x437600 -> 0x49EC20) and asks for mode 2, the hit camera (the pop at
- * 0x432D0E, then 0x49F740(2, 0) at 0x432D22). Mode 2's approach
+ * (0x437600 -> 0x49EC20) and asks for mode 2, the follow camera (0x432D22),
+ * which turns onto it with no other pig in the air or walking home
+ * (`weapons/madness-camera.md`). Mode 2's approach
  * (`weapons/fire/follow-camera.md` § The handler, step 2) moves the camera
  * toward the pig only while it is more than 7000 away on the flat
  * (`sub eax, 0x1B58`, 0x4A1538)… */
@@ -132,9 +133,7 @@ test('R3: the camera goes with the pig the madness sets running', async ({ app }
   // the gap stops growing, so the camera never stands farther from the pig
   // than that plus one more frame's run, or than where it began. How far the
   // camera itself moves the exe does not fix: it stands still for any run that
-  // stays inside 7000 of it. (Whether the exe's camera starts following at all
-  // rests on its turning latch, `weapons/fire/follow-camera.md` § A defect of
-  // the exe; this is the bound once it does.)
+  // stays inside 7000 of it.
   const behind = Math.max(seen.nearAtStart, FOLLOW_FLAT + GLIDE_FRAMES * (RUN_STEP + 1)) + RUN_STEP
   expect(seen.farthest, 'the camera stayed on the running pig').toBeLessThan(behind)
   expect(app.errors()).toEqual([])

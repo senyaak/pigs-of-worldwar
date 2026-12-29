@@ -217,7 +217,7 @@ test.describe('R2.3 several hits of one press', () => {
     const [last] = one.engine.shots.live()
     const asked: string[] = []
     const shot = createShotCamera({
-      blast: { burst: () => void asked.push('burst'), follow: () => void asked.push('follow') },
+      blast: { burst: () => void asked.push('burst'), maddened: () => void asked.push('maddened') },
       shooter: () => one.shooter
     })
     shot.handOver()

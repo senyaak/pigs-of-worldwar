@@ -608,6 +608,7 @@ export const exposeDebug = (core: SceneCore): void => {
       return { step, timeLeft }
     },
     view: () => state.lastView,
+    flownOnActing: () => state.flight?.now.watching === state.now.acting,
     brain: () => ({ remote: true, ...link.brainTally }),
     aftermath: () => battle.view().aftermath !== null,
     /**

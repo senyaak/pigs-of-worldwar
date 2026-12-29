@@ -19,7 +19,8 @@ advances a bearing six of 4096 EVERY frame and puts the camera at
 is a FIGURE-EIGHT about the world origin — at the height of the map's own
 highest ground. What it looks at is a pig, eased in at a thirteenth a frame,
 changing every 126 frames or when the flight comes within 4408 units of it.
-`lib/game/mapView.ts` carries every number. So `three/battle.ts` takes a
+`lib/game/mapView.ts` carries the path and `lib/game/mapFlight.ts` the camera's
+way along it. So `three/battle.ts` takes a
 `paused` predicate BESIDE `running`: the first says the world has stopped, the
 second says what to do instead of nothing.
 
@@ -71,6 +72,12 @@ bound to ([input.md](input.md)), never `menuEscape`** — that one is in
   lets no key go: it reads those off the same word as the aim key, afresh on
   every pass (0x492BB2), so the pig walks on when the pause closes.
   senyaak/pigs-of-worldwar#1548.
+
+- `[gap]` **The flight begins on its path here.** The exe's swings out to it from
+  where the camera stood when the pause opened, its look going over from the pig it
+  was on, as the pregame card's does from the map's middle: the mode is asked for
+  without the snap (0x49205C..0x49205F, 0x4A0C1F..0x4A0C54;
+  `frontend/pause-camera.md` § Opening).
 
 **THE SOUND: the pause keeps the world's sounds and the music, holds the
 line, and drops the 2D sounds for good.** `[exe]`, `anim/pause-sound.md` (the
