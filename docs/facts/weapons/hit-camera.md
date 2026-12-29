@@ -25,7 +25,7 @@ spec `unit/hitCamera.spec.ts`.
   the wait.
 - `[exe]` A hidden pig's decoy hit, and a 15 ROCKET's touch, are no such hit and
   hand nothing on.
-- `[gap]` A round of the SUPER GRENADE's burst cuts like a pistol's, on whose row
-  it flies.
+- `[exe]` A round of the SUPER GRENADE's burst (27) cuts like a pistol's: it is of
+  the pistol's kind (0x432FEA, 0x47897C).
 - `[gap]` In a score game a pig that dies while mode 2 follows it: the respawn
   empties the follow too (0x467228), not built.

@@ -318,6 +318,18 @@ test.describe('#1130 and R2.4 a crate made after the shot', () => {
     expect(chased(one)).toBe(`pig:${one.others[0].id}`)
   })
 
+  test('after 25 MADNESS the chase goes behind the last pig gone mad', { tag: '@nodata' }, () => {
+    const one = crateBattle([{ x: 2000, z: 9000 }, { x: 4000, z: -2000 }, { x: 9000, z: 9000 }])
+    press(one, 25)
+    one.engine.madness.afflict(one.others[0])
+    one.engine.madness.afflict(one.others[1])
+    one.until('mode 2', () => camera(one) === 'mode 2')
+    withCrate(one)
+    // exe: 0x437600 → 0x49EC20, the last with a running timer; 0x49EC38, 0x4661D8
+    expect(camera(one)).toBe('the turn')
+    expect(chased(one)).toBe(`pig:${one.others[1].id}`)
+  })
+
   /** The big gun's shell from no gun, after a pistol's press, which is what ends
    * the turn; as far as its mines on the ground. */
   const mineShell = (one: ShotBattle): void => {
