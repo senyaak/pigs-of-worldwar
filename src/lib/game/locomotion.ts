@@ -1087,6 +1087,7 @@ function fly(
       now.shoved = false
       if (under !== null && under.ground !== null) state.touchedGround = { x: state.x, z: state.z }
       if (under !== null) knock(now, offUnder(state, now, under))
+      countFrame(state, now)
       continue
     }
     if (under === null || (under.roof === null && under.ground === null)) {
