@@ -31,6 +31,7 @@ import { situationOf } from '../src/lib/game/battle/view'
 import { wadeBeat, walkingAway } from '../src/lib/game/battle/wade'
 import { NO_BODY } from '../src/lib/game/body'
 import { ClockHold } from '../src/lib/game/clockHold'
+import { NO_PAIRS } from '../src/lib/game/controls'
 import type { Bullets } from '../src/lib/game/bullets'
 import type { CanopyBody } from '../src/lib/game/canopyContact'
 import { createDrowning } from '../src/lib/game/drowning'
@@ -183,7 +184,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     everyone: () => pigs,
     state,
     drowning,
-    intent: { walk: 0, turn: 0, walkKeys: false, aim: 0, sighting: false, firing: false, fired: false },
+    intent: { walk: 0, turn: 0, walkKeys: false, pairs: NO_PAIRS, aim: 0, sighting: false, firing: false, fired: false },
     stick: { now: [0, 0, 0, 0], last: [0, 0, 0, 0] },
     scenery: { obstacles: NO_OBSTACLES, remaining: () => [], holding: () => false, crateTurn: () => [], counting: () => false },
     anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },

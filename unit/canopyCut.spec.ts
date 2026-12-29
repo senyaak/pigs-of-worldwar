@@ -38,6 +38,7 @@ const MODES: ControlMode[] = [
   'selecting',
   'battle',
   'sights',
+  'throwView',
   'charging',
   'steering',
   'armed',

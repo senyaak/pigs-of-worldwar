@@ -103,6 +103,7 @@ export const drivePig = (
     mayAct,
     firing: attack.firing() !== null,
     turning,
+    pairs: intent.pairs,
     barrel,
     delta
   })

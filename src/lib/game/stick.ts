@@ -96,8 +96,8 @@ export function readStick(x: StickAxis, y: StickAxis, dpad: boolean): StickRead 
  * PAUSE MODE, is the pause, which is not a set — `stickIsDpad` takes it beside.
  *
  * Every other mode passes 1: NORMAL, PIG SELECTION and the waits after a
- * blow, which are `battle`, `sights`, `charging`, `steering`, `armed` and
- * `locked` (`turns/notes.md` names the modes).
+ * blow, which are `battle`, `sights`, `throwView`, `charging`, `steering`,
+ * `armed` and `locked` (`turns/notes.md` names the modes).
  */
 const DPAD_SETS: readonly ControlMode[] = ['pregame', 'dropping', 'ending', 'starting', 'inventory']
 

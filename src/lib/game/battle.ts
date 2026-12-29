@@ -434,6 +434,9 @@ export interface Battle {
   /** Tank controls: walk -1|0|1 (back/stop/forward), turn -1|0|1, and
    * whether a walk key is down at all (`Intent['walkKeys']`). */
   setIntent(walk: Intent['walk'], turn: Intent['turn'], walkKeys: Intent['walkKeys']): void
+  /** Which pairs of walk keys are held together, which the axes of `setIntent`
+   * lose (`Intent['pairs']`). None until it is called. */
+  setPairs(pairs: Intent['pairs']): void
   /** This pass's stick bytes; last pass's are kept beside them
    * (lib/game/stick.ts). */
   setStick(bytes: StickBytes): void
@@ -553,6 +556,9 @@ export interface Battle {
      * (lib/game/blastCamera.ts). */
     looking: boolean
     sights: boolean
+    /** …and whether that view is down the weapon, the rifle or the barrel cam,
+     * and not the throw camera's (`Situation['downBarrel']`). */
+    downBarrel: boolean
     /** The skill menu does not open: the acting pig is off the ground, wedged,
      * in the water or acting a skill out (0x468B90 at 0x492A29), or a planted
      * charge's wait has run this turn (`[game+0x519]`, 0x492A36;
@@ -847,6 +853,9 @@ export function createBattle(parts: BattleParts): Battle {
       intent.walk = walk
       intent.turn = turn
       intent.walkKeys = walkKeys
+    },
+    setPairs(pairs) {
+      intent.pairs = pairs
     },
     setStick: (bytes) => passStick(core.stick, bytes),
     jump() {

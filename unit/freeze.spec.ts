@@ -19,7 +19,7 @@ import {
   missedTurnOver
 } from '../src/lib/game/missedTurn'
 import { HeartTint, heartTintOf } from '../src/lib/game/heartTint'
-import { modeOf, readControls, verbOf } from '../src/lib/game/controls'
+import { NO_PAIRS, modeOf, readControls, verbOf } from '../src/lib/game/controls'
 import type { Held, Situation } from '../src/lib/game/controls'
 import { STILL_STICK } from '../src/lib/game/stick'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
@@ -148,6 +148,7 @@ const still: Held = {
   walk: 0,
   turn: 0,
   walkKeys: false,
+  pairs: NO_PAIRS,
   stick: STILL_STICK,
   aim: 0,
   sighting: false,
@@ -171,6 +172,7 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   armed: false,
   looking: false,
   sighting: false,
+  downBarrel: false,
   ...over
 })
 

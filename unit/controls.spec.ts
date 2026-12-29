@@ -5,7 +5,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { cursorSteps, modeOf, readControls, verbOf, wakes } from '../src/lib/game/controls'
+import { NO_PAIRS, cursorSteps, modeOf, readControls, verbOf, wakes } from '../src/lib/game/controls'
 import { DRIVING_ACTIONS, HELD_ACTIONS } from '../src/renderer/src/input/actions'
 import type { CursorKey, CursorStep, Held, Situation } from '../src/lib/game/controls'
 import { STILL_STICK } from '../src/lib/game/stick'
@@ -14,6 +14,7 @@ const still: Held = {
   walk: 0,
   turn: 0,
   walkKeys: false,
+  pairs: NO_PAIRS,
   stick: STILL_STICK,
   aim: 0,
   sighting: false,
@@ -38,12 +39,17 @@ const at = (over: Partial<Situation> = {}): Situation => ({
   armed: false,
   looking: false,
   sighting: false,
+  downBarrel: false,
   ...over
 })
 
 test('the modes fall in priority order', { tag: '@nodata' }, () => {
   expect(modeOf(at())).toBe('battle')
-  expect(modeOf(at({ sighting: true }))).toBe('sights')
+  // exe: 0x492DF1..0x492E7A — the rifle and barrel cams for the guns, the throw
+  // camera for everything else.
+  expect(modeOf(at({ sighting: true, downBarrel: true }))).toBe('sights')
+  expect(modeOf(at({ sighting: true }))).toBe('throwView')
+  expect(modeOf(at({ downBarrel: true }))).toBe('battle')
   expect(modeOf(at({ locked: true }))).toBe('locked')
   expect(modeOf(at({ charging: true }))).toBe('charging')
   expect(modeOf(at({ inventory: true }))).toBe('inventory')
@@ -121,10 +127,32 @@ test('down the SIGHTS the walk POINTS instead, and the turn still turns', { tag:
   const intent = readControls('sights', driving())
   expect(intent.walk).toBe(0)
   expect(intent.turn).toBe(1)
-  expect(intent.aim).toBe(1)
   expect(intent.sighting).toBe(true)
-  // …and the dedicated aim keys win when both are down.
-  expect(readControls('sights', driving({ walk: 1, aim: -1 })).aim).toBe(-1)
+  // exe: weapons/fire/aim-view-input.md, 0x495B83..0x495B95 — FORWARD lowers
+  // the aim; 0x495C3E..0x495C4E — BACK raises it.
+  expect(intent.aim).toBe(-1)
+  expect(readControls('sights', driving({ walk: -1 })).aim).toBe(1)
+  // exe: § The ANGLE keys are not read down the sights — 0x400 and 0x800 are
+  // tested nowhere on the arm.
+  expect(readControls('sights', driving({ walk: 0, aim: 1 })).aim).toBe(0)
+  expect(readControls('sights', driving({ walk: 1, aim: 1 })).aim).toBe(-1)
+})
+
+test('a pair held together is told to the sights and the targeting view alone', { tag: '@nodata' }, () => {
+  // exe: 0x495B30..0x495B3B — down the sights a pair leaves its ramp; 0x4962AC,
+  // 0x4962AE — on the targeting cursor FORWARD wins. The axes lose both.
+  const pairs = { walk: true, turn: false }
+  const held = driving({ walk: 0, pairs })
+  for (const mode of ['sights', 'steering'] as const) expect(readControls(mode, held).pairs, mode).toEqual(pairs)
+  for (const mode of ['battle', 'throwView', 'looking', 'charging', 'locked'] as const) {
+    expect(readControls(mode, held).pairs, mode).toEqual(NO_PAIRS)
+  }
+})
+
+test('in the THROW camera the ANGLE keys aim and the turn turns', { tag: '@nodata' }, () => {
+  // exe: weapons/fire/aim-view-input.md § The other arms, 0x495883..0x49590A.
+  expect(readControls('throwView', driving({ walk: 0, aim: 1 }))).toMatchObject({ walk: 0, turn: 1, aim: 1, sighting: true })
+  expect(readControls('throwView', driving({ walk: 0, aim: -1 })).aim).toBe(-1)
 })
 
 test('in the INVENTORY nothing drives', { tag: '@nodata' }, () => {
@@ -163,7 +191,7 @@ test('CHARGING is the fire key and nothing else — play: "там просто �
 })
 
 test('the fire key is held where a mode has one, and dropped where it does not', { tag: '@nodata' }, () => {
-  for (const mode of ['battle', 'sights', 'charging'] as const) {
+  for (const mode of ['battle', 'sights', 'throwView', 'charging'] as const) {
     expect(readControls(mode, { ...still, firing: true }).firing).toBe(true)
   }
   for (const mode of ['inventory', 'locked', 'starting'] as const) {
@@ -173,7 +201,7 @@ test('the fire key is held where a mode has one, and dropped where it does not',
 
 test('the PRESS travels beside the hold, and never comes out of it', { tag: '@nodata' }, () => {
   // A mode that reads the fire key gets both; one that does not gets neither.
-  for (const mode of ['battle', 'sights', 'charging', 'armed'] as const) {
+  for (const mode of ['battle', 'sights', 'throwView', 'charging', 'armed'] as const) {
     expect(readControls(mode, { ...still, firing: true, fired: true }).fired).toBe(true)
   }
   for (const mode of ['inventory', 'locked', 'starting'] as const) {
@@ -221,6 +249,7 @@ test('the JUMP key jumps and does nothing else', { tag: '@nodata' }, () => {
   expect(verbOf('battle', 'jump')).toBe('jump')
   // exe: 0x4928DC — the aim view reaches no jump from its own input branch.
   expect(verbOf('sights', 'jump')).toBeNull()
+  expect(verbOf('throwView', 'jump')).toBeNull()
   for (const mode of ['inventory', 'locked', 'charging', 'steering', 'armed', 'looking'] as const) {
     expect(verbOf(mode, 'jump'), mode).toBeNull()
   }
@@ -243,6 +272,7 @@ test('ACTION is the door or the put-away, and the put-away alone in the aim view
   // (0x491580) where the first is not.
   expect(verbOf('battle', 'action')).toBe('action')
   expect(verbOf('sights', 'action')).toBe('putAway')
+  expect(verbOf('throwView', 'action')).toBe('putAway')
   // exe: 0x4936D1..0x4936FD — and with a targeting view up, which it closes
   // (`weapons/targeting.md`); lib/game/battle/actionKey.ts keeps it off a
   // missile in flight and a canopy, which share the set.
@@ -277,6 +307,7 @@ test('ending a turn goes through the SKILL, and only on FIRE', { tag: '@nodata' 
 test('the aim view cannot open the inventory', { tag: '@nodata' }, () => {
   // Play: "инвентарь работает во время прицеливания" — it should not.
   expect(verbOf('sights', 'skills')).toBeNull()
+  expect(verbOf('throwView', 'skills')).toBeNull()
 })
 
 test('a live grenade gets its OWN set, or it could never be set off', { tag: '@nodata' }, () => {
@@ -314,7 +345,7 @@ test('the camera a blast took gets its own set: the aim-view key and the walk ke
 test('the sights are NOT a lock — play caught that one', { tag: '@nodata' }, () => {
   // "там должен включаться другой контрол сет — выключаться должно когда выстрел
   // нажал, не прицел."
-  const sighted = readControls('sights', driving({ aim: 1 }))
+  const sighted = readControls('sights', driving())
   expect(sighted.turn).not.toBe(0)
   expect(sighted.aim).not.toBe(0)
   expect(verbOf('sights', 'endTurn')).toBe('holdSkipTurn')

@@ -216,8 +216,12 @@ test('down the sights in a pillbox the view is the barrel cam, mode 0x11', async
     expect(Math.abs(level.y), 'facing level').toBeLessThan(0.02)
 
     // Aiming up tilts the look, a sixth of the way a frame, and the camera
-    // itself does not rise with the barrel (0x4A41F5, 0x4A42A7..0x4A42FE).
+    // itself does not rise with the barrel (0x4A41F5, 0x4A42A7..0x4A42FE). BACK
+    // is what aims up here (weapons/fire/aim-view-input.md, 0x495C3E..0x495C4E);
+    // the ANGLE keys, which the arm never tests, do nothing.
     await hold(page, 'aimUp', 1500)
+    expect(Math.abs((await facingOf(page)).y), 'ANGLE UP tilted the look').toBeLessThan(0.02)
+    await hold(page, 'walkBack', 1500)
     expect((await facingOf(page)).y, 'the look tilted up').toBeGreaterThan(0.2)
     const raised = await cameraOf(page)
     expect(Math.abs(raised.y - spot.y), 'the camera rose with the barrel').toBeLessThan(4)
