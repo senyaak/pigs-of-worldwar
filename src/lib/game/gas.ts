@@ -60,6 +60,7 @@ import { lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import { GasCloud } from './gasCloud'
 import { fromExeFrames } from './ballistics'
+import { ON_THE_FRAME } from './frameClock'
 import { DAMAGE_UNIT } from './projectile'
 import { hurtPig, isDead } from './health'
 import { originY } from './body'
@@ -249,7 +250,10 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       if (own === null) return
       const row = streamRow(own)
       const open = fromExeFrames(GAS_OPEN_FRAMES)
-      if (shot.age < open) return
+      // The age is a running sum of the battle's steps, a hair off the frame it
+      // stands on, as the fuse is (lib/game/lobFlight.ts, `fuseOut`).
+      const age = shot.age + ON_THE_FRAME
+      if (age < open) return
       let due = valves.get(shot.id)
       if (due === undefined) {
         // The valve opens: the hiss starts here and runs as a poll, the way
@@ -257,7 +261,7 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
         emit({ kind: 'gasStreaming', at: { x: shot.x, y: shot.y, z: shot.z } })
         due = open
       }
-      while (shot.age >= due) {
+      while (age >= due) {
         puff(shot, row)
         due += fromExeFrames(GAS_PUFF_FRAMES)
       }

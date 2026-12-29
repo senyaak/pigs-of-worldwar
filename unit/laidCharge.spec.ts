@@ -273,7 +273,7 @@ test('R1: dropped onto a crate it rests on top of it, and the crate is told', { 
 test('R1: dropped into water it splashes, sinks and never goes off', { tag: '@nodata' }, () => {
   const { lobs, heard } = field({ wet: true })
   lay(lobs, pigAt({ x: 1000, y: 0, z: 1000 }, 1), TNT)
-  // Past the fuse's whole 175 frames.
+  // Past the 177 frames it would have gone off in.
   for (let i = 0; i < 250; i++) frame(lobs)
   // exe: weapons/laid-charge-rest.md § Water — slower than 150 a frame
   // (0x437C8C) it is the douse at 0x437CCE: the splash, 25 frames of sinking,
