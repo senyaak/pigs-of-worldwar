@@ -547,6 +547,8 @@ export interface DebugHooks {
    * the two a thrown weapon gets — `lob` and `throw` — or `ride`, which is the
    * camera off the pig altogether (three/chase.ts). */
   view(): string
+  /** Whether the flight over the map looks at the acting pig (three/battle/survey.ts). */
+  flownOnActing(): boolean
   /** WHERE the machine is thinking, and how much of it has come back
    * (lib/game/brainPort.ts, src/brain/). `remote` is whether the battle was
    * built with a port to the AI's own process at all. */

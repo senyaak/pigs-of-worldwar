@@ -91,9 +91,10 @@ export const openCardFlight = (field: FlightField): MapFlight => {
   return view
 }
 
-/** The pause's flight, begun on its path and looking at its pig. */
+/** The pause's flight, begun on its path and looking at its pig, its next step
+ * the path's next point. */
 export const openPauseFlight = ({ pigs, peak, ground }: FlightField): MapFlight => {
   const camera = heldOffGround(pointOf(0, peak), ground)
   const look = wholeSpot(pigs[0].body)
-  return { camera, look, ...bearingPitch(camera, look), tilt: NO_LOOK, bearing: 0, watching: pigs[0].id, dwell: 0 }
+  return { camera, look, ...bearingPitch(camera, look), tilt: NO_LOOK, bearing: advanceBearing(0), watching: pigs[0].id, dwell: 0 }
 }
