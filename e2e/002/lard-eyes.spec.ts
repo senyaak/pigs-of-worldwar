@@ -7,30 +7,17 @@
 // pigs' own materials (`pow.debug.faces`) in a battle against Team Lard.
 //
 // The exe meets Team Lard on the campaign's last map, where the one Lard-
-// skinned pig sits inside a pillbox. The battle here is the campaign's own on
-// another position whose enemy the planted save names as Lard, so that a whole
-// side of them stands in the open.
+// skinned pig sits inside a pillbox; the battle here has a whole side of them in the
+// open (e2e/lardBattle.ts).
 
 import fs from 'node:fs'
-import path from 'node:path'
-import type { Page } from '@playwright/test'
 
-import { PHASE_ENV, SAVE_DIR } from '../launch'
+import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
-import { passLoadingPig } from '../loadingPig'
-import { beginTurn, landed, tap } from '../controller'
+import { fightLard } from '../lardBattle'
 import { advance, advanceUntil, holdClock, letClockGo } from '../heldClock'
-import { choose } from '../menu'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 import { BLINK_SHORTEST, BLINK_SPREAD } from '../../src/lib/game/face/roll'
-import { newSquad } from '../../src/lib/game/roster'
-import { newGame, serialise } from '../../src/lib/game/save'
-import { newArmySettings } from '../../src/lib/game/armySettings'
-
-const LARD = 6
-/** EMPLACE, whose eight enemy markers are the most any map places. */
-const POSITION = 20
-const TEAM = 'GLUTTONS'
 
 /** Team Lard's rows, `identity,nation` to the file the resting eyes are drawn
  * in on a Lard pig: anim/faces.md's table, R + 1, and 5 (angry) where R is 0
@@ -47,46 +34,6 @@ test.beforeAll(() => {
     throw new Error('phase 002 starts from the .env phase 000 saves — run the whole suite, not this spec alone')
   }
 })
-
-/** The campaign at `POSITION` with Team Lard its enemy, up to the first turn. */
-async function fightLard(page: Page): Promise<void> {
-  const squad = newSquad(
-    ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY'],
-    [8, 2, 4, 1, 3, 7, 5, 6],
-    0
-  )
-  const fresh = newGame(TEAM, 0, squad, new Date().toISOString())
-  const save = {
-    ...fresh,
-    position: POSITION,
-    tutorial: true,
-    enemies: fresh.enemies.map((nation, position) => (position === POSITION ? LARD : nation))
-  }
-  fs.mkdirSync(SAVE_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAVE_DIR, 'savearmy7.json'), serialise(save, newArmySettings()))
-  await choose(page, 'ONE PLAYER')
-  await expect(page.locator('#oneplayer')).toBeVisible()
-  await choose(page, 'LOAD GAME', 'onePlayer')
-  await expect(page.locator('#load')).toBeVisible()
-  await choose(page, TEAM, 'loadScreen')
-  await expect(page.locator('#player')).toBeVisible()
-  await expect.poll(() => page.evaluate(() => window.pow!.playerScreen!.flipping())).toBe(false)
-  await tap(page, 'menuSelect')
-  await passLoadingPig(page)
-  await expect(page.locator('#pigmap')).toBeVisible()
-  // SELECT skips on through the map's own steps to the briefing.
-  await expect(async () => {
-    if (await page.locator('#pigmap').isVisible()) await tap(page, 'menuSelect')
-    await expect(page.locator('#briefing')).toBeVisible({ timeout: 500 })
-  }).toPass({ timeout: 30_000 })
-  await expect
-    .poll(() => page.evaluate(() => window.pow!.briefing!.ready()), { message: 'the level loads', timeout: 30_000 })
-    .toBe(true)
-  await tap(page, 'menuSelect')
-  await expect(page.locator('#battle')).toBeVisible()
-  await landed(page)
-  await beginTurn(page)
-}
 
 test('R1, R2: every Lard pig rests in its own row of the table', async ({ app }) => {
   test.setTimeout(150_000)

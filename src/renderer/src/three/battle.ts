@@ -42,6 +42,7 @@ import { createAirDropArt } from './airDrop'
 import { chooseBodies } from './battle/bodies'
 import { createBrainLink, remoteBrainFor } from './battle/brainLink'
 import type { SceneCore } from './battle/core'
+import { crossPigs } from './battle/crosses'
 import { exposeDebug } from './battle/debugSurface'
 import { drawnAt, marks, settle, stanceNow } from './battle/drawn'
 import { focus, trainingStep } from './battle/jumps'
@@ -71,6 +72,7 @@ import { createHoofPuffArt } from './hoofPuffs'
 import { createColouredPuffArt } from './colouredPuffArt'
 import { createHurtSmokeArt } from './hurtSmokeArt'
 import { createChimneySmokeArt } from './chimneySmokeArt'
+import { createTargetCrossArt } from './targetCrossArt'
 import { createTargetMarkerArt } from './targetMarkerArt'
 import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
@@ -131,6 +133,9 @@ export interface BattleAssets {
    * chimney's smoke (three/chimneySmokeArt.ts), the gas (three/effects.ts) and the
    * coloured puffs (three/colouredPuffArt.ts) wear. Null is fine the same way. */
   ptp1: TimImage | null
+  /** `cross` out of `FLAGTIMS.MAD`, the X the targeting view has for each pig
+   * (lib/game/targetCross.ts). Null is fine: that view plays without them. */
+  cross: TimImage | null
   /** Every model the squads need — one per class group on the map, per NATION
    * fielded. The first is the fallback for a class nothing loaded art for. */
   soldiers: SoldierArt[]
@@ -388,6 +393,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
    * them are made. */
   const squares = createSquareList(() => host.canvas)
   const effectParts: SquareParts = { root, squares }
+  /** The crosses the targeting view has for its pigs (three/targetCrossArt.ts). */
+  const crossArt = made.keep(createTargetCrossArt(root, () => host.canvas, assets.cross))
   // A prop faded out of the camera's way is drawn after the squares and the flakes, so one
   // that hid what is behind it would cut a hole in the prop (three/addedOrder.ts): none does
   // while one is.
@@ -396,6 +403,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
       props.order(camera)
       const cut = props.faded() === 0
       squares.lay(camera, cut)
+      crossArt.lay(camera)
       weather?.cut(cut)
     })
   )
@@ -638,6 +646,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     jetpackArt,
     mineArt,
     markArt,
+    crossArt,
     mineGround,
     shadowArt,
     groundMarkArt,
@@ -741,6 +750,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     wear.apply(state.now.pigs, engine.alpha())
     faces.draw(state.now.pigs, steps * STEP_SECONDS, sounds.speakers())
     show(core, delta)
+    // …with a cross for each pig in the targeting view (three/battle/crosses.ts).
+    crossPigs(core)
     // …and the name plates come and go by what that did to the camera.
     stepPlates(core, delta)
     marker.bob(state.time)
