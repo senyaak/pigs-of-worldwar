@@ -2280,6 +2280,7 @@ export function createEngine(parts: EngineParts): Engine {
         sighting: view.sighting,
         hinge: hingeOf(game.currentPig),
         carried: view.carried,
+        barrel: view.barrel,
         hiddenBarrel: view.hiddenBarrel,
         magnify: view.magnify,
         eye: view.eye === null ? null : { ...view.eye },

@@ -56,8 +56,7 @@ const watched = (name: string, yaw: number): Watched => {
 
 // Each turned so that its pig comes out facing the way it sat: a view that swings
 // round to a new heading cuts across, nearer than either end of the swing, in the
-// exe too (0x4A0CFD..0x4A0D67). When the exe's swing out of a TANK begins is a gap,
-// docs/facts/camera.md.
+// exe too (0x4A0CFD..0x4A0D67). When it begins is unit/barrelLook.spec.ts's.
 for (const [name, yaw] of [
   ['PILLBOX', Math.PI / 4],
   ['TANK', -Math.PI / 4]

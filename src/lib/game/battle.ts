@@ -30,6 +30,7 @@ import { animalGate } from './battle/animalGate'
 import { ArmsPose } from './battle/armsPose'
 import { tickBeat } from './battle/clockTick'
 import type { ClockTickView } from './battle/clockTick'
+import type { Bearing } from './barrel'
 import { giveCameraBack } from './battle/cameraBack'
 import { createHitCamera } from './battle/hitCamera'
 import type { HitCamera } from './battle/hitCamera'
@@ -419,6 +420,9 @@ export interface BattleView {
   /** Whether it has a building or a vehicle for a carrier, which it has through the
    * door's clip too, in and out (lib/game/battle/doorClip.ts, `actingCarried`). */
   carried: boolean
+  /** Which way the barrel of the vehicle it is in points, the way out of it included,
+   * or null (lib/game/battle/doorClip.ts, `actingBarrel`). */
+  barrel: Bearing['heading'] | null
   /** How many pigs are in that one, the acting pig included — what a troop
    * carrier's EJECT cell counts (lib/game/ejectPig.ts). Nought on foot. */
   aboard: number
