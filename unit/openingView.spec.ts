@@ -156,6 +156,9 @@ test('with canopies up and another pig looked at, it glides from the map\'s midd
   const [pig] = on.pigs
   expect(on.play()).toBe(true)
   expect(on.state.lastView).toBe('face')
+  // exe: 0x4A4D5E, the flight holds the look above its pig at none, so the glide
+  // has no tilt from its first step.
+  expect(on.state.opening?.glide?.steps.now.tilt).toBe(0)
   // exe: 0x49F7BC..0x49F86F — out of (0, 0, 0), two steps on: less than a third
   // of the way to a place 1000 and a little in front of a pig 9000 out.
   const first = on.eye()

@@ -93,6 +93,7 @@ test('a pig the path comes near is left at once, for the next one far enough', {
 })
 
 test('the pause\'s flight begins on the path, looking at its pig', { tag: '@nodata' }, () => {
+  // Ours, not the exe's: the `[gap]` in docs/facts/pause.md.
   const { camera, look } = openPauseFlight(field())
   expect(camera).toEqual({ x: 11000, y: PEAK, z: 0 })
   expect(look).toEqual(FIRST.body)

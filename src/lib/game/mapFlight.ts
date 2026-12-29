@@ -92,7 +92,8 @@ export const openCardFlight = (field: FlightField): MapFlight => {
 }
 
 /** The pause's flight, begun on its path and looking at its pig, its next step
- * the path's next point. */
+ * the path's next point. The exe's swings out from where the camera stood: the
+ * `[gap]` in docs/facts/pause.md. */
 export const openPauseFlight = ({ pigs, peak, ground }: FlightField): MapFlight => {
   const camera = heldOffGround(pointOf(0, peak), ground)
   const look = wholeSpot(pigs[0].body)

@@ -73,6 +73,12 @@ bound to ([input.md](input.md)), never `menuEscape`** — that one is in
   every pass (0x492BB2), so the pig walks on when the pause closes.
   senyaak/pigs-of-worldwar#1548.
 
+- `[gap]` **The flight begins on its path here.** The exe's swings out to it from
+  where the camera stood when the pause opened, its look going over from the pig it
+  was on, as the pregame card's does from the map's middle: the mode is asked for
+  without the snap (0x49205C..0x49205F, 0x4A0C1F..0x4A0C54;
+  `frontend/pause-camera.md` § Opening).
+
 **THE SOUND: the pause keeps the world's sounds and the music, holds the
 line, and drops the 2D sounds for good.** `[exe]`, `anim/pause-sound.md` (the
 mute 0x43A5F0 at 0x491FB0, the unmute 0x43A6D0 at 0x491F0F and 0x492166) and
