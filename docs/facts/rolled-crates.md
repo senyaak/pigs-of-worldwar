@@ -12,7 +12,8 @@
   CMASS, eleven CRATE4 (DEMO2 one, ICEFLOW six, SEPIA1 four), two CRATE2 on TWIN and
   BAY's PROPOINT. CMASS's field 14 is 20, a command: it is a rolled crate like the others,
   and the command runs when it is taken. The training ground has none: its records of
-  field 14 at 20 to 23 are its dummies, its bridge and its house.
+  field 14 at 20 to 23 are its dummies, its bridge, its house's door and twelve of its
+  trees.
 - `[exe]` **A weapon crate** gives 1, 2 or 3 rounds at seven, two and one in ten
   (0x46548E..0x4654B2), and then one of 31 skills, each as likely (0x4654B4..0x4655C7):
   5, 6, 8, 9, 10, 14..18, 20, 21, 22, 24, 25, 26, 28, 29, 31..38, 50 and 56..59.
