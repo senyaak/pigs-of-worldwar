@@ -2,9 +2,10 @@
 // lines up with the way the THROWING PIG faces, circles the point it looks at,
 // and its circle widens as the shot leaves the pig. three/chase.ts (`pursue`).
 //
-// Every rule asserted is the disasm repo's `weapons/fire/shot-camera-modes.md`
-// § Mode 0x0D and § …and the AIM POINT; how the camera closes on the place it
-// wants is `frontend/pause-camera.md` § What every mode gets. The rig is driven
+// Every rule asserted, but the height over the point (marked `[gap]`), is the
+// disasm repo's `weapons/fire/shot-camera-modes.md` § Mode 0x0D and § …and the
+// AIM POINT; how the camera closes on the place it wants is
+// `frontend/pause-camera.md` § What every mode gets. The rig is driven
 // headless: a camera, a flat map, `seat` to stand the camera somewhere, then
 // one exe frame at a time, with the exe's point carried beside it.
 
@@ -143,9 +144,10 @@ test('R2: its height is over the point it looks at', { tag: '@nodata' }, () => {
   const shot: Place = { x: 0, up: 3000, z: 1500 }
   const seen = ride({ x: 0, up: 3000, z: -500 }, hanging(shot), RESTED)
   const { aim, to } = seen[seen.length - 1]
-  // exe: weapons/fire/shot-camera-modes.md § Mode 0x0D, 0x4A3ED1 — the camera is
-  // held at the row's ceiling, column 1 = 824, over the POINT, which hangs a
-  // third of the way up to the shot: 1000 and not 3000.
+  // exe: weapons/fire/shot-camera-modes.md § Mode 0x0D, 0x4A3ED1 — it looks at
+  // the POINT, which hangs a third of the way up to the shot: 1000 and not 3000.
+  // [gap] How high over it is the remake's, 17.6° always
+  // (senyaak/pigs-of-worldwar#1837, R2).
   const rise = flatly(to, aim) * Math.tan((0x400 - 824) * UNIT)
   expect(Math.abs(to.up - (1000 + rise)), 'not at its height over the point').toBeLessThanOrEqual(STILL)
 })
@@ -158,6 +160,7 @@ test('R2: the point hangs over the ground under the shot, wherever that is on th
   // exe: weapons/fire/shot-camera-modes.md § …and the AIM POINT, 0x4a3b69,
   // 0x4a3ba8 — a third of the way up from the ground under the shot: 1400.
   expect(aim.up).toBeCloseTo(1400, 0)
+  // [gap] the remake's height over the point, as above (#1837).
   const rise = flatly(to, aim) * Math.tan((0x400 - 824) * UNIT)
   expect(Math.abs(to.up - (aim.up + rise)), 'not at its height over the point').toBeLessThanOrEqual(STILL)
 })
@@ -206,8 +209,9 @@ test('it closes on its place a third a frame on the flat and a fifth in height, 
   // The camera starts 3000 over its place, straight behind.
   const shot: Place = { x: 0, up: 480, z: 1500 }
   const seen = ride({ x: 0, up: 3480, z: 1500 - 4000 }, hanging(shot), RESTED)
-  // 5000 in space at the line-up, the radius of the whole ride; its height by
-  // the row's column 1, 824.
+  // 5000 in space at the line-up, the radius of the whole ride. [gap] its height
+  // the remake's 17.6° over the point (#1837); the fifth it is closed by is the
+  // exe's.
   const rise = 5000 * Math.tan((0x400 - 824) * UNIT)
   for (const [i, frame] of seen.slice(0, 30).entries()) {
     const wanted = wantedOf(frame)
