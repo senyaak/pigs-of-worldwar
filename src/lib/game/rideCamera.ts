@@ -100,7 +100,8 @@ export interface RideGround {
   surface: GroundAt
 }
 
-export interface Ride extends ProbeMemo {
+/** The ride's camera as a frame leaves it. */
+export interface RideView extends ProbeMemo {
   camera: Spot
   /** The point it looks at, `[cam+0x64]`. */
   look: Spot
@@ -121,12 +122,29 @@ export interface Ride extends ProbeMemo {
   kept: number
 }
 
+/**
+ * The ride, stepped in the exe's frames whatever the screen draws at: each frame
+ * goes by the angles the one before left, so a frame cut in pieces would end
+ * elsewhere. The part of a frame the picture is into is worked out from the last
+ * whole one, and kept only to be drawn.
+ */
+export interface Ride {
+  whole: RideView
+  drawn: RideView
+  /** How far into the next frame the picture is, 0 to 1. */
+  clock: number
+  /** Where the shot was at the last picture. */
+  shot: Spot | null
+}
+
 const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 /** To ±π, the short way round. */
 const wrap = (angle: number): number => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))
 const held = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
 /** A share a frame, over `frames` of them. */
 const over = (share: number, frames: number): number => 1 - (1 - share) ** frames
+
+const copyOf = (view: RideView): RideView => ({ ...view, camera: { ...view.camera }, look: { ...view.look } })
 
 /**
  * The ride started over from where the camera stands and looks: the mode asked
@@ -135,20 +153,25 @@ const over = (share: number, frames: number): number => 1 - (1 - share) ** frame
  * again.
  */
 export const startOver = (ride: Ride, pig: RidePig): void => {
-  ride.lined = false
-  ride.origin = pig.heading + Math.PI
-  ride.bearing = ride.origin
-  ride.kept = apart(ride.camera, pig.middle)
+  const view = copyOf(ride.drawn)
+  view.lined = false
+  view.origin = pig.heading + Math.PI
+  view.bearing = view.origin
+  view.kept = apart(view.camera, pig.middle)
   // The look in use becomes the one the old mode was going to (0x49F78C).
-  ride.tilt = restingLook(ride.tilt.wanted)
+  view.tilt = restingLook(view.tilt.wanted)
+  ride.whole = view
+  ride.drawn = view
+  ride.clock = 0
 }
 
 /** The ride begun from another view: where its camera stands, the way it looks and
  * the point it looked at, and the look it had above that. */
-export const openRide = (view: Pick<Ride, 'camera' | 'look' | 'heading' | 'pitch' | 'tilt'>, pig: RidePig): Ride => {
+export const openRide = (from: Pick<RideView, 'camera' | 'look' | 'heading' | 'pitch' | 'tilt'>, pig: RidePig): Ride => {
   // A projectile handed to mode 4 lowers its look first (0x49ECC3..0x49ECD0).
-  const tilt = view.tilt.wanted === HAND_LOOK ? { ...view.tilt, wanted: CHASE_LOOK } : view.tilt
-  const ride: Ride = { ...view, tilt, lined: false, bearing: 0, origin: 0, kept: 0, memo: 0 }
+  const tilt = from.tilt.wanted === HAND_LOOK ? { ...from.tilt, wanted: CHASE_LOOK } : from.tilt
+  const view: RideView = { ...from, tilt, lined: false, bearing: 0, origin: 0, kept: 0, memo: 0 }
+  const ride: Ride = { whole: view, drawn: view, clock: 0, shot: null }
   startOver(ride, pig)
   return ride
 }
@@ -169,14 +192,14 @@ const swing = (place: Spot, about: Spot, heading: number, angle: number): Spot =
 
 /** How far the view is to look up or down, radians: 17.6° down, or as steeply as
  * the ground between the point and the place asks (0x4A0030, 0x4A0900). */
-const elevation = (ride: Ride, place: Spot, solid: GroundAt): number => {
+const elevation = (ride: RideView, place: Spot, solid: GroundAt): number => {
   const units = turn(Math.round((ride.pitch * 4096) / (2 * Math.PI)))
   const asked = probeElevation(ride, RIDE_RANGE + ride.kept, units, wholeSpot(place), wholeSpot(ride.look), solid)
   return lookRadians(held(turn(asked + 0x400), RIDE_STEEPEST, RIDE_COLUMN) - 0x400)
 }
 
 /** A frame of the ride, or `frames` of one. */
-const step = (ride: Ride, shot: Spot, pig: RidePig, ground: RideGround, frames: number): void => {
+const step = (ride: RideView, shot: Spot, pig: RidePig, ground: RideGround, frames: number): void => {
   const { camera, look } = ride
   // 1. The point trails the shot.
   const under = ground.surface(shot.x, shot.z)
@@ -193,7 +216,9 @@ const step = (ride: Ride, shot: Spot, pig: RidePig, ground: RideGround, frames: 
   let place: Spot
   if (ride.lined) {
     ride.bearing = Math.min(ride.bearing + CIRCLE_TURN * frames, ride.origin + CIRCLE_SWING)
-    const radius = Math.min(CIRCLE_FAR, Math.max(ride.kept, apart(pig.middle, look) * CIRCLE_SHARE))
+    const share = apart(pig.middle, look) * CIRCLE_SHARE
+    // The distance it lined up at is not itself held to the bound (0x4A3D6D).
+    const radius = share < ride.kept ? ride.kept : Math.min(CIRCLE_FAR, share)
     place = at(ride.bearing, radius)
     place.x = held(place.x, -CIRCLE_BOUND, CIRCLE_BOUND)
     place.z = held(place.z, -CIRCLE_BOUND, CIRCLE_BOUND)
@@ -222,9 +247,22 @@ const step = (ride: Ride, shot: Spot, pig: RidePig, ground: RideGround, frames: 
     Math.atan2(look.y - camera.y, Math.hypot(look.x - camera.x, look.z - camera.z)) + lookRadians(drawnLook(ride.tilt))
 }
 
-/** `frames` more of the exe's, which may be a fraction, on a shot at `shot`. */
+/** `frames` more of the exe's, which may be a fraction, on a shot now at `shot`:
+ * `drawn` is where that leaves the camera. */
 export const rideOn = (ride: Ride, shot: Spot, pig: RidePig, ground: RideGround, frames: number): void => {
-  // Never more than one at a time: the elevation goes by the pitch the frame
-  // before left.
-  for (let left = frames; left > 0; left -= 1) step(ride, shot, pig, ground, Math.min(1, left))
+  const from = ride.shot ?? shot
+  /** The shot this far into the time since the last picture, 0 to 1. */
+  const shotAt = (part: number): Spot => ({
+    x: from.x + (shot.x - from.x) * part,
+    y: from.y + (shot.y - from.y) * part,
+    z: from.z + (shot.z - from.z) * part
+  })
+  const whole = copyOf(ride.whole)
+  const until = ride.clock + frames
+  for (let frame = 1; frame <= until; frame++) step(whole, shotAt((frame - ride.clock) / frames), pig, ground, 1)
+  ride.whole = whole
+  ride.clock = until % 1
+  ride.shot = { ...shot }
+  ride.drawn = copyOf(whole)
+  if (ride.clock > 0) step(ride.drawn, shot, pig, ground, ride.clock)
 }

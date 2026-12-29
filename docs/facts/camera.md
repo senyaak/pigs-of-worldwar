@@ -446,8 +446,8 @@
   while the camera pans up after it (`weapons/fire/shot-camera-modes.md`
   § …and the AIM POINT, 0x4a3b69..0x4a3c17, 0x4a3ed1; the mode's only
   vertical limits are the elevation spring's and the map's ±12288, § Mode
-  0x0D). Code: `pursue` in `three/chase.ts` (`AIM_CHASE`, `AIM_RISE`,
-  `AIM_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
+  0x0D). Code: `lib/game/rideCamera.ts` (`LOOK_FLAT`, `LOOK_RISE`,
+  `LOOK_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
   `e2e/002/grenade-aim.spec.ts`.
 - `[exe]` **THE RIDE LINES UP WITH THE THROWING PIG AND WIDENS AS THE SHOT
   LEAVES IT.** Mode 0x0D goes about the aim point, never about the flight. The
@@ -460,20 +460,32 @@
   0x4a3ccb..0x4a3e09). It closes on that place a third of the gap a frame on the
   flat and a fifth in height, and not at all within 20
   (`frontend/pause-camera.md` § What every mode gets, 0x4a0c54..0x4a0d6c). A
-  piece a shell bursts into is ridden by the same pig. Code: `pursue` in
-  `three/chase.ts`, handed the pig by `three/battle/shotWatch.ts`; specs
+  piece a shell bursts into is ridden by the same pig. Code:
+  `lib/game/rideCamera.ts`, handed the pig by `three/battle/shotWatch.ts`; specs
   `unit/rideCircle.spec.ts`, `e2e/002/ride-circle.spec.ts`.
-- `[gap]` **The same ride's sense, height, start and limits are not the exe's
-  yet** (senyaak/pigs-of-worldwar#1837). It circles the other way round
-  (0x4a3d88). The camera is taken to 17.6° over the point from wherever it
-  stands and looks straight at the point; in the exe row 0x0D's 824 is only the
-  lowest the view may stand, 0x100 the highest (0x4a0900), so a camera between
-  the two keeps its height, and the tilt of 0x46 puts the lowest at about 23.7°
-  (0x4a0e14..0x4a0e35). The point starts on the shot, where the exe's starts
-  where the view before it looked; a piece a shell bursts into goes on with the
-  ride, where the exe's starts over (0x432bda, 0x49f753); the circle is not held
-  inside ±12288 (0x4a3e21..0x4a3e5e), nor lifted over ground that rises between
-  the point and the camera (0x4a0030).
+- `[exe]` **THE RIDE GOES ROUND TO THE CAMERA'S LEFT, AND THE POINT IS UNDER THE
+  MIDDLE OF THE PICTURE** (`weapons/fire/shot-camera-modes.md` § Mode 0x0D):
+  - The circle starts straight behind the way the pig faced as the ride began and
+    goes round ten of 4096 a frame, to 0x300, 67.5°: the camera slides to its left
+    and looks round to its right (0x49fa72..0x49fa82, 0x4a3d88..0x4a3dea;
+    `library/handedness.md`). Its place is held within 12288 of the map's middle in
+    x and in z (0x4a3e21..0x4a3e5e).
+  - The view looks 17.6° down, and that has the 0x46 it rests above the point in it
+    (0x49f912, 0x4a0e14..0x4a0e35), so on open ground the camera comes to stand
+    about 23.7° over the point, from above and from below alike: 0x4a0900 bounds
+    the pitch WANTED, and the camera's own is taken all the way to it. While the
+    circle widens it lags a few degrees lower.
+  - Ground that rises between the point and the camera makes the pitch wanted
+    steeper, to 67.5° at the most, and the camera climbs over it (0x4a0030).
+  - The point starts where the view before it looked: the pig, with a weapon in
+    hand. Neither the mode's entry (0x49f912) nor the handing over of a projectile
+    (0x49ecb4..0x49ece1) writes it.
+  - A piece a shell bursts into, ridden on, starts the ride over: the line-up
+    behind the way the pig faces now, and the whole turn again (0x432bda, 0x49f753,
+    0x49f798). The point sweeps across to the piece.
+
+  It is stepped in the exe's frames whatever the screen draws at. Code:
+  `lib/game/rideCamera.ts`; spec `unit/rideView.spec.ts`.
 - `[exe]` **MODE 1 NEVER MOVES, WHATEVER COMES AT IT.** It writes no position
   and the camera code has no collision query, so a subject flying at the lens
   turns the camera and moves it not at all
