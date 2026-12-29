@@ -41,7 +41,8 @@ themselves, and how it moves. `lib/game/barrel.ts`, `lib/game/gunTurn.ts`,
   `readyBarrelAim`), and the barrel follows the aim.
 
 - `[exe]` **It never swings sideways by itself.** Left and right turn the whole
-  gun or pillbox about its centre, at a quarter of a pig's turn
+  gun or pillbox about its centre, at a quarter of a pig's turn, or of the
+  sights' slower one down the barrel cam ([input.md](input.md))
   (`objects/buildings.md`, 0x4402B0, the request over four at 0x4402DD); only
   those two of the six buildings turn (0x4402CC). A hull turns at half a pig's
   turn, every kind alike (`objects/vehicles.md`, 0x49B9E5). The pig inside a
