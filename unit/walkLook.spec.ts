@@ -127,7 +127,8 @@ test('R2: a pig walks up a ramp, or aside of it when its step would end too far 
     steps(s, 24, field)
     return s
   }
-  // exe: 0x478EF9..0x4790D4, 0x4AAED8..0x4AAF3E — the edge is 80.6 up and the step
+  // exe: 0x478EF9..0x4790D9, 0x4AAED8..0x4AAF3E (objects/ramps.md § A pig's step at
+  // the foot and the head, its script) — the edge is 80.6 up and the step
   // up reaches 128, so a step of 52 may end 47.4 past the edge and no more.
   const climbed = up(8)
   expect(climbed.z).toBeCloseTo(0, 6)
