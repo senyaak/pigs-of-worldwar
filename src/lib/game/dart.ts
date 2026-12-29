@@ -13,7 +13,9 @@
 // - The update's height clamp and the map's edge after that.
 //
 // What a dart meets in the air — a pig, a box, a dummy — is the bullets'
-// business (lib/game/bullets.ts), which hands it in as `meets`.
+// business (lib/game/bullets.ts), which hands it in as `meets`. When the frame has
+// crossed the ground by then too, the ground's contact is answered first
+// (`weapons/fire/body-and-ground.md`; `land` there).
 //
 // Pure, game space (Y-down), units a second like every speed in lib/game.
 
@@ -21,6 +23,7 @@ import { Approach, approachOf } from './approach'
 import { FIXED, FRAME_SECONDS, groundMaterial } from './ballistics'
 import type { Bounciness, Velocity } from './ballistics'
 import { dragSpin, respondToSurface } from './contactResponse'
+import type { FrameWay } from './frameWay'
 import { waterSkipKick } from './grenade'
 import { surfaceCrossing } from './groundSegment'
 import { cellsOf } from './mapCells'
@@ -29,10 +32,9 @@ import { clampHeight, fall, flyFrames, pastEdge } from './roundFlight'
 import type { TerrainQuery } from './terrain'
 import { WATER_DOUSE_SPEED, contactSpeed } from './waterContact'
 import type { Mines } from './mines'
-import type { Obstacle } from './obstacles'
 import { TrippedBy } from './trippedMine'
 import type { Point } from './pose'
-import type { Emit, ShotEnd } from './events'
+import type { Emit, RoundEnd, ShotEnd, Struck } from './events'
 
 /**
  * The two darts' kinds, 0x24 (17 MEDIC DART) and 0x36 (18 TRANQUILLISER
@@ -66,18 +68,13 @@ export interface DartFlight {
   /** The frames it has flown, `[proj+0xA4]`: zeroed by the constructor
    * (0x431FAE), counted once a frame (0x436727..0x436747). */
   frames: number
-  /** The mount it was fired out of by a pig in a seat (lib/game/seatShot.ts), until
-   * its first frame ends: the sweep asks that box once, about the whole frame,
-   * and a piece of a frame that ends inside it would be met (0x4063A2). */
-  within?: Obstacle['id']
   /** The body's spin, `[body+0x94]`: zero at birth (0x412430..0x412448),
    * written only by a contact. */
   spin: Velocity
 }
 
-/** A dart as it leaves the muzzle, or the seat inside the mount `within`. */
-export const launchDart = (shot: Shot, within?: Obstacle['id']): DartFlight => ({
-  within,
+/** A dart as it leaves the hand. */
+export const launchDart = (shot: Shot): DartFlight => ({
   from: { x: shot.x, y: shot.y, z: shot.z },
   frames: 0,
   spin: { x: 0, y: 0, z: 0 }
@@ -87,12 +84,11 @@ export const launchDart = (shot: Shot, within?: Obstacle['id']): DartFlight => (
 export interface DartWorld {
   query: TerrainQuery
   mines: Pick<Mines, 'tread'>
-  /** What it meets in the air where it now is, come there `from` — a pig, a box,
-   * a dummy — or null. The bullets' own test (lib/game/bullets.ts). */
-  meets: (shot: Shot, from: Point) => ShotEnd | null
-  /** What the mount it was fired out of makes of its first frame, come there
-   * `from`: the end of it, or null when it is out. */
-  leaves: (shot: Shot, from: Point, mount: Obstacle['id']) => ShotEnd | null
+  /** What it meets in the air where it now is, come there `from` in the frame
+   * `way` — a pig, a box, a dummy — or null. The bullets' own test
+   * (lib/game/bullets.ts), which asks `spent`, whether dry ground has ended the dart
+   * already, once it has found a body and before it does anything to it. */
+  meets: (shot: Shot, from: Point, way: FrameWay, spent: () => boolean) => Struck | null
   /** It has touched the ground or the water, ended there or not. */
   grounded: (shot: Shot) => void
   /** The longest step the air test may be asked across, in world units. */
@@ -100,19 +96,12 @@ export interface DartWorld {
 }
 
 /**
- * The end of one of the dart's frames: its step has carried it from
- * `flight.from` to where the shot is now. What ended it, or null when it flies
- * on.
+ * The ground or the water this frame of the dart's has crossed on its way from
+ * `flight.from` to where the shot is now, answered. What ended it, or null when it
+ * crossed neither or flies on.
  */
-export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit): DartEnd | null {
+function meetGround(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit): 'ground' | 'water' | null {
   const { query } = world
-  // Gravity from the frame after its age passed its life: the tail calls
-  // 0x4AA0D0 once `[proj+0xA4]` is over the life (0x4368F5..0x436917), which
-  // hands it plain gravity (0x4AA0EC) once and for good (0x4164FD..0x4164FF);
-  // the step integrates the move with the old velocity and the force after it
-  // (0x410EAD). The drag stays off (0x410DEA..0x410DF1).
-  fall(shot, flight.frames + 1)
-  flight.spin = dragSpin(flight.spin)
   const at = surfaceCrossing(cellsOf(query), flight.from, shot)
   if (at) {
     world.grounded(shot)
@@ -170,6 +159,24 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
       emit({ kind: 'skimmed', at: level })
     }
   }
+  return null
+}
+
+/**
+ * The end of one of the dart's frames: its step has carried it from
+ * `flight.from` to where the shot is now. What ended it, or null when it flies
+ * on.
+ */
+export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit): DartEnd | null {
+  // Gravity from the frame after its age passed its life: the tail calls
+  // 0x4AA0D0 once `[proj+0xA4]` is over the life (0x4368F5..0x436917), which
+  // hands it plain gravity (0x4AA0EC) once and for good (0x4164FD..0x4164FF);
+  // the step integrates the move with the old velocity and the force after it
+  // (0x410EAD). The drag stays off (0x410DEA..0x410DF1).
+  fall(shot, flight.frames + 1)
+  flight.spin = dragSpin(flight.spin)
+  const met = meetGround(shot, flight, world, emit)
+  if (met !== null) return met
   flight.frames++
   clampHeight(shot)
   const gone = pastEdge(shot)
@@ -182,14 +189,31 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
  * air test at steps no longer than `world.reach`, and ending each of the
  * exe's frames where the battle's clock passes it.
  */
-export function flyDart(shot: Shot, flight: DartFlight, delta: number, world: DartWorld, emit: Emit): DartEnd | null {
-  const frameEnd = (): DartEnd | null => {
-    // The sweep asks the boxes before the ground (0x4072B1, then 0x4076C5), and the
-    // first contact ends the dart.
-    const met = flight.within === undefined ? null : world.leaves(shot, flight.from, flight.within)
-    if (met !== null) return met
-    flight.within = undefined
-    return endDartFrame(shot, flight, world, emit)
-  }
-  return flyFrames<DartEnd>(shot, delta, world.reach, (from) => world.meets(shot, from), frameEnd)
+export function flyDart(
+  shot: Shot,
+  flight: DartFlight,
+  delta: number,
+  world: DartWorld,
+  emit: Emit
+): RoundEnd<DartEnd> | null {
+  return flyFrames<RoundEnd<DartEnd>>(
+    shot,
+    delta,
+    world.reach,
+    (from, way) => {
+      /** The ground this frame has crossed already, answered once and only if a body is
+       * met: with none it waits for the frame's end. */
+      const ground: { met: ReturnType<typeof meetGround> | undefined } = { met: undefined }
+      const body = world.meets(shot, from, way, () => {
+        if (ground.met === undefined) ground.met = meetGround(shot, flight, world, emit)
+        return ground.met === 'ground'
+      })
+      if (ground.met) return { end: ground.met, body }
+      return body && { end: body, body: null }
+    },
+    () => {
+      const end = endDartFrame(shot, flight, world, emit)
+      return end && { end, body: null }
+    }
+  )
 }

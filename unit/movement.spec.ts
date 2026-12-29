@@ -47,11 +47,14 @@ test('a shaped wall is that surface over only its own half of the tile', { tag: 
   expect(step(0, 400, NORTH, 500).outcome).toBe('moved')
 })
 
-test('the world limit refuses the step rather than sliding along it', { tag: '@nodata' }, () => {
+test('the world limit cuts the step to the line, and refuses it with nothing left', { tag: '@nodata' }, () => {
   const east = Math.PI / 2
-  const move = step(WORLD_LIMIT, 0, east, STRIDE)
-  expect(move.outcome).toBe('limit')
-  expect(move.x).toBe(WORLD_LIMIT)
+  // exe: terrain/boundary.md, 0x478D40..0x478DC9 — x and z are cut each by itself.
+  const slant = step(WORLD_LIMIT - 20, 0, Math.PI / 4, STRIDE)
+  expect(slant.outcome).toBe('moved')
+  expect(slant.x).toBe(WORLD_LIMIT)
+  expect(slant.z).toBeCloseTo(STRIDE * Math.SQRT1_2)
+  expect(step(WORLD_LIMIT, 0, east, STRIDE)).toEqual({ outcome: 'limit', x: WORLD_LIMIT, z: 0 })
 })
 
 test('a pig the line does not hold walks past it', { tag: '@nodata' }, () => {

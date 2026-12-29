@@ -135,7 +135,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
       const { x, z } = exitSpot(within, state.loco)
       const to = { x, y: clearHeight(query.height(x, z), way, x, z), z }
       state.carry = carryOut(state.loco, to, clipSeconds(core.clips[INOUT_CLIP]))
-      state.leaving = { pig: acting, mount: within.mount }
+      state.leaving = { pig: acting, from: within }
       state.doorSkill = doorSkillOf(within.mount)
       anim.playOnce(acting, INOUT_CLIP, DOOR_FROM)
       return true
@@ -190,7 +190,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
   // than from the ground under it, and then a still velocity lets the ordinary
   // landing put him on it.
   if (state.leaving?.pig === acting && !anim.animating(acting)) {
-    const { mount } = state.leaving
+    const { mount } = state.leaving.from
     state.leaving = null
     state.carry = null
     doorShot(core, acting)

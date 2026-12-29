@@ -10,8 +10,9 @@
 // edge of the world; what makes it leave the ground is walking off an object
 // (lib/game/locomotion.ts, lib/game/nothingUnder.ts).
 //
-//   1. clamp the candidate to the world limits — nothing left, refuse
-//   2. otherwise walk; the caller takes the ground height with it
+//   1. cut the candidate to the world limits, x and z each by itself (0x46B461..0x46B494,
+//      0x478D40..0x478D72) — neither left to move, refuse
+//   2. otherwise walk what is left; the caller takes the ground height with it
 //
 // The wall flag does not block either (0x46B3E3..0x46B52C, `movement/walls.md`).
 // What keeps a pig from climbing a wall is the slot it walks in there and the
@@ -72,6 +73,9 @@ export const STEP_DOWN = 32
  * (exe `|nDist| * 3 / 2`). */
 export const FALL_SPEED_FACTOR = 1.5
 
+/** Less than this left by the cut is nothing: the sine of a half turn is not quite 0. */
+const NOTHING_LEFT = 1e-6
+
 export type MoveOutcome =
   /** The world limits ate the whole step — the only refusal there is. */
   | 'limit'
@@ -103,7 +107,10 @@ export function step(
   const wantX = x + Math.sin(heading) * distance
   const wantZ = z + Math.cos(heading) * distance
   const { x: toX, z: toZ } = heldAtLimit ? clampToWorld(wantX, wantZ) : { x: wantX, z: wantZ }
-  if (toX !== wantX || toZ !== wantZ) return { outcome: 'limit', x, z }
+  // Neither axis left to move, and only then, is the step refused (0x478DA3..0x478DD2):
+  // a step cut on one goes on along the line with the other.
+  const cut = toX !== wantX || toZ !== wantZ
+  if (cut && Math.abs(toX - x) < NOTHING_LEFT && Math.abs(toZ - z) < NOTHING_LEFT) return { outcome: 'limit', x, z }
   // No drop ends the step: `UpdateMovement`'s probe arm takes a step 500 down
   // like a level one, in the same frame (0x46B3F1..0x46B6B1,
   // `movement/walk-off.md`). And no wall refusal, because the original has

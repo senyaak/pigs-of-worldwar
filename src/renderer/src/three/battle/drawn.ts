@@ -30,11 +30,14 @@ export interface Stance {
   pig: number
   /** The engine's own word on whether it is in the water (three/chase.ts). */
   swimming: boolean
+  /** Which way the barrel of the vehicle it is in points, or null
+   * (`BattleSnapshot.barrel`). */
+  barrel: number | null
 }
 export const stanceNow = ({ engine }: Pick<SceneCore, 'engine'>): Stance => {
   const at = engine.snapshot()
   const { x, y, z, heading, swimming } = at.loco
-  return { x, y, z, heading, swimming, pig: at.acting }
+  return { x, y, z, heading, swimming, barrel: at.barrel, pig: at.acting }
 }
 /** A jump in the state is not a movement to draw: a new turn, a warp, the
  * moment the squad lands. Both ends become the same place, so nothing is
@@ -105,11 +108,19 @@ export const drawnStance = (core: SceneCore, soldier: Soldier): Omit<Stance, 'pi
   const shot = pigShot(core, soldier.pig.id)
   if (shot?.arriving) {
     const at = drawnAt(core, `drop:${shot.id}`, shot)
-    return { ...at, heading: shot.heading, swimming }
+    return { ...at, heading: shot.heading, swimming, barrel: null }
   }
   if (soldier.pig.id === state.now.acting) return stanceAt(core, engine.alpha())
   const at = shot ?? soldier.pig.position
-  return { x: at.x, y: at.y, z: at.z, heading: shot?.heading ?? soldier.pig.heading, swimming }
+  return { x: at.x, y: at.y, z: at.z, heading: shot?.heading ?? soldier.pig.heading, swimming, barrel: null }
+}
+
+/** The barrel's heading `alpha` of the way from the one to the other. A step that begins
+ * or ends it is no turn of a barrel: it is where the step ENDED. */
+const barrelAt = ({ before, after }: SceneCore['state'], alpha: number): Stance['barrel'] => {
+  if (before.barrel === null || after.barrel === null) return after.barrel
+  const turn = after.barrel - before.barrel
+  return before.barrel + Math.atan2(Math.sin(turn), Math.cos(turn)) * alpha
 }
 
 /** Where to draw it, `alpha` of the way from the one to the other. Heading
@@ -123,6 +134,7 @@ export const stanceAt = (core: SceneCore, alpha: number): Omit<Stance, 'pig'> =>
     z: state.before.z + (state.after.z - state.before.z) * alpha,
     heading: state.before.heading + turn * alpha,
     // Not a thing to interpolate: it is where the pig ENDED the step.
-    swimming: state.after.swimming
+    swimming: state.after.swimming,
+    barrel: barrelAt(state, alpha)
   }
 }

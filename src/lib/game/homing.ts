@@ -37,11 +37,12 @@
 // three axes are taken one-for-one the way every flight here takes them.
 //
 // The battle fires it at the end of the gauge press's fuse, at the target the
-// placing press put down (lib/game/attack.ts, lib/game/homingAim.ts), off the
-// ROCKET's muzzle (lib/game/bullets.ts). Its launch is heard (`fired`, the
-// fire arm's L_ROC at pitch 90, 0x47AFE6) and its burst is the `blasted` of
-// effect 0x49, whose E_1 the shared tail plays (0x43338A); the scene draws it
-// as `WE_ROCKT` and rides it in camera mode 0x0A (three/battle/watch.ts).
+// placing press put down (lib/game/attack.ts, lib/game/homingAim.ts), from
+// beside the hand, by the ROCKET's row (lib/game/bullets.ts, `birthOffset`).
+// Its launch is heard (`fired`, the fire arm's L_ROC at pitch 90, 0x47AFE6) and
+// its burst is the `blasted` of effect 0x49, whose E_1 the shared tail plays
+// (0x43338A); the scene draws it as `WE_ROCKT` and rides it in camera mode 0x0A
+// (three/battle/watch.ts).
 //
 // Pure, game space (Y-down), like the rest of lib/game.
 
@@ -55,7 +56,7 @@ import type { LaunchHolds } from './launchHold'
 import { lastMove, strike } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
-import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
+import { UNTURNED, birthAxes, boxBodyOf, flightAxes } from './projectileBody'
 import type { BoxBody, ProjectileBody } from './projectileBody'
 import { blastReach } from './grenade'
 import { LOB_STEP } from './lobs'
@@ -65,9 +66,10 @@ import { MuzzleId } from './muzzleFlash'
 import { TrippedBy } from './trippedMine'
 import type { Random } from './random'
 import { HAND_BONE } from './pose'
+import type { FrameWay } from './frameWay'
 import type { Point, Pose } from './pose'
 import type { Pig } from './game'
-import { muzzleOffset } from './bullets'
+import { birthOffset, muzzleOffset } from './bullets'
 import type { Emit } from './events'
 import { ANGLE_UNITS, HOMING_SKILL, bearingOf, yawOfHeading } from './targeting'
 import { sinkFor, startSink } from './waterSink'
@@ -147,7 +149,7 @@ export interface HomingWorld extends BlastWorld {
   holds?: Pick<LaunchHolds, 'raise' | 'touched' | 'reached' | 'passes'>
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
-  /** Where the hand is: the missile leaves from the muzzle off it. */
+  /** Where the hand is: the missile leaves from beside it. */
   pose: Pose
   /** Every OTHER projectile's body, flying or lying, each its own kind's
    * collider where it is (lib/game/projectileBody.ts): touching one sets it
@@ -220,8 +222,9 @@ export interface Homing {
    */
   launch(pig: Pig, from: Point, aim: number, charge: number, target: Point): boolean
   /**
-   * …and fire one off the pig's own muzzle: the ROCKET's row off the HAND
-   * bone (lib/game/bullets.ts), the shot routine's for 34 (0x47A076). False
+   * …and fire one off the pig's own hand, by the ROCKET's row, the shot
+   * routine's for 34 (0x47A076; lib/game/bullets.ts, `birthOffset`), with its
+   * muzzle effect at the barrel's end. False
    * when the pig has no posed hand, or one is still up.
    */
   fire(pig: Pig, aim: number, charge: number, target: Point): boolean
@@ -240,8 +243,10 @@ export interface Homing {
 
 /** The speed the constructor gives it: the row's speed scaled by the charge
  * out of 4096, rounded down — the constructor's own sum (lib/game/grenade.ts,
- * `lob`). */
-export const launchSpeed = (charge: number): number => Math.floor((HOMING_ROW_SPEED * charge) / ANGLE_UNITS)
+ * `lob`) — and never under 150 a frame, kind 35's alone (0x432170..0x432182). */
+export const launchSpeed = (charge: number): number =>
+  Math.max(SLOWEST, Math.floor((HOMING_ROW_SPEED * charge) / ANGLE_UNITS))
+const SLOWEST = 150
 
 export function createHoming(world: HomingWorld, emit: Emit): Homing {
   let missile: Missile | null = null
@@ -286,13 +291,13 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
   }
 
   /**
-   * What it is touching where it now is, come there `from`: water first, the landscape handler's
+   * What it is touching where it now is, come there `from` in the frame `way`: water first, the landscape handler's
    * own order, then the ground, a box, a crate and a pig. Every one of them
    * but the water turns it to state 6 in either state, the arming fall or the
    * seek — row +0x1C's 4 is the whole test, in both handlers (0x437F37,
    * 0x438481). True when it has ended.
    */
-  const touch = (one: Missile, from: Point): boolean => {
+  const touch = (one: Missile, from: Point, way: FrameWay): boolean => {
     // WATER first: the water arm douses a2 3 and 4 whatever the speed
     // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The splash
     // comes first either way, as every projectile's does (lib/game/lobs.ts).
@@ -326,8 +331,14 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // …then a body (0x438481). The firer is out of the world for the launch
     // hold its fire arm sets (0x47AFED; lib/game/launchHold.ts), and a body like
     // any other after it.
-    const body = homingBody(one)
-    if (bodyMet(body, from, world)) {
+    //
+    // Where its first frame ends it is still in the pose it was born in, by its own
+    // two angles (0x432371): the update that turns it to its movement comes after the
+    // sweep (0x4361F2). So one of a charge up to about 0x610, aimed 45° up at a
+    // touching pig, clips its head (`weapons/fire/muzzle-in-box.md` § What the player
+    // sees). The pieces before the frame's end are the remake's own.
+    const body = one.age === 1 && way.ended ? boxBodyOf(HOMING_KIND, one, birthAxes(one)) : homingBody(one)
+    if (bodyMet(body, from, world, way)) {
       hit(one)
       return true
     }
@@ -371,12 +382,13 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
     // cannot carry it through a pig or a wall (lib/game/lobs.ts, `LOB_STEP`;
     // lib/game/guided.ts does the same).
     const pieces = Math.max(1, Math.ceil(Math.hypot(one.vx, one.vy, one.vz) / LOB_STEP))
+    const began = { x: one.x, y: one.y, z: one.z }
     for (let piece = 0; piece < pieces; piece++) {
       const from = { x: one.x, y: one.y, z: one.z }
       one.x += one.vx / pieces
       one.y += one.vy / pieces
       one.z += one.vz / pieces
-      if (touch(one, from)) return
+      if (touch(one, from, { from: began, ended: piece === pieces - 1 })) return
     }
     if (!one.seeking) one.vy += ARMING_GRAVITY
   }
@@ -410,19 +422,22 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
       // Its launch is heard: the fire arm's L_ROC, at pitch 90
       // (0x47AFE6, audio/battle.ts `homing`).
       emit({ kind: 'fired', skill: HOMING_SKILL })
-      // The last thing its shot does (0x47CD88).
-      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: from, heading: pig.heading, aim: angle } })
       return true
     },
     fire(pig, angle, charge, target) {
-      const offset = muzzleOffset(HOMING_SKILL)
-      if (offset === null) {
+      const born = birthOffset(HOMING_SKILL)
+      const muzzle = muzzleOffset(HOMING_SKILL)
+      if (born === null || muzzle === null) {
         console.warn('homing: skill 34 has no muzzle row')
         return false
       }
-      const from = world.pose.boneToWorld(pig, HAND_BONE, offset)
-      if (from === null) return false
-      return homing.launch(pig, from, angle, charge, target)
+      const from = world.pose.boneToWorld(pig, HAND_BONE, born)
+      const flash = world.pose.boneToWorld(pig, HAND_BONE, muzzle)
+      if (from === null || flash === null) return false
+      if (!homing.launch(pig, from, angle, charge, target)) return false
+      // The last thing its shot does (0x47CD88), at the barrel's end.
+      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: flash, heading: pig.heading, aim: angle } })
+      return true
     },
     blasted(sweep) {
       // Row 35's a2 of 4 sets it off in any state, the arming fall included

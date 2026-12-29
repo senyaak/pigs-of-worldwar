@@ -16,7 +16,6 @@ import { TURN_ROW } from '../handRow'
 import { createLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import type { MissedTurn } from '../missedTurn'
-import type { MountClass } from '../mounts'
 import type { DoorSkill, Order } from '../orders'
 import type { PregameItem } from '../pregameCard'
 import type { PressCut } from '../pressCamera'
@@ -202,9 +201,9 @@ export interface BattleState {
    * (lib/game/script.ts). */
   pending: { id: number; y: number }[]
   /** The pig on its way back OUT of a mount, playing the last of the clip going
-   * in plays whole (lib/game/doorway.ts), and which class of mount: the two let go
-   * of it differently. */
-  leaving: { pig: Pig; mount: MountClass } | null
+   * in plays whole (lib/game/doorway.ts), and the mount it comes out of: the two
+   * classes let go of it differently. */
+  leaving: { pig: Pig; from: Building } | null
   /** …and what the door is adding to its position this frame, either way. */
   carry: Carry | null
   /** The footing a pig going IN is leaving behind, kept whole for the door to

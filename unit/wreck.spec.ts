@@ -232,11 +232,12 @@ test('#677 a building is caught out to the radius past its own box', { tag: '@no
     burst({ x: 3000 - x, y: -100, z }, GRENADE, world, () => {})
     return world.buildings!.standing.map((one) => one.health)
   }
-  // 5.59 of the thirty at 1279 (0x4406EF, 0x4406F4).
-  expect(left(1279, 0)).toEqual([195])
+  // Its box's corner radius is 443.4, so a grenade falls off over 955 on it
+  // (0x48CC40..0x48CC4F): 11.93 of the thirty at 1279, cut (0x4406EF, 0x4406F4).
+  expect(left(1279, 0)).toEqual([189])
   expect(left(1280, 0)).toEqual([200])
-  // 1272 away on the diagonal, 5.80, and past no face by more than 644.
-  expect(left(900, 900)).toEqual([195])
+  // 1272 away on the diagonal, 12.10, and past no face by more than 644.
+  expect(left(900, 900)).toEqual([188])
 })
 
 test('at its health it goes: its pigs out, then its own quiet blast catches them', { tag: '@nodata' }, () => {
@@ -322,11 +323,12 @@ test('a building\'s blow is cut to whole points, as the pig\'s beside it is', { 
   // Both 1024 from the burst, the gun on one side of it and the pig on the other.
   outside.position = { x: 5048, y: -100 + outside.body.footOffset, z: 0 }
   burst({ x: 4024, y: -100, z: 0 }, GRENADE, world, (event) => events.push(event))
-  // exe: objects/buildings.md, 0x4406EF, 0x4406F4 — the falloff every body runs, cut to
-  // whole points: 13.71 of the thirty is 13, off the gun's 200.
-  expect(world.buildings!.standing.map((one) => one.health)).toEqual([187])
-  expect(events.find((one) => one.kind === 'damaged' && one.structure === true)).toMatchObject({ amount: 13 })
-  // exe: weapons/fire/blast-range-and-rim.md, 0x477C4A — the pig's the same.
+  // exe: objects/buildings.md, 0x4406EF, 0x4406F4 — the falloff over the gun's own size,
+  // 955 (0x48CC40..0x48CC4F), cut to whole points: 17.94 of the thirty is 17, off its 200.
+  expect(world.buildings!.standing.map((one) => one.health)).toEqual([183])
+  expect(events.find((one) => one.kind === 'damaged' && one.structure === true)).toMatchObject({ amount: 17 })
+  // exe: weapons/fire/blast-range-and-rim.md, 0x477C4A — the pig's, over its 707, is 13.71
+  // and cut the same.
   expect(outside.health).toBe(87)
 })
 

@@ -84,9 +84,9 @@ test('8 RIFLE BURST: three rounds, 9000 of reach, 15 points and a knock of 48 fo
   expect(reach).toBeCloseTo(300 * 30, 3)
   // exe: weapons/fire/damage.md: row +0x0C 1920; 0x478796: kind 0x0E has `edi` 1,
   // so each round that lands pays its own 15. The first two land. The third leaves 32
-  // of 4096ths up (weapons/fire/burst.md, 0x479CBD): from a muzzle some 220 over the
+  // of 4096ths up (weapons/fire/burst.md, 0x479CBD): from some 200 over the
   // ground it is past the top of a pig's box, 320 (movement/collision-box.md,
-  // 0x466F19), from about 2000 on, and the dummy stands 2270 off, before the two
+  // 0x466F19), from about 2460 on, and the dummy stands 2500 off, before the two
   // knocks take it further.
   expect(damage).toEqual([15, 15])
   expect(lost).toBe(30)
@@ -106,7 +106,7 @@ test('9 MACHINE GUN: eleven rounds, 7500 of reach, the first round ×5 and the o
   // 0x47878F: kind 0x10 has `edi` 5, so the first round to land is 20. It is the
   // only one: the pig sweeps through 36 of 4096ths between two rounds
   // (weapons/fire/burst.md, 0x479D03: nine a frame, four frames), which at the
-  // dummy's 2270 from the muzzle is 125 to the side, past its 80 (PIG_HALF,
+  // dummy's 2550 from where the round is born is 141 to the side, past its 80 (PIG_HALF,
   // lib/game/pigBox.ts).
   expect(damage).toEqual([20])
   expect(lost).toBe(20)

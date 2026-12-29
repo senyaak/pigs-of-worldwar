@@ -49,6 +49,17 @@ export type PigId = number
  * hard — three different impact noises (lib/game/bullets.ts). */
 export type ShotEnd = 'flesh' | 'water' | 'hard'
 
+/** …and what of it a BODY can be. */
+export type Struck = Exclude<ShotEnd, 'water'>
+
+/** What stopped a round, by whatever names its ends: when that is the ground or the
+ * water, `body` is what the same step met beside it and was still hit (`land`,
+ * lib/game/bullets.ts). */
+export interface RoundEnd<End = ShotEnd> {
+  end: End
+  body: Struck | null
+}
+
 export type BattleEvent =
   // ——— weapons ———
   /** A gun went off: the report is per weapon. */
@@ -290,8 +301,10 @@ export type BattleEvent =
    * EVERY weapon use, not only the ones that break something
    * (`turns/aftermath.md`). `ownSound` is set when the arm that ended it
    * played a sound of its own — a dart on dry ground, `dartGrounded`, a flame,
-   * `flameOut` — so the ear adds no impact noise. */
-  | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean }
+   * `flameOut` — so the ear adds no impact noise. `body` is what it went into in
+   * the same step as the ground or the water it ended in, when that has a noise of
+   * its own, heard as well (lib/game/bullets.ts, `land`). */
+  | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean; body?: Struck }
   /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
    * landscape handler's I_BULIT1 at 100/100 on the spot, and its destructor's
    * effect 0x3F (lib/game/dart.ts). */

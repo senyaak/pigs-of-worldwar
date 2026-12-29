@@ -81,12 +81,14 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   orders the candidates by id, a record's being its 1-based place in the file
   and a made crate's or decoy's the next past every record's
   (`lib/game/snapObjects.ts`, `lib/game/scenery.ts`).
-- `[exe]` **It leaves from the ROCKET's muzzle**, row 1 of 0x4D0EE0 off the
-  hand: index 28 of the shot routine's byte map is 0x0D, whose arm is
+- `[exe]` **It leaves from beside the hand**, at the x and y of the ROCKET's row, 1 of
+  0x4D0EE0, and its muzzle effect stands at the whole row, the barrel's end (0x47A0DC,
+  0x47A128, `weapons/fire/muzzle-in-box.md`): index 28 of the shot routine's byte map is 0x0D, whose arm is
   0x47A076 (`weapons/missiles.md` § In flight).
 - `[exe]` **The flight:** it leaves along the aim — which, unlike the guided
   missile's, has no 45° floor (`weapons/missiles.md`, 0x46A86D) — and the
-  heading at 400 × the charge out of 4096, an ordinary falling shot for
+  heading at 400 × the charge out of 4096, never under 150 (0x432170..0x432182), an
+  ordinary falling shot for
   twelve frames; then gravity comes off and it
   steers onto the target, at most 0x40 of a turn (5.6°) a frame on each axis,
   flying straight at its launch speed (`weapons/missiles.md`, 0x436A2D,
@@ -110,6 +112,20 @@ answers it (`lib/game/attack.ts`). Specs: `unit/homingAim.spec.ts`,
   64, turned to its flight ([shell-contacts.md](shell-contacts.md)), along
   the frame's move in `LOB_STEP` pieces (`lib/game/bodyTouch.ts`,
   `bodyMet`).
+- `[exe]` **Its first frame ends in the pose it was born in** (0x432371); the
+  update that turns it to its movement comes after the sweep (0x4361F2). So let
+  go at the 45° it comes up with, square on at a touching pig, it clips the pig's
+  head at a charge up to about 0x610 and passes over it at a stronger one
+  (`weapons/fire/muzzle-in-box.md` § What the player sees). `touch` in
+  `lib/game/homing.ts`; `unit/muzzleInBox.spec.ts`.
+- `[exe]` **Of a body and the ground met at once the ground answers first**, as for a
+  gun's round ([shell-contacts.md](shell-contacts.md)): a mine in the tile goes off, and
+  water puts the missile out with no burst. On dry ground it goes off by either, once
+  (0x437F45, 0x43848F; `weapons/fire/body-and-ground.md`).
+- `[gap]` **Along the rest of a frame its whole box is asked.** The exe asks its middle on
+  the way and its box where the frame ends (`movement/sweep.md` § The test). So a strong
+  one aimed up can brush the head of a near pig that the exe's passes over.
+  Owner: senyaak/pigs-of-worldwar#881.
 - `[exe]` **The touch itself does nothing to what it meets**: a pig turns
   kind 35 away (0x478735..0x478756), and a vehicle, a building, a prop at
   rest and a crate on the ground answer a projectile with nothing; it takes

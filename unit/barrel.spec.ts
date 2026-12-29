@@ -252,7 +252,11 @@ test.describe('the round leaves through its own carrier', () => {
       },
       (event) => events.push(event)
     )
-    expect(bullets.fire(gunner, 0x200, { from, ...barrelBearing('building', field, 0x200, LEVEL), carrier })).toBe(true)
+    // Sent back through the pillbox, level: a round that is out of a box by the end of
+    // its first frame is not met by it whosever it is, and up the barrel it is out by then
+    // (exe: weapons/fire/muzzle-in-box.md).
+    const { heading } = barrelBearing('building', field, 0x200, LEVEL)
+    expect(bullets.fire(gunner, 0x200, { from, heading: heading + Math.PI, aim: 0, carrier })).toBe(true)
     // 45 fires a burst whose first round leaves on frame 20, not at the press
     // (weapons/fire/burst.md, 0x479CC7): step to that round.
     const step = (): void => held.step(() => bullets.update(FRAME_SECONDS))
@@ -281,7 +285,9 @@ test.describe('the round leaves through its own carrier', () => {
 
   test('…where the same round from anywhere else stops in the wall', { tag: '@nodata' }, () => {
     const shot = fireFromPillbox(-1)
-    expect(shot.live).toBe(0)
+    // Born inside them, it is met where its first frame ends, still inside
+    // (exe: movement/sweep-point-mover.md, 0x4063A2).
+    expect(shot.out, 'it is out of the pillbox').toBe(false)
     expect(shot.events.find((one) => one.kind === 'shotLanded')).toMatchObject({ hit: 'hard' })
   })
 })

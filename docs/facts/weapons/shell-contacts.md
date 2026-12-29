@@ -79,6 +79,43 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   6 by then (0x4382C2). `boxesMet` and `touchesObstacle` in
   `lib/game/boxesMet.ts`, `crateTouching` in `lib/game/bodyTouch.ts`;
   `unit/roundBoxes.spec.ts`.
+- `[exe]` **Nothing asks about the spot a round is born at.** A gun's round, a flame, the
+  15 ROCKET and the two missiles start beside the hand, at bone 5 and the x and y of the
+  weapon's row of 0x4D0EE0, its z dropped (0x47A0BF, 0x47A0DC); the muzzle effect alone
+  stands at the whole row, the barrel's end (0x47A128). The first test is the next frame's
+  sweep from there (0x41678C..0x4167D7, 0x41688B, 0x416896). A body the round is inside of
+  as a frame begins is met only if the round still touches it as the frame ends: a point
+  by its middle, a flame or a missile by its own shape. So level at a touching pig every gun hits but the PISTOL, whose
+  round starts 154 in front of the shooter, and it hits again from a gap of about 74
+  (`weapons/fire/muzzle-in-box.md`). `birthOffset` in `lib/game/bullets.ts`,
+  `lib/game/frameWay.ts`; `unit/muzzleInBox.spec.ts`, `e2e/000/muzzle-in-box.spec.ts`.
+  Listed in [../exe-fixes.md](../exe-fixes.md).
+- `[exe]` **A round that goes into a body and into the ground in one step: the ground
+  answers first, then the body.** The bodies are asked first (0x40751B, 0x4076C5), but the
+  touches are handed out last in, first out (0x409D24..0x409D37, 0x4A8B08, 0x4A8B8B). So a
+  mine in the tile goes off and the ground is heard, whatever the round went into. Dry
+  ground has then spent the round (0x437F31, 0x4382B5..0x4382C2): **a pig is hurt all the
+  same** (0x478052, 0x478710..0x478835), and nothing else at rest is, not a dummy, a crate,
+  a building, a vehicle or a disguised pig's decoy. **Water** splashes and puts the round
+  out but does not spend it (0x437CCE), so whatever it went into is hurt
+  (`weapons/fire/body-and-ground.md`). A bullet, the pillbox's 45 and a dart, which are
+  points, are asked where their step ends. The 15 ROCKET, whose touch hurts nothing, goes
+  off once on dry ground and not at all in water. `answered` in `lib/game/bullets.ts`,
+  `flyDart` in `lib/game/dart.ts`; `unit/bodyAndGround.spec.ts`.
+- `[exe]` **A flame (14 and the pillbox's 46) and the 15 ROCKET are put back short of the
+  body, and the ground is asked there.** They have a size, 64 and 32 from the middle to the
+  side, and their step is longer than that: when their middle goes into a body from outside,
+  the sweep puts them back that much short of it (0x407247..0x40725E), or half of that
+  where they do not touch it from there (0x40752D), and asks the ground at
+  that place with their own shape (0x40764A, 0x4076C5). So they meet a body and the ground at
+  once only at the body's very foot. A flame that comes down at a dummy higher up burns it,
+  and the ROCKET bursts in front of a pig over a mined tile and leaves the mine. One that
+  began its frame inside a body, or only brushes one, is asked where the frame ends, by its
+  own shape too. `sweepFrame` in `lib/game/roundSweep.ts`; `unit/bodyAndGround.spec.ts`.
+- `[gap]` **For a point that one step is the exe's whole frame, some 300 of its way, and here
+  a piece of it, at most 80** (`SUBSTEP`). So a shot down at a dummy that goes in high up and
+  would be under the ground by its frame's end does no harm in the exe, and does here:
+  senyaak/pigs-of-worldwar#946.
 - `[exe]` **A thrown lob comes off a box or a crate along the contact's own
   normal**, the one 0x404200 writes: from the nearest point of the face it
   touched to its centre (`movement/box-sphere.md` § What the record says;
@@ -98,17 +135,19 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   senyaak/pigs-of-worldwar#777.
 - `[gap]` **A round is held against the boxes in steps along its way**: every
   35 units for a lob, a missile and the pack (`LOB_STEP`), every 80 for a gun's
-  round, a dart, a flame and the 15 ROCKET (`SUBSTEP` in
-  `lib/game/bullets.ts`), each step swept as the exe sweeps the whole frame: a
+  round and a dart (`SUBSTEP` in `lib/game/bullets.ts`), each step swept as the exe sweeps the whole frame: a
   point with all of its travel, a sphere or a box with its middle followed when it
   moved farther than its extent (`movement/sweep.md` § The test, 0x406D3C,
   0x4072B8, 0x407521; `lib/game/sweepWalk.ts`). So the exe's can
   slip past a corner its shape would have brushed between two frames, and ours
-  is stopped. For the
-  flames it is senyaak/pigs-of-worldwar#881.
-- `[gap]` **A gun's round, a flame and the 15 ROCKET meet a pig through the
-  guns' own test** (`lib/game/bullets.ts`, `meets`), their centre in the pig's
-  box and not their own collider on it: senyaak/pigs-of-worldwar#881.
+  is stopped: senyaak/pigs-of-worldwar#881. A flame and the 15 ROCKET are swept a frame
+  at a time against boxes, crates and pigs, and only a laid mine or a droplet is held
+  against them in steps.
+- `[gap]` **In a frame that meets no body the ground meets a flame and the 15 ROCKET at their
+  centre**, where the exe's ground meets the flame's ball of 64 and the ROCKET's box
+  (`movement/heightfield-sphere.md`). So a flame that comes down short of a pig can fly a
+  frame further here and burn it. And the ROCKET's first frame is swept in the pose of its
+  flight, not of its birth (0x432371): senyaak/pigs-of-worldwar#881.
 - `[exe]` **Two bullets pass through each other**: both shapes are disabled
   points, never paired (`movement/pairing.md`, 0x4073C2..0x4073DE, 0x406F43).
 - `[exe]` **An explosion never touches a bullet or a dart in flight**,

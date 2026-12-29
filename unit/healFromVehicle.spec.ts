@@ -542,11 +542,13 @@ test.describe('#867 R4: the MEDIC DART and the MEDICINE BALL from a vehicle', ()
       one.take(SKILL.MEDIC_DART, 2)
       if (steps > 0) one.pitch(steps)
       one.press()
-      const dart = one.dart()
-      const aim = wayOf(dart).climb
+      // The one its hull meets by the bottom is over in the step it leaves in.
       const ended = (): BattleEvent | undefined => one.heard.find((event) => event.kind === 'shotLanded')
+      one.until('the dart away', () => ended() !== undefined || one.engine.shots.live().length > 0)
+      const [dart] = one.engine.shots.live()
+      const aim = dart === undefined ? Number.NaN : wayOf(dart).climb
       for (let k = 0; k < 20 && ended() === undefined; k++) one.step()
-      return { aim, ended: ended(), y: dart.y }
+      return { aim, ended: ended(), y: dart?.y }
     }
 
     // exe: weapons/heal-from-vehicle.py — nothing takes the hull out of the physics
@@ -575,8 +577,8 @@ test.describe('#867 R4: the MEDIC DART and the MEDICINE BALL from a vehicle', ()
     // ground high enough for the cut to leave it there any dart that goes up goes in
     // by the bottom face, and is met.
     test('on high ground it ends in it at any aim above level', { tag: '@nodata' }, () => {
-      const { aim, ended } = fired('TANK', 500, 45)
-      expect(aim).toBeGreaterThan(4)
+      expect(fired('TANK', 0, 45).aim, 'the same keys').toBeGreaterThan(4)
+      const { ended } = fired('TANK', 500, 45)
       expect(ended).toMatchObject({ hit: 'hard' })
     })
 

@@ -56,11 +56,12 @@ import type { Sweep } from './blastSweep'
 import type { Bodies } from './bodyTouch'
 import { UNTURNED, boxBodyOf, flightAxes } from './projectileBody'
 import type { BoxBody, ProjectileBody } from './projectileBody'
-import { muzzleOffset } from './bullets'
+import { birthOffset, muzzleOffset } from './bullets'
 import { GAUGE_FULL } from './gauge'
 import { blastReach } from './grenade'
 import { LOB_STEP } from './lobs'
 import { HAND_BONE } from './pose'
+import type { FrameWay } from './frameWay'
 import type { Point, Pose } from './pose'
 import type { TerrainQuery } from './terrain'
 import type { Mines } from './mines'
@@ -207,7 +208,7 @@ export interface GuidedWorld extends BlastWorld {
   mines: Pick<Mines, 'tread'>
   /** The battle's own stream: the fuse's jitter is drawn from it. */
   random: Random
-  /** Where the hand is: the missile leaves from the muzzle off it. */
+  /** Where the hand is: the missile leaves from beside it. */
   pose: Pose
   /** Every OTHER projectile's body, flying or lying, each its own kind's
    * collider where it is (lib/game/projectileBody.ts): touching one sets it
@@ -276,7 +277,7 @@ export interface GuidedState {
 }
 
 export interface Guided {
-  /** Fire one from the pig's muzzle at `aim` (the sights' angle, 4096ths) along
+  /** Fire one from beside the pig's hand at `aim` (the sights' angle, 4096ths) along
    * its heading. False while one is still up, or when the hand cannot be
    * posed. */
   launch(pig: Pig, aim: number): boolean
@@ -349,12 +350,12 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   }
 
   /**
-   * What it is touching where it now is, come there `from`: water first, the landscape handler's
+   * What it is touching where it now is, come there `from` in the frame `way`: water first, the landscape handler's
    * own order, then the ground, a box, a crate and a pig. Every one of them
    * but the water turns it to state 6 — the row's a2 of 3 is the whole test,
    * in both handlers (0x437F37, 0x438481). True when it has ended.
    */
-  const touch = (one: Missile, from: Point): boolean => {
+  const touch = (one: Missile, from: Point, way: FrameWay): boolean => {
     const { query } = world
     // Row +0x1C's low byte is 3, and the water arm douses 3 whatever the speed
     // (0x437CBC, lib/game/waterContact.ts): out, with no burst. The douse
@@ -387,7 +388,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     // (0x47AB14, 0x47AB1E; lib/game/launchHold.ts), and a body like any other
     // after it (`weapons/missiles.md`).
     const body = guidedBody(one)
-    if (bodyMet(body, from, world)) {
+    if (bodyMet(body, from, world, way)) {
       hit(one)
       return true
     }
@@ -445,12 +446,13 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     one.my = one.vy
     one.mz = one.vz
     const pieces = Math.max(1, Math.ceil(LAUNCH_SPEED / LOB_STEP))
+    const began = { x: one.x, y: one.y, z: one.z }
     for (let piece = 0; piece < pieces; piece++) {
       const from = { x: one.x, y: one.y, z: one.z }
       one.x += one.vx / pieces
       one.y += one.vy / pieces
       one.z += one.vz / pieces
-      if (touch(one, from)) return
+      if (touch(one, from, { from: began, ended: piece === pieces - 1 })) return
     }
     aim(one)
     // The fuse (0x436AB0..0x436AC4): state 6.
@@ -460,13 +462,15 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
   return {
     launch(pig, angle) {
       if (missile) return false
-      const offset = muzzleOffset(SKILL.GUIDED_MISSILE)
-      if (offset === null) {
+      const born = birthOffset(SKILL.GUIDED_MISSILE)
+      const muzzle = muzzleOffset(SKILL.GUIDED_MISSILE)
+      if (born === null || muzzle === null) {
         console.warn('guided: skill 16 has no muzzle row')
         return false
       }
-      const from: Point | null = world.pose.boneToWorld(pig, HAND_BONE, offset)
-      if (from === null) return false
+      const from: Point | null = world.pose.boneToWorld(pig, HAND_BONE, born)
+      const flash: Point | null = world.pose.boneToWorld(pig, HAND_BONE, muzzle)
+      if (from === null || flash === null) return false
       missile = {
         x: from.x,
         y: from.y,
@@ -498,7 +502,7 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
       emit({ kind: 'fired', skill: SKILL.GUIDED_MISSILE })
       world.made?.()
       // The last thing its shot does (0x47CD88).
-      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: from, heading: pig.heading, aim: angle } })
+      emit({ kind: 'flashed', effect: MuzzleId.Blast, muzzle: { at: flash, heading: pig.heading, aim: angle } })
       return true
     },
     steer(input) {

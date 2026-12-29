@@ -20,8 +20,10 @@ export const buildingTurns = (kind: number): boolean => kind === 1 || kind === 4
  * **A quarter of a pig's turn.** `[exe]` 0x4402DD: the request divided by four
  * toward zero, the request being the pig's own 4-a-frame ramp to 0x20
  * (0x492C15..0x492C31), so a held key turns a gun at up to 8 of 4096 a frame
- * against a pig's 32. The ramp is left out here exactly as the pig's is
- * (lib/game/locomotion.ts, `TURN_SPEED`).
+ * against a pig's 32. That ramp is left out here exactly as the pig's is
+ * (lib/game/locomotion.ts, `TURN_SPEED`). Down the barrel cam the request is the
+ * sights' own ramp, 1 to 16 (lib/game/scopeKeys.ts): nothing for its first three
+ * passes, 4 at the top.
  */
 export const GUN_TURN_SCALE = 1 / 4
 

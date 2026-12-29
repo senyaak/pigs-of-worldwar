@@ -281,9 +281,12 @@ test('R1: in the battle a shot building is gone at the end of its step, and its 
     query: terrain(flat)
   })
   for (let k = 0; k < 30; k++) engine.update(STEP_SECONDS)
+  /** A round that stays in the middle of it: one that began its frame inside a box is
+   * met where the frame ends (exe: weapons/fire/muzzle-in-box.md, 0x41688B). */
   const shoot = (): void => {
     expect(engine.shots.release(SKILL.RIFLE, AT, 0, 0, undefined)).toBe(true)
-    engine.update(STEP_SECONDS)
+    Object.assign(engine.shots.live()[0], { vx: 0, vy: 0, vz: 0 })
+    for (let k = 0; k < 3; k++) engine.update(STEP_SECONDS)
   }
   shoot()
   expect(of(events, 'damaged')).toEqual([{ kind: 'damaged', at: AT, amount: 20, structure: true }])
@@ -399,9 +402,14 @@ test('R3: no blade takes anything off a building, on the training ground or off 
 test('R4: a pillbox\'s own burst passes out through it and takes nothing off it', { tag: '@nodata' }, () => {
   const shoot = (own: boolean): Field => {
     const one = field('PILLBOX')
-    const mounted = { from: AT, heading: 0, aim: 0, carrier: own ? ID : -1 }
+    // 56 inside its wall and across it: a round out of the box by its first frame's end is
+    // not met by it, whosever it is (exe: weapons/fire/muzzle-in-box.md), and this is not.
+    const mounted = { from: { ...AT, z: -200 }, heading: 0, aim: 0, carrier: own ? ID : -1 }
     expect(one.bullets.fire(shooterWith(45), 0, mounted)).toBe(true)
-    for (let step = 0; step < 90; step++) one.held.step(() => one.bullets.update(STEP_SECONDS), STEP_SECONDS)
+    // Past the burst's last round, and the frame that round is met at the end of.
+    for (let step = 0; step < 240 && (own ? step < 90 : one.bullets.busy()); step++) {
+      one.held.step(() => one.bullets.update(STEP_SECONDS), STEP_SECONDS)
+    }
     return one
   }
   // exe: 0x47B6CE — the fire arm takes the building's body out of the physics, each
