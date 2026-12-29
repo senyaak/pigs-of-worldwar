@@ -92,7 +92,8 @@
   the burst is where it touched (`lib/game/bodyTouch.ts`).
 - `[exe]` **Only once it is armed**: a row with arming frames is in state 0 for them,
   and 0x438462 takes state 2 alone (`weapons/cluster.md`, 0x43200C). The mortar's
-  sub-shell goes through a pig in its first frame.
+  sub-shell goes through a pig in its first frame, and the state a frame's touch
+  finds is the one the frame before left ([lob-fuse.md](lob-fuse.md)).
 - `[exe]` **Not its own thrower at launch.** Every fire arm takes the firer's body out
   of the world for a ten-frame hold (`weapons/fire/blast-third-pass-phantom-sphere.md`,
   0x46D18F; the mortar 0x47ADB9, the bazooka 0x47AE75, the airbursts 0x47AF31, the

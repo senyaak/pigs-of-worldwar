@@ -12,6 +12,10 @@
 // and the marks behind it and one near the eye cuts neither, and a flake cuts a mark and a
 // later flake behind it.
 //
+// The targeting view's crosses (three/targetCrossArt.ts) are in the buckets of their pigs'
+// depths and stand a step before the eye, so that whatever is farther than that is under them
+// whenever it is drawn. Here they are laid after the far squares and before the flakes.
+//
 // The fade is the remake's own (three/props.ts). A faded prop goes down last, and while one
 // is up no square and no flake writes its depth, or it would cut a hole in the prop.
 
@@ -28,6 +32,8 @@ const MARK_BUCKET = 1
  * the mines and the shots, at 1. */
 const FIRST = 11
 
+/** The crosses' first place, over the far squares. */
+export const CROSS_ORDER: RenderOrder = 500_000
 /** The flakes' first place, over any number of squares. */
 export const FLAKE_ORDER: RenderOrder = 1_000_000
 /** The marks'. */

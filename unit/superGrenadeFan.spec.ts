@@ -189,7 +189,9 @@ test('R1: a 27 that bursts lets ten bullets go flat, evenly round, from where it
 
 // #678 R1a — a 27 lying on the ground bursts at its centre, over the ground
 // whatever moment of its bob the fuse finds it at.
-for (const frames of [153, 154, 155, 156, 157, 158, 159, 160]) {
+// exe: weapons/fire/grenade-state-machine.md — updates 156 to 163, the first in
+// the throw's own step.
+for (const frames of [155, 156, 157, 158, 159, 160, 161, 162]) {
   test(`R1a (#678): a 27 lying on flat ground, out after ${frames} frames, sends all ten level over it`, { tag: '@nodata' }, () => {
     const heard: BattleEvent[] = []
     const world = {

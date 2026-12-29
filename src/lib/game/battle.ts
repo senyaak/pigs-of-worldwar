@@ -411,6 +411,8 @@ export interface BattleView {
    * (lib/game/battle/machineFacts.ts): what the water grid drifts and sways
    * on (lib/game/waterGrid.ts). */
   clock: number
+  /** …and since the turn began, where the exe's restarts (0x48F4E5). */
+  turnClock: number
   /** The building the acting pig is standing in, or null. A pig inside one is
    * NOT DRAWN — the exe's own rule (lib/game/indoors.ts). */
   inside: Building | null
