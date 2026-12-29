@@ -155,7 +155,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   state.lastView = view
   const shot = pigShot(core, soldier.pig.id)
   chase.follow(
-    { ...drawnStance(core, soldier), inside: shot !== undefined && shot.sheltered },
+    { ...drawnStance(core, soldier), carried: acting && state.now.carried },
     soldier.node.position.y,
     // Mode 0x0A frames by its own row alone: the canopy over a let-go pilot
     // moves nothing (lib/game/jetCamera.ts).

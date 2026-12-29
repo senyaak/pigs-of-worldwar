@@ -265,6 +265,29 @@ test.describe('R1 a burst leaves the camera on the pig to its end', () => {
     expect(views(one)).toEqual(['the turn', `mode 3 on ${one.others[0].id}`])
   })
 
+  for (const skill of [9, 10]) {
+    test(`${skill}, an early round in a pig and the last in the air: the view stays on the pig hit`, { tag: '@nodata' }, () => {
+      // Where the first rounds go: the gun swings as it fires, and all that are loosed
+      // after the hit pass the pig.
+      const one = burst(skill, 0, [{ x: -150, z: 1000 }, ...FAR])
+      one.until('the hit', () => camera(one) === 'mode 2')
+      expect(one.engine.shots.inBurst(one.shooter.id), 'the count still runs').toBe(true)
+      const loosed = (): number => Math.max(...one.engine.shots.live().map(({ id }) => id))
+      const early = loosed()
+      let last = early
+      while (one.engine.shots.inBurst(one.shooter.id)) {
+        last = Math.max(last, loosed())
+        one.step()
+      }
+      expect(last, 'rounds loosed after the hit').toBeGreaterThan(early)
+      const { bullets, shot } = one.now()
+      expect(bullets.map(({ id }) => id), 'the last round loosed is up').toContain(last)
+      // exe: 0x479E63..0x479E7F — the camera is not on the pig any more
+      expect(shot).toBeNull()
+      expect(views(one)).toEqual(['mode 2'])
+    })
+  }
+
   test('cut short by a wound it turns to nothing', { tag: '@nodata' }, () => {
     const one = burst(8, UP)
     one.step(5)
@@ -296,9 +319,9 @@ test.describe('R1 mode 4 stands twice as far off a pig inside', () => {
     return { camera: lens, chase: createChase(lens, terrain(() => 0)) }
   }
   /** How far the lens stands from the pig: at the cut to it, and at rest. */
-  const off = (view: View, inside: boolean): { cut: number; rest: number } => {
+  const off = (view: View, carried: boolean): { cut: number; rest: number } => {
     const { camera: lens, chase } = rig()
-    const at = { x: 0, y: 0, z: 0, heading: 0, swimming: false, inside }
+    const at = { x: 0, y: 0, z: 0, heading: 0, swimming: false, carried }
     const far = (): number => Math.round(lens.position.distanceTo(new THREE.Vector3(0, -ORIGIN_Y, 0)))
     chase.follow(at, ORIGIN_Y, 0, null, view)
     const cut = far()
