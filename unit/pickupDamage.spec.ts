@@ -83,6 +83,7 @@ const alone = (
       asleep: () => [...live.keys()],
       touched: () => {},
       sinking: (id) => sinking.has(id),
+      waiting: () => false,
       shift: (id, to) => void places.set(id, to),
       wake: (id) => void woken.push(id),
       blow(id) {

@@ -27,6 +27,7 @@ import { createTurningPieces } from './turningPieces'
 import { createWokenPieces } from './wokenPieces'
 import type { WokenPieces } from './wokenPieces'
 import { createScenery, restingPlaceOf } from './scenery'
+import { returnsOn } from './crateHandovers'
 import { ONE_PLAYER } from './classRecords'
 import type { Scenery } from './scenery'
 import { createAirDrops } from './airDrop'
@@ -548,6 +549,7 @@ export function createEngine(parts: EngineParts): Engine {
         // …and its landing slot lets go of the turn clock an arrival's crate
         // holds (0x466421, lib/game/crateClock.ts).
         scenery.touched(id)
+        wokenCrates.cameDown(id)
       },
       // A crate's canopy goes as any breakable does (lib/game/airDrop.ts).
       crateCut: ({ at }) => effects.broke(at),
@@ -703,7 +705,11 @@ export function createEngine(parts: EngineParts): Engine {
     random,
     bus.emit,
     // Asked only from inside a battle frame, so the battle is there by then.
-    () => battle.sargeSpeaking()
+    () => battle.sargeSpeaking(),
+    // The proving ground's own rule for a taken crate goes before a death match's.
+    game.scoreGame === null || isProvingGround(world.map)
+      ? null
+      : () => returnsOn(game.handovers, game.playerCount, exeRand(random))
   )
   const obstacles = scenery.obstacles
   /** …and what the hooves do on the way: a footstep is a key-frame event on the
@@ -815,6 +821,7 @@ export function createEngine(parts: EngineParts): Engine {
       },
       touched: scenery.touched,
       sinking: (id) => wokenCrates.live().some((one) => one.id === id && one.sinking > 0),
+      waiting: (id) => scenery.heldAt(id) !== null,
       shift(id, to) {
         if (wokenCrates.shift(id, to)) return
         const body = scenery.bodyOf(id)
@@ -823,7 +830,10 @@ export function createEngine(parts: EngineParts): Engine {
         scenery.place({ ...body, at })
         bus.emit({ kind: 'crateStopped', id, at })
       },
-      wake: wokenCrates.wake,
+      // One coming down is awake already.
+      wake(id) {
+        if (descending(id) === null) wokenCrates.wake(id)
+      },
       blow,
       spark: effects.spark,
       rand: exeRand(random)

@@ -7,6 +7,9 @@
 // (lib/game/scenery.ts, `burst`). Its canopy, if it is under one, goes as at any touch
 // (0x4665B1).
 //
+// In a death match it is reset instead, once its blast is made (0x46482E;
+// lib/game/scenery.ts, `comeBack`).
+//
 // Glue over the modules that own each of those.
 
 import type { MapObject } from '../formats/pog'
@@ -17,7 +20,7 @@ import type { Scenery } from './scenery'
 import type { PickupBody, WokenCrates } from './wokenCrates'
 
 export interface BlowParts {
-  scenery: Pick<Scenery, 'burst' | 'pickupModel' | 'touched'>
+  scenery: Pick<Scenery, 'burst' | 'comeBack' | 'pickupModel' | 'touched'>
   airDrops: Pick<AirDrops, 'taken' | 'touched'>
   wokenCrates: () => Pick<WokenCrates, 'forget'>
   /** Its body where it now is, on its way down included. */
@@ -37,4 +40,5 @@ export function blowPickup(id: MapObject['id'], { scenery, airDrops, wokenCrates
   wokenCrates().forget(id)
   scenery.burst(id)
   blast(model, { x, y, z })
+  scenery.comeBack(id)
 }
