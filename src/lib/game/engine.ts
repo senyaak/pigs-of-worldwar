@@ -555,6 +555,8 @@ export function createEngine(parts: EngineParts): Engine {
       crateThud: ({ at }) => effects.dark(at),
       // A drum catches (lib/game/pickupDamage.ts).
       drumLit: ({ at }) => effects.lit(at),
+      // A shot leaves its muzzle's effect behind (lib/game/muzzleFlash.ts).
+      flashed: ({ effect, muzzle }) => effects.muzzle(effect, muzzle),
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
@@ -1662,7 +1664,8 @@ export function createEngine(parts: EngineParts): Engine {
       shells: () => {
         const other = homing.state().missile
         return other === null || other.sinking ? shells() : [...shells(), homingBody(other)]
-      }
+      },
+      made: () => guidedCarrier(guided.state().missile).forEach((one) => hangs.made(one))
     },
     bus.emit
   )

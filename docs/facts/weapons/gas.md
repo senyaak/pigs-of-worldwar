@@ -45,9 +45,9 @@
   25 and 26 always have their own 0x15 there, hung by the constructor (0x43247B),
   so their first cloud is stepped at once. **41 GAS SHELL has nothing of its own**:
   kind 4 gets no effect from the constructor and none from the update's map
-  (0x436D68). The one effect its shot makes behind it, 0x0C at the muzzle, lays its
-  last puffs on its fifth update (0x48B76C) and is out on its tenth (age step 0x13,
-  0x486DFA), before the first cloud's fifteenth (0x4365AB). So its first cloud
+  (0x436D68). The one effect its shot makes behind it, 0x0C at the muzzle, is full
+  after its fourth update (15 slots, 0x48B76C) and out on its ninth (age step 0x13,
+  0x486DFA; [../effects.md](../effects.md)), before the first cloud's fifteenth (0x4365AB). So its first cloud
   waits a step, unless something else was made since, a pig's puff say, and the
   ones after it have an earlier cloud behind the shell.
   `lib/game/projectileEffects.ts`, `behind`; `unit/projectileEffectsBattle.spec.ts`.

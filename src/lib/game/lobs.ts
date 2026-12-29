@@ -56,6 +56,7 @@ import { createShotChain } from './shotChain'
 import { announceBurst, mend, sweepBurst } from './blast'
 import { burstPoint } from './burstPoint'
 import type { Gas } from './gas'
+import { muzzleOffset } from './bullets'
 import type { Bullets } from './bullets'
 import { fanRounds } from './bulletFan'
 import { ARM_FRAMES, SHELL_MINE, isMine } from './mines'
@@ -64,7 +65,8 @@ import { TrippedBy } from './trippedMine'
 import type { BlastWorld } from './blast'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
-import { isEmplaced, shotAim, shotHeading } from './barrel'
+import { isEmplaced, shotAim, shotHeading, shotMuzzle } from './barrel'
+import { muzzleOf } from './muzzleFlash'
 import type { Mounted } from './barrel'
 import { contains } from './orientedBox'
 import { FRAME_SECONDS, fromExeFrames } from './ballistics'
@@ -1258,6 +1260,15 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       // own — the bazooka's is decoded (audio/battle.ts) — and a lob whose sound
       // nobody has read simply makes none.
       emit({ kind: 'fired', skill })
+      // …and a launcher's or a mount's muzzle effect, last of all (0x47CD88), off a point
+      // of its own; a throw makes none.
+      const effect = muzzleOf(skill)
+      if (effect !== null) {
+        const offset = muzzleOffset(skill)
+        const at = mounted || offset === null ? from : world.pose.boneToWorld(pig, HAND_BONE, offset)
+        if (at === null) throw new Error(`lobs: no hand to put skill ${skill}'s muzzle at`)
+        emit({ kind: 'flashed', effect, muzzle: shotMuzzle(pig, at, aim, mounted) })
+      }
       return true
     },
     plant(pig, charge) {
