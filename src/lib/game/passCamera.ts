@@ -50,6 +50,7 @@ import type { ProbeMemo } from './cameraProbe'
 import type { Pig } from './game'
 import { NO_LOOK, stepLook } from './handLook'
 import type { GroundAt, Spot } from './pressCamera'
+import { rowDistance } from './rowDistance'
 import { CUT_RANGE, cutSpot } from './subjectCut'
 import { bearingPitch, distance, ftol, rotate, spring, swing, turn, word } from './targetView'
 import { yawOfHeading } from './targeting'
@@ -162,7 +163,7 @@ const backOff = (view: PassCamera, subject: PassSubject, ground: GroundAt): void
   if (view.extra < EXTRA_BOUND) view.extra += BACK_OFF
   const { look } = view
   let target: Spot = { x: from.x, y: word(from.y + TARGET_RAISE), z: from.z }
-  target = spring(target, look, CUT_RANGE * (subject.inside ? 2 : 1) + view.extra, 1)
+  target = spring(target, look, rowDistance(CUT_RANGE, subject.inside) + view.extra, 1)
   const round = yawStep(view.yaw, turn(yawOfHeading(subject.heading) - 0x800))
   if (round !== 0) target = rotate(target, look, round, 1)
   const wanted = probeElevation(view, CUT_RANGE + view.extra, view.pitch, target, look, ground)

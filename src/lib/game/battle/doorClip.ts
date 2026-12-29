@@ -4,12 +4,19 @@
 import { advanceCarry } from '../doorway'
 import type { Pig } from '../game'
 import { flies } from '../hullLean'
+import type { BattleCore } from './core'
 import type { BattleState } from './state'
 
 /** Whether this pig is on its way through a door: climbing in, or on the leap
  * out. */
 export const inTheDoor = (state: BattleState, pig: Pig): boolean =>
   state.climbing === pig || (state.leaving !== null && state.leaving.pig === pig)
+
+/** Whether the acting pig has a building or a vehicle for a carrier, `[pig+0x170]`:
+ * from the climb's first frame (0x46A2BB, 0x469FB4) to the end of the way out
+ * (0x47CB25, 0x47C8C6). */
+export const actingCarried = ({ game, indoors, state }: Pick<BattleCore, 'game' | 'indoors' | 'state'>): boolean =>
+  indoors.inside(game.currentPig) !== null || inTheDoor(state, game.currentPig)
 
 /** Whether this pig is on its climb to a flying airship, and nothing has thrown
  * it: carried by the glide alone (`offItsFeet`, lib/game/doorway.ts). */

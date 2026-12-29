@@ -1,6 +1,6 @@
 // #1597: HOW FAR THE VIEW STANDS OFF A PIG GOING THROUGH A DOOR, in and out, a
 // building and a vehicle: a whole headless battle, watched through the scene's own
-// `watch` and rig a step at a time.
+// rig a step at a time (unit/battleLens.ts).
 //
 // `[exe]`, the disasm repo: `objects/getting-inside.md` § The four door arms. Mode 4
 // doubles its row for an acting pig with a carrier (0x4A09AC..0x4A09C9). The way in
@@ -9,38 +9,12 @@
 // no door asks for another camera.
 
 import { expect, test } from '@playwright/test'
-import * as THREE from 'three'
 
-import { SHAPE_BOX } from '../src/lib/formats/pog'
-import type { MapObject } from '../src/lib/formats/pog'
 import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { HAND_ROWS, HandRow } from '../src/lib/game/handRow'
-import type { SceneCore } from '../src/renderer/src/three/battle/core'
-import { stanceNow } from '../src/renderer/src/three/battle/drawn'
-import { watch } from '../src/renderer/src/three/battle/watch'
-import { createChase } from '../src/renderer/src/three/chase'
-import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
-import type { Soldier } from '../src/renderer/src/three/squad'
-import { terrain } from './fixture'
-import { shotBattle } from './shotBattle'
-
-/** `name` in front of the pig, near enough for its door, and `yaw` of its own. */
-const mount = (name: string, yaw: number): MapObject =>
-  ({
-    id: 1,
-    name,
-    type: 0,
-    x: 0,
-    y: 176,
-    z: 800,
-    yaw,
-    shape: SHAPE_BOX,
-    flags: 0,
-    box: { x: 640, y: 352, z: 640 },
-    contents: null,
-    fields: new Int16Array(31)
-  }) as unknown as MapObject
+import { battleLens } from './battleLens'
+import { mountAhead, shotBattle } from './shotBattle'
 
 interface Watched {
   /** ACTION tapped, and the step that answers it. */
@@ -54,25 +28,12 @@ interface Watched {
 }
 
 const watched = (name: string, yaw: number): Watched => {
-  const { engine, shooter } = shotBattle({ objects: [mount(name, yaw)] })
-  const lens = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
-  const node = new THREE.Object3D()
-  const stance = stanceNow({ engine })
-  const state = { now: engine.snapshot(), before: stance, after: stance, lastView: 'chase' }
-  const core = {
-    engine,
-    state,
-    chase: createChase(lens, terrain(() => 0)),
-    dropInArt: { riseOver: () => 0 }
-  } as unknown as SceneCore
-  const soldier = { pig: shooter, node } as unknown as Soldier
+  const one = shotBattle({ objects: [mountAhead(name, yaw)] })
+  const { engine, shooter } = one
+  const lens = battleLens(one)
   const picture = (delta: number | null): void => {
-    state.now = engine.snapshot()
-    state.before = stanceNow({ engine })
-    state.after = state.before
-    node.position.y = state.after.y
-    watch(core, soldier, delta)
-    expect(state.lastView, 'mode 4').toBe('blade')
+    lens.picture(delta)
+    expect(lens.view(), 'mode 4').toBe('blade')
   }
   picture(null)
   const step = (count = 1): void => {
@@ -89,10 +50,7 @@ const watched = (name: string, yaw: number): Watched => {
     },
     through: () => engine.anim.animating(shooter),
     inside: () => engine.indoors.inside(shooter) !== null,
-    rows() {
-      const { x, y, z } = state.after
-      return lens.position.distanceTo(new THREE.Vector3(x, -y, -z)) / HAND_ROWS[HandRow.Blade].distance
-    }
+    rows: () => lens.off(engine.snapshot().loco) / HAND_ROWS[HandRow.Blade].distance
   }
 }
 

@@ -95,7 +95,8 @@
   38 SUPER TNT of the acting pig still lying as the time runs out, the view
   leaves the pig and glides from where it stood to the charge
   (0x490055..0x49009D). It frames it as it frames a pig: 1500 from it and 768
-  over the ground at the least, twice as far with the pig indoors, looking at
+  over the ground at the least, twice as far with the pig in a building or a vehicle or on its way through the
+  door, looking at
   the middle of its box, half its height over the ground (64 or 96 of the
   exe's). It comes round by the charge's own turn, which landing put back to
   none, so to the same side of it on the map whichever way the pig faced
@@ -242,16 +243,28 @@
   0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
   the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
   `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
-- `[exe]` **Round a pig in a building or a vehicle mode 4 stands twice its row's
-  distance off** (0x4A09B3..0x4A09C9): 7000 round a pillbox after its 45 or 46. A
-  cut to it stands at the row's own and glides out from there
-  (0x4A213F..0x4A2276). It does so from the first frame of the climb in, which
-  names the carrier (building 0x46A2BB, vehicle 0x469FB4), to the end of the way
-  out, whose clip's end forgets it (building 0x47CB25, vehicle 0x47C8C6;
-  `objects/getting-inside.md` § The four door arms). `CARRIED_FAR` in
-  `three/chase.ts`, `carried` in `lib/game/snapshot.ts`; specs
-  `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
-  `e2e/002/pillbox-burst-camera.spec.ts`.
+- `[exe]` **While the acting pig is in a building or a vehicle, a view that keeps a
+  row's distance keeps twice of it**, mode 9 excepted (0x4A0991..0x4A09C9). It is the
+  ACTING pig that is asked about, whatever the camera is on. It is so from the first
+  frame of the climb in, which names the carrier (building 0x46A2BB, vehicle
+  0x469FB4), to the end of the way out, whose clip's end forgets it (building
+  0x47CB25, vehicle 0x47C8C6; `objects/getting-inside.md` § The four door arms).
+  `lib/game/rowDistance.ts`, `carried` in `lib/game/snapshot.ts`. The views it is
+  met in:
+  - the weapon in hand, mode 4: 7000 round a pillbox after its 45 or 46. A cut to it
+    stands at the row's own and glides out from there (0x4A213F..0x4A2276). Specs
+    `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
+    `e2e/002/pillbox-burst-camera.spec.ts`;
+  - the throw view, mode 0x12: 3400 (0x4A484D);
+  - a crate coming down, mode 0: 6144 (0x4A111C);
+  - a mine the ground refused a BIG_GUN's MINE SHELL, mode 0x0A: 10000 (0x4A4565);
+  - the charge the clock ran out over, mode 0x10: 3000 (0x4A3949);
+  - the backing off from a dying pig, mode 3: 1000 more (0x4A1FD1), and not its cut
+    (0x4A1B6E). Spec `unit/passCamera.spec.ts`.
+
+  The other four: `unit/carriedDistance.spec.ts`. The ride round a thrown weapon
+  (mode 0x0D), the follow camera (mode 2), a round looked after (mode 1), the scope
+  and the barrel cam never ask for a row's distance this way (`callers 4A0960`).
 - `[gap]` **Out of a TANK or an AM_TANK the exe's view swings round only when the
   way out is over.** Until the clip's end the pig is still in state 3 with its
   vehicle (0x47C8BC, 0x47C8C6), and mode 4 looks along that vehicle's barrel

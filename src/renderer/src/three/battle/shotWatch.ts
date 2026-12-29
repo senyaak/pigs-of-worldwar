@@ -29,7 +29,9 @@ export const watchShot = (core: SceneCore, active: Soldier | undefined, delta: n
   drawActing(core, active)
   if (view.look === ShotLook.Jet) {
     const at = drawnAt(core, `lob:${view.mine}`, view.at)
-    chase.follow({ x: at.x, y: at.y, z: at.z, heading: view.heading, swimming: false }, at.y, 0, delta, 'rideJet')
+    // From a BIG_GUN's MINE SHELL the acting pig still sits in the gun.
+    const { carried } = state.now
+    chase.follow({ x: at.x, y: at.y, z: at.z, heading: view.heading, swimming: false, carried }, at.y, 0, delta, 'rideJet')
     state.lastView = 'rideJet'
     return true
   }
