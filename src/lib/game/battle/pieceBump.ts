@@ -43,7 +43,7 @@ import { BOOTS_MODEL } from '../targets'
 import type { Target } from '../targets'
 import { flingVelocity } from '../tumble'
 import type { BattleCore } from './core'
-import { HOME_THROW_DAMAGE, HOME_THROW_SPEED, touchDue } from './homeThrow'
+import { HOME_THROW_DAMAGE, HOME_THROW_SPEED, TRIED_EARLY, touchDue } from './homeThrow'
 
 /** How hard a hull shoves it, units a frame (0x48EE0D). */
 const HULL_SHOVE = 0x40
@@ -90,8 +90,8 @@ export const shovePieces = (core: BattleCore, driven: Building['id'], hull: Vec,
 }
 
 /**
- * **A pig walking home steps into a piece**: `at` is where its step is about to put
- * it, feet at the height they have, as `runIntoHull` has it.
+ * **A pig walking home steps into a piece**: `at` is where its step was tried,
+ * feet at the height they had, as `runIntoHull` has it.
  */
 export const runIntoPieces = (core: BattleCore, walker: Pig, at: Point): void => {
   const { scenery, state, woken } = core
@@ -99,7 +99,7 @@ export const runIntoPieces = (core: BattleCore, walker: Pig, at: Point): void =>
   for (const box of scenery.obstacles.around(at.x, at.z, Math.hypot(...pig.half))) {
     const piece = pieceOf(core, box.id)
     if (piece === null || !overlap(pig, orientedOf(box))) continue
-    if (!touchDue(state, `${walker.id}:piece ${box.id}`)) continue
+    if (!touchDue(state, `${walker.id}:piece ${box.id}`, TRIED_EARLY)) continue
     // A fixed piece refuses the point as it does the wake (0x48D999), and with ten
     // bodies awake the wake has broken the piece already.
     const body = woken.wake(box.id, core.game.recordOf(walker.id))

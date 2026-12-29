@@ -112,7 +112,7 @@ table is the reference; this file says what it found.
   by one (0x453569..0x453579, `objects/gen-objects.md` § The crates;
   [../exe-fixes.md](../exe-fixes.md)).
 - `[exe]` **The skip-turn ladder — the AI's alone.** An AI pig that ends turn
-  after turn with SKIP TURN is handed a crate at its feet: an unlimited 29
+  after turn with SKIP TURN is sent a crate by parachute: an unlimited 29
   after four, two 57 after three more, an unlimited 50 after three more, five
   58 after two more (0x496FDD..0x4972CA; the team test at 0x496ED6).
 - `[exe]` **A pig's death** spills as crates the first four slots it filled

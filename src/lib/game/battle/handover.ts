@@ -21,11 +21,11 @@ import { pickupCap } from '../skipLadder'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { ArmsPose } from './armsPose'
-import { letIn } from './arrival'
+import { arrivalWait, bringIn } from './arrival'
 import { onCrate } from './bodies'
 import { celebrate } from './celebration'
 import { handleLeavers } from './departure'
-import { handoverCounted, nextTurnBegins, roundStrip } from './roundStrip'
+import { handoversCounted, nextTurnBegins, roundStrip } from './roundStrip'
 import type { BattleCore } from './core'
 import { answerContact, anyoneAloft, flyOn } from './flight'
 import { watchable } from './ending'
@@ -200,8 +200,9 @@ export const handOver = (core: BattleCore): void => {
   // before the handover count moves on (0x48F741..0x48F74C, 0x496D90;
   // lib/game/freeze.ts, `roundThaw`).
   if (game.selectPig) freeze.roundThaw(game.handovers, game.players.length)
+  const before = game.handovers
   game.endTurn()
-  handoverCounted(core)
+  handoversCounted(core, before)
   // …and the option's cursor moved off a pig that cannot play
   // (0x48F870..0x48F8BB; lib/game/battle/selection.ts).
   if (game.selectPig) seatSelected(core)
@@ -239,15 +240,20 @@ export const handOver = (core: BattleCore): void => {
   // lib/game/corpses.ts, `mark`): the card's end hands over with no pass. The
   // exe's defect, built as it has it (docs/facts/exe-fixes.md).
   //
+  // **The walk that brings things down runs on these turns too** (0x48FBB9 →
+  // 0x496E00; `objects/pickup-turn.md`), and their card does not wait for it.
+  //
   // A side with every pig gone loses its turn too (0x499131..0x49915E). The
   // game is over before that everywhere but on the training ground, which
   // carries on while a dummy stands: its one pig crushed is handed no turn.
   if (lost) {
+    bringIn(core)
     roundStrip(core)
     enterMissedTurn(core)
     return
   }
   if (missing) {
+    bringIn(core)
     roundStrip(core)
     // **A PIG THE PASS KILLED SHOWS NO CARD**: mode 3 was written before the
     // pass (0x48F916), and the death's `Game::EndTurn` (0x467D4F) writes mode
@@ -261,12 +267,13 @@ export const handOver = (core: BattleCore): void => {
     return
   }
   ladderAtTurnStart(core)
-  // **THE OFF-FIELD PIGS COME IN** — after the ladder, in the same 0x496E00
-  // (the ladder 0x496EB7..0x4972F9, the walker from 0x4973A2). While any is
-  // coming down the card waits for it (`arrivalBeat`).
-  const arriving = letIn(core)
+  // **THE CRATES THAT WAITED FOR THIS HANDOVER COME DOWN, AND THE OFF-FIELD PIGS
+  // COME IN** — after the ladder, in the same 0x496E00 (the ladder
+  // 0x496EB7..0x4972F9, the walks 0x497353..0x49743C). The card waits for them, and
+  // for what a missed turn before this one brought (`arrivalBeat`).
+  bringIn(core)
   roundStrip(core)
-  if (arriving) return
+  if (state.arriving) return
   announceTurn(core)
 }
 
@@ -297,7 +304,8 @@ const endGame = (core: BattleCore, won: boolean, end: EndCode): void => {
 /**
  * **THE SKIP-TURN LADDER** at the top of the turn (0x496EB7..0x4972F9,
  * lib/game/skipLadder.ts): a computer pig that has passed enough turns in a
- * row finds a crate at its feet.
+ * row is sent a crate, by parachute over its head: it waits for the handover count as
+ * it stands, which the walk right after this lets go (0x496FC8; `bringIn`).
  */
 const ladderAtTurnStart = (core: BattleCore): void => {
   const { game, scenery, computerTurn } = core
@@ -313,7 +321,7 @@ const ladderAtTurnStart = (core: BattleCore): void => {
   // At the pig's own position (0x496F4A..0x496FA0 hand the constructor its
   // coordinates), not turned (0x496F64).
   if (rung === null) return
-  scenery.handOut(rung.skill, rung.amount, pig.position, 0)
+  scenery.handDown(rung.skill, rung.amount, pig.position, game.handovers)
   // The air strikes' rung raises `[game+0x536]` with its crate (0x4972F9).
   if (rung.skill === SKILL.AIR_STRIKE) core.state.airCalled = true
 }
@@ -458,6 +466,8 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   core.blastCamera.reset()
   // …and off the last pig the turn's end looked at (lib/game/passCamera.ts).
   state.visited = null
+  // …and off the crate that came down on a missed turn (lib/game/battle/arrival.ts).
+  state.crateLook = null
   // …and a jetpack belongs to the pig that took off on it.
   jetpack.reset()
   // …and a guided missile to the pig that fired it.
@@ -488,8 +498,8 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   emit({ kind: 'cameraReset' })
 }
 
-/** One frame of whatever is coming down; whether the drop still holds. The ONE
- * thing it answers is FIRE, which cuts the canopies away (0x490BEC, 0x49112C;
+/** One frame of the opening drop; whether it still holds. The ONE
+ * thing it answers is FIRE, which cuts the canopies away (0x490BEC;
  * `parachute/cut-inputs.md`), but under the pregame card, where no cut is asked
  * (lib/game/battle/pregame.ts) — so `cutRequested` is spent here rather than
  * saved up for the first frame of the turn. */
@@ -525,20 +535,11 @@ export const openingDrop = (core: BattleCore, delta: number): boolean => {
   return false
 }
 
-/**
- * The pigs from off the field coming down at the top of a turn, and that
- * turn's card the frame they land. Mode 4's arm, with `[game+0x535]` up, cuts
- * a canopy on the press and waits for the world to be still before it puts
- * the camera on the acting pig and goes on to the card (0x491119..0x4911E0;
- * `parachute/notes.md` § The player can cut the canopy): no turn clock and no
- * driving meanwhile. The world's own step goes on, so it is held below the
- * frame's every-pig updates (lib/game/battle.ts).
- */
+/** What came down at the top of a turn, waited out, and that turn's card the frame the
+ * wait is over (lib/game/battle/arrival.ts). */
 export const arrivalBeat = (core: BattleCore, delta: number): boolean => {
-  const { state } = core
-  if (!state.arriving) return false
-  if (descend(core, delta)) return true
-  state.arriving = false
+  if (!core.state.arriving) return false
+  if (arrivalWait(core, delta)) return true
   announceTurn(core)
   return false
 }

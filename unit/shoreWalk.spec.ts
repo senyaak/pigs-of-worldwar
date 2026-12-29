@@ -87,6 +87,7 @@ const rig = (pig: Pig): { home: ReturnType<typeof createWalkHome>; worn: Map<num
   }
   const drowning = createDrowning({ pigs: () => pigs, query, training: false, poison: { afflict: () => {} }, players: 1 }, emit)
   const home = createWalkHome({
+    outOfPhysics: (pig) => pig.gone,
     pigs: () => pigs,
     query,
     obstacles: { ...NO_OBSTACLES, live: () => [] },
@@ -148,6 +149,7 @@ test('#1002 R1: with no dry tile on any ray the pig is gone on the spot, the dro
   const pig = pigAt(START.x, START.z)
   const heard: BattleEvent[] = []
   const home = createWalkHome({
+    outOfPhysics: (pig) => pig.gone,
     pigs: () => [pig],
     query,
     obstacles: { ...NO_OBSTACLES, live: () => [] },

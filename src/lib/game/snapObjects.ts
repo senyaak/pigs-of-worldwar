@@ -29,8 +29,9 @@
 //   hidden pig itself is still on the pig list, which skips states 8 and 1
 //   alone (0x497B93..0x497BA5), and stands on its decoy's spot: the pig pass
 //   takes it first;
-// - the pickups not yet collected (lib/game/scenery.ts), one the script still
-//   holds back included, at the spot its record put it: the loader builds it
+// - the pickups there are (lib/game/scenery.ts), drums and empty crates among them
+//   and one that still waits out of sight where it waits, one the script holds back
+//   at the spot its record put it: the loader builds it
 //   at the record's x, y, z and only hides it, so it is on the list from load
 //   (`script/notes.md` § A held-back object is on the object list all the
 //   time, 0x4A5BD9..0x4A5BF6, 0x4A5C42), and the pass reads neither the placed
@@ -53,7 +54,7 @@
 import { builtHalfHeight } from './breakableBox'
 import type { Decoy } from './hide'
 import type { Building } from './indoors'
-import type { Pickup } from './pickups'
+import type { ListedPickup } from './scenery'
 import type { Point } from './pose'
 import type { Target } from './targets'
 
@@ -64,10 +65,9 @@ export interface SnapObjectsWorld {
   breakables: readonly Target[]
   /** HIDE's decoys standing (0x135A), `y` the pig's soles. */
   decoys: readonly Pick<Decoy, 'id' | 'model' | 'x' | 'y' | 'z'>[]
-  /** The pickups not yet collected, a held-back one included (0x135B). */
-  pickups: readonly Pickup[]
-  /** Where a pickup the map's script still holds back stands — its record's
-   * own spot — or null for one on the ground. */
+  /** The pickups there are, one that waits included (0x135B). */
+  pickups: readonly ListedPickup[]
+  /** Where a pickup that waits is, or null for one on the ground. */
   heldAt(id: number): Point | null
   /** The ground's height at a point, game space — where a pickup rests. */
   height(x: number, z: number): number
@@ -82,7 +82,7 @@ export function snapObjects(world: SnapObjectsWorld): Point[] {
     ...world.decoys.map((one) => ({ id: one.id, at: { x: one.x, y: one.y - builtHalfHeight(one.model), z: one.z } })),
     ...world.pickups.map((one) => ({
       id: one.id,
-      at: world.heldAt(one.id) ?? { x: one.x, y: world.height(one.x, one.z), z: one.z }
+      at: world.heldAt(one.id) ?? { x: one.at.x, y: world.height(one.at.x, one.at.z), z: one.at.z }
     }))
   ]
   return listed.sort((a, b) => a.id - b.id).map((one) => one.at)

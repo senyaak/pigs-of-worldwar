@@ -374,10 +374,10 @@
   count back to nought, and a turn the clock ran out leaves it alone. At the
   start of the turn of a pig of the COMPUTER's side, holding fewer than fifteen
   skills, with fewer than 20 pickups alive (10 in a game of more than one
-  player), a crate appears at its body ([thrown-crate.md](thrown-crate.md)
-  § Where a crate the battle makes is born; that the exe lets it down there by
-  parachute is not built): an unlimited 29 BAZOOKA after four
-  passes, two 57 SPECIAL OPS after three more, an unlimited 50 JETPACK after
+  player), a crate comes down over it by parachute, under its card
+  ([thrown-crate.md](thrown-crate.md) § Where a crate the battle makes is born): an
+  unlimited 29 BAZOOKA after four passes, two 57 SPECIAL OPS after three more, an
+  unlimited 50 JETPACK after
   three more, five 58 AIR STRIKE after two more; each rung starts the count
   over, and after the fourth no more crates come. Each mark is an exact count,
   so one passed while the gate was shut is missed until another skill resets
@@ -480,8 +480,9 @@
   0x499040; 0x4A6150..0x4A6159, 0x466DFC). It comes down from exactly 2560
   above where it waited, with no roll, the aeroplane BG_PLANE at volume 70 and
   the canopy's P_CHUTE (the arrival 0x467820, 0x46789E..0x4678DF;
-  `parachute/drop-heights.md` § The arrival), and the turn's GET READY card
-  waits until it is down (mode 4's arm, 0x491119..0x4911E0). A side whose
+  `parachute/drop-heights.md` § The arrival), and the turn waits until it is down
+  (mode 4's arm, 0x491119..0x4911E0), the camera on it
+  ([counted-crates.md](counted-crates.md) § What the player sees). A side whose
   only pigs left are off the field is out at the handover, which asks before
   the walker lets anyone in (0x4990D0..0x499111,
   `objects/dead-pig-put-out.md`), so clearing KEEP's field before handover 30
@@ -601,6 +602,3 @@
 - `[gap]` **Which of two bodies touched in one frame counts is not read.** The
   engine takes the one that is a landing. senyaak/pigs-disasm#939.
 
-- `[gap]` **What else the walker does for an arrival is not built**: it puts
-  the camera on the arriving pig (0x4973FE, camera mode 3 at 0x49740C) and
-  plays the event sting (0x49741D..0x49742F, `speech/pigs.md`).
