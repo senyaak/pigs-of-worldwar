@@ -106,6 +106,8 @@ const offPiece = (object: MapObject, charge: Charge) => {
 test('R1 a vehicle: a grenade two tiles off takes 17 off a TANK and 18 off a CARRY', { tag: '@nodata' }, () => {
   // exe: 0x48CC40..0x48CC4F — a TANK's corner radius is 444.6 (0x499D1F), the divisor
   // 1024 + 444.6 − 512 cut to 956, and 17.95 is left of the thirty; whole points (0x49C69E).
+  // The loader then gives it its record's box, 419.7 (0x4A6245): over 931, 17.63, so 17
+  // by either.
   expect(offMount(record('TANK', [6, 6, 10]))).toEqual({ taken: 17, shown: [17] })
   // exe: a CARRY's is 499.9 (0x499D3D), the divisor 1011: 18.61.
   expect(offMount(record('CARRY', [8, 6, 12]))).toEqual({ taken: 18, shown: [18] })
