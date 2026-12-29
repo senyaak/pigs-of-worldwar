@@ -418,7 +418,7 @@ test('#1583 WHEN a burst’s round hits as the next one leaves THEN the next one
   // raises the bit again, and the round's first sweep (0x4A8945) comes before the pump
   // hands over that step's touches (0x4A8955). Fired across the world's axes, a flame
   // is 105 along each a frame on, where its 64 still touches the shooter's 80.
-  for (let off = 560; off <= 780; off += 10) {
+  for (let off = 440; off <= 780; off += 10) {
     const one = battle()
     one.shooter.heading = Math.PI / 4
     one.other.position = { ...one.other.position, x: off, z: off }
