@@ -252,16 +252,33 @@ disasm repo.
   raises `[0x537FC0]` (0x46D207), the post-blow wait's first test (0x495288).
   `settling` in `lib/game/battle/waits.ts`, `madLoose` in
   `lib/game/battle/listeners.ts`; `e2e/002/madness.spec.ts`.
-- `[exe]` **The run is watched by the follow camera, mode 2**: the pop asks
-  for it once the caught pig is the subject (the pop at 0x432D0E, then
-  `0x49F740(2, 0)` at 0x432D22).
-  It stands still while the pig is within 7000 of it on the flat and past
-  that glides a ninth of the excess a frame (`weapons/fire/follow-camera.md`
-  § The handler, 0x4A1533..0x4A154D), so a mad pig, 60 a frame at most
-  (`movement/walk-speed.md`), never gets more than about 7600 away from it
-  once it follows. `e2e/002/madness-paint.spec.ts` holds the remake's camera
-  to that bound. Code: `maddened` in `lib/game/shotCamera.ts`; spec
-  `unit/shotCamera.spec.ts`.
+- `[exe]` **The canister's end hands the view to the follow camera, mode 2, with
+  no cut** (`weapons/madness-camera.md`). The canister is ridden like a grenade,
+  and mode 2 goes on from the place and angles the ride had, raised at once to
+  768 over the ground if it stood lower (0x4A1877..0x4A18BF).
+  - At the pop it comes whether or not a pig was caught (0x432D22). With nobody
+    caught the view holds, until a pig is thrown or walks home.
+  - As the canister goes under it comes at once only when a pig was caught
+    (0x437D70..0x437D82). With nobody caught the ride goes down with the
+    canister, and mode 2 comes at the end of the sink (0x4357F9..0x435886).
+  - It turns onto the last pig on the list with a running timer
+    (0x43761C..0x437635), from the next frame on (0x4A165E..0x4A1682); a pig in
+    the air or walking home at that moment is followed first
+    (0x4A0258..0x4A0307). The turning starts whatever the ride looked at, off
+    what the sound before it left in the latch's slots
+    ([exe-fixes.md](../exe-fixes.md)); only with such a pig more than 7009 away
+    on the flat does it wait until the view is more than 300 of yaw or 150 of
+    pitch off that pig (`weapons/fire/follow-latch-cells.md`, 0x4A1578,
+    0x4A185B, 0x4A1871).
+
+  Code: `maddened` in `lib/game/shotCamera.ts` and `lib/game/blastCamera.ts`;
+  specs `unit/madnessCamera.spec.ts`, `unit/shotCamera.spec.ts`.
+- `[exe]` **The run is watched from there.** The camera stands still while the pig
+  is within 7000 of it on the flat and past that glides a ninth of the excess a
+  frame (`weapons/fire/follow-camera.md` § The handler, 0x4A1533..0x4A154D), so a
+  mad pig, 60 a frame at most (`movement/walk-speed.md`), never gets more than
+  about 7600 away from it, or than it was at the pop if that was further.
+  `e2e/002/madness-paint.spec.ts` holds the remake's camera to that bound.
 - `[exe]` **Any damage above zero leaves 25 frames at most** (`Pig::TakeDamage`,
   0x467BE1), so water and gunfire end it early; a later cloud can still rewind
   it. **A heal ends it at once** (`Pig::Heal`'s tail, 0x4680A6), and the

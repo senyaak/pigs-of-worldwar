@@ -59,12 +59,13 @@ import {
   HIT_SLOTS,
   lookByHand,
   openBlastView,
+  POP_SLOTS,
   ROW_REACH,
   stepBlastView,
   SubjectKind,
   SUICIDE_REACH
 } from './blastView'
-import type { BlastPig, BlastView } from './blastView'
+import type { BlastPig, BlastView, LatchSlots } from './blastView'
 import { originY } from './body'
 import type { Pig } from './game'
 import type { TargetPose } from './homingAim'
@@ -146,6 +147,14 @@ export interface BlastCamera {
    * the camera stands (0x49445E). The view turns onto the middle of its box. A
    * blade's hit asks the same of the pig it struck (0x4760A2..0x4760BB). */
   follow(pig: Pig): void
+  /** A MADNESS canister's end, popped or sunk: mode 2 on `pig`, the last it
+   * caught, from where the ride left the camera (0x432D22, 0x437D82). The view
+   * starts to turn at once, whatever it looked at (`weapons/madness-camera.md`
+   * § The opening pass), unless a pig in the air or walking home more than 7009
+   * away on the flat is followed first: then only when it looks more than 300 of
+   * yaw or 150 of pitch off that one (`weapons/fire/follow-latch-cells.md`,
+   * 0x4A1578, 0x4A185B, 0x4A1871). */
+  maddened(pig: Pig): void
   /** A round of a gun that asks for no cut has hit `pig` (0x478970..0x4789B4,
    * `weapons/fire/hit-camera.md`): mode 2 with it as the subject, from where
    * the camera stands behind `shooter`. With mode 2 up already the follow and
@@ -262,6 +271,15 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
     return { camera: eye, ...bearingPitch(whole(eye), whole(look)) }
   }
 
+  /** Mode 2 with `pig` its subject, from `from`, the probe reaching row 2's own
+   * 7500. */
+  const openOn = (pig: Pig, from: TargetPose, slots: LatchSlots): void => {
+    pointOf = middleOf
+    view = openBlastView(from.camera, from, { kind: SubjectKind.Pig, pig: pig.id }, read(), ground, ROW_REACH, slots)
+    frozen = false
+    carry = 0
+  }
+
   return {
     blast(pig) {
       pointOf = bodyOf
@@ -314,27 +332,23 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
       carry = 0
     },
     follow(pig) {
-      const from = standing(pig)
-      pointOf = middleOf
       // The latch's two slots hold what the sound call before it left
       // (0x490049), which goes into the sound library: the machine's. Empty
       // ones put it up from every view that looks down at the pig, whose pitch
       // is near a whole turn of 4096ths.
-      view = openBlastView(from.camera, from, { kind: SubjectKind.Pig, pig: pig.id }, read(), ground, ROW_REACH, EMPTY_SLOTS)
-      frozen = false
-      carry = 0
+      openOn(pig, standing(pig), EMPTY_SLOTS)
+    },
+    maddened(pig) {
+      openOn(pig, standing(pig), POP_SLOTS)
     },
     struck(pig, shooter) {
-      pointOf = middleOf
       if (view !== null && !frozen) {
+        pointOf = middleOf
         view.followed = pig.id
         view.subject = { kind: SubjectKind.Pig, pig: pig.id }
         return
       }
-      const from = standing(shooter)
-      view = openBlastView(from.camera, from, { kind: SubjectKind.Pig, pig: pig.id }, read(), ground, ROW_REACH, HIT_SLOTS)
-      frozen = false
-      carry = 0
+      openOn(pig, standing(shooter), HIT_SLOTS)
     },
     subject: () =>
       view === null || frozen || view.subject === null || view.subject.kind !== SubjectKind.Pig ? null : view.subject.pig,

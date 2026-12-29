@@ -102,6 +102,11 @@ export const BURST_SLOTS: LatchSlots = { yaw: 0x4bb92a, pitch: 0x4bb92a }
  * address in the yaw's slot and nought in the pitch's (0x43AEEB), so the latch
  * goes up at once here too. */
 export const HIT_SLOTS: LatchSlots = { yaw: 0x43aef0, pitch: 0 }
+/** …and as a MADNESS canister's pop does, its own sound the last call that goes so
+ * deep (0x432D07, 0x43AEEB; `weapons/madness-camera.md` § The opening pass). At
+ * its sinking they hold what the splash's effect left (0x487CA0..0x487CAD), as far
+ * off any look, so one pair serves both. */
+export const POP_SLOTS: LatchSlots = { yaw: 0x43aef0, pitch: 0 }
 /** The hand lets go 150 hundredths after its last frame (0x4A163B). */
 export const HAND_BACK = 150
 /** A slow pig is let go only past 300 hundredths since the follow last

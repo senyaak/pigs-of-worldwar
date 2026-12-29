@@ -18,7 +18,7 @@
 //   or, 40's mine and 42's droplet, in mode 1 (§ C);
 // - a round that met no pig and ended on land lets go of it: mode 1 with no
 //   subject stands still, turned as it was (§ D, 0x434E0F, 0x4A125E);
-// - 25 MADNESS asks for mode 2 on the last pig gone mad (§ E, 0x432D0E);
+// - 25 MADNESS asks for mode 2 on the last pig gone mad (§ E, 0x432D22);
 // - and whatever the water put out, a round and a shell with pieces included,
 //   goes under with the camera on it and brings mode 2 up at the end of its sink
 //   (§ The quiet end, 0x4328C9);
@@ -101,8 +101,8 @@ export interface ShotCamera {
    * (three/battle/watch.ts); what comes after it is the same mode 2. */
   missile(): void
   /** A MADNESS canister has let its mad pigs loose, `pig` the last of them:
-   * mode 2 on it, with no test of what the camera was on (0x432D0E..0x432D22,
-   * and at a douse 0x437D70..0x437D82). */
+   * mode 2 on it, with no test of what the camera was on (0x432D22,
+   * and at a douse 0x437D82). */
   maddened(pig: Pig): void
   /** The turn's end has planted this mine… */
   planted(mine: Laid['id']): void
@@ -125,7 +125,7 @@ export interface ShotCamera {
 
 export interface ShotCameraWorld {
   /** Camera mode 2. */
-  blast: Pick<BlastCamera, 'burst' | 'follow'>
+  blast: Pick<BlastCamera, 'burst' | 'maddened'>
   /** Whose shot it is: behind it the view starts when no screen has told where
    * its camera stands. */
   shooter: () => Pig
@@ -194,7 +194,7 @@ export function createShotCamera(world: ShotCameraWorld): ShotCamera {
     },
     maddened(pig) {
       on = null
-      world.blast.follow(pig)
+      world.blast.maddened(pig)
     },
     planted(mine) {
       if (on !== null && on.of === ShotKind.Lob && on.shot.id === mine) on = NOBODY
