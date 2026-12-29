@@ -49,7 +49,7 @@ function battle(query: TerrainQuery): { lobs: Lobs; heard: BattleEvent[]; popped
       obstacles: new ObstacleField([]),
       mines: { tread: () => false } as never,
       pose: { boneToWorld: () => ({ x: 0, y: 0, z: 0 }) },
-      gas: { stream: () => undefined, pop: ({ x, y, z }: Lobbed) => void popped.push({ x, y, z }) } as never,
+      gas: { stream: () => undefined, quench: () => undefined, pop: ({ x, y, z }: Lobbed) => void popped.push({ x, y, z }) } as never,
       random: () => 0
     },
     (event) => void heard.push(event)
@@ -160,16 +160,47 @@ test('a grenade thrown over the edge goes off there, its fuse not run out', { ta
 
 test('a grenade still arming is not finished by the edge', { tag: '@nodata' }, () => {
   const { lobs, heard } = battle(LAND)
-  // exe: 0x43601C — state 0, its three arming frames (row +0x14), passes the arm by.
+  // exe: 0x43601C — state 0 passes the arm by, and is asked ahead of the switch
+  // that ends it on update arming + 1 (0x43695A, 0x436967): so the first update
+  // to put it back is the fifth, frame 4's (unit/lobFuse.spec.ts).
   const row = lobOf(GRENADE)
   expect(row?.arming).toBe(3)
   const shot = loose(lobs, GRENADE, { x: EDGE - 50, y: -3000, z: 0 }, { x: 100, y: 0, z: 0 })
-  lobs.update(FRAME_SECONDS)
-  lobs.update(FRAME_SECONDS)
+  for (let frame = 0; frame < 3; frame++) lobs.update(FRAME_SECONDS)
   expect(blasts(heard)).toHaveLength(0)
   expect(shot.x).toBeGreaterThan(EDGE + 1)
   lobs.update(FRAME_SECONDS)
   expect(blasts(heard)).toHaveLength(1)
+})
+
+test('one still rising at the edge goes off there as a falling one does', { tag: '@nodata' }, () => {
+  // exe: 0x436024..0x43610E — the arm reads the place alone: no speed, no
+  // direction. Its height is this frame's, a frame of gravity's 10 under what
+  // 100 up a frame made of it (0x436125 and 0x43613E write x and z alone).
+  const { lobs, heard } = battle(LAND)
+  const shot = loose(lobs, BAZOOKA, { x: EDGE - 100, y: -900, z: 0 }, { x: 400, y: -100, z: 0 })
+  lobs.update(FRAME_SECONDS)
+  expect(shot.vy).toBeLessThan(0)
+  const [blast, ...more] = blasts(heard)
+  expect(more).toHaveLength(0)
+  expect(blast.at.x).toBe(EDGE - 100)
+  expect(blast.at.y).toBe(-1000)
+})
+
+test('a doused one sinks past the edge and is never finished by it', { tag: '@nodata' }, () => {
+  // exe: 0x435F8E..0x43600C — the sink is ahead of the edge's arm (0x43600D) and
+  // returns, so nothing puts it back and nothing goes off.
+  const { lobs, heard } = battle(WATER)
+  const shot = loose(lobs, GRENADE, { x: 0, y: -5, z: 0 }, { x: 0, y: 10, z: 0 })
+  lobs.update(FRAME_SECONDS)
+  expect(shot.doused).toBe(true)
+  shot.x = EDGE + 40
+  for (let frame = 0; frame < 10; frame++) lobs.update(FRAME_SECONDS)
+  expect(lobs.all()).toEqual([shot])
+  expect(shot.x).toBe(EDGE + 40)
+  for (let frame = 0; frame < 20; frame++) lobs.update(FRAME_SECONDS)
+  expect(lobs.live()).toBe(0)
+  expect(blasts(heard)).toHaveLength(0)
 })
 
 test('a grenade rolling on the ground is held at the edge until its fuse', { tag: '@nodata' }, () => {
@@ -192,10 +223,12 @@ test('a grenade rolling on the ground is held at the edge until its fuse', { tag
 
 test('a gas canister and an air strike\'s bomb go off at the edge too', { tag: '@nodata' }, () => {
   // exe: 0x43600D..0x436162, whatever the kind; a canister's own end is its pop.
-  for (const skill of [POISON_GAS, AIRSHIP_BOMB]) {
+  // Out of state 0 for the edge from frame arming + 1: the canister's 4th, the
+  // bomb's 6th.
+  for (const [skill, frames] of [[POISON_GAS, 5], [AIRSHIP_BOMB, 6]] as const) {
     const { lobs, heard, popped } = battle(LAND)
-    loose(lobs, skill, { x: EDGE - 1000, y: -6000, z: 0 }, { x: 210, y: 0, z: 0 })
-    for (let frame = 0; frame < 4; frame++) lobs.update(FRAME_SECONDS)
+    loose(lobs, skill, { x: EDGE + 50 - 210 * frames, y: -6000, z: 0 }, { x: 210, y: 0, z: 0 })
+    for (let frame = 1; frame < frames; frame++) lobs.update(FRAME_SECONDS)
     expect(lobs.live()).toBe(1)
     lobs.update(FRAME_SECONDS)
     expect(lobs.live()).toBe(0)

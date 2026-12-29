@@ -323,10 +323,12 @@ test('TNT is PLANTED: no gauge, no aim view, and a fuse longer than the run', ()
   // leaves the pig to get clear — and both sides of that ride the same clock.
   expect(row!.arming + row!.fuse, 'fifty of arming under a 125-frame fuse').toBe(175)
   const fuse = fuseSeconds(row!, () => 0)
-  expect(fuse).toBeCloseTo(fromExeFrames(175), 5)
+  // …off on update 178, 177 frames after the lay's (exe: 0x436967, 0x436A68,
+  // 0x43614C, weapons/fire/grenade-state-machine.md).
+  expect(fuse).toBeCloseTo(fromExeFrames(177), 5)
   expect(fuse).toBeGreaterThan(PLANTED_SECONDS)
   // …and a grenade's is unchanged by the row carrying its own arming count now.
-  expect(fuseSeconds(lobOf(GRENADE)!, () => 0)).toBeCloseTo(fromExeFrames(153), 5)
+  expect(fuseSeconds(lobOf(GRENADE)!, () => 0)).toBeCloseTo(fromExeFrames(155), 5)
 
   // Its own control layer: the fire key works, the aim view does not exist.
   for (const skill of [MINE, 36, TNT, 38]) {

@@ -14,7 +14,7 @@ import { expect, test } from '@playwright/test'
 import { FRAME_SECONDS, fromExeFrames } from '../src/lib/game/ballistics'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { BattleEvent } from '../src/lib/game/events'
-import { MINE_LAYER, lobOf } from '../src/lib/game/grenade'
+import { FUSE_TAIL, MINE_LAYER, lobOf } from '../src/lib/game/grenade'
 import type { Lobbed } from '../src/lib/game/grenade'
 import { createLobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
@@ -72,12 +72,13 @@ interface Fall {
 }
 
 /** `skill` let go from no hand `up` over the water, and run to its douse in the
- * exe's frames. `burns`, in frames from its birth, stands in for its row's. */
+ * exe's frames. `burns`, in frames from its birth to its fuse's last count,
+ * stands in for its row's. */
 const fall = (skill: number, up: number, burns?: number): Fall => {
   const one = world()
   const shot = one.lobs.drop(skill, { x: 0, y: -up, z: 0 }, 0, 0, 0)
   if (shot === null) throw new Error(`skill ${skill} has no row`)
-  if (burns !== undefined) shot.fuse = fromExeFrames(burns)
+  if (burns !== undefined) shot.fuse = fromExeFrames(burns + FUSE_TAIL)
   for (let frame = 1; frame < 200; frame++) {
     const before = textOf(one)
     one.lobs.update(FRAME_SECONDS)
