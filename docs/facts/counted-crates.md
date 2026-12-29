@@ -30,7 +30,7 @@ Specs `unit/countedCrates.spec.ts`, `unit/arrivalMusic.spec.ts`,
   handover as it is passed over (0x4965DD..0x496628; `Game.endTurn`). 255 is a number
   like any other.
 - `[exe]` **All of one step come at once**, in the order the map's file has them, the
-  ladder's after them, each with an aeroplane of its own (0x466071) and no music. The
+  ladder's after them, each with an aeroplane of its own (0x46606B) and no music. The
   ring the aeroplanes play on has twelve places
   ([battle-sound.md](battle-sound.md)). How one comes down:
   [thrown-crate.md](thrown-crate.md).
@@ -59,5 +59,5 @@ Specs `unit/countedCrates.spec.ts`, `unit/arrivalMusic.spec.ts`,
 - `[gap]` When the wait is over the exe's card owes only what is left of its half a
   second, and on a computer's turn of its one and a half, which ran meanwhile
   (`turns/start-waits.md` § How long each lasts on a computer's turn). Here both start
-  when the wait ends. No issue yet.
+  when the wait ends. The half second is #1817.
 - `[gap]` In a death match a crate that is taken comes back by the same walk: #1653.

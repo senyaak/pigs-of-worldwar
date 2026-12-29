@@ -4,7 +4,7 @@
 //
 // `[exe]` `objects/pickup-turn.md`, `anim/cd-music.md` § Every play: of the callers
 // of the clip player 0x43B4C0 one is in the walk that brings things down, 0x49742F,
-// in its half over the pigs; the crate's release 0x466010 plays the plane (0x466071).
+// in its half over the pigs; the crate's release 0x466010 plays the plane (0x46606B).
 
 import { expect, test } from '@playwright/test'
 

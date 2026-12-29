@@ -25,7 +25,7 @@ import { arrivalWait, bringIn } from './arrival'
 import { onCrate } from './bodies'
 import { celebrate } from './celebration'
 import { handleLeavers } from './departure'
-import { handoverCounted, nextTurnBegins, roundStrip } from './roundStrip'
+import { handoversCounted, nextTurnBegins, roundStrip } from './roundStrip'
 import type { BattleCore } from './core'
 import { answerContact, anyoneAloft, flyOn } from './flight'
 import { watchable } from './ending'
@@ -200,8 +200,9 @@ export const handOver = (core: BattleCore): void => {
   // before the handover count moves on (0x48F741..0x48F74C, 0x496D90;
   // lib/game/freeze.ts, `roundThaw`).
   if (game.selectPig) freeze.roundThaw(game.handovers, game.players.length)
+  const before = game.handovers
   game.endTurn()
-  handoverCounted(core)
+  handoversCounted(core, before)
   // …and the option's cursor moved off a pig that cannot play
   // (0x48F870..0x48F8BB; lib/game/battle/selection.ts).
   if (game.selectPig) seatSelected(core)

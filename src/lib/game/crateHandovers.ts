@@ -18,7 +18,7 @@ import { pickupModelOf } from './pickupModel'
 import type { MapObject } from '../formats/pog'
 import type { Point } from './pose'
 
-/** The record's field that holds the count (0x4A5BA9). */
+/** The record's field that holds the count (0x4A5BA0). */
 const COUNT_FIELD = 12
 
 /** One pickup that waits. */

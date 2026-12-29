@@ -55,7 +55,7 @@ export const bringIn = (core: BattleCore): void => {
     // The last pig let in, in mode 3 (0x4973FE, 0x49740C).
     state.visited = pigs[pigs.length - 1]
   } else if (crates.length > 0) {
-    // The last crate, in mode 0 (0x497376, 0x497384).
+    // The last crate (0x497382), in mode 0 (0x49738F).
     const id = crates[crates.length - 1]
     const at = whereIs(core, id)
     if (at === null) throw new Error(`crate ${id} was sent down from nowhere`)

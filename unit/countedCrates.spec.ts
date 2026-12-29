@@ -23,6 +23,8 @@ import { DECOY_REACH, nearestDisguise } from '../src/lib/game/hide'
 import { MISSED_TURN_FLOOR_SECONDS, MISSED_TURN_SECONDS } from '../src/lib/game/missedTurn'
 import { passOrder } from '../src/lib/game/orders'
 import { snapObjects } from '../src/lib/game/snapObjects'
+import { ONE_POINT, SUDDEN_DEATH_OFF } from '../src/lib/game/suddenDeath'
+import type { SuddenDeath } from '../src/lib/game/suddenDeath'
 import { snapTarget } from '../src/lib/game/targeting'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -92,10 +94,17 @@ interface Field {
 
 const battle = (
   objects: MapObject[],
-  { sides = [1, 1], spawns, map = 'SPEC', computer = false }: { sides?: number[]; spawns?: PigSpawn[]; map?: string; computer?: boolean } = {}
+  {
+    sides = [1, 1],
+    spawns,
+    map = 'SPEC',
+    computer = false,
+    suddenDeath = SUDDEN_DEATH_OFF
+  }: { sides?: number[]; spawns?: PigSpawn[]; map?: string; computer?: boolean; suddenDeath?: SuddenDeath } = {}
 ): Field => {
   let at = 0
   const game = new Game({
+    suddenDeath,
     players: sides.map((pigs, side) => ({
       name: `side ${side}`,
       pigNames: Array.from({ length: pigs }, (_, i) => `${side}.${i}`)
@@ -238,7 +247,7 @@ test('R2 it comes down as turn n + 1 starts, from 2560 over its spot, and the tu
   expect(airDrops.live()).toHaveLength(1)
   expect(airDrops.live()[0].drop).toMatchObject({ chute: true })
   expect(airDrops.live()[0].drop.y).toBeCloseTo(rests - LIFT)
-  // exe: 0x497376, 0x497384 — the camera is on it…
+  // exe: 0x497382 — the camera is on it…
   expect(cameraOn(field)).toBe('crate:1')
   // exe: 0x491119..0x491198 — …and the card cannot end, nor the clock start, while it falls.
   const clock = game.timeLeft
@@ -271,8 +280,36 @@ test('R2 a wiped-out side\'s place costs a handover too, and a number jumped ove
   // nobody left among them.
   expect(field.game.currentPlayer).toBe(field.game.players[2])
   expect(field.game.handovers).toBe(2)
-  // exe: 0x497367 — "not under", so 1 is reached at 2.
+  // exe: 0x497369 — "not under", so 1 is reached at 2.
   expect(field.sent()).toEqual([1])
+})
+
+test('R2 a round that opens on a wiped-out side\'s place still brings its strip and SUDDEN DEATH, on the turn after it', { tag: '@nodata' }, () => {
+  const field = battle([], { sides: [1, 1, 1], suddenDeath: 10 })
+  const { events, game } = field
+  const [first, second, third] = field.pigs
+  const strips: number[] = []
+  /** On to this many handovers, noting each that brought the strip. */
+  const play = (handovers: number): void => {
+    while (game.handovers < handovers) {
+      const before = events.length
+      field.reach(game.handovers + 1)
+      if (events.slice(before).some((event) => event.kind === 'strengthStrip')) strips.push(game.handovers)
+    }
+  }
+  play(4)
+  die(first)
+  first.gone = true
+  play(28)
+  // exe: 0x4965F9..0x496613 — the round is asked after inside the loop, for every
+  // side stepped onto: 6 is the empty place, and the turn that follows it is 7.
+  expect(strips).toEqual([3, 7, 10, 13, 16, 19, 22, 25, 28])
+  expect(second.health).toBeGreaterThan(ONE_POINT)
+  expect(third.health).toBeGreaterThan(ONE_POINT)
+  // exe: 0x497329..0x497344 — round 10 opens on 30, the empty place again.
+  play(31)
+  expect(strips.at(-1)).toBe(31)
+  expect([second.health, third.health]).toEqual([ONE_POINT, ONE_POINT])
 })
 
 test('R3 all of one step come at once in the file\'s order, and the camera is on the last', { tag: '@nodata' }, () => {
@@ -387,6 +424,20 @@ test('R5a on a lost turn the camera follows the crate and the card waits for not
   }
   field.settle()
   expect(turnsBegun(field)).toBe(cards + 1)
+})
+
+test('R5a one frozen pig on a side that has another misses its turn, and the crate comes all the same', { tag: '@nodata' }, () => {
+  const field = battle([pickup(1, 'CRATE1', 0, 0, 1)], { sides: [1, 2] })
+  const { engine, game } = field
+  // exe: 0x499370, 0x4992D0 — a side's first turn falls on its second pig.
+  const frozen = field.pigs[2]
+  engine.freeze.afflict(frozen)
+  field.handOver()
+  expect(game.currentPig).toBe(frozen)
+  expect(engine.battle.situation()).toMatchObject({ missing: true, dropping: false })
+  // exe: 0x48F91F, 0x496E00 — a missed turn runs the same walk as any other.
+  expect(field.sent()).toEqual([1])
+  expect(cameraOn(field)).toBe('crate:1')
 })
 
 test('R5a left alone the card goes at its own limit, a pig from off the field down through it with its canopy uncut', { tag: '@nodata' }, () => {

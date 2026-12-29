@@ -66,7 +66,7 @@ export const trackFor = (clip: number): string => trackFile(Math.max(0, Math.min
  * tail, 0x48264c; `speech/pigs.md`). So the sets run in SKIN order — British
  * Track03-06, American 07-10, French 11-14, German 15-18, Russian 19-22,
  * Japanese 23-26 — and set 6 (Track27-30) is never a pig's, no name coming
- * from Team Lard: it is the EVENT sting (`rand&3 + 24` as a generated level opens and on
+ * from Team Lard: it is the EVENT sting (`rand&3 + 24` as a battle opens and on
  * reinforcements, 0x496c25/0x49742f). Wrapped so no ask reaches past the
  * thirty clips.
  */

@@ -19,7 +19,7 @@ import { terrain } from './fixture'
 export const WALL = 'STW04PPP'
 
 /** A record `up` over flat ground at 0 — its middle, as the map stores it. Field 12 is
- * a pickup's handover and anything else's health (0x4A6179, 0x4A5BA9). */
+ * a pickup's handover and anything else's health (0x4A6179, 0x4A5BA0). */
 export const record = (
   id: number,
   x: number,
