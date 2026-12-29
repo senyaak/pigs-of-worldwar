@@ -74,3 +74,19 @@ const stepsRound = (core: BattleCore, pig: Pig): boolean =>
  * nothing else is to dress it then. */
 export const dressBurst = (core: BattleCore, pig: Pig): boolean =>
   core.shots.turning(pig.id) !== 0 && stepsRound(core, pig)
+
+/**
+ * One frame of a standing pig whose burst runs: its clip stands still on the frame
+ * the press found it on, and no other is picked. True while it does.
+ *
+ * With the burst's flag up the pig's update runs the burst and leaves (0x46E438, then
+ * 0x46E43D), ahead of the stand and its picker (0x46F237..0x46F4EA), so 8's three
+ * rounds leave from one pose, the kick of the arms aside. Asked only of a pig that
+ * stands: a flight's clip and a get-up's play on (`[gap]`
+ * senyaak/pigs-of-worldwar#1803).
+ */
+export const standsInBurst = (core: BattleCore, pig: Pig): boolean => {
+  if (!core.shots.inBurst(pig.id)) return false
+  core.anim.hold(pig)
+  return true
+}
