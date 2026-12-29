@@ -157,6 +157,8 @@ test('R2: a poisoned bystander with empty hands looks gormless or sneezes', { ta
     afflicted: (pig: Pig) => pig === sick,
     flinch: createFlinch({ pigs: () => [acting, sick], afflicted: (pig: Pig) => pig === sick }),
     cowerBox: createCowerBox(),
+    // No burst under way.
+    shots: { inBurst: () => false },
     indoors: { inside: () => null, holdsBody: () => false },
     idleCold: false,
     computerTurn: () => false,

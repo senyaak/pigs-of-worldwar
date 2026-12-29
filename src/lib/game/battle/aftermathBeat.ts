@@ -9,7 +9,7 @@ import { crateTurnTakesCamera } from '../crateTurn'
 import type { Pig } from '../game'
 import { isDead } from '../health'
 import { ANIM } from '../locomotion'
-import { dressBurst } from './burst'
+import { dressBurst, standsInBurst } from './burst'
 import type { BattleCore } from './core'
 import { flyOn } from './flight'
 import { restHands } from './hands'
@@ -177,7 +177,9 @@ export const aftermathBeat = (
         // …and the ACTING pig knocked into the water inside this very wait
         // swims through it: stamping IDLE stood it on the surface for the
         // whole beat (the landing set `loco.swimming`, lib/game/locomotion.ts).
-        anim.setClip(acting, state.loco.swimming ? ANIM.SWIM : ANIM.IDLE)
+        if (state.loco.swimming) anim.setClip(acting, ANIM.SWIM)
+        // …and one whose burst has rounds to come stands as it fired the first.
+        else if (!standsInBurst(core, acting)) anim.setClip(acting, ANIM.IDLE)
       }
       return true
     }

@@ -132,7 +132,7 @@ function rig(): Rig {
     // No hull on the map (lib/game/battle/toss.ts).
     indoors: { all: () => [] },
     // No burst under way.
-    shots: { busy: () => false, turning: () => 0 }
+    shots: { busy: () => false, turning: () => 0, inBurst: () => false }
   }
   const core = new Proxy(real, {
     get: (target, key) => (Reflect.has(target, key) ? Reflect.get(target, key) : inert)
