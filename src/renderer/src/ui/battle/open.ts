@@ -19,6 +19,7 @@ import { WATER_ART } from '../../../../lib/game/waterGrid'
 import { HOOFPRINT_IMAGES } from '../../../../lib/game/hoofprint'
 import { SCORCH_IMAGE } from '../../../../lib/game/scorch'
 import { SHADOW_IMAGE } from '../../../../lib/game/shadow'
+import { CROSS_ARCHIVE, CROSS_IMAGE } from '../../../../lib/game/targetCross'
 import { PAUSE_SOUND } from '../../../../lib/game/pauseMenu'
 import { PLAYERS, fieldMap, fielded, musterGame } from '../../../../lib/game/muster'
 import { cellsOf } from '../../../../lib/game/mapCells'
@@ -403,7 +404,12 @@ const open = async (
   // (lib/game/hoofprint.ts) and the scorches of the projectiles
   // (lib/game/scorch.ts), out of one archive (lib/game/explTims.ts). Failing
   // an image costs what wears it and nothing else.
-  const explTims = await staged(LoadStage.Shadows, window.api.loadTims(EXPLTIMS_ARCHIVE))
+  // With them the X the targeting view has for each pig, out of an archive of its own
+  // (lib/game/targetCross.ts).
+  const [explTims, flagTims] = await staged(
+    LoadStage.Shadows,
+    Promise.all([window.api.loadTims(EXPLTIMS_ARCHIVE), window.api.loadTims(CROSS_ARCHIVE)])
+  )
   if (!explTims.ok) reportFailure(`opening ${name} without shadows, its flames and puffs, hoofprints or scorches`, explTims.error)
   const explTim = (image: string, wearer: string): TimImage | null => {
     if (!explTims.ok) return null
@@ -411,6 +417,11 @@ const open = async (
     if (found) return found
     reportFailure(`opening ${name} without ${wearer}`, new Error(`no ${image} in ${EXPLTIMS_ARCHIVE}`))
     return null
+  }
+  const cross = flagTims.ok ? (flagTims.images.find((one) => one.name === CROSS_IMAGE) ?? null) : null
+  if (cross === null) {
+    const why = flagTims.ok ? new Error(`no ${CROSS_IMAGE} in ${CROSS_ARCHIVE}`) : flagTims.error
+    reportFailure(`opening ${name} without the targeting view's crosses`, why)
   }
   const shadow = explTim(SHADOW_IMAGE, 'shadows')
   const ptp0 = explTim(PTP0, 'the fire rain\'s flames, the flame throwers\' trail or a drum\'s sparks')
@@ -552,6 +563,7 @@ const open = async (
       shadow,
       ptp0,
       ptp1,
+      cross,
       groundMarks,
       soldiers,
       hats,

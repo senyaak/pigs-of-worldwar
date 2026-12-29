@@ -48,6 +48,7 @@ import type { PressCut } from './pressCamera'
 import { pressTicks } from './pressView'
 import { airDrop, answerContact, fling, motionOf, spin, still, wallAtTurnStart } from './battle/flight'
 import { climbingIn, outOfPhysics } from './battle/bodies'
+import { inTheDoor } from './battle/doorClip'
 import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
@@ -411,6 +412,8 @@ export interface BattleView {
    * (lib/game/battle/machineFacts.ts): what the water grid drifts and sways
    * on (lib/game/waterGrid.ts). */
   clock: number
+  /** …and since the turn began, where the exe's restarts (0x48F4E5). */
+  turnClock: number
   /** The building the acting pig is standing in, or null. A pig inside one is
    * NOT DRAWN — the exe's own rule (lib/game/indoors.ts). */
   inside: Building | null
@@ -665,6 +668,9 @@ export interface Battle {
   /** Whether this pig is climbing in, its body out of the physics, and so out of
    * every blast's sweep (lib/game/battle/bodies.ts, `climbingIn`). */
   climbingIn(pig: Pig): boolean
+  /** Whether this pig is on its way through a door, in or out
+   * (lib/game/battle/doorClip.ts, `inTheDoor`). */
+  inTheDoor(pig: Pig): boolean
   /** Whether no sweep finds this pig's body (lib/game/battle/bodies.ts). */
   outOfPhysics(pig: Pig): boolean
   /** What a pig in the air makes of every crate that lies and every other pig it
@@ -883,7 +889,12 @@ export function createBattle(parts: BattleParts): Battle {
     },
     setSighting(held) {
       intent.sighting = held
-      sights.setHeld(held)
+      // The key brings the sights up only in the ordinary mode (0x4916F6), which
+      // the shot leaves until the pig is handed back or the turn is another's
+      // (0x494340, 0x494655): held through the shot, or let go and pressed again.
+      // A gauge filling is the ordinary mode still.
+      const { charging, locked, armed, steering, looking } = situationOf(core)
+      sights.setHeld(held && (charging || !(locked || armed || steering || looking)))
     },
     pauseOpened: core.hiddenBarrel.show,
     pauseClosed: () => giveCameraBack(core),
@@ -930,6 +941,7 @@ export function createBattle(parts: BattleParts): Battle {
     faulted: () => state.faulted,
     aloft: (pig) => (pig === game.currentPig ? state.loco.airborne !== null : tumbles.has(pig)),
     climbingIn: (pig) => climbingIn(core, pig),
+    inTheDoor: (pig) => inTheDoor(state, pig),
     outOfPhysics: outOfPhysics(core),
     fling: (pig, velocity, ejected, struck, from) => fling(core, pig, velocity, ejected, struck, from),
     spin: (pig, amount) => spin(core, pig, amount),

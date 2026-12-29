@@ -94,6 +94,10 @@ export interface PigShot {
    * one with none kept, and whether this pig is the first of those in it.
    */
   housing: { health: number | null; first: boolean } | null
+  /** Where the body of a pig INSIDE a mount is, the mount's own (lib/game/indoors.ts,
+   * `seatedAt`): `x`, `y`, `z` keep the pig's own height. Null on foot, and for one dead
+   * in a mount, which is inside nothing. */
+  seat: Point | null
   /**
    * DISGUISED — HIDE's own flag (lib/game/hide.ts): not drawn either, and a
    * decoy from `BattleSnapshot.decoys` stands in its place. A mirror of
@@ -244,6 +248,11 @@ export interface BattleSnapshot {
    * sits behind none — what the BARREL CAM stands off (lib/game/barrel.ts
    * `barrelHinge`, lib/game/barrelCam.ts). */
   hinge: Point | null
+  /** Whether the acting pig has a building or a vehicle for a carrier, which the
+   * exe has it from the climb's first frame (0x46A2BB, 0x469FB4) to the end of the
+   * way out (0x47CB25, 0x47C8C6): longer than it is `sheltered`
+   * (`objects/getting-inside.md` § The four door arms). */
+  carried: boolean
   /** Whose barrel is NOT drawn — the one the barrel cam looks along — or null
    * when every barrel is (lib/game/hiddenBarrel.ts). */
   hiddenBarrel: MountShot['id'] | null
@@ -270,6 +279,9 @@ export interface BattleSnapshot {
   /** The battle clock `[0x520878]`, whole hundredths since the battle began
    * (lib/game/battle.ts `BattleView`): what the water grid moves on. */
   clock: number
+  /** …and since the turn began, where the exe's restarts (0x48F4E5): what the cross of
+   * the pig on turn blinks by (lib/game/targetCross.ts). */
+  turnClock: number
   /** Whether a hand-to-hand swing is running — the camera goes side-on for it. */
   swinging: boolean
   /** Whether the PRESS VIEW is up: fire pressed with a mine, a charge or a

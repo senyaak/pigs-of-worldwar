@@ -8,7 +8,7 @@
 // `[cam+0x64..0x68]` and hands THAT to the camera (0x4a3ed1 → 0x4A0B50); every
 // frame it springs a third of the way toward the flight on the flat and a
 // SIXTH of the way toward a height that is itself only a third up from the
-// ground beneath it (three/chase.ts, `AIM_CHASE`). So a lob climbs out of the
+// ground beneath it (lib/game/rideCamera.ts, `LOOK_FLAT`). So a lob climbs out of the
 // middle of the frame while the camera pans up behind it.
 //
 // **This is a paint check and not a state read**: `pow.debug.facing()` is the

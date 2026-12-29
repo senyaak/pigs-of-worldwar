@@ -242,6 +242,38 @@
   0xAC, the old mode's look, not from the tilt in use (0x49F78C..0x49F790,
   the tail 0x4A0DC7..0x4A0E35). Code: `lib/game/handLook.ts`,
   `three/chase.ts` (`handRig`, `follow`); spec `unit/handLook.spec.ts`.
+- `[exe]` **Round a pig in a building or a vehicle mode 4 stands twice its row's
+  distance off** (0x4A09B3..0x4A09C9): 7000 round a pillbox after its 45 or 46. A
+  cut to it stands at the row's own and glides out from there
+  (0x4A213F..0x4A2276). It does so from the first frame of the climb in, which
+  names the carrier (building 0x46A2BB, vehicle 0x469FB4), to the end of the way
+  out, whose clip's end forgets it (building 0x47CB25, vehicle 0x47C8C6;
+  `objects/getting-inside.md` § The four door arms). `CARRIED_FAR` in
+  `three/chase.ts`, `carried` in `lib/game/snapshot.ts`; specs
+  `unit/keyHeldThroughShot.spec.ts`, `unit/doorDistance.spec.ts`,
+  `e2e/002/pillbox-burst-camera.spec.ts`.
+- `[gap]` **Out of a TANK or an AM_TANK the exe's view swings round only when the
+  way out is over.** Until the clip's end the pig is still in state 3 with its
+  vehicle (0x47C8BC, 0x47C8C6), and mode 4 looks along that vehicle's barrel
+  (0x4A23FA..0x4A2451). Here the view turns to the pig's new facing from the first
+  frame out, which is right out of a building and out of a vehicle with no barrel
+  (0x4A2453). (senyaak/pigs-of-worldwar#1854)
+- `[exe]` **The aim key does not bring the aim view back from the shot to the end
+  of the turn, held through it or let go and pressed again.** The shot (the press of a
+  gun, the release or the full gauge of a thrown weapon) takes the sights, the
+  overlay and the zoom down and draws the pillbox's barrel again (0x469477,
+  0x494291, 0x493B8C), and the view eases to mode 4 behind the pig: on the thrown
+  row for a thrown weapon and for 14, 45 and 46, on the row it finds for any other
+  gun. It stands there for the ten frames of the fuse; what has the camera then is
+  [weapons/shot-camera.md](weapons/shot-camera.md)'s. The key brings the sights up
+  in the ordinary mode only (0x4916F6), which the shot has left (0x494584): that
+  mode is back when the pig is, in a turn a laid charge or a 50 JETPACK has not
+  ended (0x494340, 0x494655), or with the next turn, and a key still down gets its
+  aim view then (0x492E7A). In the wait it turns the follow camera alone
+  (0x49527C, 0x49647C; § The blast view); and in the watch over a hurt pig, held,
+  it ends the watch past its half as any key does (0x491966, 0x491A37). `weapons/fire/sights-after-shot.md`.
+  Code: `setSighting` in `lib/game/battle.ts`; spec
+  `unit/keyHeldThroughShot.spec.ts`.
 - `[exe]` **Every turn opens in mode 4 on the blade row, and the pig is
   never watched from the chase while it can be moved.** `NextTurn` stamps
   the blade row and asks for mode 4 on the acting pig (0x48FB2E, 0x48FB51),
@@ -386,10 +418,12 @@
   drops at once: on nobody, from where the camera stands. Which shots, which
   piece of a cluster, a round that ends on land, a planted mine and a sunk
   projectile are in [shot-camera.md](weapons/shot-camera.md).
-- `[exe]` **So does the pop of a MADNESS canister**, on the last pig it caught
-  (`weapons/gas.md` § MADNESS, 0x437600 → 0x49EC20, the pop at 0x432D0E, then
-  0x49F740(2, 0) at 0x432D22); on nobody when it caught none.
-  `lib/game/shotCamera.ts` (`maddened`), `unit/shotCamera.spec.ts`.
+- `[exe]` **So does the end of a MADNESS canister**, on the last pig it caught,
+  from the place and angles the ride round it had. When it comes, when it starts
+  to turn, and what it does with nobody caught, is in
+  [gas.md](weapons/gas.md) § 25 MADNESS (`weapons/madness-camera.md`, 0x432D22,
+  0x437D82). `lib/game/blastCamera.ts` (`maddened`),
+  `unit/madnessCamera.spec.ts`.
 - **Known gaps of the blast view.** The jetpack's landing burst asks for
   mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
   (senyaak/pigs-of-worldwar#990). A pig that dies with no dying clip of its own
@@ -411,9 +445,9 @@
   vertically, so a rocket or a steep lob climbs out of the top of the frame
   while the camera pans up after it (`weapons/fire/shot-camera-modes.md`
   § …and the AIM POINT, 0x4a3b69..0x4a3c17, 0x4a3ed1; the mode's only
-  vertical limits are the elevation spring's and the map's ±12288, § Mode
-  0x0D). Code: `pursue` in `three/chase.ts` (`AIM_CHASE`, `AIM_RISE`,
-  `AIM_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
+  vertical limits are the camera's own: the elevation spring's, and 768 over
+  the ground, § Mode 0x0D). Code: `lib/game/rideCamera.ts` (`LOOK_FLAT`, `LOOK_RISE`,
+  `LOOK_LIFT`); specs `unit/flightAim.spec.ts`, `e2e/002/bazooka-aim.spec.ts`,
   `e2e/002/grenade-aim.spec.ts`.
 - `[exe]` **THE RIDE LINES UP WITH THE THROWING PIG AND WIDENS AS THE SHOT
   LEAVES IT.** Mode 0x0D goes about the aim point, never about the flight. The
@@ -426,20 +460,32 @@
   0x4a3ccb..0x4a3e09). It closes on that place a third of the gap a frame on the
   flat and a fifth in height, and not at all within 20
   (`frontend/pause-camera.md` § What every mode gets, 0x4a0c54..0x4a0d6c). A
-  piece a shell bursts into is ridden by the same pig. Code: `pursue` in
-  `three/chase.ts`, handed the pig by `three/battle/shotWatch.ts`; specs
+  piece a shell bursts into is ridden by the same pig. Code:
+  `lib/game/rideCamera.ts`, handed the pig by `three/battle/shotWatch.ts`; specs
   `unit/rideCircle.spec.ts`, `e2e/002/ride-circle.spec.ts`.
-- `[gap]` **The same ride's sense, height, start and limits are not the exe's
-  yet** (senyaak/pigs-of-worldwar#1837). It circles the other way round
-  (0x4a3d88). The camera is taken to 17.6° over the point from wherever it
-  stands and looks straight at the point; in the exe row 0x0D's 824 is only the
-  lowest the view may stand, 0x100 the highest (0x4a0900), so a camera between
-  the two keeps its height, and the tilt of 0x46 puts the lowest at about 23.7°
-  (0x4a0e14..0x4a0e35). The point starts on the shot, where the exe's starts
-  where the view before it looked; a piece a shell bursts into goes on with the
-  ride, where the exe's starts over (0x432bda, 0x49f753); the circle is not held
-  inside ±12288 (0x4a3e21..0x4a3e5e), nor lifted over ground that rises between
-  the point and the camera (0x4a0030).
+- `[exe]` **THE RIDE GOES ROUND TO THE CAMERA'S LEFT, AND THE POINT IS UNDER THE
+  MIDDLE OF THE PICTURE** (`weapons/fire/shot-camera-modes.md` § Mode 0x0D):
+  - The circle starts straight behind the way the pig faced as the ride began and
+    goes round ten of 4096 a frame, to 0x300, 67.5°: the camera slides to its left
+    and looks round to its right (0x49fa72..0x49fa82, 0x4a3d88..0x4a3dea;
+    `library/handedness.md`). Its place is held within 12288 of the map's middle in
+    x and in z (0x4a3e21..0x4a3e5e).
+  - The view looks 17.6° down, and that has the 0x46 it rests above the point in it
+    (0x49f912, 0x4a0e14..0x4a0e35), so on open ground the camera comes to stand
+    about 23.7° over the point, from above and from below alike: 0x4a0900 bounds
+    the pitch WANTED, and the camera's own is taken all the way to it. While the
+    circle widens it lags a few degrees lower.
+  - Ground that rises between the point and the camera makes the pitch wanted
+    steeper, to 67.5° at the most, and the camera climbs over it (0x4a0030).
+  - The point starts where the view before it looked: the pig, with a weapon in
+    hand. Neither the mode's entry (0x49f912) nor the handing over of a projectile
+    (0x49ecb4..0x49ece1) writes it.
+  - A piece a shell bursts into, ridden on, starts the ride over: the line-up
+    behind the way the pig faces now, and the whole turn again (0x432bda, 0x49f753,
+    0x49f798). The point sweeps across to the piece.
+
+  It is stepped in the exe's frames whatever the screen draws at. Code:
+  `lib/game/rideCamera.ts`; spec `unit/rideView.spec.ts`.
 - `[exe]` **MODE 1 NEVER MOVES, WHATEVER COMES AT IT.** It writes no position
   and the camera code has no collision query, so a subject flying at the lens
   turns the camera and moves it not at all

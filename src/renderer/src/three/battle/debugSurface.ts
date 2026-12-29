@@ -358,6 +358,12 @@ export const exposeDebug = (core: SceneCore): void => {
         return { text, x, y, z }
       }),
     paintMarks: (live) => markArt.show(live),
+    crosses: () =>
+      core.crossArt.drawn().map(({ pig, at, colour }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { pig, x, y, z, colour }
+      }),
+    paintCrosses: (live) => core.crossArt.show(live),
     barrel: (id) => {
       const barrel = mountArt.barrelOf(id)
       if (!barrel || !barrel.parent) return null
@@ -602,6 +608,7 @@ export const exposeDebug = (core: SceneCore): void => {
       return { step, timeLeft }
     },
     view: () => state.lastView,
+    flownOnActing: () => state.flight?.now.watching === state.now.acting,
     brain: () => ({ remote: true, ...link.brainTally }),
     aftermath: () => battle.view().aftermath !== null,
     /**

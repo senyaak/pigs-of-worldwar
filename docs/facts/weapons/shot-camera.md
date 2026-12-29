@@ -1,7 +1,7 @@
 # The camera as a ridden shot ends
 
-Every shot below has the camera from the moment it leaves. What it does when the
-shot is over, read in `weapons/blast-marker-by-kind.md`; built in
+Every shot below but the bursts has the camera from the moment it leaves. What it
+does when the shot is over, read in `weapons/blast-marker-by-kind.md`; built in
 `lib/game/shotCamera.ts` and drawn by `three/battle/shotWatch.ts`; spec
 `unit/shotCamera.spec.ts`. Skills by their numbers.
 
@@ -21,18 +21,22 @@ shot is over, read in `weapons/blast-marker-by-kind.md`; built in
   while it lies. Planted, it lets the camera go, and the view stands
   (0x4A7ED0..0x4A7EF3). A mine the ground refuses takes the camera, in mode 0x0A
   (0x4375B8, 0x4375C7), the last refused of several; where it goes off, mode 2.
-- `[exe]` **25 MADNESS**: mode 2 at the pop, on the last pig caught
-  ([gas.md](gas.md)).
+- `[exe]` **25 MADNESS**: mode 2 at the pop, on the last pig caught, and at once
+  as it goes under with one caught ([gas.md](gas.md)).
 - `[exe]` **A ridden round — 6, 7, 11, 12, 13, 17, 18 — that hits no pig and ends
   on land** raises nothing: the camera keeps mode 1 with nobody to look at and
   stands (0x434E0F, 0x434E14, 0x4A125E). One that hits a pig:
   [hit-camera.md](hit-camera.md).
 - `[exe]` **The water takes any of them**: the camera stays on it as it sinks,
   and mode 2 comes 25 frames after the splash (0x4328C9, 0x435814..0x435886).
-- `[exe]` **8, 9, 10, 14, 45 and 46 are not ridden**, and nor is a mine or charge
-  laid by hand: their end moves the camera nowhere
-  (`weapons/fire/shot-camera-modes.md`).
-- `[gap]` The remake looks at a round of 8, 9, 10, 14, 45 or 46 in flight, where
-  the exe's camera stays with the shooter (senyaak/pigs-of-worldwar#1597), and a
-  hand-laid mine the turn's end refuses does not take the camera, where the exe's
-  refusal (0x4375B8) does not ask who laid it.
+- `[exe]` **8, 9, 10, 14, 45 and 46 leave the camera behind the pig for the whole
+  burst**: no round takes it. As the count ends (0x479E41) 8, 9, 10 and 45 turn it
+  to the last round, in mode 1, if no round of the burst has ended since that one
+  was loosed and no pig hit has the camera (0x479E49..0x479E91); it then ends as a
+  ridden round does. 14 and 46 never do (0x479E4F..0x479E57), and nor does a burst
+  a wound cuts short. `weapons/fire/sights-after-shot.md`; spec
+  `unit/keyHeldThroughShot.spec.ts`.
+- `[exe]` **A mine or charge laid by hand** is not ridden: its end moves the camera
+  nowhere (`weapons/fire/shot-camera-modes.md`).
+- `[gap]` A hand-laid mine the turn's end refuses does not take the camera, where
+  the exe's refusal (0x4375B8) does not ask who laid it.
