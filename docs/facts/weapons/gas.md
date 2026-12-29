@@ -264,7 +264,12 @@ disasm repo.
   - It turns onto the last pig on the list with a running timer
     (0x43761C..0x437635), from the next frame on (0x4A165E..0x4A1682); a pig in
     the air or walking home at that moment is followed first
-    (0x4A0258..0x4A0307).
+    (0x4A0258..0x4A0307). The turning starts whatever the ride looked at, off
+    what the sound before it left in the latch's slots
+    ([exe-fixes.md](../exe-fixes.md)); only with such a pig more than 7009 away
+    on the flat does it wait until the view is more than 300 of yaw or 150 of
+    pitch off that pig (`weapons/fire/follow-latch-cells.md`, 0x4A1578,
+    0x4A185B, 0x4A1871).
 
   Code: `maddened` in `lib/game/shotCamera.ts` and `lib/game/blastCamera.ts`;
   specs `unit/madnessCamera.spec.ts`, `unit/shotCamera.spec.ts`.
@@ -272,8 +277,8 @@ disasm repo.
   is within 7000 of it on the flat and past that glides a ninth of the excess a
   frame (`weapons/fire/follow-camera.md` § The handler, 0x4A1533..0x4A154D), so a
   mad pig, 60 a frame at most (`movement/walk-speed.md`), never gets more than
-  about 7600 away from it. `e2e/002/madness-paint.spec.ts` holds the remake's
-  camera to that bound.
+  about 7600 away from it, or than it was at the pop if that was further.
+  `e2e/002/madness-paint.spec.ts` holds the remake's camera to that bound.
 - `[exe]` **Any damage above zero leaves 25 frames at most** (`Pig::TakeDamage`,
   0x467BE1), so water and gunfire end it early; a later cloud can still rewind
   it. **A heal ends it at once** (`Pig::Heal`'s tail, 0x4680A6), and the

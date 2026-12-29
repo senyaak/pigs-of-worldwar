@@ -20,7 +20,8 @@ type Page = import('@playwright/test').Page
 
 /** exe: `weapons/gas.md` § MADNESS — the pop hands the camera the caught pig
  * (0x437600 -> 0x49EC20) and asks for mode 2, the follow camera (0x432D22),
- * which always turns onto it (`weapons/madness-camera.md`). Mode 2's approach
+ * which turns onto it with no other pig in the air or walking home
+ * (`weapons/madness-camera.md`). Mode 2's approach
  * (`weapons/fire/follow-camera.md` § The handler, step 2) moves the camera
  * toward the pig only while it is more than 7000 away on the flat
  * (`sub eax, 0x1B58`, 0x4A1538)… */

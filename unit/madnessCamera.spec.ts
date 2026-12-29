@@ -84,8 +84,9 @@ test.describe('R1 at the pop, a pig caught', () => {
   })
 
   test('the view turns onto the pig from a level look too', { tag: '@nodata' }, () => {
-    // exe: 0x4A184B..0x4A1873 — the latch goes up on the opening pass whatever the
-    // look, off the code address the pop's sound left (0x43AEF0)
+    // exe: 0x4A184B..0x4A1873 — with no pig in the air or walking home, the latch
+    // goes up on the opening pass whatever the look, off the code address the pop's
+    // sound left (0x43AEF0)
     const one = caught({ ...LENS, yaw: 0, pitch: 0 })
     untilMode2(one)
     const before = offTheMark(one, one.others[1])

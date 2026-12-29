@@ -413,8 +413,8 @@
   piece of a cluster, a round that ends on land, a planted mine and a sunk
   projectile are in [shot-camera.md](weapons/shot-camera.md).
 - `[exe]` **So does the end of a MADNESS canister**, on the last pig it caught,
-  from the place and angles the ride round it had, whatever it looked at. When
-  it comes, and what it does with nobody caught, is in
+  from the place and angles the ride round it had. When it comes, when it starts
+  to turn, and what it does with nobody caught, is in
   [gas.md](weapons/gas.md) § 25 MADNESS (`weapons/madness-camera.md`, 0x432D22,
   0x437D82). `lib/game/blastCamera.ts` (`maddened`),
   `unit/madnessCamera.spec.ts`.

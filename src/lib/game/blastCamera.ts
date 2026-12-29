@@ -149,8 +149,11 @@ export interface BlastCamera {
   follow(pig: Pig): void
   /** A MADNESS canister's end, popped or sunk: mode 2 on `pig`, the last it
    * caught, from where the ride left the camera (0x432D22, 0x437D82). The view
-   * always turns onto it, whatever it looked at (`weapons/madness-camera.md`
-   * § The opening pass). */
+   * starts to turn at once, whatever it looked at (`weapons/madness-camera.md`
+   * § The opening pass), unless a pig in the air or walking home more than 7009
+   * away on the flat is followed first: then only when it looks more than 300 of
+   * yaw or 150 of pitch off that one (`weapons/fire/follow-latch-cells.md`,
+   * 0x4A1578, 0x4A185B, 0x4A1871). */
   maddened(pig: Pig): void
   /** A round of a gun that asks for no cut has hit `pig` (0x478970..0x4789B4,
    * `weapons/fire/hit-camera.md`): mode 2 with it as the subject, from where
