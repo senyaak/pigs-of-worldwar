@@ -13,7 +13,9 @@ import { armySound, startBattleSound } from '../src/renderer/src/audio/armySound
 import { engineMix, setMasterVolume, setSfxVolume, setSoundMode, setSpeechOn } from '../src/renderer/src/audio/mixer'
 import { bindings } from '../src/renderer/src/input/bindings'
 import { defaultBindings, storeKey } from '../src/lib/game/controlBindings'
+import { BLANK_RECORD, rollTeam } from '../src/lib/game/nameRoll'
 import { promote } from '../src/lib/game/promotion'
+import { seeded } from '../src/lib/game/random'
 import { SQUAD_SIZE, newSquad } from '../src/lib/game/roster'
 import { TrainingAnswer, parse, serialise } from '../src/lib/game/save'
 import type { SavedArmy } from '../src/lib/game/save'
@@ -89,6 +91,30 @@ test('#703 R3: a won mission stands once CONTINUE takes it, paid its own award a
   campaign.discardMission()
   expect(campaign.current()!.position).toBe(4)
   expect(campaign.current()!.tokens).toBe(7)
+})
+
+test('#1365 R4: a launch rolls the enemy over the one before, and RETRY keeps it', { tag: '@nodata' }, () => {
+  raise('LAUNCHED')
+  campaign.launchEnemy(3, seeded(7))
+  const first = campaign.enemySquad()!
+  // exe: army/final-army.md § RETRY: the launch 0x41A320 is not run again.
+  campaign.missionLostResult()
+  campaign.discardMission()
+  expect(campaign.enemySquad()).toBe(first)
+  // exe: 0x482557..0x482579: the record's slots still hold the last enemy's
+  // identities, a new campaign's too (the record is the process's, 0x51F3D0).
+  raise('NEXT')
+  campaign.launchEnemy(5, seeded(8))
+  expect(campaign.enemySquad()).toEqual(rollTeam(5, first.map((row) => row.identity), seeded(8)))
+  expect(campaign.enemySquad()).not.toEqual(rollTeam(5, BLANK_RECORD, seeded(8)))
+})
+
+test('#1365 R1: a new squad is rolled over the identities the last campaign left', { tag: '@nodata' }, () => {
+  raise('BEFORE')
+  campaign.amend((save) => ({ ...save, squad: [...save.squad].reverse() }))
+  // exe: 0x42BC26, 0x42BC42: the new team takes the same record, whose slots
+  // nothing cleared (0x482260 does not write them).
+  expect(campaign.heldIdentities()).toEqual([7, 6, 5, 4, 3, 2, 1, 0])
 })
 
 test('SAVE ARMY writes the campaign into the slot chosen, over what was there', { tag: '@nodata' }, async () => {

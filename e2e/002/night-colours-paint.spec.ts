@@ -8,8 +8,9 @@
 // THE PAINT CHECK (docs/testing.md), three looks at the canvas from close by,
 // inside the night fog's start:
 //
-// - a MODEL, which a battle draws unlit: the pixel over the middle of a texel is
-//   that texel's colour as the record leaves it, and not as the file has it;
+// - a MODEL: the pixel over the middle of a texel is that texel's colour as the
+//   record leaves it, and not as the file has it, under the one light every model
+//   has (docs/facts/model-light.md);
 // - the GROUND, whose own baked light darkens a texel without turning it: the
 //   pixel's hue is the changed texel's, and not the file's;
 // - a PIG, pink in the file: what it adds to the picture is bluer than it is red.
@@ -21,6 +22,7 @@ import path from 'node:path'
 import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
+import { blend, cornerLight, lit } from '../modelFaces'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
 import { parsePmg, tileUvs } from '../../src/lib/formats/pmg'
@@ -128,6 +130,7 @@ function crateFaces(): { eye: Vector; at: Vector; texels: Texel[] }[] {
       }
     }
     const corners = [best.start, best.start + 1, best.start + 2]
+    const lights = corners.map(cornerLight(record, model))
     const world = corners.map(corner)
     // Half a texel in: a UV byte names its texel's centre (dll 0x10008862).
     const uv = corners.map((index) => [model.uvs[index * 2] + 0.5, model.uvs[index * 2 + 1] + 0.5])
@@ -142,7 +145,12 @@ function crateFaces(): { eye: Vector; at: Vector; texels: Texel[] }[] {
         if (one < 0.05 || two < 0.05 || one + two > 0.95) continue
         const at = (axis: 0 | 1 | 2): number =>
           world[0][axis] * (1 - one - two) + world[1][axis] * one + world[2][axis] * two
-        texels.push({ at: [at(0), at(1), at(2)], file: rgbAt(inFile, x, y), night: rgbAt(night[best.texture], x, y) })
+        const light = blend(lights, [1 - one - two, one, two])
+        texels.push({
+          at: [at(0), at(1), at(2)],
+          file: lit(rgbAt(inFile, x, y), light),
+          night: lit(rgbAt(night[best.texture], x, y), light)
+        })
       }
     }
     const middle = [0, 1, 2].map((axis) => (world[0][axis] + world[1][axis] + world[2][axis]) / 3)
