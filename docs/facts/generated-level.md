@@ -92,9 +92,10 @@ side dropped and the crates about (`fielding.ts`).
   GLOOMY. `missionOf` in `lib/game/generated/mission.ts`;
   `unit/generatedMood.spec.ts`, `unit/generatedLevelJob.spec.ts`,
   `e2e/002/generated-night.spec.ts`.
-- `[gap]` **The night's sound bank**: the exe takes `sfxnight.srl` for the night
-  moods and sunset (0x485577..0x48558B, `anim/unbanked-sounds.md`); every battle
-  here plays the day's, on a listed map too.
+- `[exe]` **The night's sound bank sounds the same**: the exe takes
+  `sfxnight.srl` for the night moods and sunset (0x485577..0x48558B), and that
+  file is byte for byte `sfxday.srl` (`anim/unbanked-sounds.md`), which every
+  battle here plays.
 
 ## The ground
 
