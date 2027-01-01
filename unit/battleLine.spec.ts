@@ -100,6 +100,7 @@ test.describe('R3 the keys', () => {
     toggle: () => false,
     refill: () => {},
     close: () => {},
+    cursorMoves: () => false,
     move: () => {},
     chosen: () => null,
     selectable: () => false,

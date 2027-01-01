@@ -10,7 +10,7 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { holding, press, tap } from '../controller'
+import { holding, press, tap, walkMenu } from '../controller'
 import { openBattle } from '../load'
 import { SKILL } from '../../src/lib/game/skills'
 
@@ -48,14 +48,14 @@ const dialUntil = (page: Page, want: 'settled' | 'chosen' | 'up', ms = 10_000): 
  * Take `skill` out of the menu the way a player who looks at it does: the menu
  * up until the slot's counter has run down to 0 — five pictures from a fresh
  * one (0x45927D) — and only then FIRE // SELECT. Wrong cell: open it again,
- * on its first cell (0x492FFD), and walk one cell further, as `chooseSkill`
+ * on its first cell (0x492FFD), and walk to the cell after it, as `chooseSkill`
  * does.
  */
 async function chooseLooking(page: Page, skill: number, cells = 12): Promise<void> {
   for (let step = 0; step < cells; step++) {
     await dialUntil(page, 'settled')
     await press(page, 'skills')
-    for (let move = 0; move < step; move++) await tap(page, 'turnRight')
+    await walkMenu(page, 0, step)
     await dialUntil(page, 'chosen')
     await tap(page, 'fire')
     if ((await holding(page)) === skill) return

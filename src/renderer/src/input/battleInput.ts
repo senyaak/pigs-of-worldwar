@@ -430,10 +430,11 @@ export function createBattleInput(host: BattleInputHost): BattleInput {
    * for a cell (0x4930BF, 0x493164, 0x4931EB, 0x49328E). Only a menu whose first
    * cell is empty has no cursor and no sound (0x493083): the menu of a pig that
    * holds nothing, or of a shelter, SKIP TURN's cell being the last
-   * (`skills/menu.md` § The builder, 0x468F13).
+   * (`skills/menu.md` § The builder, 0x468F13). It is the menu's own cell that
+   * is asked, so a kit that changed under it counts from the next build on.
    */
   const moveCursor = (): void => {
-    if (choosable().length === 0) return
+    if (!host.skills.cursorMoves()) return
     for (const { dx, dy } of cursorSteps((key) => pressed.has(key))) {
       host.skills.move(dx, dy)
       host.emit({ kind: 'menuMoved' })

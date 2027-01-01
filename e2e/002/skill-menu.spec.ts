@@ -16,7 +16,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { debugState, hud, press, release, tap, warp } from '../controller'
+import { debugState, hud, press, release, tap, walkMenu, warp } from '../controller'
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
@@ -24,7 +24,7 @@ import { EXE_FRAME_MS } from '../view'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { SKILL, SKILL_ICON } from '../../src/lib/game/skills'
 import { TerrainQuery } from '../../src/lib/game/terrain'
-import { cellPoint, menuPlace } from '../../src/renderer/src/ui/skillMenuLayout'
+import { cellPoint, countDigit, countPoint, menuPlace } from '../../src/renderer/src/ui/skillMenuLayout'
 
 /** Step until the menu has come all the way in (`rest`, the counter at 0 with
  * the slot holding it) or has gone (`gone`, the slot clear), and on to the
@@ -93,17 +93,21 @@ const seen = (page: Page): Promise<Seen> =>
     return { inside: column(left + 4), outside: column(left - 4), body: opaque / (body.length / 4), white, grey }
   })
 
-/** Walk the cursor from cell `from` to the cell of `skill`, one step right at
- * a time, and on to the dashboard's next picture; returns that cell. */
-async function cursorTo(page: Page, from: number, skill: number): Promise<number> {
+/** The cell of `skill`, which the pig carries. */
+async function cellOf(page: Page, skill: number): Promise<number> {
   const index = await page.evaluate((skill) => {
     const pow = (window as unknown as { pow: { debug: { carrying(): { skill: number }[] } } }).pow
     return pow.debug.carrying().findIndex((slot) => slot.skill === skill)
   }, skill)
-  expect(index, `skill ${skill} is carried, after cell ${from}`).toBeGreaterThan(from - 1)
-  for (let step = from; step < index; step++) await tap(page, 'turnRight')
-  await advance(page, EXE_FRAME_MS)
+  expect(index, `skill ${skill} is carried`).toBeGreaterThanOrEqual(0)
   return index
+}
+
+/** Walk the cursor from cell `from` to cell `to`, and on to the dashboard's next
+ * picture. */
+async function cursorTo(page: Page, from: number, to: number): Promise<void> {
+  await walkMenu(page, from, to)
+  await advance(page, EXE_FRAME_MS)
 }
 
 test('the skill menu stands at W − 312 in its FACETIMS frame, captions white or grey, and slides away', async ({ app }) => {
@@ -127,8 +131,15 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   await slideUntil(page, 'rest')
   // exe: 0x492FFD — every opening puts the cursor on the first cell
   // (`Game::ClearMenu`), whatever an earlier spec left it on.
-  const at = await cursorTo(page, 0, SKILL.GRENADE)
+  const at = await cellOf(page, SKILL.GRENADE)
+  const spent = await cellOf(page, SKILL.MORTAR)
+  await cursorTo(page, 0, at)
   const grenade = await seen(page)
+  // Each cell is looked at with the highlight, which lies over its edges, on
+  // the other.
+  const rest = menuPlace(640, 480, 0)
+  const nought = await pictureAt(page, 'smlfont', countPoint(rest, spent), false, countDigit(0)!)
+  const toned = await pictureAt(page, 'smlhalft', cellPoint(rest, spent), true)
   await page.screenshot({ path: test.info().outputPath('skill-menu-grenade.png') })
 
   // exe: 0x4592E0..0x45930E, 0x459430 — at rest the frame's left edge is
@@ -142,10 +153,19 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   expect(grenade.white, 'the caption is white').toBeGreaterThan(60)
 
   // exe: 0x4593C7..0x4593DA — MORTAR X0 is printed grey (128, 128, 128).
-  await cursorTo(page, at, SKILL.MORTAR)
+  await cursorTo(page, at, spent)
   const mortar = await seen(page)
+  const three = await pictureAt(page, 'smlfont', countPoint(rest, at), false, countDigit(3)!)
+  const plain = await pictureAt(page, 'smlhalft', cellPoint(rest, at), true)
   await page.screenshot({ path: test.info().outputPath('skill-menu-mortar.png') })
-  test.info().annotations.push({ type: 'seen', description: JSON.stringify({ before, grenade, mortar }) })
+  test.info().annotations.push({ type: 'seen', description: JSON.stringify({ before, grenade, mortar, three, plain, nought, toned }) })
+  // exe: 0x45989E..0x4598D6 — the 3 of smlfont.bmp, two left of the icon.
+  expect.soft(three, 'the grenade\'s count is the small 3').toBeGreaterThan(0.95)
+  expect.soft(plain, 'its icon is plain').toBeLessThan(0.5)
+  // exe: 0x4597C1..0x459825 — the half-tone over the icon of a cell with none
+  // left; its 0 lies over the corner.
+  expect.soft(nought, 'the mortar\'s count is the small 0').toBeGreaterThan(0.95)
+  expect.soft(toned, 'its icon is half-toned').toBeGreaterThan(0.9)
   expect(mortar.grey, 'the caption is grey').toBeGreaterThan(60)
   expect(mortar.white, 'and not white').toBeLessThan(5)
 
@@ -157,6 +177,42 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   expect(after.inside, 'the frame has gone').toBeLessThan(0.5)
   expect(after.body, 'all of it').toBeLessThan(0.5)
 })
+
+/** The share of a loose picture's texels, or of those in `part` of it, that the
+ * canvas holds in their own colour with the picture's top left at `at`. Texels
+ * of its first one's colour are passed over when it is `keyed`. */
+const pictureAt = (
+  page: Page,
+  name: string,
+  at: { x: number; y: number },
+  keyed: boolean,
+  part?: { x: number; y: number; width: number; height: number }
+): Promise<number> =>
+  page.evaluate(
+    async ({ name, at, keyed, part }) => {
+      const loaded = await window.api.loadLanguageImages('', [name], [], keyed ? [name] : [])
+      if (!loaded.ok) throw new Error(loaded.error)
+      const [{ width, height, rgba }] = loaded.images
+      const of = part ?? { x: 0, y: 0, width, height }
+      const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('the dashboard has no 2d context')
+      const drawn = context.getImageData(at.x, at.y, of.width, of.height).data
+      let texels = 0
+      let same = 0
+      for (let y = 0; y < of.height; y++) {
+        for (let x = 0; x < of.width; x++) {
+          const from = ((of.y + y) * width + of.x + x) * 4
+          if (rgba[from + 3] === 0) continue
+          texels++
+          const to = (y * of.width + x) * 4
+          if ([0, 1, 2].every((channel) => Math.abs(drawn[to + channel] - rgba[from + channel]) <= 2)) same++
+        }
+      }
+      return same / texels
+    },
+    { name, at, keyed, part }
+  )
 
 /** How much of a skill's icon the canvas holds in a cell of the grid at rest:
  * the share of the icon's own texels found there in their own colour. */
