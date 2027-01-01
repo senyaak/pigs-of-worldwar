@@ -74,9 +74,10 @@ export interface PigShot {
   clipRevision: number
   overlay: number
   overlayPhase: number
-  /** Still coming down under a canopy, so it is drawn hanging and watched face
-   * on (lib/game/dropIn.ts). */
+  /** Still under a canopy (lib/game/dropIn.ts). */
   underCanopy: boolean
+  /** …and one that is drawn, so the pig is watched face on. */
+  canopyDrawn: boolean
   /** On the opening drop at all — cut canopy or not, it is still falling. */
   arriving: boolean
   /**

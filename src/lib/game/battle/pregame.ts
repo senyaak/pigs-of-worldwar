@@ -7,6 +7,7 @@ import type { PregameInput } from '../pregameCard'
 import type { BattleCore } from './core'
 import { dressBystanders, standIdle } from './dress'
 import { descend } from './handover'
+import { raiseOpeningWait } from './openingWait'
 import { worldBeat } from './worldBeat'
 
 /** One frame of it; whether the card stands. */
@@ -15,7 +16,8 @@ export const pregameBeat = (core: BattleCore, delta: number): boolean => {
   if (descend(core, delta)) return true
   worldBeat(core, delta)
   const acting = core.game.currentPig
-  standIdle(core, acting)
+  // A generated level's pig getting up plays that out first (0x46EDA2..0x46EE04).
+  if (!core.anim.animating(acting)) standIdle(core, acting)
   core.anim.overlay(acting, -1, 0)
   dressBystanders(core, acting)
   return true
@@ -42,6 +44,7 @@ export const takePregamePass = (core: BattleCore, input: PregameInput): void => 
     return
   }
   state.pregame = null
+  raiseOpeningWait(core)
   core.animals.start()
   emit({ kind: 'cameraReset' })
   emit({ kind: 'pregameClosed' })

@@ -744,6 +744,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `ringLight` and `buildRing` in `three/ringMesh.ts`, pinned by `unit/ringMesh.spec.ts` and
   `e2e/002/ring-side.spec.ts` ([effects.md](effects.md)). A patch would draw both sides. No
   patch is written.
+- **A round's puff opens past what it hit.** The step carries a gun's round or a dart its
+  whole frame, 299 long, before its contact is answered, and nothing puts a point back
+  to where it touched (`movement/sweep-point-mover.md` § How the fine walk steps it). Its
+  destructor then reads that place (0x432862..0x4328A8). So the ring stands up to 299
+  further on: behind the pig it hit, or under the ground. Source:
+  `weapons/fire/blast-push-projectile.md` § When it runs; #1017. Built as the exe has it:
+  `leftAt` in `lib/game/roundFlight.ts`, pinned by `unit/roundPuff.spec.ts`
+  ([effects.md](effects.md)). A patch would put it where the round touched. No patch is
+  written.
 - **A young ring's colour wraps past 255.** A ring's colour is divided by its age, so its
   first frames ask for thousands, and the library packs the three figures with no mask and
   no clamp (`_d3d.dll` 0x10003E9D..0x10003EB6): the low byte of each is drawn and the rest
@@ -1074,6 +1083,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   0x453E68), so it can stand in water, on a mine, next to an object or on a
   slope. Source: `objects/gen-objects.md` § The pigs; #544. Built as the exe
   has it: `dropPigs` in `lib/game/generated/pigDrop.ts`
+  ([generated-level.md](generated-level.md)). No patch is written.
+- **A generated level's pigs all face the same way.** The drop draws a random
+  turn for each pig and hands it to the routine that turns a pig, but it has
+  already put the pig under its canopy, and that routine leaves a pig under a
+  canopy alone (0x453EDA..0x453EF0, 0x47173D, 0x46AF38..0x46AF41). So every pig
+  of every side keeps the yaw 0 it was made with (0x4A6946) and opens the battle
+  facing the map's +x. Source: `parachute/generated-drop.md` § The facing; #1896.
+  Built as the exe has it: `fieldGenerated` in `lib/game/generated/fielding.ts`
   ([generated-level.md](generated-level.md)). No patch is written.
 - **A two-team mirrored generated level turns its ground and its pigs
   differently.** The ground's hills are mirrored through the middle, the

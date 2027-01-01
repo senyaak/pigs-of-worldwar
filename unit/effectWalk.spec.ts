@@ -14,6 +14,9 @@ import type { Effect } from '../src/lib/game/effects'
 import { GasCloud } from '../src/lib/game/gasCloud'
 import { seeded } from '../src/lib/game/random'
 
+/** exe: weapons/round-arms.md — 17 MEDIC DART's kind, whose end is effect 0x3F. */
+const MEDIC_DART_KIND = 36
+
 const AT = { x: 100, y: -50, z: 200 }
 
 /** High over the map, so the exe's floor at y −5000 (0x48A75A) is out of reach. */
@@ -168,7 +171,7 @@ test("#807: an earlier effect's child stands after a later effect, and steps its
 
 test("#807: a row's parent stands in the list a hundred updates, and no wait counts it", { tag: '@nodata' }, () => {
   const field = createEffectField(() => 0)
-  field.dart(AT)
+  field.roundOver(MEDIC_DART_KIND, AT)
   frames(field, 8)
   // exe: effects/rows.md, § Row 17 — one ring at an age step of 16, seven steps after
   // the frame it is made on.
@@ -217,7 +220,9 @@ const WAITS: { name: string; throws: (field: EffectField) => void; frames: numbe
   { name: 'a thing broken', throws: (field) => field.broke(HIGH), frames: 36 },
   { name: "a landing's dust", throws: (field) => field.landingDust(HIGH), frames: 6 },
   { name: 'a splash', throws: (field) => field.splash(HIGH), frames: 36 },
-  { name: 'a dart', throws: (field) => field.dart(HIGH), frames: 8 },
+  // #1017: what a round leaves where it ends holds none, or every shot would end its turn
+  // later. exe: turns/aftermath.md § After a death — no wait asks after an effect.
+  { name: 'a dart', throws: (field) => field.roundOver(MEDIC_DART_KIND, HIGH), frames: 0 },
   { name: 'a gas cloud', throws: (field) => field.gas(HIGH, GasCloud.Poison, false), frames: 31 },
   { name: "a swamp death's streamers", throws: (field) => field.streamers(HIGH), frames: 58 },
   { name: "a wreck's streamer", throws: (field) => field.streamer(HIGH), frames: 58 },
