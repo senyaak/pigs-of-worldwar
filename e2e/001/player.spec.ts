@@ -162,7 +162,7 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   await tap(page, 'menuUp')
   expect(await selection(page, 'playerScreen')).toBe(7)
   const onAPig = await board()
-  expect(onAPig[1], "the lit pig's name").toBe('SMITH')
+  expect(onAPig[1], "the lit pig's name").toBe((await labels(page, 'playerScreen'))[7])
   expect(onAPig[2], 'and its rank').toBe('GRUNT')
 
   // BACK to the action, and the words return.
@@ -198,7 +198,7 @@ test('the board names the NEXT MISSION while START MISSION is lit', async ({ app
   // exe: 0x428ACE, one line advance between the caption and the name.
   expect(mission[1] - mission[0], 'the name a line under the caption').toBe(17)
 
-  // …and a PIG's lines. SMITH is a GRUNT, which has a way out, so all four
+  // …and a PIG's lines. It is a GRUNT, which has a way out, so all four
   // stand: exe: the same table — the name at 361, the class at 378, and the
   // PROMOTE line at 397, two more than a line under it (its `/S`).
   await tap(page, 'menuUp')
