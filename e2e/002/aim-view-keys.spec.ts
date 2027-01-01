@@ -73,10 +73,13 @@ test('R1 R2 down the rifle cam FORWARD looks down, BACK up, and the ANGLE keys d
     await drawnIn(page, 'scope')
     const level = await aimOf(page)
 
-    // exe: weapons/fire/aim-view-input.md § The ANGLE keys — not read here.
+    // exe: weapons/fire/aim-view-input.md § The ANGLE keys — not read here. The
+    // sights only sway, 2 a pass at most (weapons/fire/sights-sway.md § The step),
+    // where a key that aimed would make over 200 of it.
     for (const key of ['aimUp', 'aimDown'] as const) {
+      const before = await aimOf(page)
       await hold(page, key, TWENTY_PASSES)
-      expect(await aimOf(page), `${key} aimed`).toBe(level)
+      expect(Math.abs((await aimOf(page)) - before), `${key} aimed`).toBeLessThanOrEqual(2 * 21)
     }
     const rest = await facingOf(page)
 

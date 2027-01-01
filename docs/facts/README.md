@@ -173,6 +173,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
 - [weapons/shot-camera.md](weapons/shot-camera.md) — where the camera goes as the shot it rides ends: the follow camera, a piece, or nowhere
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
+- [weapons/sights-sway.md](weapons/sights-sway.md) — down a gun's sights the aim trembles and wanders by itself, worse the longer the key is held
 - [weapons/special-ops.md](weapons/special-ops.md) — special ops airlifts the pig to the point aimed at and lets it fall
 - [weapons/suicide.md](weapons/suicide.md) — the suicide is seen before it lands, and takes its pig off the field
 - [weapons/super-airburst.md](weapons/super-airburst.md) — the super airburst bursts and throws two whole airbursts

@@ -79,8 +79,9 @@ const load = async () => {
 }
 let loaded: ReturnType<typeof load> | null = null
 
-/** A fresh battle on the proving ground, on the player's turn, off a fixed seed. */
-export async function openBench(): Promise<Bench> {
+/** A fresh battle on the proving ground, on the player's turn, off a fixed seed. A
+ * network game's has sights that hold still (exe: 0x47FC21). */
+export async function openBench({ networkGame = false }: { networkGame?: boolean } = {}): Promise<Bench> {
   loaded ??= load()
   const { map, clips, teams, art } = await loaded
   const { blocks, textures } = map.terrain
@@ -111,7 +112,8 @@ export async function openBench(): Promise<Bench> {
     onChanged: () => {},
     bus,
     // The app's own sides (three/battle.ts): everyone but side 0 is the machine's.
-    computer: (side) => side > 0
+    computer: (side) => side > 0,
+    networkGame
   })
   // The turn's first step puts the first card up, and the card is what is cut.
   engine.update(STEP_SECONDS)

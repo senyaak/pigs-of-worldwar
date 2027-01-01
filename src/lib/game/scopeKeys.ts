@@ -23,7 +23,7 @@ import type { ScopeRamps } from './scopeStick'
 
 /** A pass nearer its end than this has ended: a sum of the battle's steps may land
  * a hair short of it. */
-const HAIR = 1e-9
+export const HAIR = 1e-9
 
 /** One pair of keys between two steps. */
 export interface KeyHold {
