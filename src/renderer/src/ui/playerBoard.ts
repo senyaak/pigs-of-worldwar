@@ -19,8 +19,8 @@
 // name. This module walks the same pen; what each line SAYS is the screen's.
 
 /** The frontend's 1024×820 squeezed to 640×480 (0x41ADB0, 0x41ADD0). */
-const scaleX = (x: number): number => Math.trunc((x * 640) / 1024)
-const scaleY = (y: number): number => Math.trunc((y * 480) / 820)
+export const scaleX = (x: number): number => Math.trunc((x * 640) / 1024)
+export const scaleY = (y: number): number => Math.trunc((y * 480) / 820)
 
 /** The board's box in the frontend's own units (0x4288F4..0x428903): handed
  * over by the arm itself, so nothing is added to its width. */

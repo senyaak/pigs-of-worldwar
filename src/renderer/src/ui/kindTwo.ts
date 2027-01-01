@@ -36,11 +36,6 @@
 // kind-2 case, ui/kindTwoWidgets.ts. The draw list is flushed from its LAST
 // entry down (0x418489), so within the arm the last blit lies lowest: the
 // rack first, the skirt on top, and the whole widget pass over the arm.
-//
-// What the arm draws and this does not yet:
-// - MULTI-PLAYER's own furniture. Record 16 carries on from 0x41D099 into a
-//   long block of four team slots and a sine wobble; every other kind-2
-//   record returns before it. Unread — see `ui/multiPlayer.ts`.
 
 import { loadFrontend, SCREEN, feText } from './barScreen'
 import type { Font } from './font'
@@ -49,6 +44,7 @@ import { carriageFrame, consoleDrop, kindTwoDrive, pigDrop, scaleX, scaleY, sele
 import type { KindTwoCells, KindTwoPhase } from './kindTwoMotion'
 import { WIDGET_ART, cloneWidgetLayout, drawWidgets, WIDGET_LAYOUT } from './kindTwoWidgets'
 import { trackRows } from './mouseRows'
+import { PLATE_ART } from './slotPlates'
 import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
 import { loadSprites } from './sprites'
@@ -97,6 +93,7 @@ const ART = [
   'lit2',
   'lit3',
   'standpc',
+  ...PLATE_ART,
   ...WIDGET_ART
 ]
 
@@ -243,8 +240,14 @@ export interface KindTwoRecord {
    * does, record 16 never (`docs/facts/menu.md`). */
   pig: boolean
   /** Drawn straight after the backdrop, under every piece of the console —
-   * record 3's pig on its turntable, `drop` pixels below its rest. */
+   * record 3's pig on its turntable, `drop` pixels below its rest, and record
+   * 16's plates, which the arm draws last and so lowest (0x41D099). */
   underlay(context: CanvasRenderingContext2D, art: SpriteSet, drop: number): void
+  /** The screen comes in, before its first picture. */
+  onEnter(): void
+  /** One frontend tick, after the kind's own motion; `leaving` while the
+   * screen is being taken apart. */
+  onTick(leaving: boolean): void
   /** The lit row — the cursor, on a scrolling list — moved to `row`. */
   onStep(row: number): void
   /** SELECT on `row`: where to go once the screen has left, or, staying,
@@ -545,8 +548,12 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     })
   }
 
+  /** Whether the last tick was one of the leave's. */
+  const takingApart = (): boolean => driveOn.phase() === 'leaving' || driveOn.phase() === 'gone'
+
   const advance = (): void => {
     driveOn.tick()
+    record.onTick(takingApart())
     ticks += 1
     if (driveOn.rumbled()) bank.play(COG.name, { gain: COG.gain })
     // Two bursts off the console, after its cog (0x424241..0x4242A4).
@@ -592,7 +599,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
       // The reel is input's. The one frame this kind's update asks for is the
       // name band's (0x424101), which does not walk yet
       // (senyaak/pigs-of-worldwar#839).
-      walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone')
+      walkRecord(takingApart())
       tickParticles({ kind: FrontendKind.Team })
     }
     draw()
@@ -638,6 +645,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     enter() {
       visible = true
       driveOn.restart()
+      record.onEnter()
       selection = scroll === null ? record.opens : scroll.open()
       target = null
       reel.set(0)

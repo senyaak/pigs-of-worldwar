@@ -57,23 +57,25 @@ export const actionTexts = (lastSide: boolean): number[] => [
 export const sideClassText = (rank: RosterPig['rank']): number => 482 + rank
 
 /**
- * The badge each class wears on this record, out of its own table at 0x4D29F8
- * (0x41D585..0x41D58E): a GRUNT and a COMMANDO have pictures the campaign's
- * screen never shows, and nobody wears a stripe, its second byte being 0 on
- * every row. The six are the ones a side can have.
+ * The badge each class, 0..16, wears on this record, out of its own table at
+ * 0x4D29F8 (0x41D585..0x41D5A2, 0x41D66C): a GRUNT and a COMMANDO have pictures
+ * the campaign's screen never shows, a HERO wears the heavy's, and nobody wears
+ * a stripe, its second byte being 0 on every row. CHANGE RANKS gives six of the
+ * classes; the campaign's army after its stop brings any (lib/game/campaignStop.ts).
  */
-const BADGES = new Map<RosterPig['rank'], string>([
-  [0, 'Hgren'],
-  [1, 'pcHweap'],
-  [4, 'Hpara'],
-  [5, 'sappr'],
-  [8, 'snipr'],
-  [11, 'pcmedic']
-])
-export const SIDE_BADGES: readonly string[] = [...BADGES.values()]
+const BADGES: readonly string[] = [
+  'Hgren',
+  'pcHweap', 'pcHweap', 'pcHweap',
+  'Hpara',
+  'sappr', 'sappr', 'sappr',
+  'snipr', 'snipr', 'snipr',
+  'pcmedic', 'pcmedic', 'pcmedic',
+  'pcHweap', 'pcHweap', 'pcHweap'
+]
+/** The pictures of the table, each once. */
+export const SIDE_BADGES: readonly string[] = [...new Set(BADGES)]
 
 export function sideBadge(rank: RosterPig['rank']): string {
-  const badge = BADGES.get(rank)
-  if (badge === undefined) throw new RangeError(`class ${rank} is none a MULTI-PLAYER side has`)
-  return badge
+  if (!(rank in BADGES)) throw new RangeError(`class ${rank} is none of 0..16`)
+  return BADGES[rank]
 }
