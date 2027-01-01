@@ -63,7 +63,7 @@ const rowsToBlast = (one: Scene, id: number, act: () => void): number[] => {
   return rows.seen()
 }
 
-test('#1696 R2: a 0x56 is two brown clouds of a hundred and two bursts, all on the first frame', { tag: '@nodata' }, () => {
+test('#1696 R2: a 0x56 is two clouds of a hundred and two bursts, all on the first frame', { tag: '@nodata' }, () => {
   const field = blast(0x56)
   frames(field, 1)
   const { clouds, rings, smoke, jets } = carried(field.all())

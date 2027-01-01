@@ -258,12 +258,14 @@
   Six puffs in the burst's own grey on frame 2 and six faintly warm (20,16,16) on frame 3, no
   fireball. `SUB_SHELL_EFFECT` in `lib/game/effects.ts`;
   `unit/mortarBurst.spec.ts`.
-- **A pig's death blast is row 7: two brown clouds and two bursts, and no fireball.**
+- **A pig's death blast is row 7: two clouds and two bursts, and no ring.**
   `[exe]` Effect 0x56, which alone reads it (`effects/rows.md`, § Row 7): the death on
   land (0x468876), the gibbed body's (0x468A28), 51 SUICIDE's (0x47CC0B) and 56
   SHOCKWAVE's (0x47CCDA), whatever force and reach each has. All on its first frame: two
   clouds of a hundred in (6,2,0), eight pale blue-grey (10,12,14) particles thrown up and
-  four rust (17,6,0). `DEATH_BLAST` in `lib/game/effects.ts`; `unit/deathBlast.spec.ts`.
+  four rust (17,6,0). Each sprite of the clouds is a dim red-brown, and two hundred of
+  them added at one point burn to white, amber at the edge, until they part.
+  `DEATH_BLAST` in `lib/game/effects.ts`; `unit/deathBlast.spec.ts`.
 - **A death in the water is row 8.** `[exe]` Effect 0x5B, which alone reads it (0x4688F4;
   `effects/rows.md`, § Row 8): twenty (12,12,12) particles that rise and eight grey ones on
   frame 1, a cloud of a hundred grey sprites on frame 5, and two rings 600 up on frames 13

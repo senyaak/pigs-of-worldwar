@@ -105,7 +105,7 @@ export interface EffectField {
    * and the JETPACK's 0x52 reads the bazooka's row 1, and the MORTAR's 0x58 and
    * the AIRBURSTS' 0x5A read row 3, grey puffs and no fireball, and their
    * sub-shells' 0x4A the bomblet's row 6, and a dying pig's, 51 SUICIDE's and
-   * 56 SHOCKWAVE's 0x56 reads row 7, two brown clouds, and a drowned one's 0x5B
+   * 56 SHOCKWAVE's 0x56 reads row 7, two clouds and no ring, and a drowned one's 0x5B
    * row 8. Anything else falls back to the grenade's.
    */
   blast(at: Point, effect: number): void

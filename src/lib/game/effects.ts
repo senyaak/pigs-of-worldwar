@@ -378,8 +378,9 @@ export const ROCKET_EFFECT: HitEffect = {
  * (0x47CCDA), whatever force and range each has. Only 0x56 reads the row
  * (`effects/rows.md`, § Row 7).
  *
- * Four live stages, all on the first frame: **two brown clouds of a hundred** and two
- * bursts, a pale blue-grey one thrown up and a rust one. No ring and no orange fireball.
+ * Four live stages, all on the first frame: **two clouds of a hundred** and two
+ * bursts, a pale blue-grey one thrown up and a rust one, no ring. A sprite of the clouds
+ * is a dim red-brown, and two hundred added at one point burn to white before they part.
  *
  * | stage | frame | |
  * | ----- | ----- | - |
