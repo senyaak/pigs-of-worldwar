@@ -9,6 +9,10 @@
 // - **Damage**: the five-way switch of `Pig::HitByHandToHand`, 0x4785C0. One hit whatever
 //   the clip's strikes come to: clip 21 has three, clip 22 four (0x4733D0), and
 //   `[pig+0x1B0]` lets one swing land on a body once (0x475A00).
+// - **The reach**: the last place a dummy's middle straight ahead is struck from, and the
+//   first it is not, facing along a map axis and on the blade's best diagonal: the box
+//   lies on the world's axes (0x475C6A..0x475E69), and the blade is where the frame drawn
+//   last had it (0x475A21, 0x46F9D6).
 // - **The throw**: that same switch's knockback, handed to 0x4A9100 at 0x4786C1 as
 //   (knockback, 0x200, bearing, 0): that speed in exe units a frame, 45° up, along the
 //   bearing the strike came from.
@@ -107,6 +111,26 @@ const expectThrown = ({ throws, bearing, carried }: SwingReport, speed: number):
   expect(carried).toBeGreaterThan(0)
 }
 
+/** Whether one swing, faced `degrees` round from the map's z axis, lands on a dummy whose
+ * middle is this far straight ahead of a whole place, the swinger `past` it along z. */
+async function strikesAt(skill: number, degrees: number, ahead: number, past = 0): Promise<boolean> {
+  const bench = await openBench()
+  const { engine, heard, pig, dummies } = bench
+  const [target, ...others] = dummies
+  for (const dummy of others) standAt(bench, dummy, dummy.position.x, OFF_THE_LINE_Z)
+  inHand(bench, skill)
+  const facing = (degrees * Math.PI) / 180
+  // A whole place on the strip, up both axes from the map's middle: every place the strike
+  // compares has its fraction cut off toward nought, so the last unit hangs on it.
+  standAt(bench, pig, 1000, 100 + past)
+  pig.heading = facing
+  standAt(bench, target, 1000 + Math.sin(facing) * ahead, 100 + Math.cos(facing) * ahead)
+  pressFire(bench)
+  stepUntil(bench, () => !engine.snapshot().swinging, `the swing of skill ${skill} runs out`)
+  expect(pig.heading).toBe(facing)
+  return heard.some((event) => event.kind === 'damaged' && event.pig === target.id && event.blow === true)
+}
+
 test.beforeEach(() => {
   test.skip(!benchInstalled(), `no game install at ${GAME_DIR}`)
 })
@@ -164,4 +188,31 @@ test('5 CATTLE PROD: clip 22, 25 points and a throw of 200', async () => {
   expect(report.lost).toBe(25)
   // exe: weapons/melee.md, 0x47860F: 0xC8.
   expectThrown(report, 200)
+})
+
+// exe: weapons/melee.md § How far each blade reaches, 0x475C6A..0x475E69. `best` is the
+// whole degree the blade reaches furthest on.
+const REACHES = [
+  { skill: TROTTER, name: '1 TROTTER', axis: 312, best: 34, diagonal: 377 },
+  // DIFFERS: 399 in the exe. The clip's own step to the side, one unit at clip 21's every
+  // frame, is not in the pose here (#1553).
+  { skill: KNIFE, name: '2 KNIFE', axis: 303, best: 48, diagonal: 400 },
+  { skill: BAYONET, name: '3 BAYONET', axis: 398, best: 53, diagonal: 465 },
+  { skill: SWORD, name: '4 SWORD', axis: 333, best: 56, diagonal: 465 },
+  { skill: CATTLE_PROD, name: '5 CATTLE PROD', axis: 398, best: 53, diagonal: 465 }
+]
+for (const { skill, name, axis, best, diagonal } of REACHES) {
+  test(`${name}: reaches ${axis} along a map axis and ${diagonal} at its best`, async () => {
+    expect(await strikesAt(skill, 0, axis)).toBe(true)
+    expect(await strikesAt(skill, 0, axis + 1)).toBe(false)
+    expect(await strikesAt(skill, best, diagonal)).toBe(true)
+    expect(await strikesAt(skill, best, diagonal + 1)).toBe(false)
+  })
+}
+
+test('3 BAYONET: a swinger part of a unit on reaches no further', async () => {
+  // exe: weapons/melee.md, 0x475A21; 0x44116F, 0x4411B1: the swinger's place loses its
+  // fraction before the blade is put on it, so from z 100.9 it reaches what it does from 100.
+  expect(await strikesAt(BAYONET, 0, 398, 0.9)).toBe(true)
+  expect(await strikesAt(BAYONET, 0, 399, 0.9)).toBe(false)
 })

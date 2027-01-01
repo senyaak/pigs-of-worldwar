@@ -83,7 +83,8 @@ is picked (record 34). The two records' pictures and motion are in
 - `[exe]` **SELECT on a pig** plays `Indu037` at 100 and opens the pig menu,
   record 32: RENAME (fetext 125) and SWAP POSITION (126), no PROMOTE
   (0x42BC83..0x42BCE5, `frontend/pig-menu.md`). A typed pig name marks its slot
-  (0x42B118..0x42B15D) and CHANGE TEAM keeps it. SWAP POSITION's second pick
+  (0x42B118..0x42B15D) and CHANGE TEAM keeps it, but for the campaign's army
+  after its stop ([campaign-lap.md](campaign-lap.md) § The stop). SWAP POSITION's second pick
   exchanges the two pigs whole, class included (0x42BCEA..0x42BD59).
   `ui/pigMenu.ts` (`SIDE_PIG_MENU`).
 - `[exe]` **BACK** disarms an armed swap first (0x42D7EA); on a pig it puts the
