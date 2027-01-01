@@ -18,7 +18,7 @@ would hold, its mines included, and the object list it loads; then, on the
 loaded map, where the pigs drop and the crates stand. GENERATE's screens
 ([menu.md](menu.md)) launch it: the main process's worker makes the ground and
 the objects (`main/generatedLevel.ts`) and the battle opens on them with every
-side dropped (`fielding.ts`).
+side dropped and the crates about (`fielding.ts`).
 
 ## The code
 
@@ -216,11 +216,17 @@ side dropped (`fielding.ts`).
   draws are one budget of 1000 for the whole level, and the weighted pick is
   off by one, so 50 JETPACK comes out 4 times in 30 and 58 AIR STRIKE never
   (both defects, [exe-fixes.md](exe-fixes.md)). 0x4532B0. `crates.ts`.
-- `[gap]` **The crates are not placed yet**: the level load does not call
-  `placeCrates`, so a generated level has no crate. Making each a pickup goes
-  through the constructor as it stands, not through the crate byte table a
-  map's records take (`lib/game/pickups.ts`), and the network game's swap is
-  the constructor's: senyaak/pigs-of-worldwar#1413.
+- `[exe]` **The level load makes each a pickup as it stands**: a skill crate
+  with the row's skill and amount handed to the constructor unchanged, not
+  through the crate byte table a map's records take, unturned, with no canopy
+  and no count (0x45359E..0x4535D2). So it is there from the first picture, its
+  middle 64 over the ground where half of it is 96: 32 of it stand in the
+  ground until something knocks it loose, or in a death match until it comes
+  back by canopy. They come after the last pig, off the same stream
+  (0x453F8A..0x453F9B), so they move no pig. `crateRecords` in `crates.ts`, `fieldGenerated` in
+  `fielding.ts`; `unit/generatedCrates.spec.ts`.
+- `[gap]` **In a network game the constructor gives some of these skills another**,
+  as it does in every crate (0x464309..0x464341): senyaak/pigs-of-worldwar#1574.
 
 ## The pregame card
 

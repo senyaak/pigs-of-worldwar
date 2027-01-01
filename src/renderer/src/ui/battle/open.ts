@@ -275,22 +275,20 @@ const open = async (
   const query = buildQuery(terrainResult.blocks, terrainResult.textures)
   state.query = query
   const records = objectsResult.ok ? objectsResult.objects : []
-  // A generated level drops its pigs on the made ground (0x4A68D0 → 0x453980,
-  // lib/game/generated/fielding.ts), from the clock's stream on one machine
-  // and the generator's in a network game (`dropStream`, 0x45398A..0x4539A2).
+  // A generated level drops its pigs, and then its crates, on the made ground
+  // (0x4A68D0 → 0x453980, lib/game/generated/fielding.ts), from the clock's
+  // stream on one machine and the generator's in a network game (`dropStream`,
+  // 0x45398A..0x4539A2).
   const { objects: placed, squads, stores } =
     generated === null
       ? { ...fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), sides, SHIPPED_PATCHES, own?.enemy ?? null), stores: undefined }
-      : {
-          objects: fielded(records, players),
-          ...fieldGenerated(
-            cellsOf(query),
-            fielded(records, players),
-            sides,
-            generated.parameters.mirrored,
-            dropStream(networkGame, Math.floor(performance.now()), new CrtRand(generator ?? 0))
-          )
-        }
+      : fieldGenerated(
+          cellsOf(query),
+          fielded(records, players),
+          sides,
+          { mirrored: generated.parameters.mirrored, pickUps: generated.pickUps },
+          dropStream(networkGame, Math.floor(performance.now()), new CrtRand(generator ?? 0))
+        )
   // …and its bushes and trees as the Detail Level has them, over the records
   // this game really has, which is when the exe's loader swaps them
   // (lib/game/treeSwap.ts). A draw apiece out of a stream of the LOAD's own:

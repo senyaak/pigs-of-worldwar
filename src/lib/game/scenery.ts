@@ -392,8 +392,9 @@ export function createScenery(
   const homes = new Map<MapObject['id'], PickupBody>()
   /** The ones ended in a death match and not sent back yet, and what each held. */
   const ended = new Map<MapObject['id'], Pickup | null>()
-  /** The map's own: each comes down onto what its record stands it on. */
-  const recorded = new Set(objects.map((one) => one.id))
+  /** The map's own: each comes down onto what its record stands it on. One the
+   * load made (`MapObject.made`) has no record, and comes down on the ground. */
+  const recorded = new Set(objects.filter((one) => one.made === undefined).map((one) => one.id))
 
   /** Where this pickup's body is, for everything that asks: the art and the camera
    * (`at`), whoever walks into it or weighs walking to it, and the collision world. */
