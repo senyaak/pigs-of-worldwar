@@ -167,14 +167,15 @@ test('a bayonet swung at a dummy knocks it down', async ({ app }) => {
   await expect.poll(async () => (await look(page)).swinging, { timeout: 3000 }).toBe(true)
   await expect.poll(async () => (await look(page)).swinging, { timeout: 8000 }).toBe(false)
 
-  // Two effects, and they are separate things: the HIT throws the bayonet's
-  // own two rings, and the dummy BREAKING throws parameter row 0 off its own
+  // One effect, and not the bayonet's: its two rings are a struck PIG's alone
+  // (exe: damage/dummy.md § What reaches it, 0x4762E0..0x476769; the rings 0x476187, in
+  // the pig loop). The dummy BREAKING throws parameter row 0 off its own
   // handler — three bursts of smoke, fourteen puffs between them, plus the two
-  // clouds of seventy the fireball is made of. Neither is something a
+  // clouds of seventy the fireball is made of. It is not something a
   // screenshot can be asserted on — all of it is colour on a transparent quad
   // — so the page keeps the counts.
   const peak = await peakEffects(page)
-  expect(peak.rings, 'the hit threw no rings').toBe(2)
+  expect(peak.rings, 'the blade threw its rings off a dummy').toBe(0)
   expect(peak.smoke, 'the dummy came apart without smoke').toBe(14)
   expect(peak.fire, 'the dummy came apart without a fireball').toBe(140)
 

@@ -28,7 +28,7 @@ export async function readyShaders(renderer: THREE.WebGLRenderer, scene: THREE.S
   const gl = renderer.getContext()
   const programs = (): { shader: string; program: WebGLProgram; use: () => void }[] =>
     (renderer.info.programs ?? []).map((one) => ({
-      // The key begins with which of three's shaders it is: `sprite`, `physical`.
+      // The key begins with which of three's shaders it is: `sprite`, `basic`.
       shader: one.cacheKey.split(',')[0],
       // three's types leave the WebGL object behind its own class unnamed.
       program: one.program as WebGLProgram,

@@ -60,7 +60,7 @@ import type { Mover } from './nudge'
 import type { Obstacle, ObstacleField } from './obstacles'
 import { orientedOf } from './obstacles'
 import type { Oriented, Vec } from './orientedBox'
-import { CANOPY_MODEL, isBridge, isStructure, printsHit } from './breakable'
+import { CANOPY_MODEL, isBridge, isStructure } from './breakable'
 import { PieceHit, takeDamage } from './pieceDamage'
 import { countAtRest, rustles, THUD_JITTER, THUD_PITCH, thudVolume } from './pieceThud'
 import { DAMAGE_UNIT } from './projectile'
@@ -173,8 +173,6 @@ interface Piece {
   target: Target
   body: PropBody
   tilted: boolean
-  /** Whether its own TakeDamage prints the number of a hit (0x48D9C2..0x48D9D4). */
-  printsNumber: boolean
   /** `[obj+0xB0]`: its updates awake. */
   updates: number
   /** `[obj+0xAC]`: its updates since its last thud. */
@@ -259,7 +257,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
    * `updateToCome`: a vehicle's update runs here after the frame's walk, so the count has
    * that update in it already. */
   const touch = (piece: Piece, speed: number, toCome = 0): boolean => {
-    const { target, body, updates, printsNumber } = piece
+    const { target, body, updates } = piece
     const volume = thudVolume(speed, piece.sinceThud - toCome)
     if (volume !== null) {
       piece.sinceThud = toCome
@@ -270,7 +268,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
     if (updates <= WORN_AFTER) return false
     const amount = target.health
     const at = { x: body.x, y: body.y, z: body.z }
-    emit({ kind: 'damaged', at, amount: Math.trunc(amount), structure: printsNumber })
+    emit({ kind: 'damaged', at, amount: Math.trunc(amount), structure: target.printsHit })
     return takeDamage(target, amount) === PieceHit.Broke
   }
 
@@ -340,7 +338,6 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       target,
       body,
       tilted: isTilted(record),
-      printsNumber: printsHit(record.name),
       updates: 0,
       sinceThud: countBefore(id) + updateToCome(id, by),
       rustles: rustles(record.name),
@@ -432,7 +429,7 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
       const hit = takeDamage(target, amount)
       if (hit === PieceHit.Refused) return
       const at = { x: body.x, y: body.y, z: body.z }
-      emit({ kind: 'damaged', at, amount, structure: target.structure, metal: target.metal })
+      emit({ kind: 'damaged', at, amount, structure: target.printsHit, metal: target.metal })
       if (hit === PieceHit.Broke) piece.gone = true
     },
     touched(id, { x, y, z }, by = null) {

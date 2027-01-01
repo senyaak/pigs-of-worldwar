@@ -1,5 +1,8 @@
 // WHAT STANDS BETWEEN THE CAMERA AND THE PIG: the boxes that could, grown to
 // the art the player sees, and the fade of the ones that do.
+//
+// A patch, switched off: the exe draws them whole and they hide the pig
+// (`seeThrough` in lib/game/patches.ts, docs/facts/camera.md).
 
 import { PIG_HEIGHT, PIG_HOLD } from '../../../../lib/game/obstacles'
 import { PIG_HALF } from '../../../../lib/game/pigBox'
@@ -39,9 +42,10 @@ export const buildBlockers = (assets: BattleAssets): Obstacle[] => {
   return sightBlockers(assets.objects, (name) => artExtents.get(name) ?? null)
 }
 
-/** Fade whatever stands between the eye and the acting pig. */
+/** Fade whatever stands between the eye and the acting pig, while the patch is on. */
 export const fadeBlockers = (core: SceneCore): void => {
   const { game, props, blockers, squad, state } = core
+  if (!state.seeThrough) return
   const watched = squad.of(game.currentPig.id)
   if (watched) {
     const { x, y, z } = game.currentPig.position

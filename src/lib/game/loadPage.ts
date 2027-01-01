@@ -5,7 +5,8 @@
 // Pure: the number of sides and the load's stages in, the page's choices out.
 // The drawing is ui/briefing.ts.
 
-/** The campaign's battles have one side; a MULTI-PLAYER battle more. */
+/** The campaign's battles have one side; a MULTI-PLAYER battle more, and a level
+ * started after the campaign's stop none (lib/game/campaignStop.ts). */
 const ONE_SIDE = 1
 
 /**

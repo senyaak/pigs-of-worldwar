@@ -165,7 +165,7 @@ function fire(skill: number, detonateAfter: number | null = null): Shot {
     fixed: false,
     atRest: true,
     healBack: null,
-    structure: false,
+    printsHit: false,
     metal: false,
     bog: false,
     bodiless: false,
