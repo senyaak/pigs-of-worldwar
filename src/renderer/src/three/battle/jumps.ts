@@ -7,15 +7,14 @@ import type { SceneCore } from './core'
 import { settle } from './drawn'
 import { watch } from './watch'
 
-/** Take the battle to a pig, and the camera and marker with it. */
+/** Take the battle to a pig, and the camera with it. */
 export const focus = (core: SceneCore, pig: Pig): void => {
-  const { query, sounds, squad, marker, battle } = core
+  const { sounds, squad, battle } = core
   battle.focus(pig)
   // A different pig is not a movement: both ends of the tween become where
   // this one is standing.
   settle(core)
   sounds.reset()
-  marker.moveTo(pig.position.x, query.height(pig.position.x, pig.position.z), pig.position.z)
   const soldier = squad.of(pig.id)
   if (soldier) watch(core, soldier, null)
 }

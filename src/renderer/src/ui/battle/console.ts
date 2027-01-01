@@ -125,7 +125,9 @@ export const exposeConsole = (core: UiCore): void => {
       pause: (wanted = true) => {
         setPaused(core, wanted)
         return state.paused
-      }
+      },
+      /** The picture the load screen after the last battle lies over. */
+      lastScreen: () => (state.lastScreen ? state.lastScreen.copy : null)
     }
   }
 }

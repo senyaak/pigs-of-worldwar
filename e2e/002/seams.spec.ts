@@ -11,7 +11,8 @@
 // This reads the CANVAS. Each opaque texel of the corner stones is projected onto
 // the screen through a look at the house, drawn for the purpose, and the pixel there
 // is compared with both things it could be: that texel of the stones, and the
-// wall's own texel behind it, as read out of the game's own CAMP.MAD and camp.mtd.
+// wall's own texel behind it, as read out of the game's own CAMP.MAD and camp.mtd
+// and lit as the battle lights it (docs/facts/model-light.md).
 // The fin's texels, the stones' opaque ones past the end of their own wall, are
 // looked at from close by and must not show the stones either.
 
@@ -22,6 +23,7 @@ import { expect, test } from '../app'
 import { GAME_DIR } from '../launch'
 import { warp } from '../controller'
 import { openBattle } from '../load'
+import { blend, cornerLight, lit } from '../modelFaces'
 import type { DebugHooks } from '../../src/renderer/src/input/pow'
 import { parseArchive } from '../../src/lib/formats/mad'
 import { parseModel } from '../../src/lib/formats/model'
@@ -141,17 +143,21 @@ interface Sample {
 interface Placed {
   record: MapObject
   model: Model
+  /** How a corner of it is lit. */
+  light(corner: number): Rgb
   toWorld(at: Vector): Vector
   fromWorld(world: Vector): Vector
 }
 
 function placed(record: MapObject): Placed {
+  const model = modelOf(record.name)
   const turn = modelRotationY(record.yaw)
   const cos = Math.cos(turn)
   const sin = Math.sin(turn)
   return {
     record,
-    model: modelOf(record.name),
+    model,
+    light: cornerLight(record, model),
     // As three/props.ts places a record, and then the battle's root, which is a
     // half turn about x: game (x, y, z) is world (x, -y, -z).
     toWorld: (at) => {
@@ -176,10 +182,10 @@ function placed(record: MapObject): Placed {
  * neighbour's point comes back from the world with the float's rounding. */
 const ON_PLANE = 0.01
 
-/** The wall's texel at a point of the model — on any face but the stones whose
- * plane it lies on — and whether the point is well inside that texel; null off
- * the wall's faces. */
-function wallAt(model: Model, at: Vector): { rgb: Rgb; inside: boolean } | null {
+/** The wall's lit texel at a point of the model — on any face but the stones whose
+ * plane it lies on — with the ones beside it, which the filter mixes in, and
+ * whether the point is well inside that texel; null off the wall's faces. */
+function wallAt({ model, light }: Placed, at: Vector): { rgb: Rgb; beside: Rgb[]; inside: boolean } | null {
   for (const group of model.groups) {
     if (isStones(group)) continue
     const { tim } = textureOf(group.texture)
@@ -203,7 +209,12 @@ function wallAt(model: Model, at: Vector): { rgb: Rgb; inside: boolean } | null 
       const u = found[0] * tri[0].u + found[1] * tri[1].u + found[2] * tri[2].u
       const v = found[0] * tri[0].v + found[1] * tri[1].v + found[2] * tri[2].v
       const central = (x: number): boolean => Math.abs((x % 1) - 0.5) <= INSIDE
-      return { rgb: texel(tim, u, v).rgb, inside: central(u) && central(v) }
+      const shade = blend([light(start), light(start + 1), light(start + 2)], found)
+      const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([du, dv]) => {
+        const within = (at: number, size: number): number => Math.min(size - 1, Math.max(0, at))
+        return lit(texel(tim, within(u + du, tim.width), within(v + dv, tim.height)).rgb, shade)
+      })
+      return { rgb: lit(texel(tim, u, v).rgb, shade), beside, inside: central(u) && central(v) }
     }
   }
   return null
@@ -226,8 +237,9 @@ const SAME = DIFFERENT / 2
 /** Spots across each texel, kept off its edges. */
 const WITHIN = [0.3, 0.5, 0.7]
 /** A texel narrower on the screen than this can put the pixel a spot rounds to in
- * the next texel over, whose colour may be the very wall colour being looked for. */
-const LEGIBLE_TEXEL = 3
+ * the next texel over, whose colour may be the very wall colour being looked for,
+ * or round a corner onto a wall in the other shade, which may be the stones'. */
+const LEGIBLE_TEXEL = 4
 
 /** Spots across a texel for the FIN, which is a sixth of one wide: fine enough
  * that some land in it. */
@@ -241,7 +253,7 @@ function samplesOf(one: Placed, walls: readonly Placed[]): Sample[] {
   /** The wall under a world point, of whichever record's wall is there. */
   const wallUnder = (world: Vector): ReturnType<typeof wallAt> => {
     for (const wall of walls) {
-      const found = wallAt(wall.model, wall.fromWorld(world))
+      const found = wallAt(wall, wall.fromWorld(world))
       if (found) return found
     }
     return null
@@ -284,23 +296,25 @@ function samplesOf(one: Placed, walls: readonly Placed[]): Sample[] {
             for (const fy of WITHIN) {
               const found = weights(uv, column + fx, row + fy)
               if (!found) continue
-              const { rgb, alpha } = texel(tim, column + fx, row + fy)
+              const { rgb: bare, alpha } = texel(tim, column + fx, row + fy)
               if (alpha < 128) continue
+              const rgb = lit(bare, blend([one.light(start), one.light(start + 1), one.light(start + 2)], found))
               const at: Vector = [
                 found[0] * tri[0].at[0] + found[1] * tri[1].at[0] + found[2] * tri[2].at[0],
                 found[0] * tri[0].at[1] + found[1] * tri[1].at[1] + found[2] * tri[2].at[1],
                 found[0] * tri[0].at[2] + found[1] * tri[1].at[2] + found[2] * tri[2].at[2]
               ]
-              const own = wallAt(model, at) !== null
+              const own = wallAt(one, at) !== null
               // Over the wall, the coarse spots do; the fine ones are for the fin.
               if (own && !WITHIN.includes(fx)) continue
               const world = toWorld(at)
               const under = wallUnder(world)
               // Nothing under it to show instead — a fin round a corner, against
               // whatever is beyond — a spot near a wall texel's edge, or a wall
-              // texel near the stones' colour: the canvas cannot say which of the
-              // two it is looking at.
-              if (!under || !under.inside || apart(under.rgb, rgb) < DIFFERENT) continue
+              // texel near the stones' colour, or beside one that is: the canvas
+              // cannot say which of the two it is looking at.
+              if (!under || !under.inside) continue
+              if ([under.rgb, ...under.beside].some((wall) => apart(wall, rgb) < DIFFERENT)) continue
               const middle = toWorld([
                 plane === 0 ? 0 : at[0],
                 plane === 1 ? 0 : at[1],
@@ -558,7 +572,7 @@ test('no corner stones and no fin at the joints of the house', async ({ app }) =
   // stones: the wall has to be seen where the stones would lie, in every look —
   // fewest along the west wall, seen at a slant, where a wall texel is narrow.
   expect(fewest, counts.join('; ')).toBeGreaterThan(20)
-  expect(wall, counts.join('; ')).toBeGreaterThan(1000)
+  expect(wall, counts.join('; ')).toBeGreaterThan(500)
   expect(stones, counts.join('; ')).toBe(0)
   // …and the fins have to be on the screen, showing the wall, to be found gone.
   expect(finLooked, counts.join('; ')).toBeGreaterThanOrEqual(4)

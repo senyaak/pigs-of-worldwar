@@ -20,7 +20,7 @@
 // which the dashboard steps once a picture (lib/game/menuSlide.ts): the menu
 // is drawn on a picture that slot says it was, at the counter it says.
 
-import { SKILL, SKILL_ICON, skillName } from '../../../lib/game/skills'
+import { SKILL_ICON, skillName } from '../../../lib/game/skills'
 import { UNLIMITED } from '../../../lib/game/inventory'
 import type { Slot } from '../../../lib/game/inventory'
 import { BATTLE_STRETCH, loadFont } from './font'
@@ -28,8 +28,9 @@ import type { Font } from './font'
 import { loadArchiveBmps, loadTims } from './sprites'
 import type { Sprite, SpriteSet } from './sprites'
 import { reportFailure } from '../failures/report'
+import { cellAlong, menuCells, openingCell } from './skillMenuCells'
+import type { MenuCells } from './skillMenuCells'
 import {
-  CELLS,
   COLUMNS,
   FRAME_ART,
   captionOf,
@@ -65,14 +66,22 @@ export interface SkillMenu {
    * Returns true when it OPENED, which is what the caller plays a sound on.
    *
    * It opens on an empty pig too: a pig always has something to do, because
-   * SKIP TURN is always in the list. It opens with the cursor on its first
-   * cell, wherever the cursor was when it last shut (0x492FFD).
+   * SKIP TURN is always in the last cell. It opens with the cursor on its first
+   * cell, wherever the cursor was when it last shut (0x492FFD), or on SKIP
+   * TURN's when there is nothing else (0x492AB2..0x492ACC).
    */
   toggle(carrying: Slot[]): boolean
+  /**
+   * Build the open menu anew on what there is to choose from now. The cursor
+   * stays on its cell, whatever that holds afterwards: the builder writes the
+   * cells and never the cursor (0x468BD0..0x468F43). A shut menu keeps the
+   * cells it slides out with.
+   */
+  refill(carrying: Slot[]): void
   close(): void
   /** Move the cursor. */
   move(dx: number, dy: number): void
-  /** The skill under the cursor, or null when the menu is down. */
+  /** The skill under the cursor, or null when the menu is down or the cell empty. */
   chosen(): number | null
   /**
    * Whether SELECT takes the cell under the cursor: a cell whose amount is 0 is
@@ -95,12 +104,6 @@ export interface SkillMenu {
   draw(context: CanvasRenderingContext2D, viewWidth: number, viewHeight: number, strings: string[], counter: number): void
 }
 
-/**
- * What a pig can always do, whatever it is carrying — SKIP TURN is in the
- * menu of a pig with empty hands, so the menu always has something in it.
- */
-const ALWAYS: Slot[] = [{ skill: SKILL.SKIP_TURN, amount: UNLIMITED }]
-
 interface MenuArt {
   icons: SpriteSet
   frame: SpriteSet
@@ -111,14 +114,8 @@ interface MenuArt {
 export function createSkillMenu(): SkillMenu {
   let art: MenuArt | null = null
   let up = false
-  let slots: Slot[] = ALWAYS
-  let cursor = 0
-
-  /** What the menu shows: what the pig carries, then what it can always do. */
-  const listFor = (carrying: Slot[]): Slot[] => [
-    ...carrying,
-    ...ALWAYS.filter((always) => !carrying.some((slot) => slot.skill === always.skill))
-  ]
+  let cells: MenuCells = menuCells([])
+  let cursor = openingCell(cells)
 
   return {
     async load() {
@@ -145,14 +142,18 @@ export function createSkillMenu(): SkillMenu {
         up = false
         return false
       }
-      slots = listFor(carrying)
+      cells = menuCells(carrying)
       // Every opening puts the cursor back on the first cell: the opening
       // calls `Game::ClearMenu` (0x492A8B), which zeroes the cursor's column
       // and row (0x492FFD, 0x493003). The refresh while it is up does not
-      // (0x491725 builds without it).
-      cursor = 0
+      // (0x491725 builds without it): `refill`.
+      cursor = openingCell(cells)
       up = true
       return true
+    },
+
+    refill(carrying) {
+      if (up) cells = menuCells(carrying)
     },
 
     close() {
@@ -160,16 +161,14 @@ export function createSkillMenu(): SkillMenu {
     },
 
     move(dx, dy) {
-      if (!up || slots.length === 0) return
+      if (!up) return
       // A row is four cells (0x49300A, 0x459308..0x459334).
-      const step = dx + dy * COLUMNS
-      const count = Math.min(slots.length, CELLS)
-      cursor = (((cursor + step) % count) + count) % count
+      cursor = cellAlong(cells, cursor, dx + dy * COLUMNS)
     },
 
-    chosen: () => (up && slots.length > 0 ? slots[cursor].skill : null),
+    chosen: () => (up ? (cells[cursor]?.skill ?? null) : null),
 
-    selectable: () => up && slots.length > 0 && slots[cursor].amount !== 0,
+    selectable: () => up && (cells[cursor]?.amount ?? 0) !== 0,
 
     icon: (skill) => (art && skill !== null ? iconFor(art.icons, skill) : null),
 
@@ -185,11 +184,11 @@ export function createSkillMenu(): SkillMenu {
       }
 
       // 0x459550: one icon per cell, its count at its top left — unlimited ones
-      // carry no number. The cells are `listFor`'s: a pig's own slots lie in
+      // carry no number. The cells are `menuCells`'s: a pig's own slots lie in
       // rising skill order (0x468F80, docs/facts/pig-slots.md), and the exe's
       // own passes over them are not built yet (#407).
-      slots.slice(0, CELLS).forEach((slot, index) => {
-        if (!cellShown(place, index, slot.skill, viewWidth)) return
+      cells.forEach((slot, index) => {
+        if (slot === null || !cellShown(place, index, slot.skill, viewWidth)) return
         const cell = cellPoint(place, index)
         const icon = iconFor(icons, slot.skill)
         if (icon) context.drawImage(icon.image, cell.x, cell.y)
@@ -198,13 +197,13 @@ export function createSkillMenu(): SkillMenu {
         count.draw(context, String(shownAmount(slot.amount)), at.x, at.y)
       })
 
-      const mark = highlightPoint(place, Math.min(cursor, CELLS - 1))
+      const mark = highlightPoint(place, cursor)
       context.drawImage(icons.get(HIGHLIGHT).image, mark.x, mark.y)
 
       // 0x4591F0 again: the cursor's cell's caption along the strip, which is
       // opaque, so it is laid last.
-      const under = slots[cursor]
-      const said = under === undefined ? null : captionOf(under, skillName(strings, under.skill))
+      const under = cells[cursor]
+      const said = under === null ? null : captionOf(under, skillName(strings, under.skill))
       if (said) {
         const at = captionPoint(place)
         const letters = said.grey ? caption.grey : caption.white

@@ -43,6 +43,7 @@ const model = (triangles: number): Model => ({
   normals: new Float32Array(triangles * 9),
   uvs: new Float32Array(triangles * 6),
   boneIndices: new Int16Array(triangles * 3),
+  lightBone: 0,
   groups: [{ texture: 0, start: 0, count: triangles * 3 }],
   triangleCount: triangles,
   sourceTriangles: triangles,

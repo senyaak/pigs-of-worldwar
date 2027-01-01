@@ -19,10 +19,12 @@ import { readyBarrel } from './gun'
 import { drawsAtOnce, pigMayAct } from './mayAct'
 import { drawWeapon, followSights, lastRoundAway, stowWeapon } from './weaponOut'
 
-/** One frame of a draw under way; the splash ends it at once, the weapon in the hand
- * (0x4702B1..0x4702E9). */
-const drawOn = ({ state }: BattleCore, delta: number): void => {
+/** One frame of a draw under way, whose end settles the aim; the splash ends it at
+ * once, the weapon in the hand and the aim left as it is (0x4702B1..0x470313). */
+const drawOn = ({ sights, state }: BattleCore, delta: number): void => {
+  if (state.readying === 0) return
   state.readying = state.loco.swimming ? 0 : Math.max(0, state.readying - delta)
+  if (state.readying === 0 && !state.loco.swimming) sights.drawEnds(state.holding)
 }
 
 /** …and all the hands do in a beat nobody drives that leaves the weapon in them, the
@@ -113,7 +115,10 @@ export const advanceHands = (
     // (0x4690D5..0x4690E7, 0x4691B1..0x4691D2), so nothing of the clip is heard
     // there and nobody heaves (lib/game/heave.ts).
     state.readying = drawsAtOnce(core) ? 0 : drawSeconds(acting.holding, core.clips)
-    if (state.readying > 0) anim.playOnce(acting, weapon.readyClip)
+    if (state.readying > 0) {
+      anim.playOnce(acting, weapon.readyClip)
+      sights.drawBegins(state.holding)
+    }
   }
   drawOn(core, delta)
 
