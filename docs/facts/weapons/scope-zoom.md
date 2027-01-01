@@ -51,7 +51,7 @@
   191, as every pig's body stands too high (#1553). A breath moves ours 3 forward
   and 5 to the side besides: the arms are turned by the standing clip's hip on top
   of the aim clip's (`poseTurns` in `lib/game/clipPose.ts`), where the exe takes
-  the aim clip's alone (`anim/bone-point.md`, dll 0x10011ABA). Open in #1874.
+  the aim clip's alone (`anim/bone-point.md`, dll 0x10011ABA). #1918 owns it.
 - `[exe]` **The ground alone never limits it**: sights on a hillside 500 away
   still go to ×4. A hill hiding a body stops the zoom at the hill, at the
   first 512 line where the walk finds the sight line in it (0x408122,

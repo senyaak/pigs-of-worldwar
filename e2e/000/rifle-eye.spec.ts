@@ -117,8 +117,8 @@ test('R3: a breath lifts the view by no more than 1.5', async () => {
   expect(swing((eye) => eye.up)).toBeLessThanOrEqual(1.5)
   expect(swing((eye) => eye.up), 'it does breathe').toBeGreaterThan(0)
   // KNOWN SHORT: the exe's goes 0 forward and 0 to the side. Ours turns the arms by
-  // the standing clip's hip as well (lib/game/clipPose.ts), which is #1874's R3 still
-  // open; the exe takes the aim clip's alone (0x10011ABA).
+  // the standing clip's hip as well (lib/game/clipPose.ts), which #1918 owns;
+  // the exe takes the aim clip's alone (0x10011ABA).
   expect(Math.round(swing((eye) => eye.ahead))).toBe(3)
   expect(Math.round(swing((eye) => eye.aside))).toBe(5)
 })
