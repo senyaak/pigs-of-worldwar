@@ -349,7 +349,8 @@ export interface BattleSnapshot {
   decoys: DecoyShot[]
   /** Every building and vehicle, as driven, turned and tilted. */
   mounts: MountShot[]
-  /** Every machine turning where it stands, as it is drawn (lib/game/turningPieces.ts). */
+  /** Every machine turning where it stands, and every promotion point, as it is drawn
+   * (lib/game/turningPieces.ts, lib/game/medalSpins.ts). */
   turning: PieceShot[]
   /** Every breakable knocked loose and every crate thrown, where it is drawn
    * (lib/game/wokenPieces.ts, lib/game/wokenCrates.ts). */

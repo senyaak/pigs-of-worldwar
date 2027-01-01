@@ -256,6 +256,23 @@ export const voiced = (squad: Pig[], rotations: readonly VoiceRotations[]): Pig[
     slot < rotations.length ? { ...pig, rotations: { ...rotations[slot] } } : pig
   )
 
+/**
+ * The roster as `Team::EndOfMission` leaves it (0x450970): the last few to fall
+ * get up in their own slots with everything they had and the 2 a returning pig
+ * is given (0x4509F5); everyone still down leaves the slot EMPTY, which here is
+ * a pig that stays down (`standing`). The same 2 takes the mark off a standing
+ * pig whose old order of death passes (`givenTwo`). Nothing is written to the
+ * squad handed in. One that gets up keeps its `deathOrder`: the write is the
+ * slot's byte alone.
+ */
+export function raise(squad: readonly Pig[]): Pig[] {
+  const holes = squad.length - standingCount(squad)
+  return squad.map((pig) => {
+    if (standing(pig)) return { ...pig, lossMark: pig.lossMark && !givenTwo(pig, holes) }
+    return getsUp(pig, holes) ? { ...pig, fell: -1, lossMark: false } : { ...pig }
+  })
+}
+
 export interface Regrouped {
   squad: Pig[]
   /** The running draft count, which is what numbers the names. */
@@ -284,21 +301,9 @@ export function regroup(
   random: Random,
   word = 'DRAFT'
 ): Regrouped {
-  const holes = squad.length - standingCount(squad)
-  const returned: number[] = []
-
-  // 0x450970: the last few to fall get up in their own slots with everything
-  // they had and the 2 a returning pig is given (0x4509F5); everyone still
-  // down leaves the slot EMPTY. The same 2 takes the mark off a standing pig
-  // whose old order of death passes (`givenTwo`). Nothing here writes to the
-  // squad it was handed — the pigs that carry on are copies. One that gets up
-  // keeps its `deathOrder`: the write is the slot's byte alone.
-  const slots: (Pig | null)[] = squad.map((pig, slot) => {
-    if (standing(pig)) return { ...pig, lossMark: pig.lossMark && !givenTwo(pig, holes) }
-    if (!getsUp(pig, holes)) return null
-    returned.push(slot)
-    return { ...pig, fell: -1, lossMark: false }
-  })
+  const raised = raise(squad)
+  const returned = squad.flatMap((pig, slot) => (!standing(pig) && standing(raised[slot]) ? [slot] : []))
+  const slots: (Pig | null)[] = raised.map((pig) => (standing(pig) ? pig : null))
   while (slots.length < SQUAD_SIZE) slots.push(null)
 
   // 0x482810, slot for slot (`debrief/edit-squad.md` § Compaction): k empty

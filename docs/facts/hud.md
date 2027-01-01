@@ -230,7 +230,7 @@
   shuts; a menu shut before it came all the way in vanishes at once and comes
   back from there. The icons stand four by four from W − 309 (+16, +88, +157,
   +229 across, +25, +71, +117, +164 down), the highlight 15 left and 11 up of
-  its icon, a cell's count at its icon's top left, 9 for more. The caption, in
+  its icon. The caption, in
   the battle's SMALL letters from 25 in and 215 down, reads `GRENADE X3`, or the
   name alone for an unlimited skill: white, or grey (128) for none left.
   `lib/game/menuSlide.ts`, `src/renderer/src/ui/skillMenuLayout.ts`,
@@ -245,6 +245,17 @@
   cell, and its menu opens on SKIP TURN's (`skills/menu-cursor.md` § Where the
   cursor starts, 0x492AB2..0x492ACC). `src/renderer/src/ui/skillMenu.ts`;
   `unit/skillMenuCursor.spec.ts`, `unit/skillMenuCells.spec.ts`.
+- `[exe]` **A direction moves the skill menu's cursor one window a press**
+  (`skills/menu-cursor.md` § The four arms, 0x493077..0x4932DE), and it stops at
+  the grid's edges: it does not wrap, nor go on to the next row. It never stands
+  on an empty window by a press: down or right towards one goes to SKIP TURN
+  (0x4931AF, 0x4932D1), up or left to the last skill (0x493108..0x493141,
+  0x493232..0x49326B). Up or down goes before left or right when both are pressed
+  at once (0x4931BC), and SELECT in that step takes the window reached (0x4932E4).
+  On a menu of SKIP TURN alone they do nothing (0x493077..0x49308A). The clicks
+  are in [moment-sounds.md](moment-sounds.md). `cellTowards`,
+  `src/renderer/src/ui/skillMenuCells.ts`; `cursorSteps`, `lib/game/controls.ts`;
+  `unit/skillMenuCursor.spec.ts`, `unit/battlePad.spec.ts`.
 - `[exe]` **SKIP TURN stands in the bottom right window, cell 15, whatever the
   pig has** (`skills/menu.md` § The builder, 0x468F13..0x468F39): what the pig
   may choose from fills the windows in order from the top left, fifteen at most
@@ -279,9 +290,20 @@
 - `[exe]` **The turn's end shuts it at once** (`Game::EndTurn`,
   `turns/notes.md` § The END of a turn, 0x494482..0x4944A2): a blow on the acting pig, or the clock run out, with the
   skill put away. `menuBeat`, `lib/game/battle/menuGate.ts`.
+- `[exe]` **A cell of the skill menu shows its count as one small digit, and with
+  none left its icon is half-toned** (`skills/menu-draw.md` § 0x459550). The digit
+  is a 6×10 glyph of `smlfont.bmp`, 9 for anything over 9, its top left 2 px left
+  of the icon's, keyed on green, which the strip has none of, so in a black box
+  (0x45982A..0x4598D6, 0x457738, 0x44DA4A); an unlimited skill has none. The
+  half-tone is `smlhalft.bmp`, a chequer of dark grey keyed on black and as big as
+  the icon, under the digit,
+  which then is a 0 (0x4597C1..0x459825, 0x457722). A cell with none left is a
+  mount's spent shell or an EJECT PIG with nobody to put out: a pig's own emptied
+  slot leaves the menu. `countDigit`, `halfToned`,
+  `src/renderer/src/ui/skillMenuLayout.ts`; `unit/skillMenuDraw.spec.ts`,
+  `e2e/002/skill-menu.spec.ts`.
 - `[gap]` **What the skill menu does not draw yet** (`skills/menu-draw.md`): a
-  cell's count is the frontend's CHARS2 letters where the exe blits one 6×10
-  digit of `smlfont.bmp`; a cell with none left is not half-toned with
-  `smlhalft.bmp`; a newly chosen skill's icon and the highlight do not fly to
-  the weapon slot as the menu slides away; and the cursor's moves are the
-  remake's, not 0x4930BF..0x4932DE's.
+  newly chosen skill's icon and the highlight do not fly to the weapon slot as
+  the menu slides away. And a spent cell that crosses the screen's right edge as
+  the menu slides is half-toned here, where the exe, which copies the half-tone
+  uncut (0x459825), leaves that one picture's icon plain.

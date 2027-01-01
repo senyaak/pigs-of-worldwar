@@ -92,8 +92,10 @@ export type BattleEvent =
   | { kind: 'holstered'; pig: PigId }
   /** A blade going through the air, whether or not it reaches anything. */
   | { kind: 'whoosh' }
-  /** …and it landed on a body: the weapon's own impact noise and its rings. */
-  | { kind: 'struck'; skill: number; at: Point }
+  /** …and it landed: the weapon's own impact noise, and its rings when the body is
+   * a PIG, which `pig` names. A training dummy throws none: they are the pig loop's
+   * alone (0x476187, 0x4762E0..0x476769; `damage/dummy.md` § What reaches it). */
+  | { kind: 'struck'; skill: number; at: Point; pig?: PigId }
   /** A blow LANDED ON THIS PIG through one of the exe's two hit routines — a
    * blade's or a round's, the dart and an absorbed pellet included — whose
    * tails set the pig's face (lib/game/face/hit.ts). A blast is neither. */
@@ -123,6 +125,9 @@ export type BattleEvent =
        * after that step's game logic (`objects/climb-hit.md`, 0x40A296,
        * 0x4A8955; lib/game/battle/doorCut.ts). */
       swept?: true
+      /** Not a pig, and its number floats all the same: a building, a vehicle, a
+       * HIDE decoy, and the scenery that prints its hits (lib/game/breakable.ts,
+       * `printsHit`). */
       structure?: boolean
       /** A METAL thing took it — a gun, a machine, a drum — which is what
        * `I_METAL` is (play: "взрыв по танку, пушке и прочему"). */
@@ -233,7 +238,7 @@ export type BattleEvent =
    * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the
    * body: the dying arm tests it (0x46F881) and a poisoned pig makes the
    * `P_SICK` noise in place of its line (audio/pigNoise.ts). `unwatched` is a pig
-   * drowning unseen in a mount, which the camera does not go to
+   * drowning unseen in a mount, or out of its own turn: the camera does not go to it
    * (lib/game/corpses.ts, `Corpse.unwatched`). */
   | { kind: 'dying'; pig: PigId; player: number; voice: Pig['voice']; origin: Pig['origin']; wet: boolean; poisoned: boolean; unwatched?: true }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)

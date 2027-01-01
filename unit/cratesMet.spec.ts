@@ -514,6 +514,7 @@ test.describe('R2: a crate on the move against a parked vehicle', () => {
         computer: () => false,
         blow: () => {},
         tossed: () => false,
+        medals: () => ({ spin: () => {} }),
         rand: () => 0
       }).solids({ x: 0, y: -1900, z: 0 }, 300)
     // exe: 0x4667FC asks for the body type 0x1358 alone, which the vehicle constructor

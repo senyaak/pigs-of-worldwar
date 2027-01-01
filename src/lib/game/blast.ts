@@ -433,7 +433,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     if (hit === PieceHit.Refused) continue
     // The number is the whole points, and under one there is none (0x48D9B6, 0x48DA4B).
     const amount = Math.trunc(share / DAMAGE_UNIT)
-    if (amount > 0) emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
+    if (amount > 0) emit({ kind: 'damaged', at: dummy, amount, structure: dummy.printsHit, metal: dummy.metal })
     if (hit === PieceHit.Broke) {
       standing.splice(i, 1)
       emit({

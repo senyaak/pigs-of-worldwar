@@ -67,6 +67,9 @@ export interface Briefing {
    * the battle starts as soon as the load is in.
    */
   show(sides: number, position: number, enemy: number | null, load: (stage: () => void) => Promise<boolean>): void
+  /** The page drawn once more as it stands now, its art in: what a load that
+   * draws the page at each stage waits for (ui/stoppedLoad.ts). */
+  painted(): Promise<void>
   /** The load is in and a key would start the mission — what a spec polls. */
   ready(): boolean
   /** What the canvas was last given since `show`: the page's name, the
@@ -114,6 +117,10 @@ export function initBriefing(handlers: {
   let loadedOk: boolean | null = null
   let keyed = false
   let started = false
+  /** Whether the page's art is in, or failed to come. */
+  let artIn = false
+  /** Who waits for the page to be drawn (`painted`). */
+  let waiting: (() => void)[] = []
 
   const ready = (): boolean => loadedOk === true
 
@@ -177,6 +184,10 @@ export function initBriefing(handlers: {
   const paint = (): void => {
     frame = requestAnimationFrame(paint)
     draw()
+    if (!artIn) return
+    const drawnFor = waiting
+    waiting = []
+    for (const go of drawnFor) go()
   }
   const run = (on: boolean): void => {
     if (on && frame === 0) frame = requestAnimationFrame(paint)
@@ -218,6 +229,8 @@ export function initBriefing(handlers: {
       loadedOk = null
       keyed = false
       started = false
+      artIn = false
+      waiting = []
       holds = holdsForKey(sides)
       laid.page = null
       laid.fill = 0
@@ -253,6 +266,9 @@ export function initBriefing(handlers: {
           })
         })
         .catch((error) => reportFailure('composing the briefing page', error))
+        .then(() => {
+          artIn = true
+        })
       // The load starts under the page, stepping the bar a stage at a time.
       const loading = load(() => {
         steps = stepLoad(steps)
@@ -270,6 +286,7 @@ export function initBriefing(handlers: {
         if (keyed || !holds) go()
       })
     },
+    painted: () => new Promise((resolve) => waiting.push(resolve)),
     ready,
     drawn: () => ({ ...laid }),
     layout: {}

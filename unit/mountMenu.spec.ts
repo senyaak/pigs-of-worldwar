@@ -17,6 +17,7 @@ import { mountMagazine } from '../src/lib/game/mounts'
 import { SKILL } from '../src/lib/game/skills'
 import type { MapObject } from '../src/lib/formats/pog'
 import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
+import { listed, walkTo } from './menuWalk'
 
 const HIGH_EXPLOSIVE = 21
 const BIG_GUN = 1
@@ -36,20 +37,12 @@ const record = (name: string): MapObject =>
 /** The one mount on a map that holds only it. */
 const mountOn = (name: string): Building => createIndoors([record(name)], () => {}, () => 0).all()[0]
 
-/** Every cell the menu shows, in its order, read by walking the cursor along
- * it: the list `choosableIn` gives plus the menu's own SKIP TURN. */
-function cellsShown(offered: Slot[]): number[] {
+/** Every cell the menu shows, in its order: the list `choosableIn` gives plus
+ * the menu's own SKIP TURN. */
+function cellsShown(offered: Slot[]): Array<number | null> {
   const menu = createSkillMenu()
   menu.toggle(offered)
-  const cells: number[] = []
-  for (let i = 0; i < 16; i++) {
-    const skill = menu.chosen()
-    if (skill === null) break
-    cells.push(skill)
-    if (skill === SKILL.SKIP_TURN) break
-    menu.move(1, 0)
-  }
-  return cells
+  return listed(menu)
 }
 
 test.describe("R1 a mount's menu lists the pig's own 57..59 after its cells", () => {
@@ -140,13 +133,13 @@ test.describe('R2 the amounts are as on foot', () => {
     expect(offered[2]).toEqual({ skill: SKILL.AIR_STRIKE, amount: 0 })
     const menu = createSkillMenu()
     menu.toggle(offered)
-    menu.move(2, 0)
+    walkTo(menu, 2)
     expect(menu.chosen()).toBe(SKILL.AIR_STRIKE)
     expect(menu.selectable()).toBe(false)
     // …and one with something in it is taken.
     const counted = createSkillMenu()
     counted.toggle(choosableIn([{ skill: SKILL.AIR_STRIKE, amount: 1 }], mountOn('TANK'), 1))
-    counted.move(2, 0)
+    walkTo(counted, 2)
     expect(counted.chosen()).toBe(SKILL.AIR_STRIKE)
     expect(counted.selectable()).toBe(true)
   })

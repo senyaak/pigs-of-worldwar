@@ -155,6 +155,9 @@ export interface WokenCrateWorld {
   sank(id: MapObject['id']): void
   /** It goes up where it is (lib/game/pickupBlow.ts). */
   blow(id: MapObject['id']): void
+  /** The tail of a frame of one still in the air, its own update's: a promotion point
+   * turns and bobs there too (lib/game/medalSpins.ts). */
+  spin(id: MapObject['id'], body: PropBody): void
   /** The battle's stream as the exe's `rand()`, which the splash's pitch draws
    * from (0x4AE3E0 at 0x46646E). */
   rand: Rand
@@ -310,6 +313,7 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
       return true
     }
     hold(body)
+    world.spin(id, body)
     return false
   }
 
