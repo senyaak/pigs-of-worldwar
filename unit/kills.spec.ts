@@ -11,6 +11,7 @@
 // score += kills.
 
 import { test, expect } from '@playwright/test'
+import { seeded } from '../src/lib/game/random'
 
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
@@ -200,7 +201,7 @@ test('R1: a pig that gets up after a mission carries no deaths count', { tag: '@
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
-  const { squad: after } = regroup(squad, 0, 0)
+  const { squad: after } = regroup(squad, 0, 0, seeded(1))
   // exe: debrief/notes.md § What it draws, 0x4848A2 (the complement of
   // 0x4509F1) — with three down, a pig whose order is under fallen − 2 is
   // gone, so the first to fall stays down and the last two get up, in their
