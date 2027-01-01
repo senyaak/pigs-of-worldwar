@@ -20,6 +20,7 @@ import { GROUND_SET_MAPS } from '../src/lib/game/generated/levelCode'
 import { missionOf } from '../src/lib/game/generated/mission'
 import { missionColoursFor } from '../src/lib/game/missionColours'
 import { idleColdFor, nightFor, skyArchiveFor, skyFogFor, weatherFor } from '../src/lib/game/sky'
+import * as sceneModule from '../src/renderer/src/three/scene'
 import type { UiCore } from '../src/renderer/src/ui/battle/core'
 import { captureScreen } from '../src/renderer/src/ui/battle/lastScreen'
 import { terrain, terrainBlocks } from './fixture'
@@ -125,13 +126,17 @@ test('R1 the battle stands its pigs in the cold stand at NIGHT and under GLOOMY,
 test('R1 the load screen\'s pig after the battle wears the same record\'s colours', { tag: '@nodata' }, () => {
   const picture = { width: 4, height: 3, getContext: () => ({ drawImage: () => {} }) }
   const before = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  // The scene is a WebGL renderer, which needs a page: only its canvas is stood in for.
+  const { ensureScene } = sceneModule
+  Object.defineProperty(sceneModule, 'ensureScene', { value: () => ({ canvas: picture }) })
   Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => ({ ...picture }) } })
   try {
     const level = skied(2)
-    const core = { canvasHost: { querySelector: () => picture }, hudCanvas: picture, state: { map: level.map, generated: level, game: null } }
+    const core = { canvasHost: {}, mode: null, hudCanvas: picture, state: { map: level.map, generated: level, game: null } }
     // exe: 0x47E588 ahead of 0x47E6C6 — the battle's own.
     expect(captureScreen(core as unknown as UiCore)?.colours).toEqual(COLOURS[2])
   } finally {
+    Object.defineProperty(sceneModule, 'ensureScene', { value: ensureScene })
     if (before === undefined) Reflect.deleteProperty(globalThis, 'document')
     else Object.defineProperty(globalThis, 'document', before)
   }
