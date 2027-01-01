@@ -265,10 +265,9 @@ the stick letting go never lets go of a key.
   and 64, which scales the step by what is left of it and holds it to at
   least 1 (0x495EF3..0x495F2B, 0x496178..0x4961F9). Any walk key down, a
   cancelling pair included, and the stick is not read (0x495E7A).
-- `[exe]` **There is no tremor down the sights**: with no key and no stick
-  nothing moves the aim (`weapons/fire/aim-view-input.md`), and a PC stick at
-  rest reads 0 (0x44C81B). The remake's old tremor, a stand-in for a stick
-  that was never at zero, is gone.
+- `[exe]` **Down the rifle cam the sights sway by themselves**
+  ([weapons/sights-sway.md](weapons/sights-sway.md)); a PC stick at rest adds
+  nothing to it, reading 0 (0x44C81B).
 - `[exe]` **In the targeting view the stick moves the cursor**, after the
   keys and while no walk key is down: three times X halved across, three
   times Y halved and negated along the view's yaw, 189 a frame at a full
