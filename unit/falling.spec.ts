@@ -21,7 +21,8 @@ import {
   createLocomotion,
   updateLocomotion
 } from '../src/lib/game/locomotion'
-import { fromExeSpeed } from '../src/lib/game/ballistics'
+import { Approach } from '../src/lib/game/approach'
+import { FRAME_SECONDS, fromExeSpeed } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -56,9 +57,9 @@ function fallFrom(
   height: number,
   hurled: boolean,
   pig: Pig,
-  heard: BattleEvent[]
+  heard: BattleEvent[],
+  query = terrain(() => 0)
 ): void {
-  const query = terrain(() => 0)
   const state = createLocomotion(query, 0, 0, 0)
   // The fall's own arithmetic, for a pig the line does not hold: a held one past
   // its height is put back (lib/game/locomotion.ts, `heightHold`).
@@ -123,15 +124,15 @@ test('the gate is the exe\'s 200 a frame, and under it nothing is owed', { tag: 
 
 // ——— what is heard ———
 
-/** One flying contact at `speed` on tile 7 — or on an object's top over it —
- * charged, and everything it emits played through the real battle audio into
+/** One flying contact at `speed` on a tile of type `surface` — or on an
+ * object's top over it — charged, and everything it emits played through the real battle audio into
  * a bank that records. */
-function slamAt(speed: number, health = 75, onObject = false, dead = false) {
+function slamAt(speed: number, health = 75, onObject = false, dead = false, surface = 7) {
   const pig = pigAt(health)
   if (dead) die(pig)
   const heard: BattleEvent[] = []
   const state = createLocomotion(terrain(() => 0), 0, 0, 0)
-  state.impact = { speed, flying: true, onObject, surface: 7 }
+  state.impact = { speed, flying: true, onObject, surface }
   chargeLanding(pig, state, false, (event) => void heard.push(event))
   const played: { name: string; gain: number; rate: number }[] = []
   const ears = earsThat((ask) => void played.push(noted(ask)))
@@ -141,7 +142,8 @@ function slamAt(speed: number, health = 75, onObject = false, dead = false) {
   // the floating number, the thud. `hurt` is neither: it is TakeDamage's arm
   // that cancels an attack (lib/game/health.ts `hurtPig`), which the exe runs
   // inside the same call as the number, so it is left out of the order here.
-  return { pig, heard: heard.map((one) => one.kind).filter((kind) => kind !== 'hurt'), played }
+  const thuds = heard.filter((one) => one.kind === 'thudded')
+  return { pig, thuds, heard: heard.map((one) => one.kind).filter((kind) => kind !== 'hurt'), played }
 }
 
 const OVER_THE_GATE = fromExeSpeed(201)
@@ -245,3 +247,68 @@ test('on an object at 251 a frame the landing hurts: 635/128ths and P_LAND1', { 
   expect(heard).toEqual(['slammed', 'damaged', 'thudded'])
   expect(played.filter((one) => one.name === 'P_LAND1')).toHaveLength(1)
 })
+
+// ——— the dry points of a water or a swamp tile ———
+
+for (const [name, type] of [['water', 4], ['swamp', 11]] as const) {
+  test(`R1 a flying pig that meets a dry point of a ${name} tile pays nothing, and no P_LAND1`, { tag: '@nodata' }, () => {
+    // exe: movement/falling.md, 0x47726C..0x477274 — types 4 and 0xB jump past
+    // the damage arm, by the type alone. The tile here has no water bit, so the
+    // ground is dry (water/see-through-dry.md, 0x4A6FD6).
+    const dry = terrain(() => 0, () => ({ type }))
+    expect(dry.isWater(0, 0), 'the fixture is dry').toBe(false)
+    for (const [height, hurled] of [[9000, true], [20000, false]] as const) {
+      // The same fall on open ground does hurt, so the speed is over the gate.
+      const beside: BattleEvent[] = []
+      fallFrom(height, hurled, pigAt(), beside)
+      expect(beside.map((one) => one.kind)).toContain('slammed')
+
+      const pig = pigAt()
+      const heard: BattleEvent[] = []
+      fallFrom(height, hurled, pig, heard, dry)
+      expect(pig.health).toBe(75)
+      const kinds = heard.map((one) => one.kind)
+      expect(kinds).not.toContain('slammed')
+      expect(kinds).not.toContain('damaged')
+      expect(kinds).toContain('thudded')
+    }
+  })
+
+  test(`R2 …and the rest of that landing on ${name} is the land's: the thud, the dust, the winding, the bounce`, { tag: '@nodata' }, () => {
+    // exe: 0x4772BB — the impact handler is called whether the arm was or not,
+    // and on a dry point climbs the ordinary ladder (water/see-through-dry.md,
+    // 0x470E08..0x470EC7).
+    const there = slamAt(OVER_THE_GATE, 75, false, false, type)
+    const beside = slamAt(OVER_THE_GATE)
+    expect(there.heard).toEqual(['thudded'])
+    expect(there.thuds).toEqual(beside.thuds.map((one) => ({ ...one, surface: type })))
+    expect(there.thuds[0]).toMatchObject({ dust: true })
+    expect(there.pig.exertion).toBe(beside.pig.exertion)
+    expect(there.pig.exertion).toBeGreaterThan(0)
+
+    const dry = terrain(() => 0, () => ({ type }))
+    const state = createLocomotion(dry, 0, 0, 0)
+    state.airborne = { vx: 0, vy: 2 * OVER_THE_GATE, vz: 0, bouncing: true, pushIn: null, hurled: true }
+    updateLocomotion(state, dry, { walk: 0, turn: 0, jump: false }, FRAME_SECONDS)
+    expect(state.impact).toMatchObject({ flying: true, onObject: false, surface: type })
+    chargeLanding(pigAt(), state, false, () => {})
+    expect(state.airborne, 'it bounced').not.toBeNull()
+  })
+
+  test(`R3 an object's top over a ${name} tile costs what any top does`, { tag: '@nodata' }, () => {
+    // exe: movement/falling.md, 0x4776E5..0x477713 — the object's contact asks
+    // the object's kind and never the tile's type.
+    const { pig, heard } = slamAt(fromExeSpeed(251), 75, true, false, type)
+    expect(pig.health).toBeCloseTo(75 - 635 / 128, 6)
+    expect(heard).toEqual(['slammed', 'damaged', 'thudded'])
+
+    // The ground and a top in one frame: the top alone is charged.
+    const both = pigAt()
+    const state = createLocomotion(terrain(() => 0), 0, 0, 0)
+    const speed = fromExeSpeed(251)
+    state.impact = { speed, flying: true, onObject: false, surface: type }
+    state.topImpact = { speed, flying: true, onObject: true, surface: type, approach: Approach.Plunging }
+    chargeLanding(both, state, false, () => {})
+    expect(both.health).toBeCloseTo(75 - 635 / 128, 6)
+  })
+}
