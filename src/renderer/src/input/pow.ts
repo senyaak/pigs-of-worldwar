@@ -799,11 +799,11 @@ declare global {
         close(): void
       }
       /** BATTLE RESULTS after a battle that is not the campaign, put up
-       * directly over `results` (ui/battleResults.ts): `paint` draws it at
-       * once, `drawn` is what it says, `exits` the ways it was left since it
+       * directly over `results` (ui/battleResults.ts), as after a battle on
+       * one machine unless `network`: `paint` draws it at once, `drawn` is what it says, `exits` the ways it was left since it
        * was opened, `close` goes to the menu. */
       results?: {
-        open(page: ResultsPage, results: BattleResults): Promise<void>
+        open(page: ResultsPage, results: BattleResults, network?: boolean): Promise<void>
         paint(): void
         drawn(): ResultsDrawn | null
         exits(): PageExit[]
