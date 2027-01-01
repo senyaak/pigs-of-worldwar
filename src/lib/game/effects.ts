@@ -37,6 +37,7 @@ import type { MuzzleFlash, MuzzleId } from './muzzleFlash'
 import { layMote, liveMotes, pace, particleAt, retire, stepSlots } from './particleSlots'
 import type { ParticleArray } from './particleSlots'
 import { BURSTS, CLOUDS, JET, RINGS, stageLetters } from './rowMinusOne'
+import { throwSkipSpray } from './skipSpray'
 import { STREAMERS_ID, STREAMER_SLOTS, TRAIL_UNTIL, advanceStreamer, streamerMotes, throwStreamer } from './streamers'
 import type { Streamer } from './streamers'
 import { advanceRing, beginMarker, beginRing } from './targetMarker'
@@ -368,6 +369,63 @@ export const ROCKET_EFFECT: HitEffect = {
     { at: 1, count: 6, colour: [16, 16, 16], out: 0, up: 0, jitter: 25, gravity: 0, step: 5, size: 4, growth: 10, brightness: 13 },
     { at: 1, count: 4, colour: [12, 9, 0], out: 0, up: 0, jitter: 30, gravity: 0, step: 7, size: 7, growth: -4, brightness: 20 },
     { at: 1, count: 3, colour: [16, 16, 16], out: 0, up: 0, jitter: 15, gravity: 0, step: 10, size: 5, growth: -4, brightness: 16 }
+  ]
+}
+
+/**
+ * **A PIG'S DEATH blast is parameter row 7**, effect id **0x56**: the land death's
+ * (0x468876), the gibbed body's (0x468A28), 51 SUICIDE's (0x47CC0B) and 56 SHOCKWAVE's
+ * (0x47CCDA), whatever force and range each has. Only 0x56 reads the row
+ * (`effects/rows.md`, § Row 7).
+ *
+ * Four live stages, all on the first frame: **two brown clouds of a hundred** and two
+ * bursts, a pale blue-grey one thrown up and a rust one. No ring and no orange fireball.
+ *
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | A | 1 | a hundred sprites, (6,2,0), up 1, out 2, gravity 6, size 5 |
+ * | B | 1 | a hundred more, (6,2,0), up 2, out 1, gravity 7, size 4 |
+ * | K | 1 | eight (10,12,14) particles, up 20, out 10, jitter 25, gravity 2, step 7, shrinking |
+ * | L | 1 | four (17,6,0) particles, up 10, out 10, jitter 25, gravity 4, step 7, shrinking |
+ */
+export const DEATH_BLAST: HitEffect = {
+  id: 0x56,
+  kind: 7,
+  rings: [],
+  clouds: [
+    { at: 1, count: 100, colour: [6, 2, 0], up: 1, out: 2, gravity: 6, size: 5 },
+    { at: 1, count: 100, colour: [6, 2, 0], up: 2, out: 1, gravity: 7, size: 4 }
+  ],
+  bursts: [
+    { at: 1, count: 8, colour: [10, 12, 14], out: 10, up: 20, jitter: 25, gravity: 2, step: 7, size: 16, growth: -8, brightness: 16 },
+    { at: 1, count: 4, colour: [17, 6, 0], out: 10, up: 10, jitter: 25, gravity: 4, step: 7, size: 16, growth: -7, brightness: 16 }
+  ]
+}
+
+/**
+ * …and a death in the WATER is parameter row 8, effect id **0x5B** (0x4688F4), which goes
+ * off deep under the bed (lib/game/corpses.ts, `WET_DEATH_DEPTH`). Only 0x5B reads the row
+ * (`effects/rows.md`, § Row 8).
+ *
+ * | stage | frame | |
+ * | ----- | ----- | - |
+ * | K | 1 | twenty (12,12,12) particles, out 10, jitter 30, gravity −10, so they rise, step 6, shrinking |
+ * | L | 1 | eight grey ones, out 10, jitter 25, step 7 |
+ * | B | 5 | a hundred grey sprites, up 4, out 2, no gravity, size 4 |
+ * | F | 13 | ring, growth 200, width 20, spread 10, step 9, (14,14,15), lift +600 |
+ * | G | 14 | ring, as F but growth 150 |
+ */
+export const WET_DEATH_BLAST: HitEffect = {
+  id: 0x5b,
+  kind: 8,
+  rings: [
+    { at: 13, radius: 0, growth: 200, drift: 0, width: 20, spread: 10, step: 9, colour: [14, 14, 15], lift: -600 },
+    { at: 14, radius: 0, growth: 150, drift: 0, width: 20, spread: 10, step: 9, colour: [14, 14, 15], lift: -600 }
+  ],
+  clouds: [{ at: 5, count: 100, colour: [16, 16, 16], up: 4, out: 2, gravity: 0, size: 4 }],
+  bursts: [
+    { at: 1, count: 20, colour: [12, 12, 12], out: 10, up: 0, jitter: 30, gravity: -10, step: 6, size: 18, growth: -10, brightness: 20 },
+    { at: 1, count: 8, colour: [16, 16, 16], out: 10, up: 0, jitter: 25, gravity: 0, step: 7, size: 13, growth: 0, brightness: 16 }
   ]
 }
 
@@ -882,7 +940,8 @@ export interface Effect {
   /** …of effect 6's dark particles (lib/game/darkPuff.ts). */
   readonly dark: Mote[]
   /** …and of every other type: a drum's flash as it catches, or a spark it throws
-   * (lib/game/litDrum.ts), and a shot's muzzle effect (lib/game/muzzleFlash.ts). */
+   * (lib/game/litDrum.ts), a shot's muzzle effect (lib/game/muzzleFlash.ts), and a skip's
+   * droplets (lib/game/skipSpray.ts). */
   readonly lit: Mote[]
   /** One of a target marker's five rings (lib/game/targetMarker.ts); null on every other
    * effect. */
@@ -1003,6 +1062,14 @@ export const puffEffect = (puff: HurtPuff, at: Effect['at'], berth: Berth): Effe
 export function darkEffect(at: Effect['at'], berth: Berth): Effect {
   throwDarkPuff(at, berth.particles)
   return entry(berth, at, { waits: false, fresh: true })
+}
+
+/** What a projectile's SKIP off water leaves, id 0x0D (lib/game/skipSpray.ts). Its contact is
+ * answered ahead of the walk (0x4A8955), so it is stepped in the step that made it, whose
+ * frames have been owed already: it is made with a frame of its own. */
+export function sprayEffect(at: Effect['at'], berth: Berth, random: Random): Effect {
+  throwSkipSpray(at, berth.particles, random)
+  return entry(berth, at, { waits: false, carry: 1 })
 }
 
 /** A LIT DRUM's flash or spark, ids 0x13 and 0x0A, laid already (lib/game/litDrum.ts). */

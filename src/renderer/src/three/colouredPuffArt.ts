@@ -1,8 +1,9 @@
 // THE COLOURED PUFFS, DRAWN: a mad pig's red ear steam and snort and the green of
 // a fart, the entries of effects 0x11, 0x12 and 0x24 in the engine's list
 // (lib/game/hurtPuff.ts, the snapshot's `effects`); a lit drum's grey flash and its
-// sparks, 0x13 and 0x0A (lib/game/litDrum.ts); and a shot's muzzle effect, 7, 8, 9 and
-// 0x0C (lib/game/muzzleFlash.ts); all added the same way.
+// sparks, 0x13 and 0x0A (lib/game/litDrum.ts); a shot's muzzle effect, 7, 8, 9 and
+// 0x0C (lib/game/muzzleFlash.ts); and the droplets of a skip off water, 0x0D
+// (lib/game/skipSpray.ts); all added the same way.
 //
 // Each particle is drawn as every one is, in the image its setter names
 // (three/puffPool.ts; `effects/coloured-puffs.md` § The particle, in the disasm repo):

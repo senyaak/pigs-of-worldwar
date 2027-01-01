@@ -17,6 +17,7 @@ import {
   BLAST_EFFECT,
   BOMBLET_EFFECT,
   BREAK_EFFECT,
+  DEATH_BLAST,
   FIRE_RAIN_SHELL_EFFECT,
   FISH_SPLASH_EFFECT,
   LANDING_DUST_EFFECT,
@@ -37,6 +38,7 @@ import {
   SUB_SHELL_EFFECT,
   THOUSAND_LBS_EFFECT,
   TNT_EFFECT,
+  WET_DEATH_BLAST,
   advanceEffect,
   beginEffect,
   chimneyEffect,
@@ -52,6 +54,7 @@ import {
   numberEffect,
   puffEffect,
   rowRoom,
+  sprayEffect,
   streamerEffect,
   waitedOn
 } from './effects'
@@ -62,6 +65,7 @@ import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
 import { roundPuffOf } from './roundPuff'
+import { SPRAY_ROOM } from './skipSpray'
 import { NUMBER_ROOM, beginNumber } from './damage'
 import type { NumberStyle } from './damage'
 import { DARK_MOTES } from './darkPuff'
@@ -100,8 +104,9 @@ export interface EffectField {
    * and the 15 ROCKET's 0x4B reads row 13, three orange rings and three small bursts,
    * and the JETPACK's 0x52 reads the bazooka's row 1, and the MORTAR's 0x58 and
    * the AIRBURSTS' 0x5A read row 3, grey puffs and no fireball, and their
-   * sub-shells' 0x4A the bomblet's row 6. Anything else falls back to the
-   * grenade's.
+   * sub-shells' 0x4A the bomblet's row 6, and a dying pig's, 51 SUICIDE's and
+   * 56 SHOCKWAVE's 0x56 reads row 7, two brown clouds, and a drowned one's 0x5B
+   * row 8. Anything else falls back to the grenade's.
    */
   blast(at: Point, effect: number): void
   /** A flying pig's hard landing raises its ring (lib/game/landing.ts). */
@@ -127,6 +132,10 @@ export interface EffectField {
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
   splash(at: Point): void
+  /** …and a projectile SKIPPED off it here: effect 0x0D, twenty grey droplets that are
+   * gone in five frames (lib/game/skipSpray.ts). At the contact itself, its y left alone.
+   * Stepped in the step that made it, and waited on by nobody. */
+  spray(at: Point): void
   /** …and a PROJECTILE of this kind ended here, not in the water: a gun's round or a
    * dart leaves its puff, effect 0x3F or 0x40, and anything else nothing
    * (lib/game/roundPuff.ts). */
@@ -156,7 +165,7 @@ export interface EffectField {
    * Stepped and waited on as a hoof's is. */
   puff(id: PuffId, at: Point, drift: Point): void
   /** …and a rider LET GO of the jetpack here, or a HIDE decoy passed a left-over on and
-   * went, or a crate sent down first touched something: effect 6, five dark particles
+   * went, or a crate sent down first touched something, or a laid mine bedded in: effect 6, five dark particles
    * (lib/game/darkPuff.ts). Stepped and waited on as a hoof's puff is. */
   dark(at: Point): void
   /** …and a DRUM caught here: effect 0x13, its flash (lib/game/litDrum.ts). Stepped and
@@ -237,7 +246,9 @@ const BLASTS: readonly HitEffect[] = [
   SHELL_EFFECT,
   SHOCK_SHELL_EFFECT,
   THOUSAND_LBS_EFFECT,
-  FIRE_RAIN_SHELL_EFFECT
+  FIRE_RAIN_SHELL_EFFECT,
+  DEATH_BLAST,
+  WET_DEATH_BLAST
 ]
 
 /** Each gas's cloud, by the effect id its stream spawns (lib/game/gasCloud.ts). */
@@ -270,7 +281,7 @@ export function createEffectField(random: Random = Math.random, night = false): 
     // three rings stacked over a dim cloud, and the missiles' 0x48 and 0x49 row
     // 16, a fan of seven smoke jets trailing rust, the mortar's 0x58 and the airbursts'
     // 0x5A row 3, grey puffs alone, and their sub-shells' 0x4A row 6, the
-    // bomblet's crack. Everything else (the
+    // bomblet's crack, and a death's 0x56 and 0x5B rows 7 and 8. Everything else (the
     // cluster's and the super grenade's own 0x46 included — it reads row 0
     // too, slot 46 → arm 0x488F80, `effects/parameters.md` § Which ids read
     // which row) falls to the grenade's picture (lib/game/effects.ts).
@@ -284,6 +295,7 @@ export function createEffectField(random: Random = Math.random, night = false): 
       if (reached && born !== null) advanceEffect(born, random, make)
     },
     splash: (at) => void begin(SPLASH_EFFECT, at),
+    spray: (at) => void make(SPRAY_ROOM, (berth) => sprayEffect(at, berth, random)),
     roundOver(projectile, at) {
       const puff = roundPuffOf(projectile)
       if (puff !== null) begin(puff, at)
