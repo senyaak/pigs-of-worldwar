@@ -50,7 +50,7 @@ export interface BattleView {
    * `own` is the campaign's squad off the SAVE — the team's name and the pigs
    * that take the field, each under its own name and rank-class
    * (lib/game/muster.ts), and its lap byte, which the computer reads
-   * (`CampaignSquad`). Left out, side 0 is dressed from `fetext` like
+   * (`CampaignSquad`), and the enemy its launch rolled. Left out, side 0 is dressed from `fetext` like
    * everybody else.
    *
    * `drop` is whether the level opens with its squads coming down under
@@ -61,9 +61,10 @@ export interface BattleView {
    * the MULTI-PLAYER screen's count for a skirmish. Left out, it is the
    * campaign's one.
    *
-   * `roll` is the launch's, which the enemy's names are rolled from
-   * (lib/game/lardRoll.ts); the campaign hands its own in so that RETRY meets
-   * the same pigs. Left out, every opening rolls afresh.
+   * `roll` is what a skirmish's markers are drawn from, and the computer's pigs
+   * where no launch rolled them (lib/game/nameRoll.ts): a campaign's come with
+   * `own`, so that RETRY meets the same ones. Left out, every opening rolls
+   * afresh.
    *
    * `trees` is what the map's trees are picked by at High Detail
    * (lib/game/treeSwap.ts). Left out, every load picks its own, RETRY's too.

@@ -26,7 +26,7 @@ import { FINAL_MAP, finalNames } from '../src/lib/game/finalArmy'
 import type { Game, Pig } from '../src/lib/game/game'
 import { kill } from '../src/lib/game/health'
 import { UNLIMITED } from '../src/lib/game/inventory'
-import { rollLard } from '../src/lib/game/lardRoll'
+import { BLANK_RECORD, rollTeam } from '../src/lib/game/nameRoll'
 import { restingY } from '../src/lib/game/locomotion'
 import { mapSquads, musterGame } from '../src/lib/game/muster'
 import type { Squad } from '../src/lib/game/muster'
@@ -99,9 +99,10 @@ const STRINGS: string[] = []
 STRINGS[0x2f4] = 'IZZY'
 ACES.forEach((name, nation) => (STRINGS[0x2f6 + nation] = name))
 
-const TEAMS = ['A', 'B', 'C', 'D', 'E', 'F'].map((name) => ({
+/** The six nations with a name for each of their nine rows, and Team Lard's twenty. */
+const TEAMS = ['A', 'B', 'C', 'D', 'E', 'F', 'L'].map((name, nation) => ({
   name,
-  pigNames: Array.from({ length: 9 }, (_, at) => `${name}${at + 1}`)
+  pigNames: Array.from({ length: nation === LARD ? 20 : 9 }, (_, at) => `${name}${at + 1}`)
 }))
 
 /** The squads FINAL fields for a player of nation `own`. */
@@ -173,7 +174,7 @@ test('R1 the enemy opens as IZZY alone, a Team Lard gunner whose marker puts him
 test('R1 IZZY keeps the voice and the origin the launch rolled for slot 0', { tag: '@nodata' }, () => {
   // exe: 0x41A589..0x41A5D4 writes slot 0's name and nothing else, so `+2` and
   // `+3` stay the Lard row's (0x48263F, 0x48264C).
-  const [row] = rollLard(seeded(7))
+  const [row] = rollTeam(LARD, BLANK_RECORD, seeded(7))
   expect(enemy(gameFor(3))[0]).toMatchObject({ voice: row.identity + 1, origin: row.nation })
 })
 
@@ -268,7 +269,7 @@ test('R3 an ACE speaks and is played in its own nation\'s language, IZZY in his 
   expect(skins.slice(1)).toEqual([0, 2, 1, 5, 3])
   expect(turns.slice(1).map((turn) => turn && speechOf(turn.origin))).toEqual(['EN', 'FR', 'AM', 'JA', 'GE'])
   // IZZY's is his row's nation, never Lard's seventh set.
-  const [row] = rollLard(seeded(7))
+  const [row] = rollTeam(LARD, BLANK_RECORD, seeded(7))
   expect(skins[0]).toBe(skinOf(row.nation))
 })
 
@@ -332,7 +333,7 @@ test('UNCHANGED: off FINAL the names are nobody\'s, and a Lard side stays the ro
   expect(finalNames('DEVI', STRINGS)).toBeNull()
   const [, theirs] = mapSquads(FINAL, TEAMS, [0, LARD], undefined, 1, seeded(7), finalNames('DEVI', STRINGS))
   expect(theirs.pigNations).toEqual(Array.from({ length: 6 }, () => LARD))
-  expect(theirs.pigOrigins).toEqual(rollLard(seeded(7)).slice(0, 6).map((row) => row.nation))
+  expect(theirs.pigOrigins).toEqual(rollTeam(LARD, BLANK_RECORD, seeded(7)).slice(0, 6).map((row) => row.nation))
 })
 
 test('UNCHANGED: players\' markers are still one side a bit, the computer\'s one side last', { tag: '@nodata' }, () => {
