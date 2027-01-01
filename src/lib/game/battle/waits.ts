@@ -60,6 +60,9 @@ export const doorPlaying = ({ ejects, state }: Pick<BattleCore, 'ejects' | 'stat
  */
 const pressRunning = (core: BattleCore): boolean =>
   core.attack.busy() ||
+  // …and the step after a mine's clip, the last of mode 11 (0x4951DB), which
+  // reads no key (lib/game/battle/mineLay.ts).
+  core.state.mineLay !== null ||
   gesturing(core) ||
   doorPlaying(core) ||
   // THROWN, not planted: a charge lying at the pig's feet is exactly what it

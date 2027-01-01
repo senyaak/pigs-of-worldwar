@@ -18,9 +18,7 @@ import { HAND_LOOK } from '../handLook'
 import { HandRow } from '../handRow'
 import { isDead } from '../health'
 import { TakenArm, putAwayStamps, takenArm } from '../inHandSwitch'
-import { isMine } from '../mines'
 import { PressAfter } from '../pressView'
-import { PLANTED_SECONDS } from '../spend'
 import type { BattleCore } from './core'
 
 /**
@@ -44,8 +42,8 @@ export const cameraToCharge = ({ game, grenades, chargeCamera, state }: BattleCo
  * - Anything else, a door's clip among it, is waited out as a spent turn is.
  */
 export const putOffTheEnd = ({ state }: BattleCore): void => {
-  if (state.press !== null && isMine(state.press.skill)) {
-    state.mineOwed = true
+  if (state.mineLay !== null) {
+    state.mineLay.owed = true
     return
   }
   state.spent = true
@@ -53,16 +51,15 @@ export const putOffTheEnd = ({ state }: BattleCore): void => {
 }
 
 /**
- * A mine's clip over with its four seconds owed: the clock set to them afresh
- * and the skill menu shut (0x4945C9..0x4945F7, 0x494627;
- * `turns/mine-four-seconds.md`). The run-out was this turn's, so their end
- * neither sounds nor moves the camera to a charge.
+ * A jump off the ground or a door's clip in a turn whose clock has run out
+ * already: only a mine's four seconds are played after it
+ * (lib/game/battle/mineLay.ts). The run-out left `[game+0x517]` and
+ * `[game+0x518]` up, so the end of either is the way to the turn's end and not
+ * back to the pig (0x494641, 0x494678; `turns/mine-four-seconds.md` § The run-out
+ * inside the gesture). Nothing of the camera's goes with it.
  */
-export const payMine = ({ game, attack, state }: BattleCore): void => {
-  if (!state.mineOwed || attack.busy()) return
-  state.mineOwed = false
-  game.hurryTurn(PLANTED_SECONDS)
-  state.chargeWait = true
+export const endAfterMove = ({ state }: BattleCore): void => {
+  if (state.clockOut) state.spent = true
 }
 
 /**

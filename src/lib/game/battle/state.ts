@@ -32,6 +32,7 @@ import type { ActionPress } from './actionKey'
 import { ArmsPose } from './armsPose'
 import { noTurnTick } from './clockTick'
 import type { TurnTick } from './clockTick'
+import type { MineLay } from './mineLay'
 
 /** A pig walking home and one it met, or it or a vehicle and a piece of scenery, by
  * their ids. */
@@ -216,9 +217,13 @@ export interface BattleState {
    * first run-out, whichever way the turn goes on, to the handover (0x4901A4,
    * 0x49015F; 0x48F66A), so its sound and its camera come once. */
   clockOut: boolean
-  /** It ran out in a mine's clip, whose end still owes the pig four seconds
-   * (lib/game/battle/runOut.ts). */
-  mineOwed: boolean
+  /** The mine being laid, from its press to the step after its clip's end, and
+   * whether that end owes the pig four seconds (lib/game/battle/mineLay.ts). */
+  mineLay: MineLay | null
+  /** The press flag `[game+0x45D]` a late first mine leaves up with another in the
+   * hand: where `clock` stood as the pig was handed back. The next step presses
+   * by itself (lib/game/battle/mineLay.ts). Null while it is down. */
+  mineAgainFrom: BattleState['clock'] | null
   /** The look above the pig the camera mode the turn ended in left, 4096ths:
    * mode 4's after a weapon put away by the clock running out or a RIFLE BURST's
    * hit, else none (lib/game/battle/runOut.ts, lib/game/battle/hitCamera.ts,
@@ -234,9 +239,9 @@ export interface BattleState {
   /** …and the clock's tick, its last fifteen seconds heard
    * (lib/game/battle/clockTick.ts). */
   clockTick: TurnTick
-  /** Mines laid THIS TURN — the exe's saturating byte at `[game+0x534]`,
-   * zeroed every handover (0x48f539): the budget the mine branch below
-   * spends. */
+  /** Mines laid THIS TURN, the acting pig's `[pig+0x181]` (0x47B2E6, zeroed as the
+   * turn ends, 0x467ED2): what empties the hand on the second, and forces its four
+   * seconds (lib/game/battle/mineLay.ts). */
   minesLaid: number
   /**
    * **A planted charge's wait is running**, the exe's `[game+0x519]`: raised
@@ -423,7 +428,8 @@ export const createState = (
   doorstep: null,
   spent: false,
   clockOut: false,
-  mineOwed: false,
+  mineLay: null,
+  mineAgainFrom: null,
   leftLook: 0,
   menuFire: null,
   clockHold: ClockHold.Down,
