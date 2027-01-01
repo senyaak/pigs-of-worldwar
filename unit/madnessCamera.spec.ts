@@ -174,6 +174,7 @@ test('R1 ground up to 7500 from the pig on the camera\'s side makes the view cli
     height: ridge,
     surface: ridge,
     aloft: () => false,
+    lastMove: () => 0,
     motion: () => ({ vx: 0, vy: 0, vz: 0 }),
     walkingHome: () => false,
     inside: () => false,

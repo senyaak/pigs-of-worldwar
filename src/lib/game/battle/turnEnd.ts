@@ -14,8 +14,9 @@ import type { BattleCore } from './core'
 import { stillToMove } from './dropAndShove'
 import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
+import { endTurnCamera } from './endTurnCamera'
 import { mineLaid } from './mineLay'
-import { cameraToCharge, putOffTheEnd, runOutCamera } from './runOut'
+import { cameraToCharge, putOffTheEnd } from './runOut'
 import { stowsAloud } from './mayAct'
 import { plantFalling } from './plantPass'
 import { beginStillness } from './stillness'
@@ -317,7 +318,8 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
     // mode 13 first — the beat above, which the next step runs.
     const held = game.currentPig.holding
     endTurnBeat(core)
-    if (ranOut) runOutCamera(core, held)
+    // A dead pig's own end has had its camera (lib/game/battle/endTurnCamera.ts).
+    if (ranOut && !isDead(game.currentPig)) endTurnCamera(core, held)
     return true
   }
   return false
