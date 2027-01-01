@@ -11,6 +11,7 @@
 
 import { expect, test } from '@playwright/test'
 
+import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { NO_BODY } from '../src/lib/game/body'
@@ -21,6 +22,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import type { PigShot } from '../src/lib/game/snapshot'
+import { IDLE_CLIPS } from '../src/lib/game/idleCycle'
 import { ANIM, createLocomotion } from '../src/lib/game/locomotion'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -53,12 +55,14 @@ interface Scene {
   shot: () => PigShot
   wear: (index: number, once: boolean) => void
   step: (count: number) => void
+  /** The door key, as the input layer presses it. */
+  door: () => void
   /** What the pig's clip was heard to do. */
   heard: () => BattleEvent['kind'][]
 }
 
 /** One pig inside `name`: the acting one, or one of its side waiting. */
-const inside = (name: 'TANK' | 'SHELTER', acting: boolean): Scene => {
+const inside = (name: 'TANK' | 'SHELTER', acting: boolean, map = 'SPEC'): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting', 'friend'] },
@@ -85,7 +89,7 @@ const inside = (name: 'TANK' | 'SHELTER', acting: boolean): Scene => {
       objects: [mount(name)],
       clips: CLIPS,
       skeleton: [],
-      map: 'SPEC',
+      map,
       parachutes: false
     },
     bus,
@@ -109,9 +113,10 @@ const inside = (name: 'TANK' | 'SHELTER', acting: boolean): Scene => {
     },
     wear: (index, once) => bus.emit({ kind: 'clip', pig: pig.id, index, once }),
     step,
+    door: () => engine.battle.action(ActionPress.DoorOrPutAway),
     heard: () =>
       events
-        .filter((event) => (event.kind === 'clipNoise' || event.kind === 'stepped') && event.pig === pig.id)
+        .filter((event) => (event.kind === 'clipNoise' || event.kind === 'stepped' || event.kind === 'breathed') && event.pig === pig.id)
         .map((event) => event.kind)
   }
 }
@@ -146,5 +151,36 @@ for (const name of ['TANK', 'SHELTER'] as const) {
     // exe: 0x46E127..0x46E266 — mid-attack, the cursor goes on to the clip's end.
     expect(one.shot().clipElapsed).toBeCloseTo(CLIP_FRAMES / 25, 1)
     expect(one.heard()).toEqual(['clipNoise'])
+  })
+
+  test(`#1577 R3 WHEN the pig comes out of a ${name} THEN it stands about again as any pig`, { tag: '@nodata' }, () => {
+    // A sunrise map, where every pass of the ordinary stand breathes a puff
+    // (docs/facts/clip-sounds.md).
+    const one = inside(name, true, 'TWIN')
+    one.step(200)
+    expect(one.heard(), 'inside').toEqual([])
+    one.door()
+    for (let at = 0; one.shot().sheltered; at++) {
+      if (at > 600) throw new Error('the pig never came out')
+      one.step(1)
+    }
+    // The leap's own clip played out, and the picker's first pick after it.
+    one.step(100)
+    const heardAtDoor = one.heard().length
+    // exe: 0x46F475..0x46F4C7 — state 0's stand: the cursor runs, and the picker is
+    // asked again at the end of each pass.
+    const passes = new Set<number>()
+    let moved = 0
+    for (let at = 0; at < 300; at++) {
+      const was = one.shot()
+      one.step(1)
+      const now = one.shot()
+      expect(now.clip !== null && IDLE_CLIPS.has(now.clip), `clip ${now.clip}`).toBe(true)
+      if (now.clipElapsed !== was.clipElapsed) moved++
+      passes.add(now.clipRevision)
+    }
+    expect(moved, 'the cursor runs on every step').toBe(300)
+    expect(passes.size, 'passes picked').toBeGreaterThan(4)
+    expect(one.heard().slice(heardAtDoor)).toContain('breathed')
   })
 }
