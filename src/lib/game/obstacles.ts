@@ -35,21 +35,6 @@ import { isSpawnMarker } from './spawns'
 import { HEIGHT_SCALE } from './terrain'
 import { HULL_SHAPES, vehicleKind } from './vehicles'
 
-/**
- * **How far past an EDGE a pig is still held up: half its own LENGTH, 196.**
- *
- * The drawn body is 182 across and **393 nose to tail** (`pcgru_hi`, bone offsets
- * resolved and halved). How near a WALL it may stand is its box
- * (lib/game/pigBox.ts); how far over a drop it still stands is here its length
- * along the ground, a body being held while any part of it is over the edge.
- *
- * The tutorial asks for a reach past the feet: the GAP in CAMP's first bridge is 512
- * and its own words are JUMP THE GAP, while a running jump carries 493
- * (docs/facts/movement.md), so it takes 10 at least on either side. It does not ask
- * for the 196: the exe holds a pig by its box, 80 a side, which clears it too
- * (senyaak/pigs-of-worldwar#1301).
- */
-export const PIG_HOLD = 393 / 2
 /** How tall a pig is: its box, from its feet (lib/game/pigBox.ts). */
 export const PIG_HEIGHT = 2 * PIG_HALF[1]
 
@@ -446,7 +431,7 @@ function bodyIn(obstacle: Obstacle, x: number, z: number, footY: number): boolea
   return overlap(pigBoxOn({ x, y: footY, z }), orientedOf(obstacle))
 }
 
-/** Two boxes that only share a face touch nothing, whatever the sums round to. */
+/** What the sums may round away where two boxes only just meet. */
 const HAIR = 1e-6
 
 /**
@@ -466,15 +451,37 @@ function restingOn(plank: Obstacle, tilt: HullTilt, x: number, z: number): numbe
   return highestOver(bodyBox(plank, tilt), { x, z }, { x: PIG_HALF[0] - HAIR, z: PIG_HALF[2] - HAIR })
 }
 
-/** The height a box holds a pig up at over (x, z), or null where it does not: a
- * tilted piece by the pig's own box on its plank (`restingOn`), anything else as
- * far out as the pig's own length rather than its width (`PIG_HOLD`). */
+/**
+ * Whether any of the pig's box at (x, z) is over an upright box, one that only
+ * reaches its side included: two rectangles on the ground, the pig's along the
+ * world's axes whichever way it looks (`movement/collision-box.md` § A pig's box is
+ * not turned) and the other turned, which are apart only along an axis of the one or
+ * of the other.
+ */
+function isOver(obstacle: Obstacle, x: number, z: number): boolean {
+  const { halfX, halfZ, turn } = obstacle
+  const cos = Math.abs(Math.cos(turn))
+  const sin = Math.abs(Math.sin(turn))
+  const [sideX, sideZ] = [PIG_HALF[0] + HAIR, PIG_HALF[2] + HAIR]
+  if (Math.abs(x - obstacle.x) > sideX + halfX * cos + halfZ * sin) return false
+  if (Math.abs(z - obstacle.z) > sideZ + halfX * sin + halfZ * cos) return false
+  const on = local(obstacle, x, z)
+  return Math.abs(on.x) <= halfX + sideX * cos + sideZ * sin && Math.abs(on.z) <= halfZ + sideX * sin + sideZ * cos
+}
+
+/**
+ * The height a box holds a pig up at over (x, z), or null where it does not.
+ *
+ * `[exe]` A pig is held while its own box, 32 lower, meets something, and falls once it
+ * meets nothing (`movement/walk-off.md` § The walk's one fall, 0x47956F, 0x4795B2): so
+ * past an edge square to the world its middle stands 80 out at the most, and off a
+ * turned box's corner or side as far as its own corner reaches.
+ */
 function heldAt(obstacle: Obstacle, x: number, z: number): number | null {
   const { tilt } = obstacle
-  if (tilt === undefined) return penetrates(obstacle, x, z, PIG_HOLD) ? obstacle.top : null
-  if (obstacle.sloped) return restingOn(obstacle, tilt, x, z)
-  const on = onTopOf(obstacle, tilt, x, z)
-  return Math.hypot(on.x - x, on.z - z) <= PIG_HOLD ? on.y : null
+  if (tilt === undefined) return isOver(obstacle, x, z) ? obstacle.top : null
+  const rest = restingOn(obstacle, tilt, x, z)
+  return rest === null || obstacle.sloped ? rest : onTopOf(obstacle, tilt, x, z).y
 }
 
 /** How near the pig's centre comes to a box, in its own frame. */
@@ -745,20 +752,10 @@ export class ObstacleField implements Obstruction {
   }
 
   /**
-   * What holds the pig up is its OWN BODY resting on something — `PIG_HOLD`, half
-   * the length of the drawn pig — so it is held while any part of it is over the
-   * edge, the way a box on a ledge is.
-   *
-   * That was tried the other way, by the feet alone, and the tutorial says no:
-   * the GAP in CAMP's first bridge is 512 and a running jump carries 493, so the
-   * only way over it is to reach the far side with one's own body — 512 less the
-   * 196 either side is 120, which a jump clears easily. Held by the feet, the step
-   * is impossible. The cost is that a pig stands up to 196 units out over a drop
-   * before it falls, and that is what a box on a ledge does in a solver that cannot
-   * tip it.
-   *
-   * A TILTED piece gets none of that length: it holds a pig by the pig's own
-   * box (`restingOn`).
+   * What holds the pig up is its own BOX over something (`heldAt`): it stands past an
+   * edge while any part of the box is over it. The tutorial's jump over the gap in
+   * CAMP's first bridge, 512 wide, needs that reach: a running jump carries 493
+   * (docs/facts/movement.md).
    */
   standOn(x: number, z: number, footY: number, reach: number): number | null {
     const on = this.highestUnder(this.near(x, z), x, z, footY, reach)

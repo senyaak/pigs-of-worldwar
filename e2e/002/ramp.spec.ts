@@ -29,7 +29,8 @@ import { parseModel } from '../../src/lib/formats/model'
 import { parsePmg } from '../../src/lib/formats/pmg'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
 import { createLocomotion, inWater, updateLocomotion } from '../../src/lib/game/locomotion'
-import { NO_OBSTACLES, ObstacleField, PIG_HOLD } from '../../src/lib/game/obstacles'
+import { NO_OBSTACLES, ObstacleField } from '../../src/lib/game/obstacles'
+import { PIG_HALF } from '../../src/lib/game/pigBox'
 import { isTilted, tiltRadians } from '../../src/lib/game/ramps'
 import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
@@ -281,12 +282,10 @@ test("CAMP's first bridge is walked over, and the gap in it is not", () => {
 })
 
 test("…and the gap IS jumpable, which is what settles how a pig is held up", () => {
-  // The tutorial says JUMP THE GAP, so the step has to be possible — and that
-  // is the whole argument for holding a pig up by its own BODY rather than by
-  // its feet (lib/game/obstacles.ts `PIG_HOLD`). The gap is 512 and a running
-  // jump carries 493: by the feet it cannot be done at any launch the exe gives,
-  // and by the pig's own LENGTH it is 512 less 196 either side, which the jump
-  // clears. The exe's own reach, its box's 80 a side, clears it too (#1301).
+  // The tutorial says JUMP THE GAP. It is 512 wide and a running jump carries 493
+  // (exe: movement/jump.md § What the player sees): by the feet alone it cannot be
+  // done, and by the pig's box, 80 at each side (exe: movement/walk-off.md, 0x4795B2;
+  // movement/collision-box.md), it is 352.
   const CAMP = parsePog(mapFile('CAMP.POG'))
   const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
   const field = new ObstacleField(CAMP)
@@ -295,8 +294,10 @@ test("…and the gap IS jumpable, which is what settles how a pig is held up", (
   let jumped = false
   let flew = false
   for (let i = 0; i < 220; i++) {
-    // Run west and jump at the lip — as late as the pig is still held up.
-    const wantJump = !jumped && state.x < -1150 && state.airborne === null
+    // Run west and jump at the lip, x -1024. The box holds the pig to -1104, and a step
+    // of 52 from there on is a fall: asked for past -1030, in the engine's own steps of
+    // 22, the jump leaves with that step behind it or without.
+    const wantJump = !jumped && state.x < -1030 && state.airborne === null
     if (wantJump) jumped = true
     updateLocomotion(state, query, { walk: 1, turn: 0, jump: wantJump }, STEP_SECONDS, field)
     if (state.airborne !== null) flew = true
@@ -307,8 +308,8 @@ test("…and the gap IS jumpable, which is what settles how a pig is held up", (
   // Down on the FAR deck, at deck height, past the gap's far edge.
   expect(near(-state.y, 1728, 8), `landed at ${-state.y}`).toBe(true)
   // Standing ON it means its own box is over it, which is the rule under test:
-  // the deck's near edge plus a pig's half-width.
-  expect(state.x, `landed at x ${state.x}`).toBeLessThan(far.x + far.box.x / 2 + PIG_HOLD)
+  // the deck's near edge plus half the box.
+  expect(state.x, `landed at x ${state.x}`).toBeLessThan(far.x + far.box.x / 2 + PIG_HALF[0])
   expect(state.swimming, 'it did not go in the ditch').toBe(false)
 })
 
