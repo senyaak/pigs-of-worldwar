@@ -28,6 +28,9 @@ export interface Model {
   uvs: Float32Array
   /** Per-corner bone index (from VTX), for skinning later. */
   boneIndices: Int16Array
+  /** The bone the first normal names (the NO2's fourth float), which the
+   * original turns EVERY normal of a pig's body by (three/objectMaterial.ts). */
+  lightBone: number
   /** Contiguous same-texture ranges, ascending by texture index. */
   groups: ModelGroup[]
   triangleCount: number
@@ -117,6 +120,7 @@ export function parseModel(
   const uvs = new Float32Array(triangleCount * 6)
   const boneIndices = new Int16Array(triangleCount * 3)
   const groups: ModelGroup[] = []
+  const lightBone = normalCount > 0 ? no2View.getFloat32(12, true) : 0
   let out = 0
 
   for (const triangle of triangles) {
@@ -145,5 +149,5 @@ export function parseModel(
     }
   }
 
-  return { positions, normals, uvs, boneIndices, groups, triangleCount, sourceTriangles, sourceQuads, vertexCount }
+  return { positions, normals, uvs, boneIndices, lightBone, groups, triangleCount, sourceTriangles, sourceQuads, vertexCount }
 }

@@ -1,10 +1,11 @@
-// THE LIBRARY'S ONE OBJECT LIGHT — how `afDrawObj` colours a 3D object drawn
-// with no second argument, which is how the debrief draws its spinning token
+// THE LIBRARY'S ONE OBJECT LIGHT — how `afDrawObj` colours every 3D object it
+// draws: a battle's pigs, props and projectiles, and the debrief's token
 // (`[exe]` debrief/token.md § The light: `_d3d.dll` 0x1000D440, per-normal
 // intensity 0x10011600, per-vertex colour 0x100082CB..0x10008331).
 //
 // Pure, with no three.js in it, so a unit spec can hold it to the exe's numbers;
-// `three/tokenScene.ts` writes what this returns into the vertex colours.
+// `three/tokenScene.ts` writes what this returns into the vertex colours, and
+// `three/objectMaterial.ts` works the same sum out on the graphics card.
 //
 // Every normal, already turned by the object's own matrix (not by the view),
 // gets an intensity from one fixed direction; the intensity then blends two
@@ -49,7 +50,8 @@ export const AMBIENT_COLOUR: Rgb = [43, 91, 168]
 /**
  * How lit a normal is: AMBIENT_LEVEL facing away, LIGHT_LEVEL once it is
  * within 81.5° of the light, a narrow gradient between (`_d3d.dll`
- * 0x10011624..0x100116F5). `normal` is unit length, in the library's world.
+ * 0x10011624..0x100116F5). `normal` is in the library's world, and that angle
+ * is a unit one's: one half as long is fully lit within 72.8°.
  */
 export function lightLevel(normal: Direction): number {
   const along =
