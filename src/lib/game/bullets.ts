@@ -416,7 +416,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // refuses the round before its number is made (0x48D999).
     const hit = takeDamage(dummy, amount)
     if (hit === PieceHit.Refused) return
-    emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
+    emit({ kind: 'damaged', at: dummy, amount, structure: dummy.printsHit, metal: dummy.metal })
     if (hit === PieceHit.Broke) {
       standing.splice(at, 1)
       emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })

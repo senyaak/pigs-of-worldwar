@@ -71,7 +71,7 @@ const pigAt = (x: number, hidden: boolean): Pig =>
   }) as unknown as Pig
 
 const dummy = (): Target =>
-  ({ id: THING, x: 180, y: -160, z: 0, health: 0x7fff, structure: false, metal: false, bog: false, bodiless: false, bladed: true, box: null }) as unknown as Target
+  ({ id: THING, x: 180, y: -160, z: 0, health: 0x7fff, printsHit: false, metal: false, bog: false, bodiless: false, bladed: true, box: null }) as unknown as Target
 
 interface Outcome {
   /** What the thing standing there lost, in points: null for not hurt. */

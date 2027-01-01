@@ -22,6 +22,14 @@ and their health `lib/game/breakable.ts`.
 - `[exe]` **A hit that leaves a piece under a point breaks it** — 0x7F or
   less in 128ths (0x48DB20..0x48DBAB), before anything below. Spec
   `unit/pieceDamage.spec.ts`, UNCHANGED.
+- `[exe]` **A hit's number floats over the targets, their stands and the dummy
+  only**, the kinds 0x43..0x4B, and for a hit of a point or more (0x48D9B6,
+  0x48D9C2..0x48D9D4), whatever dealt it: a round, a blast, an air strike, a
+  blade. A wall, a floor, a roof, a stair, a tree or a bridge loses its points
+  with none; a HIDE decoy's is its own
+  ([weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md)).
+  `printsHit` in `lib/game/breakable.ts`. Spec `unit/sceneryHits.spec.ts`
+  (#1341).
 - `[exe]` **A blade strikes scenery on the training ground only, and only a
   dummy, for ten points.** After the pigs, the melee strike makes a second
   pass over the breakables (0x4762E0) that returns at once unless the
@@ -31,9 +39,10 @@ and their health `lib/game/breakable.ts`.
   TARGET3 and DUMMY (0x4762FB..0x476313) — walks the whole list, so one
   swing breaks every placed dummy in front and in reach, and hands each
   `TakeDamage` 0x500, ten points, whatever the blade: the weapon's own 15 or
-  25 is not read (0x47671A..0x476723). The number floats, 10, as it does
-  over any kind 0x43..0x4B hit for a point or more (0x48D9B6,
-  0x48D9C2..0x48D9D4). So on ARTGUN, the one other map with dummies, a
+  25 is not read (0x47671A..0x476723). The number floats, 10. The weapon's
+  impact sound plays (0x476713) and **no rings are thrown**: those are the pig
+  loop's (0x476187), so a dummy shows only its own fireball (#1469,
+  `unit/sceneryHits.spec.ts`). So on ARTGUN, the one other map with dummies, a
   blade does not touch them, and no blade anywhere hurts a tree, a wall or
   a dead pig's boots; shots and blasts still break dummies on both maps,
   their paths having no training test (0x43831E..0x43832D,

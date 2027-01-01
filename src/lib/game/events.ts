@@ -88,8 +88,10 @@ export type BattleEvent =
   | { kind: 'holstered'; pig: PigId }
   /** A blade going through the air, whether or not it reaches anything. */
   | { kind: 'whoosh' }
-  /** …and it landed on a body: the weapon's own impact noise and its rings. */
-  | { kind: 'struck'; skill: number; at: Point }
+  /** …and it landed: the weapon's own impact noise, and its rings when the body is
+   * a PIG, which `pig` names. A training dummy throws none: they are the pig loop's
+   * alone (0x476187, 0x4762E0..0x476769; `damage/dummy.md` § What reaches it). */
+  | { kind: 'struck'; skill: number; at: Point; pig?: PigId }
   /** A blow LANDED ON THIS PIG through one of the exe's two hit routines — a
    * blade's or a round's, the dart and an absorbed pellet included — whose
    * tails set the pig's face (lib/game/face/hit.ts). A blast is neither. */
@@ -119,6 +121,9 @@ export type BattleEvent =
        * after that step's game logic (`objects/climb-hit.md`, 0x40A296,
        * 0x4A8955; lib/game/battle/doorCut.ts). */
       swept?: true
+      /** Not a pig, and its number floats all the same: a building, a vehicle, a
+       * HIDE decoy, and the scenery that prints its hits (lib/game/breakable.ts,
+       * `printsHit`). */
       structure?: boolean
       /** A METAL thing took it — a gun, a machine, a drum — which is what
        * `I_METAL` is (play: "взрыв по танку, пушке и прочему"). */
