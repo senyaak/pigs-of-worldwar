@@ -34,6 +34,7 @@ import * as THREE from 'three'
 import type { PaletteChange } from '../../../lib/formats/repaint'
 import type { Model, Texture } from '../api'
 import { reportFailure } from '../failures/report'
+import { LitAs } from './lightNormals'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import type { Pig as PigMesh } from './pig'
 
@@ -169,7 +170,7 @@ export function createHeldWeapons(bone: number, colours: PaletteChange): HeldWea
   let painted = true
 
   const build = (model: Model, textures: Texture[], bones: THREE.Bone[]): Art => {
-    const geometry = buildModelGeometry(model, textures)
+    const geometry = buildModelGeometry(model, textures, LitAs.Piece)
     unresolve(model, geometry, bones)
     return { geometry, materials: buildTextureMaterials(model, textures) }
   }

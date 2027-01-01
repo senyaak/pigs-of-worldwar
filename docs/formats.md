@@ -68,6 +68,12 @@ Y points down.
 | 8      | 4    | f32  | z     |
 | 12     | 4    | f32  | boneIndex |
 
+Of a pig's body only the FIRST normal's bone counts: the original turns every
+normal by it ([facts/model-light.md](facts/model-light.md)). About half of the
+map props' entries are no normals but whatever the authoring tool had in memory,
+pieces of machine code among them, and the original lights those corners by
+these numbers all the same.
+
 **FAC — faces**: 16-byte header (reserved), then
 
 - u32 triangle count; triangles, 32 bytes each: 6×s8 UVs (uA,vA,uB,vB,uC,vC),
