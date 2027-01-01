@@ -51,7 +51,7 @@ const marker = (side: number, player: boolean, x = 0): MapObject => {
 const teamList = (): Team[] =>
   ['BRITISH', 'FRENCH', 'AMERICAN', 'RUSSIAN', 'JAPANESE', 'GERMAN'].map((name) => ({
     name,
-    pigNames: ['ONE', 'TWO']
+    pigNames: ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE']
   }))
 
 test('a nation is not its skin, and the remap is the exe\'s own', { tag: '@nodata' }, () => {
@@ -173,9 +173,11 @@ test('the SAVE\'s squad takes the field: side 0 wears its names and RANKS', { ta
   expect(squads[0].name).toBe('MY TEAM')
   expect(squads[0].pigNames).toEqual(['ALPHA', 'BRAVO'])
   expect(squads[0].spawns.map((at) => at.pigClass)).toEqual([9, 0])
-  // The enemy is still dressed from `fetext`, capped by its own markers.
+  // The enemy's names are its own nation's, rolled (unit/nameRoll.spec.ts), as
+  // many as its markers.
   expect(squads[1].name).toBe('GERMAN')
-  expect(squads[1].pigNames).toEqual(['ONE', 'TWO'])
+  expect(squads[1].pigNames).toHaveLength(2)
+  for (const name of squads[1].pigNames) expect(teamList()[5].pigNames).toContain(name)
 })
 
 test('handed nothing, a side falls back on its own position', { tag: '@nodata' }, () => {

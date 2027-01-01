@@ -10,8 +10,8 @@ import type { MapObject } from '../src/lib/formats/pog'
 import { wearerOf } from '../src/lib/game/face/art'
 import { FIRST_FIELD_STATES, FieldRow } from '../src/lib/game/fieldConditions'
 import { finalArmy } from '../src/lib/game/finalArmy'
-import { LARD_ROWS, rollLardOver } from '../src/lib/game/lardRoll'
-import type { NameRow } from '../src/lib/game/lardRoll'
+import { LARD_ROWS, rollTeam } from '../src/lib/game/nameRoll'
+import type { NameRow } from '../src/lib/game/nameRoll'
 import { LARD_TEAM_TEXT, MARDY_PIGS_TEXT, lardNameText, mardyCampaign, mardySide } from '../src/lib/game/mardyPigs'
 import type { LardWords } from '../src/lib/game/mardyPigs'
 import { afterSkirmish, changeTeam, newSides, openSide, renameSetUpPig, renameSide } from '../src/lib/game/multiPlayerSetup'
@@ -120,7 +120,7 @@ test('R1: the roll counts the old team\'s identities in the slots not yet rolled
   // the old team's identities when slot 0 is rolled (0x482557..0x482579):
   // with the old eight 0..7, slot 0 may only take identity 0 or 8
   // (frontend/mardy-pigs.md, "A quirk of the order").
-  const firsts = new Set(SEEDS.map((seed) => rollLardOver([0, 1, 2, 3, 4, 5, 6, 7], seeded(seed))[0].identity))
+  const firsts = new Set(SEEDS.map((seed) => rollTeam(LARD, [0, 1, 2, 3, 4, 5, 6, 7], seeded(seed))[0].identity))
   expect([...firsts].sort()).toEqual([0, 8])
 })
 

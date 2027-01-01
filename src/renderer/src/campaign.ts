@@ -36,6 +36,8 @@ import {
   type TrainingAnswer
 } from '../../lib/game/save'
 import { drawEnemies } from '../../lib/game/enemies'
+import { BLANK_RECORD, rollTeam, type HeldIdentities, type NameRow } from '../../lib/game/nameRoll'
+import type { Random } from '../../lib/game/random'
 import { credit, fallenCount, voiced, writeBack, type Pig } from '../../lib/game/roster'
 import type { Pig as BattlePig } from '../../lib/game/game'
 import { markFront } from '../../lib/game/lossMark'
@@ -51,8 +53,29 @@ import { reportFailure } from './failures/report'
 let save: SaveGame | null = null
 let pending: SaveGame | null = null
 
+/**
+ * The computer's record: the eight the last launch rolled into it, or null
+ * before any. It is the process's and not a campaign's, as the exe's record 1
+ * is (0x51F3D0): each launch rolls over what the one before left.
+ */
+let enemyRecord: readonly NameRow[] | null = null
+
 /** The campaign as it stands, or null outside one. */
 export const current = (): SaveGame | null => save
+
+/** The identities the player's record holds, which a new team is rolled over:
+ * the last campaign's squad, or a blank record's (lib/game/nameRoll.ts). */
+export const heldIdentities = (): HeldIdentities => (save ? save.squad.map((pig) => pig.identity) : BLANK_RECORD)
+
+/** A LAUNCH builds the enemy's record anew out of `nation`'s rows
+ * (0x41A3FE..0x41A423, `army/final-army.md` § 1). */
+export function launchEnemy(nation: SaveGame['nation'], random: Random): void {
+  enemyRecord = rollTeam(nation, enemyRecord ? enemyRecord.map((row) => row.identity) : BLANK_RECORD, random)
+}
+
+/** The enemy as the last launch rolled it: RETRY, which launches nothing, meets
+ * the same one (`army/final-army.md` § RETRY). */
+export const enemySquad = (): readonly NameRow[] | null => enemyRecord
 
 /** The result waiting on the debrief, or null when nothing is. */
 export const afterMission = (): SaveGame | null => pending
@@ -155,7 +178,8 @@ export function missionWonResult(
     save,
     voiced(credit(save.squad, fieldedAt(save.position), kills), rotations),
     save.tokens + missionReward(save.position, medals),
-    new Date().toISOString()
+    new Date().toISOString(),
+    Math.random
   )
   // Winning the training ground is what sets the tutorial flag.
   pending = save.position === 0 ? { ...won, tutorial: true } : won

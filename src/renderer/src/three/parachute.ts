@@ -18,6 +18,7 @@
 import * as THREE from 'three'
 import type { Model, Texture } from '../api'
 import { MODEL_SCALE } from '../../../lib/game/scale'
+import type { LitAs } from './lightNormals'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 
 export interface Canopies {
@@ -33,9 +34,10 @@ export interface Canopies {
   dispose(): void
 }
 
-/** Geometry and materials built once and shared by every pig dropping in. */
-export function buildCanopies(model: Model, textures: Texture[]): Canopies {
-  const geometry = buildModelGeometry(model, textures)
+/** Geometry and materials built once and shared by everything dropping in: a
+ * pig's canopy is lit as the pig is, a crate's as the crate is. */
+export function buildCanopies(model: Model, textures: Texture[], as: LitAs): Canopies {
+  const geometry = buildModelGeometry(model, textures, as)
   const materials = buildTextureMaterials(model, textures)
   // Game Y-down: the smallest Y is the top of the canopy.
   let top = 0

@@ -39,6 +39,7 @@ const model = (vertexCount: number): Model => ({
   normals: new Float32Array(),
   uvs: new Float32Array(),
   boneIndices: new Int16Array(),
+  lightBone: 0,
   groups: [],
   triangleCount: 0,
   sourceTriangles: 0,

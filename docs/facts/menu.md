@@ -500,16 +500,12 @@
   nation the screen keeps for the side untouched, so CHANGE TEAM steps on
   from the nation it had ([multi-player-setup.md](multi-player-setup.md)).
   `mardyCampaign` and `mardySide` in `lib/game/mardyPigs.ts`, the rows in
-  `lib/game/lardRoll.ts`, wired in `main.ts`; specs `unit/mardyPigs.spec.ts`,
+  `lib/game/nameRoll.ts`, wired in `main.ts`; specs `unit/mardyPigs.spec.ts`,
   `e2e/001/mardy.spec.ts`. The scanner's brown blip is a defect
   ([exe-fixes.md](exe-fixes.md)).
 - `[gap]` **Team Lard's uniform picture behind the squad's and the PLAYER
   screen's portraits** (FEBMP 185, 0x41B200) is not drawn; the portraits lie
   on the backdrop every team gets: senyaak/pigs-of-worldwar#1364.
-- `[gap]` **A Team Lard draft is not a Lard row**: `Recruit` runs the same
-  roller (0x482765), so a draft of nation 6 should take a Lard name, face and
-  language; the remake's draft is DRAFTn with the lowest free identity and
-  the team's nation: senyaak/pigs-of-worldwar#1382.
 - `[exe]` **Team Lard's cross in the targeting view is blue**, (0, 39, 211)
   (0x440B34..0x440C23, 0x4C2E9C; [weapons/target-crosses.md](weapons/target-crosses.md)).
 - `[exe]` **CREDITS goes to CREDITS**, record 45, kind 16
