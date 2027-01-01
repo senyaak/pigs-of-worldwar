@@ -13,6 +13,9 @@
   behind it** (`movement/jump.md` § The launch, 0x46B6B9, 0x46C199): a running grunt
   moves its 52 and leaves the ground there, one backing away moves its 26 and crouches
   there. A step off an edge starts the fall, and there is no jump (0x46B969, 0x46B974).
+  One that ends in the water, forwards or backwards, is a splash and no jump (0x46BC87,
+  0x46BCCA). The cooldown is spent both times (0x46AFC0). A mine on the tile it ends on
+  goes off, and the pig jumps (0x46BFD9..0x46C169, 0x46C199).
   One refused moves the pig nowhere, and the jump comes all the same, as strong as the
   step asked for makes it (0x46BAC8, 0x46C1D9..0x46C1F8). From a stand there is no step.
   `jumpBehind` in `lib/game/locomotion.ts` is that step under way, in the engine's own

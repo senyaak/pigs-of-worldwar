@@ -1538,6 +1538,20 @@ function launch(state: LocomotionState, walk: number): void {
   state.commit = true
 }
 
+/** The jump is off, and `TryJump` has spent its cooldown all the same (0x46AFC0). */
+function forgetJump(state: LocomotionState): void {
+  state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
+  state.jumpBehind = null
+}
+
+/** What comes behind the step a jump was asked on: the launch, or the water. A step that
+ * ends in it makes the splash and leaves the frame there, from dry ground (0x46BCCA,
+ * 0x46BCCF) and off something over it alike (0x46BC87, 0x46BC8C). */
+function endJumpStep(state: LocomotionState, query: TerrainQuery, obstruction: Obstruction, walk: number): void {
+  if (query.isWater(state.x, state.z) && !feetUpAt(state, query, obstruction)) forgetJump(state)
+  else launch(state, walk)
+}
+
 /** Walking, swimming, jumping off — the kinematic, pinned-to-ground state. */
 function ground(
   state: LocomotionState,
@@ -1566,7 +1580,7 @@ function ground(
   // Something else moved the pig in the middle of its step: that ends the step, not the
   // jump behind it.
   if (state.jumpBehind !== null && ongoing === null) {
-    launch(state, state.jumpBehind)
+    endJumpStep(state, query, obstruction, state.jumpBehind)
     return
   }
 
@@ -1644,9 +1658,7 @@ function ground(
       if (taken === Taken.Fell) {
         state.clip = ANIM.JUMP_MIDDLE
         // The fall leaves the frame before the launch is come to (0x46B969, 0x46B974).
-        // `TryJump` has spent the cooldown all the same (0x46AFC0).
-        if (state.jumpBehind !== null) state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
-        state.jumpBehind = null
+        if (state.jumpBehind !== null) forgetJump(state)
         return
       }
       const seconds = stride.seconds - piece
@@ -1667,7 +1679,7 @@ function ground(
       // The frame's step is done, taken or refused, and the jump asked on it comes
       // (0x46BAC8, 0x46C199).
       if (state.jumpBehind !== null && stride === null) {
-        launch(state, state.jumpBehind)
+        endJumpStep(state, query, obstruction, state.jumpBehind)
         return
       }
     }

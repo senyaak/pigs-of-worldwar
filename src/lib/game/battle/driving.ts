@@ -8,7 +8,7 @@ import type { Pig } from '../game'
 import { winded } from '../exertion'
 import { isDead, woundBand } from '../health'
 import { leans } from '../hullLean'
-import { TURN_REQUEST, heldOffGround, updateLocomotion } from '../locomotion'
+import { TURN_REQUEST, feetDownAt, heldOffGround, updateLocomotion } from '../locomotion'
 import type { LocomotionState } from '../locomotion'
 import { buildingTurns } from '../gunTurn'
 import { mountArmed, mountBarrel } from '../mounts'
@@ -128,6 +128,8 @@ export const drivePig = (
   // (lib/game/exertion.ts).
   state.loco.winded = winded(acting)
   let tried: LocomotionState['tried'] = null
+  /** Whether it left the ground by a jump just now, its feet down up to there. */
+  let offItsStep = false
   // **A pig on its climb to a flying airship, or hanging where that ended, takes
   // no step**: the walk would stand it on the ground, or swim it in the water,
   // thousands of units below, and `state.loco` is what the camera follows. In any
@@ -161,6 +163,9 @@ export const drivePig = (
       walks ? withPigs(scenery.obstacles, bodies) : scenery.obstacles
     )
     tried = state.loco.tried
+    const { airborne } = state.loco
+    offItsStep =
+      walks && airborne !== null && airborne.pushIn !== null && feetDownAt(query, state.loco.x, state.loco.y, state.loco.z)
   }
   state.jumpRequested = false
   // …and the DOOR overrules all of it. The exe adds its own step to the body's
@@ -228,7 +233,10 @@ export const drivePig = (
     const carried = inTheDoor(state, pig) || core.ejects.has(pig)
     // …nor one a slide beside a slope has left over it (lib/game/sidestep.ts).
     const over = heldOffGround(query, pig.steps, pig.position)
-    const down = !carried && !over && !(pig === acting && state.loco.airborne !== null) && !tumbles.has(pig)
+    // …but the step a jump was asked on ends on its feet, and the launch comes behind the
+    // mine (0x46BFD9..0x46C169, 0x46C199; `movement/jump.md`).
+    const inTheAir = pig === acting && state.loco.airborne !== null && !offItsStep
+    const down = !carried && !over && !inTheAir && !tumbles.has(pig)
     if (mineTread.step(pig, down)) {
       emit({ kind: 'mineTripped', at: { ...pig.position } })
     }
