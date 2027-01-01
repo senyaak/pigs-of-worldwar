@@ -324,6 +324,9 @@ export interface DebugHooks {
   paintLean(live: boolean): void
   /** Take one record's hull off the picture, or put it back, until put back. */
   paintHull(id: number, live: boolean): void
+  /** Switch the patch that fades what hides the acting pig, for this battle
+   * (lib/game/patches.ts, `seeThrough`). */
+  seeThrough(on: boolean): void
   /** Take the acting pig off the picture, or put it back — until the next
    * frame, which draws it as the battle says (three/battle/watch.ts). */
   paintActing(live: boolean): void
@@ -758,6 +761,9 @@ declare global {
           speech: boolean
         } | null
         pause(wanted?: boolean): boolean
+        /** The last battle put away as it last stood: what the load screen
+         * after it lies over (ui/battle/lastScreen.ts). */
+        lastScreen(): HTMLCanvasElement | null
       }
       /** The BRIEFING — whether the load is in and a key would start the
        * mission, and what its canvas was given since the page went up: the
