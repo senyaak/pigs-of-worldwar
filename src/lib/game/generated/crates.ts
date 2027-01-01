@@ -7,16 +7,20 @@
 // (`pigDrop.ts`).
 //
 // Pure: the map's cells, the busy grid, the PICK-UPS setting and the stream in,
-// the crates out. Making each one a pickup is the level load's: the skill is
-// handed to the constructor as it stands (model 0x14, 0x45357B..0x4535D2), not
-// through the crate byte table a map's records go through
-// (`lib/game/pickups.ts`), and the network game's swap is the constructor's.
+// the crates out, and each one's record as the level loads it (`crateRecords`):
+// the skill is handed to the constructor as it stands (model 0x14,
+// 0x45357B..0x4535D2), not through the crate byte table a map's records go
+// through (`lib/game/pickups.ts`). The network game's swap is the
+// constructor's, for every crate alike (senyaak/pigs-of-worldwar#1574).
 
+import { objectFromFields } from '../../formats/pog'
+import type { MapObject } from '../../formats/pog'
 import type { CrtRand } from './crtRand'
 import { busyIndex } from './pigDrop'
 import { sampleHeight } from '../mapCells'
 import type { MapCells } from '../mapCells'
 import type { Skill } from '../inHandSwitch'
+import { CRATE_RECORDS, crateFields } from '../scriptDrop'
 
 /** Five crates for each step of the PICK-UPS setting (0x4534C4..0x4534DA). */
 const CRATES_A_STEP = 5
@@ -112,4 +116,22 @@ export function placeCrates(cells: MapCells, busy: Uint8Array, pickUps: number, 
     crates.push({ col, row, x, z, y, skill, amount })
   }
   return crates
+}
+
+/**
+ * The crates as records of the level, `firstId` the first one's id.
+ *
+ * `[exe]` 0x45359E..0x4535D2: made unturned, with no canopy and no count, so
+ * each stands from the first picture with its CENTRE where it was handed over,
+ * 64 over the ground (`objects/pickup-height.md` § The height). Half a skill
+ * crate is 96, so its bottom is 32 under, until something knocks it loose.
+ */
+export function crateRecords(crates: readonly GeneratedCrate[], firstId: MapObject['id']): MapObject[] {
+  const { supply } = CRATE_RECORDS
+  return crates.map(({ x, y, z, skill, amount }, k) => {
+    const fields = crateFields(supply, x, z, 0, 0)
+    fields[1] = y
+    fields[3] = firstId + k
+    return { ...objectFromFields(supply.name, fields), contents: null, made: { skill, amount } }
+  })
 }

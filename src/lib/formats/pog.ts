@@ -115,6 +115,13 @@ export interface MapObject {
    * (lib/game/crateRoll.ts): every CRATE4, two CRATE1s and two CRATE2s.
    */
   contents: Contents | null
+  /**
+   * What a crate the LOAD makes holds, no file having a record of it: a
+   * generated level's (lib/game/generated/crates.ts). Its skill is a skill id as
+   * it stands, where a record's is a crate byte (`contents`). Absent on every
+   * record of a file.
+   */
+  made?: { skill: number; amount: number }
   /** All 31 s16 fields exactly as stored, for the ones still undecoded. */
   fields: Int16Array
 }

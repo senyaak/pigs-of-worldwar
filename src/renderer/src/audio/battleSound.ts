@@ -211,10 +211,14 @@ export function createBattleSound(
    * the hum (0x47262C, 0x4725B4), and its line's rotation is not stepped
    * (audio/pigNoise.ts). The music is the mode's, not the pig's, and steps
    * all the same.
+   *
+   * **A turn the sergeant opened with a hint or a goad has none of it**
+   * (0x48FBC7), and its line's rotation is not stepped.
    */
   bus.on(
     handling({
       turnBegan: (turn) => {
+        if (!turn.opens) return
         const { pig, origin, health, voice: who } = turn
         const noise = turnNoise(turn)
         if (noise.speaks) voice.turn(pig, who, health, noise.volume, speechOf(origin))
