@@ -69,6 +69,7 @@ import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
 import { steerCanopy, steerMissile } from './battle/steer'
+import { swaySights } from './battle/swaySights'
 import { aimHoming } from './battle/target'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
@@ -444,6 +445,9 @@ export interface Battle {
   /** Take the battle to a pig: a new turn, or a warp. */
   focus(pig: Pig): void
   view(): BattleView
+  /** The sights' sway, last of everything in the engine's step
+   * (lib/game/battle/swaySights.ts). */
+  sway(delta: number): void
   /** A pig's KILLS this battle, the exe's `[pig+0x1D0]`: the pigs of other
    * sides that died on its turns, whoever's weapon did it
    * (lib/game/scoreboard.ts, 0x467E11) — what the debrief puts on its roster
@@ -491,7 +495,7 @@ export interface Battle {
    * The pause has opened on this machine: what its opening does to the battle
    * before the world stops. The barrel the barrel cam hid is drawn again
    * (0x492018, lib/game/hiddenBarrel.ts), and stays so until the view is up
-   * once more.
+   * once more, and the sights' sway starts again from its smallest.
    */
   pauseOpened(): void
   /**
@@ -878,6 +882,7 @@ export function createBattle(parts: BattleParts): Battle {
 
   return {
     update,
+    sway: (delta) => swaySights(core, delta),
     focus: (pig) => focus(core, pig),
     view: () => viewOf(core),
     kills: (pig) => core.scoreboard.kills(pig),
@@ -915,7 +920,12 @@ export function createBattle(parts: BattleParts): Battle {
       const { charging, locked, armed, steering, looking } = situationOf(core)
       sights.setHeld(held && (charging || !(locked || armed || steering || looking)))
     },
-    pauseOpened: core.hiddenBarrel.show,
+    pauseOpened() {
+      core.hiddenBarrel.show()
+      // The pause takes the camera and gives it back out of the sights
+      // (0x49205F), so a key still held brings them up afresh.
+      sights.steady()
+    },
     pauseClosed: () => giveCameraBack(core),
     setSpeaking(saying) {
       attack.setSpeaking(saying)

@@ -102,7 +102,7 @@ const field = async (): Promise<Field> => {
   const instructor = createSpeech()
   const sound = createBattleSound(bus, { instructor: () => instructor.saying() !== 0 })
   const here = { x: 0, y: 0, z: 0 }
-  sound.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => shooter.id, where: () => here })
+  sound.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => shooter.id, where: () => here, shake: () => {} })
   const flat = (): number => 0
   const engine = createEngine({
     world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [], clips: CLIPS, skeleton: SKELETON, map: 'SPEC', parachutes: false },

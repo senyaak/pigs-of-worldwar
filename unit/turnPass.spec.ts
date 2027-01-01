@@ -221,6 +221,8 @@ test('a poisoned pig over its ceiling in the tent is not healed nor cured, and p
   const over = maxHealthFor(SURGEON) + 20
   const on = poisonedInTheTent(over)
   pastTheCard(on)
+  // exe: 0x467B5B, 0x487C33 — its number is in its own skin's colour, here the third record's.
+  expect(on.engine.effects.all().flatMap(({ number }) => (number === null ? [] : [number.slots[0].kind.colour]))).toEqual([[8, 8, 30]])
   // exe: 0x47037A → 0x470391 — a deficit under 0 jumps past `Pig::Heal`.
   expect(on.next.health).toBe(over - BITE)
   expect(on.engine.poison.poisoned(on.next)).toBe(true)

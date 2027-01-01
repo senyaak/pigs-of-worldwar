@@ -153,7 +153,7 @@ const scene = (
   )
   // Everything stands where the camera does: nothing here is about where.
   const here = { x: 0, y: 0, z: 0 }
-  ears.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => game.currentPig.id, where: () => here })
+  ears.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => game.currentPig.id, where: () => here, shake: () => {} })
   const clock = createClockTick(ears)
   bus.on(clock.listen)
   bus.on(createBattleAudio(ears).listen)

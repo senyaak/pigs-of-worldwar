@@ -146,9 +146,11 @@ const watched = async (skill: number, key: AimKey, setup: ShotBattleSetup): Prom
 }
 
 test.describe('R1, R2 the aim key does nothing to the view after the shot', () => {
+  // A network game's: its sights do not sway (0x47FC21), so the key alone is what
+  // the two shots differ by. Swaying, they would land in different places.
   for (const [where, setup] of [
-    ['a pig hit', { others: [AHEAD, ...FAR] }],
-    ['nobody hit', { others: FAR }]
+    ['a pig hit', { others: [AHEAD, ...FAR], networkGame: true }],
+    ['nobody hit', { others: FAR, networkGame: true }]
   ] as const) {
     for (const skill of [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 45, 46, 19, 21, 25, 28, 29, 31]) {
       test(`${skill}, ${where}`, { tag: '@nodata' }, async () => {

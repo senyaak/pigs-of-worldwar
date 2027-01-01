@@ -4,6 +4,7 @@
 
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
+import type { BrainPort } from '../src/lib/game/brainPort'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -48,6 +49,11 @@ export interface ShotBattleSetup {
   others?: { x: number; z: number }[]
   /** A death match between two sides, whose pigs come back. */
   scoreGame?: Game['scoreGame']
+  /** The network game's own rules: nobody's sights sway in one (0x47FC21), so what
+   * a shot does can be held against the same shot beside it. */
+  networkGame?: boolean
+  /** The machine's brain, playing the shooter's side. */
+  brain?: BrainPort
 }
 
 /** `name` in front of the pig, near enough for its door, and `yaw` of its own. */
@@ -67,7 +73,7 @@ export const mountAhead = (name: string, yaw: number): MapObject =>
     fields: new Int16Array(31)
   }) as unknown as MapObject
 
-export function shotBattle({ shore, objects = [], others = [{ x: 0, z: 12000 }], scoreGame }: ShotBattleSetup = {}): ShotBattle {
+export function shotBattle({ shore, objects = [], others = [{ x: 0, z: 12000 }], scoreGame, networkGame = false, brain }: ShotBattleSetup = {}): ShotBattle {
   const config = {
     players: [
       { name: 'A', pigNames: ['a'] },
@@ -112,7 +118,9 @@ export function shotBattle({ shore, objects = [], others = [{ x: 0, z: 12000 }],
     onChanged: () => {},
     query,
     pose: { boneToWorld: ({ position: { x, y, z } }) => ({ x, y: y - 160, z }) },
-    computer: () => false
+    computer: (side) => brain !== undefined && side === 0,
+    networkGame,
+    ...(brain === undefined ? {} : { brain })
   })
   const [shooter] = game.players[0].pigs
   for (const pig of game.players.flatMap((player) => player.pigs)) {
