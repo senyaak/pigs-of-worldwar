@@ -46,6 +46,10 @@ export const CELLS = COLUMNS * LAYOUT.cells.y.length
 /** The icons run to skill 66; a cell of 0x43 or more draws nothing (0x459728). */
 const ICONS_UNDER = 0x43
 
+/** The ten digits of `smlfont.bmp`, side by side from its left edge
+ * (0x45989E..0x4598B6). */
+const COUNT_GLYPH = { width: 6, height: 10 }
+
 /** An amount 0x15F is shown as it stands and greyed (0x459340, 0x4593A7). */
 const ODD_AMOUNT = 0x15f
 
@@ -129,6 +133,30 @@ export function shownAmount(amount: Slot['amount']): number {
   return amount > 9 && amount !== ODD_AMOUNT ? 9 : amount
 }
 
+/** A piece of a picture, in its own pixels. */
+export interface ArtRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** The digit of a cell's count in `smlfont.bmp`, or null for an amount that
+ * never runs out, which draws none (0x45982A, 0x45989E..0x4598D6). The strip
+ * holds no glyph for 0x15F, which draws none here. */
+export function countDigit(amount: Slot['amount']): ArtRect | null {
+  const shown = shownAmount(amount)
+  if (shown < 0 || shown > 9) return null
+  return { x: shown * COUNT_GLYPH.width, y: 0, ...COUNT_GLYPH }
+}
+
+/** Whether `smlhalft.bmp` lies over a cell's icon: none left, or 0x15F
+ * (0x4597FD..0x45980B). The third case there, a state of 0, is an empty cell's. */
+export function halfToned(amount: Slot['amount']): boolean {
+  const shown = shownAmount(amount)
+  return shown === 0 || shown === ODD_AMOUNT
+}
+
 /** What the caption says and whether it is grey. */
 export interface Caption {
   text: string
@@ -146,6 +174,6 @@ export function captionOf(slot: Slot, name: string): Caption | null {
   const shown = shownAmount(slot.amount)
   return {
     text: slot.amount === UNLIMITED ? name : `${name} X${shown}`,
-    grey: shown === 0 || shown === ODD_AMOUNT
+    grey: halfToned(slot.amount)
   }
 }

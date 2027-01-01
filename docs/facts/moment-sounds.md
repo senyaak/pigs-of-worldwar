@@ -153,6 +153,10 @@ the pitch percentages of nominal. The corpse's own noises are
   0x466649 any body's). One touched in the air lands without a sound
   ([thrown-crate.md](thrown-crate.md) § How a dropped crate comes down).
   Spec `unit/silentMoments.spec.ts`.
+- `[exe]` **A drum touched on its way down by a pig or a vehicle rings** after that thud,
+  29 `I_METAL` at 40/100 at its point (0x46677D; `drumTossed`;
+  [vehicles/hull-and-crates.md](vehicles/hull-and-crates.md) § A drum under its parachute).
+  Spec `unit/touchedUnderCanopy.spec.ts`.
 - `[exe]` **A swing that catches nothing makes its one whoosh.** 33 `I_SWMISS`
   at 100/100 is clip event 61's (0x474C89), ahead of the strike and whether or
   not anything is there; the strike itself plays on a hit only (0x475A00, the

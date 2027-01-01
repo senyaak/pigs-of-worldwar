@@ -112,6 +112,26 @@ test('the VIEW key opens a camera for ANY hand, and the scope only over a gun', 
   expect(sights.sighting(null)).toBe(false)
 })
 
+test('the bayonet and the cattle prod stay level whatever the aim keys do', { tag: '@nodata' }, () => {
+  // exe: weapons/notes.md, 0x46A891..0x46A89B — skills 3 and 5 put back to 0 after every
+  // change.
+  const CATTLE_PROD = 5
+  const sights = createSights()
+  const angles = (holding: number, direction: number): number[] => {
+    sights.rearm(holding)
+    sights.push(direction)
+    const frame = { holding, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
+    return Array.from({ length: 25 }, () => {
+      sights.advance(frame)
+      return sights.angle()
+    })
+  }
+  for (const skill of [SKILL.BAYONET, CATTLE_PROD])
+    for (const direction of [-1, 1]) expect(new Set(angles(skill, direction).map(Math.abs)), `${skill}, ${direction}`).toEqual(new Set([0]))
+  // The same keys do move a rifle.
+  expect(angles(SKILL.RIFLE, 1).at(-1)).toBeGreaterThan(0)
+})
+
 test('letting the sights go puts the zoom back to none on the next frame, with no glide', { tag: '@nodata' }, () => {
   // exe: library/sights-switches.md — leaving mode 0x0E calls `afResetZoom`
   // (0x49F8AE), which writes 15 into both the live zoom and its target

@@ -28,6 +28,7 @@ import type { BattleCore } from './core'
 import { ShovedFrom, dropAndShove } from './dropAndShove'
 import { glideOn } from './doorClip'
 import { footingAt } from './handover'
+import { doorTaken } from './runOut'
 import { stowWeapon } from './weaponOut'
 
 /** The door's skill for a mount of this class: 60 VEHICLE INOUT or 61
@@ -67,6 +68,7 @@ export const climbInto = (core: BattleCore, acting: Pig, doorway: Building): voi
   const inTheAir = state.loco.airborne !== null
   // The clip has the pig now, a jump still behind its step included.
   state.loco.jumpBehind = null
+  doorTaken(core)
   state.climbing = acting
   state.climbingInto = doorway
   state.climbThrown = false
@@ -116,6 +118,7 @@ export const doorBeat = (core: BattleCore, acting: Pig): boolean => {
       // The hands are emptied inside, before the clip (0x492F61). On the way in the
       // hands' own step does it, on foot, as the climb begins.
       stowWeapon(core, acting)
+      doorTaken(core)
       // OUT: he is put back on the picture at the mount's own middle, turned the
       // way the arm turns him, and goes from the clip's first marker — there is no
       // crouch on the way out. `leave` hands back the footing he walked in on,

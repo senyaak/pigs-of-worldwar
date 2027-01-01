@@ -471,6 +471,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       crateSent: () => play(BATTLE_SOUNDS.plane, null),
       // …and its first touch, the ground's or another body's, at its point.
       crateThud: ({ at }) => play(BATTLE_SOUNDS.crateThud, at),
+      // …and the ring of a drum tossed by it (lib/game/drumToss.ts).
+      drumTossed: ({ at }) => play(BATTLE_SOUNDS.drumToss, at),
       // A pig from off the field: the same aeroplane, BG_PLANE at 70, ahead of
       // its canopy (the arrival 0x467820, 0x4678D6;
       // `parachute/drop-heights.md` § The arrival).
