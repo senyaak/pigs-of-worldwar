@@ -8,6 +8,8 @@
 import * as THREE from 'three'
 import type { Model, Texture } from '../api'
 import { BLEND_IN_PLACE } from './drawOrder'
+import { LitAs, lightNormals } from './lightNormals'
+import { ObjectMaterial } from './objectMaterial'
 
 /**
  * **A model's faces are one-sided**, as the original draws them: the library
@@ -26,36 +28,16 @@ const ONE_SIDE = THREE.FrontSide
  * One material per model group, in group order — which is also the order
  * the geometry's draw groups are added in.
  *
- * `lit` is off for the map's props, and the reason is now READ rather than
- * inferred. Play would not have "garbage in the data" as an answer — "в игре
- * не может быть мусора" — and he was right to push: the bytes are not
- * meaningless, they are **x86 machine code**. STW07PWW's NO2 holds 28 entries
- * of which 7 are unit vectors or exact zeros and the other 21 read
- * `5a 59 5b c3` (pop edx, pop ecx, pop ebx, ret), `53 51 52 56`,
- * `b8 ff ff ff`, `e8 d4 1e 00` — fragments of the game's own code, with every
- * fourth dword left zero. The tool that wrote these archives padded them with
- * whatever memory it had.
- *
- * A quad's normal indices are its VERTEX indices, one for one (dumped: quad 0
- * of STW07PWW carries 18,19,16,17 in both fields), so the faces do point
- * straight into that. Which settles it from the other end: the original cannot
- * be lighting a prop off its NO2, because half of what it would read is
- * instruction bytes. The characters are the other way round — 97.5% of every
- * corner `british.mad` hands over is unit length — so the pig keeps its light.
- *
- * A prop's own NO2 does carry real normals where the model was authored with
- * them, and exact ZEROS elsewhere (STW04PPP: eight unit, eight zero), and a
- * zero normal is its own instruction: nothing to light this face by.
- *
- * This is the same rule the ground already follows: the art carries its own
- * light and the engine must not add one.
+ * Lit by the library's one object light (three/objectMaterial.ts) unless `lit`
+ * is off, which is the load screen's grunt alone (three/overlayPig.ts).
  */
 export function buildTextureMaterials(
   model: Model,
   textures: Texture[],
   { lit = true }: { lit?: boolean } = {}
 ): THREE.Material[] {
-  const fallback = new THREE.MeshStandardMaterial({ color: 0xe8a2a2, side: ONE_SIDE })
+  const plain = { color: 0xe8a2a2, side: ONE_SIDE }
+  const fallback = lit ? new ObjectMaterial(plain) : new THREE.MeshBasicMaterial(plain)
   return model.groups.map((group) => {
     const texture = textures[group.texture]
     return texture ? textureMaterial(texture, lit) : fallback
@@ -125,23 +107,24 @@ export function hasSeeThrough(rgba: Texture['rgba']): boolean {
  * order inside one model (three/drawOrder.ts). An opaque texture blends to
  * itself, so it is not blended at all.
  */
-export function textureMaterial(texture: Texture, lit: boolean): THREE.Material {
+export function textureMaterial(texture: Texture, lit: boolean): THREE.MeshBasicMaterial {
   const options = {
     map: modelMap(texture, texture.name),
     side: ONE_SIDE,
     alphaTest: ALPHA_CUT,
     ...(hasSeeThrough(texture.rgba) ? BLEND_IN_PLACE : {})
   }
-  return lit ? new THREE.MeshStandardMaterial(options) : new THREE.MeshBasicMaterial(options)
+  return lit ? new ObjectMaterial(options) : new THREE.MeshBasicMaterial(options)
 }
 
-/** Positions, normals, per-texture UVs and the draw groups. Skinning, where
- * a caller wants it, goes on top of this. */
-export function buildModelGeometry(model: Model, textures: Texture[]): THREE.BufferGeometry {
+/** Positions, normals as the light takes them for what it is `as`, per-texture
+ * UVs and the draw groups. Skinning, where a caller wants it, goes on top of
+ * this. */
+export function buildModelGeometry(model: Model, textures: Texture[], as: LitAs = LitAs.Thing): THREE.BufferGeometry {
   const cornerCount = model.positions.length / 3
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(model.positions, 3))
-  geometry.setAttribute('normal', new THREE.BufferAttribute(model.normals, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(lightNormals(model.normals, as), 3))
 
   // UVs arrive in texture pixels; normalize against the size of the texture
   // each corner's group references.
@@ -177,7 +160,7 @@ export function buildModelGeometry(model: Model, textures: Texture[]): THREE.Buf
 export function disposeMesh(geometry: THREE.BufferGeometry, materials: THREE.Material[]): void {
   geometry.dispose()
   for (const material of materials) {
-    ;(material as THREE.MeshStandardMaterial).map?.dispose()
+    ;(material as THREE.MeshBasicMaterial).map?.dispose()
     material.dispose()
   }
 }

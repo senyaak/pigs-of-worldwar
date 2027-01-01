@@ -11,6 +11,7 @@ import type * as THREE from 'three'
 import type { DescentShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import type { Model, Texture } from '../api'
+import { LitAs } from './lightNormals'
 import { buildCanopies } from './parachute'
 import type { Canopies } from './parachute'
 import type { MapProps } from './props'
@@ -47,7 +48,7 @@ export function createAirDropArt(
 ): AirDropArt {
   // A map with no `WE_PARA` in its install still drops the crate; it simply
   // has nothing to hang over it. Same call the drop-in makes.
-  const canopies: Canopies | null = canopy ? buildCanopies(canopy.model, canopy.textures) : null
+  const canopies: Canopies | null = canopy ? buildCanopies(canopy.model, canopy.textures, LitAs.Thing) : null
   const worn = new Map<number, THREE.Mesh>()
   const left: THREE.Mesh[] = []
 
