@@ -531,7 +531,7 @@ export function createEngine(parts: EngineParts): Engine {
       // the engine is still assembling.
       killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = pigOf(pig)
-        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore), noShore !== undefined)
         // …and it is off the list of the mount it dies in and inside nothing, its
         // body where that mount last seated it (0x467D54..0x467D7E), the overkill's
         // arm aside, which jumps past (0x467CB1..0x467D10) and no pig inside meets.
@@ -1053,6 +1053,7 @@ export function createEngine(parts: EngineParts): Engine {
       still: (pig) => battle.still(pig),
       roll: random,
       seatedAt: (pig) => indoors.seatedAt(pig),
+      acting: (pig) => pig === game.currentPig,
       sideOf,
       // The poison is built below, and only asked once a body's dying starts —
       // the same late binding as `still`.
