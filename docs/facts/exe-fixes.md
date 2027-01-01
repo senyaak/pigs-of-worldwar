@@ -1075,6 +1075,14 @@ and a mistake in it stops it. The remake handles every defect the same way
   slope. Source: `objects/gen-objects.md` § The pigs; #544. Built as the exe
   has it: `dropPigs` in `lib/game/generated/pigDrop.ts`
   ([generated-level.md](generated-level.md)). No patch is written.
+- **A generated level's pigs all face the same way.** The drop draws a random
+  turn for each pig and hands it to the routine that turns a pig, but it has
+  already put the pig under its canopy, and that routine leaves a pig under a
+  canopy alone (0x453EDA..0x453EF0, 0x47173D, 0x46AF38..0x46AF41). So every pig
+  of every side keeps the yaw 0 it was made with (0x4A6946) and opens the battle
+  facing the map's +x. Source: `parachute/generated-drop.md` § The facing; #1896.
+  Built as the exe has it: `fieldGenerated` in `lib/game/generated/fielding.ts`
+  ([generated-level.md](generated-level.md)). No patch is written.
 - **A two-team mirrored generated level turns its ground and its pigs
   differently.** The ground's hills are mirrored through the middle, the
   pigs only row for row (0x453E37..0x453E66), so the second team's spots are

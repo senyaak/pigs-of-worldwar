@@ -120,6 +120,10 @@ export interface BattleState {
    * up in `handOver`, or, on a turn something comes down on, the frame
    * `arriving` falls. */
   wasDropping: boolean
+  /** START OF GAME waits for a still world before the first turn's card goes up:
+   * the battle started with a generated level's pigs not landed yet
+   * (lib/game/battle/openingWait.ts). */
+  openingWaits: boolean
   /** The PREGAME CARD while it stands, by the item lit: the exe's mode 0
    * (lib/game/battle/pregame.ts). Null in every other battle and once PLAY
    * THIS LEVEL is taken. */
@@ -128,7 +132,7 @@ export interface BattleState {
    * field, has come down at the top of a turn, and the next turn to be played waits
    * for a still world before its card goes up (lib/game/battle/arrival.ts). */
   arriving: boolean
-  /** …how long the world has stood still for that wait, in seconds… */
+  /** …how long the world has stood still for that wait, or the opening's, in seconds… */
   arrivalStill: number
   /** …how long the camera has been on the pig it is on, in seconds… */
   arrivalHop: number
@@ -402,6 +406,7 @@ export const createState = (
   askedOn: null,
   faulted: false,
   wasDropping: true,
+  openingWaits: false,
   pregame: null,
   arriving: false,
   arrivalStill: 0,
