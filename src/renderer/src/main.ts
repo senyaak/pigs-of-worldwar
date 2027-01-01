@@ -31,8 +31,9 @@ import { initTitleScreen } from './ui/titleScreen'
 import { FrontendEntry, titleShows } from '../../lib/game/titleScreen'
 import { initDebrief } from './ui/debrief'
 import { ResultsPage, initBattleResults } from './ui/battleResults'
+import { leaveResults } from './ui/resultsRoad'
 import type { BattleResults } from '../../lib/game/battleResults'
-import { PageExit } from '../../lib/game/resultsKeys'
+import type { PageExit } from '../../lib/game/resultsKeys'
 import { initLoadingPig } from './ui/loadingPig'
 import type { CrossingRequest } from './ui/loadingPig'
 import { createMissionRoad } from './ui/missionRoad'
@@ -40,6 +41,7 @@ import { loadSprites } from './ui/sprites'
 import { initTeamScreen } from './ui/teamScreen'
 import { initNameScreen } from './ui/nameScreen'
 import { initPlayerScreen } from './ui/playerScreen'
+import { Way } from './ui/way'
 import { initMultiPlayer } from './ui/multiPlayer'
 import { initLevelSelect } from './ui/levelSelect'
 import { initSideScreen } from './ui/sideScreen'
@@ -84,6 +86,7 @@ import type { SaveGame } from '../../lib/game/save'
 import { NextGoes, STOPPED_SIDES, nextPlayerGoes, stoppedSides, withoutPoints } from '../../lib/game/campaignStop'
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
+import { NO_ARMY } from '../../lib/game/noArmy'
 import type { LevelPick } from '../../lib/game/levelSelect'
 import { LevelSource, launchFromCode, launchFromCustom, launchFromStart } from '../../lib/game/generated/launch'
 import { anotherCode } from '../../lib/game/generated/levelCode'
@@ -248,15 +251,6 @@ const musicStage = (view: View): MusicStage => {
   return MusicStage.Elsewhere
 }
 
-/** How a view is come to. */
-enum Way {
-  /** A navigation: the record opened is linked back to the one it left. */
-  Forward,
-  /** The back routine, which has followed the link already, or an overlay's
-   * opening and closing, which navigates nowhere. */
-  Unlinked
-}
-
 /** Where BACKSPACE goes (lib/game/backLinks.ts). */
 const backLinks = createBackLinks()
 const isRecord = (view: View): view is FrontendRecord => Object.hasOwn(screens, view)
@@ -312,7 +306,7 @@ function show(view: View, way = Way.Forward): void {
   // A frontend screen draws and listens only while it is the view — and they
   // share one controller, so the one being left has to stop hearing it.
   for (const [name, screen] of Object.entries(screens)) {
-    if (view === name) screen.enter()
+    if (view === name) screen.enter(way)
     else screen.leave()
   }
   // The two PASSAGES between the squad and a battle are not bar screens, but
@@ -403,11 +397,7 @@ function toSquad(way = Way.Forward, entry = SquadEntry.Navigated): void {
     sergeant = entered.sergeant
     return entered.save
   })
-  const save = campaign.current()
-  if (!save) {
-    show('menu')
-    return
-  }
+  const save = campaign.current() ?? NO_ARMY
   // The same compare raises the PRYING PIGS flag on that name; a campaign is one side
   // (0x426FA4, 0x42CE2E), so its tail leaves the flag up (0x42B362).
   pryingPigs = pryingFlag(pryingPigs, {
@@ -706,7 +696,7 @@ const briefing = initBriefing({
   // A level that will not open is a walk back to the squad, not a hang — or,
   // for a skirmish, which has no squad, to the main menu, where a skirmish
   // that ends with no results lands too (afterTheBattle).
-  onFailed: () => (skirmishBattle ? show('menu') : toSquad())
+  onFailed: () => (skirmishBattle || !campaign.current() ? show('menu') : toSquad())
 })
 
 // How a battle comes back decides where it lands: a walked-out mission goes
@@ -756,7 +746,7 @@ function afterTheBattle(...[exit, fallen, kills, medals, rotations, results]: Pa
   // the skirmish table after any other (the wrapper's pick, 0x482B6B..0x482B72;
   // `debrief/notes.md` § The wrapper). The toolbar's walk-out has none.
   if (skirmishBattle && lastSkirmish && results) {
-    battleResults.show(lastSkirmish.deathMatch ? ResultsPage.DeathMatch : ResultsPage.Skirmish, results)
+    battleResults.show(lastSkirmish.deathMatch ? ResultsPage.DeathMatch : ResultsPage.Skirmish, results, lastSkirmish.network)
     show('results')
     void battleResults.load()
     return
@@ -859,9 +849,9 @@ const debrief = initDebrief({
 })
 
 // BATTLE RESULTS' two ways out (lib/game/resultsKeys.ts): ESC plays the same
-// level again from the teams as they were — nothing of a skirmish is kept, so
-// the same muster builds them again (the rollback, 0x482B95..0x482BF0), and a
-// game of more than one player opens with no load screen
+// level again from the teams as they were, off the network only — nothing of a
+// skirmish is kept, so the same muster builds them again (the rollback,
+// 0x482B95..0x482BF0), and a game of more than one player opens with no load screen
 // (`beforeMission`, 0x47E8AC); SPACE goes back over `pigbkpc1` to the level
 // select, lit on the item the skirmish was started from
 // (`frontend/generate-cursor.md` § Back from a skirmish, 0x42721D).
@@ -870,21 +860,31 @@ const resultsExits: PageExit[] = []
 const battleResults = initBattleResults({
   onExit: (exit) => {
     resultsExits.push(exit)
-    const again = lastSkirmish
-    if (exit === PageExit.Replay && again) {
-      startSkirmish(again, freshSeed())
-      return
-    }
-    if (netSession.held()) {
-      backToFrontend(afterNetBattle)
-      return
-    }
-    backToFrontend(() => {
-      // The frontend's mode 2 keeps each side's nation for its screen
-      // (0x427116..0x42714D).
-      setUp = afterSkirmish(setUp)
-      levelSelect.reopen(setUp.length)
-      openRecord('levelselect')
+    leaveResults(exit, {
+      session: netSession,
+      again: () => {
+        if (lastSkirmish === null) {
+          console.warn('BATTLE RESULTS left to play again with no skirmish played: the page stays')
+          return
+        }
+        startSkirmish(lastSkirmish, freshSeed())
+      },
+      toFrontend: backToFrontend,
+      levelSelect: () => {
+        // The frontend's mode 2 keeps each side's nation for its screen
+        // (0x427116..0x42714D).
+        setUp = afterSkirmish(setUp)
+        levelSelect.reopen(setUp.length)
+        openRecord('levelselect')
+      },
+      // The front end's mode 2 in a network game, each machine's own army kept
+      // (0x4271D6..0x42721D).
+      hostLevelSelect: () => {
+        setUp = [ownNetSide()]
+        levelSelect.reopen(NET_SIDES)
+        openRecord('levelselect')
+      },
+      playerScreen: () => toSide(0)
     })
   }
 })
@@ -1168,8 +1168,7 @@ const refreshSquad = (save: ReturnType<typeof campaign.current>): void => {
 // the campaign's (`campaign.amend`).
 const playerScreen = initPlayerScreen({
   onStart: () => {
-    const save = campaign.current()
-    if (!save) return
+    const save = campaign.current() ?? NO_ARMY
     // A team named NAUGHTY PIGS gets the level select instead, PLAY TRAINING
     // MISSION? included: the name compare on entering the squad raises the
     // flag (0x42B1F0, 0x42B253) and START MISSION's arm tests it after the
@@ -1262,6 +1261,8 @@ interface Skirmish {
   sides: SetUpSide[]
   /** The level GENERATE made, whose set `map` is; null for a listed level. */
   generated: GeneratedLevel | null
+  /** A network game's battle (`[0x51ABC8]`), which ESC does not play again. */
+  network: boolean
 }
 /** The last skirmish started, or null before one. */
 let lastSkirmish: Skirmish | null = null
@@ -1522,7 +1523,7 @@ const sideScreen = initSideScreen({
     }
     if (generatedPick !== null) {
       const level = launchPick(generatedPick.level)
-      startSkirmish({ map: level.map, deathMatch: generatedPick.deathMatch, sides: setUp, generated: level }, freshSeed())
+      startSkirmish({ map: level.map, deathMatch: generatedPick.deathMatch, sides: setUp, generated: level, network: false }, freshSeed())
       return
     }
     if (picked === null) {
@@ -1530,7 +1531,7 @@ const sideScreen = initSideScreen({
       openRecord('levelselect', Way.Unlinked)
       return
     }
-    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp, generated: null }, freshSeed())
+    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp, generated: null, network: false }, freshSeed())
   },
   // The first side's BACK goes to where the level was chosen: the level list,
   // the cursor where the pick left it, or RANDOM GENERATED LEVEL for a
@@ -1624,7 +1625,7 @@ function startNetBattle({ start, sides, channel }: Started): void {
   const { level, seed, deathMatch } = start
   levelSelect.setCustom(level.states)
   const generated = launchFromStart(level, seed)
-  startSkirmish({ map: generated === null ? start.map : generated.map, deathMatch, sides, generated }, seed, channel)
+  startSkirmish({ map: generated === null ? start.map : generated.map, deathMatch, sides, generated, network: true }, seed, channel)
 }
 
 /** What the host's TAB starts: the level chosen, with a seed of its own
@@ -1639,20 +1640,6 @@ function hostStart(): StartBlock | null {
   if (picked === null) return null
   const level = { source: LevelSource.Listed, code: '', states: levelSelect.custom() }
   return { map: picked.map, deathMatch: picked.deathMatch, seed, level }
-}
-
-/** After a network battle (the front end's mode 2, 0x47E49F..0x47E4A1): the
- * host on the level list, the others on their PLAYER screen, the game opened
- * to joiners again, each machine's own army kept. */
-function afterNetBattle(): void {
-  netSession.afterBattle()
-  if (!netSession.hosting()) {
-    toSide(0)
-    return
-  }
-  setUp = [ownNetSide()]
-  levelSelect.reopen(NET_SIDES)
-  openRecord('levelselect')
 }
 
 /** The sides a network game counts before it starts. The network level list
@@ -1939,17 +1926,18 @@ if (window.pow) {
   // skirmish's end puts it up — on the last skirmish's map, or the
   // level select's first.
   window.pow.results = {
-    open: async (page, results: BattleResults) => {
+    open: async (page, results: BattleResults, network = false) => {
       skirmishBattle = true
       campaignBattle = false
       lastSkirmish = lastSkirmish ?? {
         map: 'PLAY1',
         deathMatch: page === ResultsPage.DeathMatch,
         sides: newSides(results.sides.map(() => SlotState.Player), teams(), Math.random),
-        generated: null
+        generated: null,
+        network
       }
       resultsExits.length = 0
-      battleResults.show(page, results)
+      battleResults.show(page, results, network)
       show('results')
       await battleResults.load()
     },

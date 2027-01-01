@@ -95,6 +95,7 @@ import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming, homingBody } from './homing'
+import { createLastMoves } from './lastMoves'
 import { createLaunchHolds } from './launchHold'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
@@ -1383,7 +1384,8 @@ export function createEngine(parts: EngineParts): Engine {
     pigs,
     height: (x, z) => query.height(x, z),
     surface: (x, z) => query.surface(x, z),
-    aloft: (pig) => battle.aloft(pig),
+    aloft: (pig) => inPhysics(pig),
+    lastMove: (pig) => lastMoves.of(pig),
     motion: (pig) => battle.motion(pig),
     walkingHome: (pig) => walkHome.walking(pig),
     inside: (pig) => indoors.inside(pig) !== null,
@@ -1567,6 +1569,11 @@ export function createEngine(parts: EngineParts): Engine {
     (pig === game.currentPig ? battle.aloft(pig) : tumbles.aloft(pig)) ||
     jetpack.holds(pig) ||
     dropIn.live().some((one) => one.pig === pig)
+  /** …and its body stepped by the physics, which a jetpack's rider is out of
+   * (0x47C877). */
+  const inPhysics = (pig: Pig): boolean => offTheGround(pig) && !jetpack.rides(pig)
+  /** How far each moved in its last step there (lib/game/lastMoves.ts). */
+  const lastMoves = createLastMoves({ pigs, awake: inPhysics })
   /** Whether this pig's body is out of the physics: nothing coming down meets it. */
   const bodiless = (pig: Pig): boolean =>
     pig.gone ||
@@ -2180,6 +2187,8 @@ export function createEngine(parts: EngineParts): Engine {
     // own update's, in every mode: one that reaches 0 is switched on and starts
     // down under its canopy (0x464B85..0x464BA4, lib/game/crateCountdown.ts).
     scenery.countDown(STEP_SECONDS)
+    // …and how far every pig off the ground has come in it.
+    lastMoves.update(STEP_SECONDS)
     // …and last, this step's blasts reach the pack and the missiles, every
     // projectile's frame taken: they go off in their next one.
     flightSweeps.deliver()

@@ -45,6 +45,7 @@ import { PLANTED_SECONDS } from '../src/lib/game/spend'
 import type { Strikes } from '../src/lib/game/strikes'
 import { terrain, terrainBlocks } from './fixture'
 import { quietGate } from './quietGate'
+import { quietCamera } from './quietPress'
 
 /** The COMMANDO, whose kit carries the jetpack (lib/game/kits.ts). */
 const COMMANDO = 4
@@ -139,6 +140,7 @@ const scene = (skill: number, pigClass = COMMANDO, other = false): Scene => {
   const quiet = { running: () => false }
   const core = {
     ...quietGate(),
+    ...quietCamera(),
     game,
     query,
     bus,

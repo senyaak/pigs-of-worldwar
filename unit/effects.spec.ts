@@ -362,10 +362,9 @@ test('row 0 has no ring in it, and five stages that are not rings', { tag: '@nod
 test('the fireball is a hundred and forty sprites, and it comes first', { tag: '@nodata' }, () => {
   const effect = loneEffect(BLAST_EFFECT, { x: 0, y: -100, z: 0 })
   frames(effect, 1)
-  // Stage B on frame 1: seventy sprites, dark red.
+  // Stage B on frame 1: seventy sprites, orange (their colours: unit/cloudFlame.spec.ts).
   expect(effect.clouds).toHaveLength(1)
   expect(effect.clouds[0].blobs).toHaveLength(70)
-  expect(effect.clouds[0].colour).toEqual([16, 0, 0])
   frames(effect, 1)
   // …and stage A on frame 2, seventy more.
   expect(effect.clouds).toHaveLength(2)

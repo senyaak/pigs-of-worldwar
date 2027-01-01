@@ -40,7 +40,8 @@ test('#807 R5: a B cloud is a red glow twenty-five times as big', { tag: '@nodat
   const [cloud] = one.clouds
   // exe: stage B — 460 records, colour 0xC084, up 0, out 0, gravity 0, size 99.
   expect(cloud.blobs).toHaveLength(460)
-  expect(cloud).toMatchObject({ colour: [16, 4, 4], gravity: 0, size: 99 })
+  expect(cloud).toMatchObject({ gravity: 0, size: 99 })
+  expect(cloud.colours).toEqual(Array(460).fill([16, 4, 4]))
   expect(cloud.blobs.every(({ x, z, dx, dz }) => x === HERE.x && z === HERE.z && dx + dz === 0)).toBe(true)
   // It has the rest of its parent's update too: its particle's twenty steps of 5 are over in
   // nineteen updates.
@@ -57,7 +58,8 @@ test('#807 R5: an A cloud is a pale flash of over a thousand squares', { tag: '@
   const [one] = others(field)
   // exe: stage A — 1140 records, colour 0xD7F3, up 117, out 110, gravity 114, size 105.
   expect(one.clouds[0].blobs).toHaveLength(1140)
-  expect(one.clouds[0]).toMatchObject({ colour: [21, 31, 19], gravity: 114, size: 105 })
+  expect(one.clouds[0]).toMatchObject({ gravity: 114, size: 105 })
+  expect(one.clouds[0].colours).toEqual(Array(1140).fill([21, 31, 19]))
   // …which ask for 22,800 bytes of the particle memory, and get them here.
   expect(one.stripped).toBe(false)
 })

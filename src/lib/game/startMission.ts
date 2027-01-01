@@ -26,7 +26,7 @@ export enum StartGoes {
 
 /** Where START MISSION goes from `save`, `naughty` being the flag the team's
  * name raised on entering the squad (`isNaughtyPigs`). */
-export function startMissionGoes(save: SaveGame, naughty: boolean): StartGoes {
+export function startMissionGoes(save: Pick<SaveGame, 'position'>, naughty: boolean): StartGoes {
   if (naughty) return StartGoes.Cheat
   if (save.position === 0) return StartGoes.AskTraining
   return StartGoes.Launch
