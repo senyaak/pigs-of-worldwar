@@ -282,6 +282,8 @@ export function createCore(parts: BattleParts): BattleCore {
           }),
         emit
       ),
+    // The turn's first mine leaves the next in the hand (0x47B374 → 0x47B3A0).
+    keepsMine: () => state.minesLaid < 2,
     // The skill acted, and the turn clock's hold hears it
     // (lib/game/battle/listeners.ts).
     shot: (pig, skill) => emit({ kind: 'shot', pig: pig.id, skill })
