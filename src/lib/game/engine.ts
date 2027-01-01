@@ -1991,7 +1991,7 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/aimError.ts).
     mapId: aimMapId(world.map),
     patches: parts.patches ?? SHIPPED_PATCHES,
-    scopeEye: createScopeEye(pose),
+    scopeEye: createScopeEye(pose, (x, z) => query.height(x, z)),
     scopeWorld
   })
 
