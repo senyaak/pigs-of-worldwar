@@ -593,6 +593,9 @@ export type BattleEvent =
    * 6, the small puff, and `I_PICKUP`, at the crate (0x46661E and 0x466649 for a
    * body, 0x4663CD and 0x4663F2 for the ground). */
   | { kind: 'crateThud'; id: number; at: Point }
+  /** A pig or a vehicle has touched a drum under its parachute, and it is tossed: `I_METAL`
+   * at 40/100, at the drum (0x46677D; lib/game/drumToss.ts). */
+  | { kind: 'drumTossed'; id: number; at: Point }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number }
   /** A pickup that was awake — thrown by a blast, or fallen out of a downed

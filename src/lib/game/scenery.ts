@@ -29,6 +29,7 @@ import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
 import { MEDAL_OPCODES } from './sergeant'
 import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
+import { isDrum } from './crateBlast'
 import { pigMiddle } from './pigBox'
 import { filedBox, placedBody } from './propBox'
 import { propBoxAt } from './propBody'
@@ -392,8 +393,9 @@ export function createScenery(
   const homes = new Map<MapObject['id'], PickupBody>()
   /** The ones ended in a death match and not sent back yet, and what each held. */
   const ended = new Map<MapObject['id'], Pickup | null>()
-  /** The map's own: each comes down onto what its record stands it on. */
-  const recorded = new Set(objects.map((one) => one.id))
+  /** The map's own: each comes down onto what its record stands it on. One the
+   * load made (`MapObject.made`) has no record, and comes down on the ground. */
+  const recorded = new Set(objects.filter((one) => one.made === undefined).map((one) => one.id))
 
   /** Where this pickup's body is, for everything that asks: the art and the camera
    * (`at`), whoever walks into it or weighs walking to it, and the collision world. */
@@ -774,6 +776,14 @@ export function createScenery(
   /** The pickups there are, whatever is in them. */
   const there = (): MapObject['id'][] => [...models.keys()].filter((id) => !gone.has(id))
 
+  /** The drums on the map, which no pig ever has: standing, or on their way down, when
+   * they are not in the collision world yet. */
+  const drums = (): MapObject['id'][] =>
+    there().filter((id) => {
+      const model = models.get(id)
+      return model !== undefined && isDrum(model) && !script.absent(id) && !waits(id)
+    })
+
   return {
     obstacles,
     objects,
@@ -806,7 +816,7 @@ export function createScenery(
     },
     bodyOf: (id) => bodies.get(id) ?? null,
     lying: () =>
-      [...remaining(), ...obstacles.live()].flatMap(({ id }) => {
+      [...remaining().map(({ id }) => id), ...drums()].flatMap((id) => {
         const body = bodies.get(id)
         return body === undefined || aloft.has(id) ? [] : [body]
       }),

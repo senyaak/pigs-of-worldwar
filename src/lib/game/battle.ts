@@ -241,6 +241,9 @@ export interface BattleParts {
   wokenCrates: WokenCrates
   /** This crate or drum goes up where it is (lib/game/pickupBlow.ts). */
   blowPickup: (id: MapObject['id']) => void
+  /** A vehicle has touched this pickup: a drum under its parachute is tossed, and rings
+   * (lib/game/drumToss.ts). */
+  tossDrum: (id: MapObject['id']) => void
   /** What the crates and the drums have left, and the fuses burning
    * (lib/game/pickupDamage.ts). */
   pickupDamage: Pick<PickupDamage, 'counting'>

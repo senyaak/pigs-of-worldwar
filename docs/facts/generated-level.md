@@ -18,7 +18,7 @@ would hold, its mines included, and the object list it loads; then, on the
 loaded map, where the pigs drop and the crates stand. GENERATE's screens
 ([menu.md](menu.md)) launch it: the main process's worker makes the ground and
 the objects (`main/generatedLevel.ts`) and the battle opens on them with every
-side dropped (`fielding.ts`).
+side dropped and the crates about (`fielding.ts`).
 
 ## The code
 
@@ -76,6 +76,26 @@ side dropped (`fielding.ts`).
 - `[exe]` **The map is the set's**: id `0x35 + set`, GENSNOW, GENDESRT,
   GENBRACK, GENMUD, GENCHALK, GENLAVA (0x41A4F3..0x41A4FD).
   `GROUND_SET_MAPS`.
+
+## The sky
+
+- `[exe]` **The SKY row picks a mission record, and the mood and the colours are
+  both that record's**: the launch copies the first one whose mood is
+  `{6, 8, 2, 5}[sky]` (0x41A4E0..0x41A54E), whatever the ground set. SUNNY is
+  ROAD's, SUNSET SNIPER's, NIGHT BAY's, GLOOMY TRENCH's. Off its mood come the
+  sky, the fog, the rain under GLOOMY, the cold stand at NIGHT and under GLOOMY
+  (0x496850; `[game+0x328]`, which SNOWY ground sets and the first pass writes
+  over, `frontend/level-code.md` § The parameters) and the unfilled hoof puff at
+  NIGHT ([sky.md](sky.md), [effects.md](effects.md)); off the rest of it the
+  colours of the models, the ground and the pigs
+  ([mission-colours.md](mission-colours.md)). A level from a code never draws
+  GLOOMY. `missionOf` in `lib/game/generated/mission.ts`;
+  `unit/generatedMood.spec.ts`, `unit/generatedLevelJob.spec.ts`,
+  `e2e/002/generated-night.spec.ts`.
+- `[exe]` **The night's sound bank sounds the same**: the exe takes
+  `sfxnight.srl` for the night moods and sunset (0x485577..0x48558B), and that
+  file is byte for byte `sfxday.srl` (`anim/unbanked-sounds.md`), which every
+  battle here plays.
 
 ## The ground
 
@@ -216,11 +236,17 @@ side dropped (`fielding.ts`).
   draws are one budget of 1000 for the whole level, and the weighted pick is
   off by one, so 50 JETPACK comes out 4 times in 30 and 58 AIR STRIKE never
   (both defects, [exe-fixes.md](exe-fixes.md)). 0x4532B0. `crates.ts`.
-- `[gap]` **The crates are not placed yet**: the level load does not call
-  `placeCrates`, so a generated level has no crate. Making each a pickup goes
-  through the constructor as it stands, not through the crate byte table a
-  map's records take (`lib/game/pickups.ts`), and the network game's swap is
-  the constructor's: senyaak/pigs-of-worldwar#1413.
+- `[exe]` **The level load makes each a pickup as it stands**: a skill crate
+  with the row's skill and amount handed to the constructor unchanged, not
+  through the crate byte table a map's records take, unturned, with no canopy
+  and no count (0x45359E..0x4535D2). So it is there from the first picture, its
+  middle 64 over the ground where half of it is 96: 32 of it stand in the
+  ground until something knocks it loose, or in a death match until it comes
+  back by canopy. They come after the last pig, off the same stream
+  (0x453F8A..0x453F9B), so they move no pig. `crateRecords` in `crates.ts`, `fieldGenerated` in
+  `fielding.ts`; `unit/generatedCrates.spec.ts`.
+- `[gap]` **In a network game the constructor gives some of these skills another**,
+  as it does in every crate (0x464309..0x464341): senyaak/pigs-of-worldwar#1574.
 
 ## The pregame card
 
@@ -318,11 +344,6 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
   `CODE:` and the code (0x45BC40..0x45BC5C, `frontend/level-code.md` § In a
   network game): senyaak/pigs-of-worldwar#1788. Only one player's opening card
   is drawn (`ui/titleCard.ts`).
-- `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
-  mission records (`frontend/custom-generated-level.md` § The launch); here a
-  generated map takes the default mood, 6, whatever its SKY, and with it that
-  mood's colours ([mission-colours.md](mission-colours.md)):
-  senyaak/pigs-of-worldwar#1414.
 - `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
   row): the boxes' copies and the mines' second field are not built; a code
   never sets it (#1424). `terrain/gen-ground.md` § The mirrored level. The pigs'
