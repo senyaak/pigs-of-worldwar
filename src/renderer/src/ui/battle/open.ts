@@ -278,18 +278,18 @@ const open = async (
   // A generated level drops its pigs on the made ground (0x4A68D0 → 0x453980,
   // lib/game/generated/fielding.ts), from the clock's stream on one machine
   // and the generator's in a network game (`dropStream`, 0x45398A..0x4539A2).
-  const { objects: placed, squads } =
+  const { objects: placed, squads, stores } =
     generated === null
-      ? fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), sides, SHIPPED_PATCHES, own?.enemy ?? null)
+      ? { ...fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), sides, SHIPPED_PATCHES, own?.enemy ?? null), stores: undefined }
       : {
           objects: fielded(records, players),
-          squads: fieldGenerated(
+          ...fieldGenerated(
             cellsOf(query),
             fielded(records, players),
             sides,
             generated.parameters.mirrored,
             dropStream(networkGame, Math.floor(performance.now()), new CrtRand(generator ?? 0))
-          ).squads
+          )
         }
   // …and its bushes and trees as the Detail Level has them, over the records
   // this game really has, which is when the exe's loader swaps them
@@ -595,6 +595,7 @@ const open = async (
     steps: link === null ? OWN_STEPS : link.steps,
     network: link === null ? null : link.network,
     pregame: opensOnCard(generated, networkGame),
+    respawnStores: stores,
     made,
     turn: load.turn
   })

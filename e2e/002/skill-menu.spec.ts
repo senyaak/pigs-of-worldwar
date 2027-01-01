@@ -1,7 +1,8 @@
 // PHASE 002 — the skill menu as the exe draws it: the FACETIMS frame against
 // the right edge, the caption of the cursor's cell white or grey, and the
 // menu sliding away once shut; when it does not open, and when it shuts by
-// itself (the gate, `lib/game/menuGate.ts`, pinned by unit/menuGate.spec.ts).
+// itself (the gate, `lib/game/menuGate.ts`, pinned by unit/menuGate.spec.ts);
+// and which window of the grid SKIP TURN and a new skill are drawn in.
 //
 // `skills/menu-draw.md` in the disasm repo; the slide picture by picture and
 // every place are pinned number by number in unit/skillMenuDraw.spec.ts. This
@@ -21,8 +22,9 @@ import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
 import { EXE_FRAME_MS } from '../view'
 import { parsePmg } from '../../src/lib/formats/pmg'
-import { SKILL } from '../../src/lib/game/skills'
+import { SKILL, SKILL_ICON } from '../../src/lib/game/skills'
 import { TerrainQuery } from '../../src/lib/game/terrain'
+import { cellPoint, menuPlace } from '../../src/renderer/src/ui/skillMenuLayout'
 
 /** Step until the menu has come all the way in (`rest`, the counter at 0 with
  * the slot holding it) or has gone (`gone`, the slot clear), and on to the
@@ -154,6 +156,76 @@ test('the skill menu stands at W − 312 in its FACETIMS frame, captions white o
   const after = await seen(page)
   expect(after.inside, 'the frame has gone').toBeLessThan(0.5)
   expect(after.body, 'all of it').toBeLessThan(0.5)
+})
+
+/** How much of a skill's icon the canvas holds in a cell of the grid at rest:
+ * the share of the icon's own texels found there in their own colour. */
+const iconIn = (page: Page, cell: number, skill: number): Promise<number> =>
+  page.evaluate(
+    async ({ at, name }) => {
+      const loaded = await window.api.loadArchiveBmps('Language/Tims/MENUTIMS.MAD')
+      if (!loaded.ok) throw new Error(loaded.error)
+      const icon = loaded.images.find((image) => image.name.toLowerCase() === name)
+      if (!icon) throw new Error(`MENUTIMS.MAD has no ${name}`)
+      const canvas = document.getElementById('battle-hud') as HTMLCanvasElement
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('the dashboard has no 2d context')
+      const drawn = context.getImageData(at.x, at.y, icon.width, icon.height).data
+      let texels = 0
+      let same = 0
+      for (let i = 0; i < icon.rgba.length; i += 4) {
+        if (icon.rgba[i + 3] === 0) continue
+        texels++
+        if ([0, 1, 2].every((channel) => Math.abs(drawn[i + channel] - icon.rgba[i + channel]) <= 2)) same++
+      }
+      return same / texels
+    },
+    { at: cellPoint(menuPlace(640, 480, 0), cell), name: SKILL_ICON[skill] }
+  )
+
+test('SKIP TURN is drawn in the last window, and a skill gained under the open menu in the first empty one', async ({ app }) => {
+  const { page } = app
+  await openBattle(page, 'LIBERATE')
+  await holdClock(page)
+  const kit = (): Promise<number[]> =>
+    page.evaluate(() => {
+      const pow = (window as unknown as { pow: { debug: { carrying(): { skill: number }[] } } }).pow
+      return pow.debug.carrying().map(({ skill }) => skill)
+    })
+  const before = await kit()
+  const next = before.length
+  // Clear of cell 0, which the highlight is over, and of SKIP TURN's.
+  expect(next).toBeGreaterThan(1)
+  expect(next).toBeLessThan(14)
+
+  await tap(page, 'skills')
+  await slideUntil(page, 'rest')
+  // exe: skills/menu.md § The builder, 0x468F13 — SKIP TURN in cell 15, the
+  // cells between it and the kit empty.
+  const last = await iconIn(page, 15, SKILL.SKIP_TURN)
+  const after = await iconIn(page, next, SKILL.SKIP_TURN)
+  await page.screenshot({ path: test.info().outputPath('skill-menu-cells.png') })
+  test.info().annotations.push({ type: 'seen', description: JSON.stringify({ before, last, after }) })
+  expect(last, 'its icon in the bottom right window').toBeGreaterThan(0.95)
+  expect(after, 'and not after the last skill').toBeLessThan(0.5)
+
+  // 59 CLUSTER AIR STRIKE, past every skill of a kit: the slots lie in rising
+  // order, so it is the last.
+  await page.evaluate((skill) => {
+    const pow = (window as unknown as { pow: { give(skill: number, amount: number): boolean } }).pow
+    pow.give(skill, 1)
+  }, SKILL.CLUSTER_AIR_STRIKE)
+  expect(await kit()).toEqual([...before, SKILL.CLUSTER_AIR_STRIKE])
+  // exe: 0x491706..0x491725 — built anew once more than fifty hundredths have
+  // gone; then the dashboard's next picture.
+  await advance(page, 520 + EXE_FRAME_MS)
+  const gained = await iconIn(page, next, SKILL.CLUSTER_AIR_STRIKE)
+  const still = await iconIn(page, 15, SKILL.SKIP_TURN)
+  await page.screenshot({ path: test.info().outputPath('skill-menu-gained.png') })
+  test.info().annotations.push({ type: 'seen', description: JSON.stringify({ gained, still }) })
+  // Its number is drawn over its top left corner.
+  expect(gained, 'the new skill in the first empty window').toBeGreaterThan(0.7)
+  expect(still, 'SKIP TURN where it was').toBeGreaterThan(0.95)
 })
 
 /** A point of CAMP's pond with water two tiles round it, off the map's own water
