@@ -8,9 +8,14 @@ import type { SoundWorld } from '../../contracts/sound'
 import type { SceneCore } from './core'
 import { listener } from './mapReadout'
 
-export const soundWorld = (core: SceneCore): SoundWorld => {
-  const { engine, game } = core
+export const soundWorld = (core: SceneCore, networkGame: boolean): SoundWorld => {
+  const { engine, game, chase } = core
   return {
+    // In a network game the exe's setter writes nothing (0x4A0520;
+    // `frontend/network-game-flag.md`).
+    shake(distance) {
+      if (!networkGame) chase.shake(distance)
+    },
     listener: () => listener(core),
     acting: () => game.currentPig.id,
     where({ kind, id }) {

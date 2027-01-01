@@ -114,7 +114,7 @@ const battle = async (): Promise<Up> => {
   const bus = createBus()
   const sound = createBattleSound(bus, { instructor: () => false })
   const here = { x: 0, y: 0, z: 0 }
-  sound.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => 0, where: () => here })
+  sound.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => 0, where: () => here, shake: () => {} })
   const scene = { dispose: () => {}, battle: { pauseOpened: () => {}, pauseClosed: () => {} } }
   const core = {
     canvasHost: { clientWidth: 1, clientHeight: 1, appendChild: () => {} },

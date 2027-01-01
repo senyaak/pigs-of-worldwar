@@ -76,6 +76,7 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   outside the projectiles
   ([#740](https://github.com/senyaak/pigs-of-worldwar/issues/740)).
 - `[gap]` **The jetpack's pack does not meet a droplet**: senyaak/pigs-of-worldwar#900.
-- `[gap]` **The droplet arm's own squeal is not played.** The arm plays sound
-  0x59 or 0x5A at 100, behind a gate on the pig's body that is not read
-  (0x477E51..0x477EA5); the remake's hurt noise is the generic one: senyaak/pigs-disasm#753.
+- `[gap]` **A pig in the air squeals too.** The arm's squeal
+  ([../battle-sound.md](../battle-sound.md) § The squeal, by what struck) stands
+  behind the throw's own gates, so the exe hurts a pig off the ground in silence
+  (0x477E1A..0x477EA5, `movement/pig-onhit.md`).

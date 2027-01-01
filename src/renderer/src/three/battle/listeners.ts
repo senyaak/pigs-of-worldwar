@@ -1,6 +1,5 @@
 // What the SCENE hears on the battle's bus.
 
-import { HEAL_EFFECT_ID } from '../../../../lib/game/blast'
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
 import type { Collected } from '../../../../lib/game/scenery'
@@ -24,8 +23,6 @@ export interface SceneListeners {
   onCollected: (collected: Collected) => void
   /** Every pig's face, which a blow sets (three/faces.ts). */
   faces: Faces
-  /** Whether this is a network battle, in which no blast shakes the camera. */
-  networkGame: boolean
   /** Built after the engine, and asked for only when a death has finished. */
   remainsArt: () => RemainsArt
 }
@@ -50,7 +47,6 @@ export const listen = (scene: SceneListeners): void => {
     airDropArt,
     onCollected,
     faces,
-    networkGame,
     remainsArt
   } = scene
   bus.on(
@@ -87,15 +83,6 @@ export const listen = (scene: SceneListeners): void => {
       // building it is still listed in breaks (lib/game/revival.ts). The boots
       // stay down.
       stoodUp: ({ pig }) => squad.raise(pig),
-      // A BANG SHAKES THE CAMERA, and this is the exe's own reaction to an
-      // explosion — the only one it has (lib/game/cameraShake.ts).
-      // …and the MEDICINE BALL's 0x60 does not: a heal is not a bang — its
-      // effect carries no force at all (lib/game/blast.ts, `mend`).
-      // …and in a NETWORK battle none does: the setter returns at once
-      // (0x4A0520..0x4A0527).
-      blasted: ({ at, effect }) => {
-        if (effect !== HEAL_EFFECT_ID && !networkGame) chase.shake(at)
-      },
       // A BLOW LANDED: the pig's face is set on the spot (lib/game/face/hit.ts).
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),

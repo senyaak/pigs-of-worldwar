@@ -317,9 +317,8 @@ const THROW_CEILING = 1024
  * The breath hardly moves it: of clip 27 (IDLE, 36 frames) the exe's aiming body
  * takes only where the root is, which rises and falls by 1.5 and goes no other way
  * (weapons/fire/rifle-cam.md § The breath; what ours still does besides is in
- * docs/facts/weapons/scope-zoom.md). Our angle moves for the keys and the
- * stick alone (lib/game/sights.ts, lib/game/scopeStick.ts); the exe's also sways
- * by itself (weapons/fire/sights-sway.md, 0x495470), which is #1862.
+ * docs/facts/weapons/scope-zoom.md). What does move it is the aim: the keys, the
+ * stick and the sway (lib/game/sights.ts, lib/game/sway.ts).
  */
 
 /**
@@ -675,10 +674,11 @@ export interface Chase {
     delta: number | null
   ): void
   /**
-   * A BLAST went off at `at` (game space): shake the camera. The exe's own
-   * reaction to an explosion and the only one it has (lib/game/cameraShake.ts).
+   * A bang has SOUNDED `distance` from the camera (audio/ears.ts): shake it. The
+   * exe's own reaction to an explosion and the only one it has
+   * (lib/game/cameraShake.ts).
    */
-  shake(at: { x: number; y: number; z: number }): void
+  shake(distance: number): void
   /**
    * How far the shake has thrown the camera since this was last asked, height up,
    * while it stands where the ENGINE keeps it (`blast`, `seat`): the engine's place
@@ -1435,11 +1435,7 @@ export function createChase(
       if (now.onCut) return 'cut'
       return subject.fallen ? 'backOff' : 'rest'
     },
-    shake(bang) {
-      shake.bang(
-        Math.hypot(camera.position.x - bang.x, camera.position.y + bang.y, camera.position.z + bang.z)
-      )
-    },
+    shake: shake.bang,
     hold(flung, driving, delta) {
       if (flung) wait = CHASE_DELAY
       else if (driving) wait = 0
