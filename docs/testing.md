@@ -154,7 +154,7 @@ each round's damage and each throw's speed in exe units a frame.
 cited. A case marked KNOWN SHORT or DIFFERS pins what the remake does today, with
 what the exe does and the owning issue beside it, so the build goes red and flips
 it. `e2e/000/proving-bench-blades.spec.ts` is one case per blade, swung through the
-same door at a dummy stood in front of the pig: its clip, its damage and its throw.
+same door at a dummy stood in front of the pig: its clip, its damage, its throw and its reach.
 `e2e/000/proving-bench-lobs.spec.ts` is one case per thrown skill: how fast it leaves
 and when it goes off, then a dummy stood where it goes off and two at the rim.
 `e2e/000/proving-bench-mines.spec.ts` is one case per way a charge goes off: a mine
