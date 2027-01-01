@@ -127,14 +127,13 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // is watched in mode 0x0A: the fire arm asks for it on the pig (0x47C857)
   // and the let-go asks for nothing else (lib/game/jetCamera.ts). So is the
   // pig 57 SPECIAL OPS's airship lets go: its cargo arm asks for the same
-  // mode on it (0x49B1B6..0x49B1C5, lib/game/strikeCamera.ts).
+  // mode on it, with a cut (0x49B1B6..0x49B1C5, lib/game/strikeCamera.ts).
   const pilot = state.now.jetpack.pilot
   const strike = state.now.strike
-  const jetting =
-    acting &&
-    ((pilot !== null && pilot.pig === soldier.pig.id) ||
-      (strike !== null && strike.look === StrikeLook.Pig && strike.pig === soldier.pig.id))
-  const view: View = jetting
+  const dropped = acting && strike !== null && strike.look === StrikeLook.Pig && strike.pig === soldier.pig.id
+  const view: View = dropped
+    ? 'jetCut'
+    : acting && pilot !== null && pilot.pig === soldier.pig.id
     ? 'jet'
     : pigShot(core, soldier.pig.id)?.canopyDrawn
     ? 'face'
@@ -160,7 +159,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
     soldier.node.position.y,
     // Mode 0x0A frames by its own row alone: the canopy over a let-go pilot
     // moves nothing (lib/game/jetCamera.ts).
-    view === 'jet' ? 0 : dropInArt.riseOver(soldier.pig.id),
+    view === 'jet' || view === 'jetCut' ? 0 : dropInArt.riseOver(soldier.pig.id),
     delta,
     view,
     // The camera looks along the AIM, stick and all — the picture FOLLOWS the

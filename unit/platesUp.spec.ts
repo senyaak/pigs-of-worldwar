@@ -148,7 +148,7 @@ test('the turn\'s camera on a pig not dying keeps the plates up, and on a dying 
 test('every other camera follows its own motion', { tag: '@nodata' }, () => {
   // exe: plates-up.md § Which camera modes run the tail — modes 0, 4, 0x0A,
   // 0x0D, 0x10, 0x12 and 0x13.
-  for (const view of ['chase', 'ride', 'blade', 'lob', 'missile', 'jet', 'rideJet', 'pursue', 'press', 'throw', 'melee', 'face'] as const) {
+  for (const view of ['chase', 'ride', 'blade', 'lob', 'missile', 'jet', 'jetCut', 'rideJet', 'pursue', 'press', 'throw', 'melee', 'face'] as const) {
     expect(plateCamera(view, false), view).toBe(PlateCamera.Follows)
   }
 })
