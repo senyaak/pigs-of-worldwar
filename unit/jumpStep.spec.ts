@@ -96,12 +96,12 @@ test('R3 WHEN that step leads off an edge THEN the pig starts to fall and there 
 })
 
 test('R4 WHEN that step is refused by what stands in the way THEN the pig does not get its step ahead, and the jump comes all the same', { tag: '@nodata' }, () => {
-  /** Too high to step up onto, and as wide as the world. */
-  const wall: Obstruction = { ...NO_OBSTACLES, blocks: (_x, z) => z > 20 }
+  /** Too high to step up onto, and on the sides as well, so there is no way round. */
+  const wall: Obstruction = { ...NO_OBSTACLES, blocks: (x, z) => Math.hypot(x, z) > 20 }
   const pig = createLocomotion(FLAT, 0, 0, 0)
-  ask(pig, 1, wall)
+  expect(ask(pig, 1, wall), 'in that one frame').toBe(STEPS_IN_ONE)
   // exe: movement/jump.md, 0x46B8B9, 0x46BAC8, 0x46C199 — refused, and on to the launch.
-  expect(pig.z).toBe(0)
+  expect({ x: pig.x, z: pig.z }).toEqual({ x: 0, z: 0 })
   expect(pig.airborne, 'off the ground').not.toBeNull()
   // The step asked for, not the one it got, is in the launch (0x46C1D9..0x46C1F8).
   expect(-(pig.airborne?.vy ?? 0) * FRAME_SECONDS).toBeCloseTo(74, 6)

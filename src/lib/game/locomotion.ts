@@ -511,7 +511,7 @@ export interface LocomotionState extends WedgeCount {
    * comes before the launch in the exe's frame (0x46B6B9, 0x46C199), so the pig is
    * driven the whole frame by this, whatever is held, and launched behind it.
    */
-  jumpBehind: number | null
+  jumpBehind: Intent['walk'] | null
   /** The walking step the wind-up was entered on: the launch is faster the
    * faster the pig was going, and by then it is no longer moving. */
   windUpStride: number
