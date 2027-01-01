@@ -779,10 +779,6 @@ export function createEngine(parts: EngineParts): Engine {
     { groundOf: (id) => scenery.restingY(id), at: (id) => scenery.at(id) },
     bus.emit
   )
-  /** …and every pickup a blast throws or a downed airship lets fall, with no
-   * canopy: the engine's for the same reason, the waits holding on it
-   * (lib/game/wokenCrates.ts). What it runs into is built further down and only
-   * asked inside a step. */
   // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
   const crateGround: FlightGround = {
     height: setDownGround(cellsOf(query)),
@@ -791,6 +787,10 @@ export function createEngine(parts: EngineParts): Engine {
   }
   /** The promotion points, turning and bobbing (lib/game/medalSpins.ts). */
   const medals = createMedalSpins(medalWorldOf({ scenery, airDrops, ground: crateGround }))
+  /** …and every pickup a blast throws or a downed airship lets fall, with no
+   * canopy: the engine's for the same reason, the waits holding on it
+   * (lib/game/wokenCrates.ts). What it runs into is built further down and only
+   * asked inside a step. */
   const crateWorld = crateWorldOf({
     scenery,
     airDrops,

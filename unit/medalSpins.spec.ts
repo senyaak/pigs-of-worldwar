@@ -25,8 +25,8 @@ import type { PickupBody } from '../src/lib/game/wokenCrates'
 import { terrain, terrainBlocks } from './fixture'
 
 const MEDAL = 20
-/** A medal's half-height: its centre stands 192 over the ground (`objects/pickup-height.md`
- * § How deep a landed one sits). */
+/** A medal's half-height: the centre of one the map places stands 192 over the ground
+ * (`objects/pickup-height.md` § The height). */
 const HALF = 192
 /** What it rises: 25 steps of 3 (0x464D82..0x464E06). */
 const RISE = 75

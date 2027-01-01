@@ -17,10 +17,12 @@
   touch, a round, a blast, the computer's gun test, the shadow, which is 48 across at the
   top instead of 50 (`library/shadow.md` § A pickup's height). The computer's path grid
   marks it by its place on the map and asks no height (`ai/path-search.md`, 0x461E3B).
-- `[exe]` **It stands still, its count with it**, while it is hidden for its handover,
-  sinking in water, or between its drop and its first touch of anything
-  (0x4648CE..0x464994, 0x464BD4..0x464BE5; [counted-crates.md](counted-crates.md)). One
-  a round or a body has touched on its way down turns and bobs as it falls.
+- `[exe]` **Its count stands, and this arm does not run,** while it is hidden for its
+  handover, sinking in water, or between its drop and its first touch of anything
+  (0x4648CE..0x464994, 0x464BD4..0x464BE5; [counted-crates.md](counted-crates.md)). Until
+  that touch the drop turns it, 0x40 a step (0x464C16); `[gap]` here it comes down
+  without turning: #1690. One a round or a body has touched on its way down turns and
+  bobs as it falls.
 - `[exe]` **One a blast has thrown turns and bobs in the air**, upright, and not as the
   blast spun it: the arm writes the whole 3×3 after the body's step.
 - `[exe]` **It bobs from where it is, not from where it lay.** The arm adds to the height
