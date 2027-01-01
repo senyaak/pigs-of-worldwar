@@ -1,11 +1,11 @@
 // PHASE 002 (domain) — WHAT A MINE LAID LEAVES THE PIG (#933): the next mine in the
 // hand after the turn's first, a second laid by itself after a late first one, and
-// what a run-out clock makes of the four seconds (lib/game/battle/mineLay.ts,
-// lib/game/battle/runOut.ts). A whole headless engine plays each turn on its own
-// clock.
+// what a run-out clock makes of the four seconds: a jump in them ends the turn, a
+// door gives the pig back (lib/game/battle/mineLay.ts, lib/game/battle/runOut.ts). A
+// whole headless engine plays each turn on its own clock.
 //
 // `[exe]`, the disasm repo: `turns/mine-four-seconds.md`; `turns/run-away-modes.md`
-// for the jump's and the door's mode 11.
+// for the jump's mode 11 and the door button.
 
 import { expect, test } from '@playwright/test'
 
@@ -305,12 +305,67 @@ test('R4 WHEN the clock ran out in the gesture THEN a second mine goes down all 
   endsNow(one)
 })
 
-test('R4 WHEN a door is taken in them instead THEN the turn ends with the climb', { tag: '@nodata' }, () => {
-  const one = lateFour([SHELTER])
+/** The door button, and to the step the pig is inside the shelter. */
+const goIn = (one: Scene): void => {
   one.engine.battle.action(ActionPress.DoorOrPutAway)
   one.until('inside', () => one.engine.indoors.inside(one.pig) !== null, 3)
+}
+
+/** The turn is the pig's, and nothing waits for its end. */
+const stillItsOwn = (one: Scene): void => {
+  expect(one.game.currentPig).toBe(one.pig)
+  expect(one.engine.battle.view().walkAway).toBeNull()
+  expect(one.engine.battle.situation().locked).toBe(false)
+  expect(one.game.timeLeft).toBeGreaterThan(0)
+}
+
+/** …and ends when the four seconds do, the run-out heard once in all. */
+const endsWithTheFour = (one: Scene): void => {
+  one.until('the wait at the turn\'s end', () => one.engine.battle.view().walkAway !== null, FOUR)
+  expect(one.game.timeLeft).toBeLessThanOrEqual(0)
+  one.until('the next turn', () => one.game.currentPig !== one.pig)
+  // exe: 0x48FFFF — the sound's own flag, which the door leaves up.
+  expect(one.told('clockRanOut')).toBe(1)
+}
+
+test('R4 WHEN a door is taken in them instead THEN the pig is inside with the time left, and the turn ends when the four seconds do', { tag: '@nodata' }, () => {
+  const one = lateFour([SHELTER])
+  goIn(one)
+  // exe: turns/run-away-modes.md § The door button, 0x4935E5, 0x49432E..0x494340 —
+  // the door's own record lowers both flags, and its clip's end is 0x494729.
   expect(one.game.timeLeft).toBeGreaterThan(1.5)
-  endsNow(one)
+  for (let at = 0; at < 25; at++) one.step()
+  stillItsOwn(one)
+  endsWithTheFour(one)
+})
+
+test('R4 WHEN the pig comes out again and jumps THEN both give it back, and the turn ends when the four seconds do', { tag: '@nodata' }, () => {
+  const one = lateFour([SHELTER])
+  goIn(one)
+  one.step()
+  one.engine.battle.action(ActionPress.DoorOrPutAway)
+  one.step()
+  expect(one.engine.indoors.inside(one.pig), 'on the way out').toBeNull()
+  one.until('handed back outside', () => !one.engine.battle.situation().locked, 3)
+  stillItsOwn(one)
+  // exe: 0x492BA2, 0x494729 — the flags are down by now, a jump's end too is the pig's.
+  jump(one)
+  one.step()
+  stillItsOwn(one)
+  endsWithTheFour(one)
+})
+
+test('R4 WHEN the four seconds run out in the climb THEN the turn ends with it', { tag: '@nodata' }, () => {
+  const one = lateFour([SHELTER])
+  one.game.hurryTurn(0.2)
+  goIn(one)
+  // exe: turns/run-away-modes.md § The door button, 0x490105, 0x4901E3 — put off to
+  // the climb's end, and mode 13 from there (0x494641).
+  expect(one.game.currentPig).toBe(one.pig)
+  expect(one.game.timeLeft).toBeLessThanOrEqual(0)
+  one.until('the wait at the turn\'s end', () => one.engine.battle.view().walkAway !== null, 1.5)
+  one.until('the next turn', () => one.game.currentPig !== one.pig)
+  expect(one.told('clockRanOut')).toBe(1)
 })
 
 test('R4 WHEN the clock did not run out in the gesture THEN a jump gives the pig back', { tag: '@nodata' }, () => {

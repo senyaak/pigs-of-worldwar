@@ -221,6 +221,11 @@ export interface BattleState {
    * first run-out, whichever way the turn goes on, to the handover (0x4901A4,
    * 0x49015F; 0x48F66A), so its sound and its camera come once. */
   clockOut: boolean
+  /** What a run-out in a mine's clip leaves up through the four seconds after it,
+   * the exe's `[game+0x517]` and `[game+0x518]` (0x49004E, 0x4901E3): the end of a
+   * jump in them is the turn's. A door lowers it (0x49432E..0x494340;
+   * lib/game/battle/runOut.ts). */
+  endsWithMove: boolean
   /** The mine being laid, from its press to the step after its clip's end, and
    * whether that end owes the pig four seconds (lib/game/battle/mineLay.ts). */
   mineLay: MineLay | null
@@ -433,6 +438,7 @@ export const createState = (
   doorstep: null,
   spent: false,
   clockOut: false,
+  endsWithMove: false,
   mineLay: null,
   mineAgainFrom: null,
   leftLook: 0,

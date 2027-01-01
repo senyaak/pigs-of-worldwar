@@ -15,13 +15,13 @@ import { stillToMove } from './dropAndShove'
 import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
 import { mineLaid } from './mineLay'
-import { cameraToCharge, endAfterMove, putOffTheEnd, runOutCamera } from './runOut'
+import { cameraToCharge, putOffTheEnd, runOutCamera } from './runOut'
 import { stowsAloud } from './mayAct'
 import { plantFalling } from './plantPass'
 import { beginStillness } from './stillness'
 import { dryInside, swims } from './swimmer'
 import { turnStartHeld } from './turnStart'
-import { committed, doorPlaying, pressHoldsTurn, settling } from './waits'
+import { committed, pressHoldsTurn, settling } from './waits'
 import { stowWeapon } from './weaponOut'
 
 /**
@@ -295,7 +295,6 @@ export const runClock = (core: BattleCore, delta: number, held: boolean): boolea
 export const clockBeat = (core: BattleCore, delta: number): boolean => {
   const { game } = core
   mineLaid(core)
-  if (doorPlaying(core)) endAfterMove(core)
   // A pig that FELL this turn ends it the same way the clock does — the exe
   // hands the turn on from inside the damage itself (0x467d4f).
   handBack(core)
