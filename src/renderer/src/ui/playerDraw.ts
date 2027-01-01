@@ -7,7 +7,7 @@
 import type { Font } from './font'
 import { COLUMN, placeOf } from './playerLayout'
 import type { PlayerLayout } from './playerLayout'
-import { ICON_RISE, boardCentre } from './playerBoard'
+import { ICON_RISE, boardCentre, scaleX, scaleY } from './playerBoard'
 import type { SpriteSet } from './sprites'
 import { printBigTitle } from './titlePrinter'
 import type { Pig } from '../../../lib/game/roster'
@@ -175,6 +175,18 @@ export function drawPig(stage: PlayerStage, slot: number, pig: ShownPig): void {
   // and the stripes beside it; the arm writes no words for a pig at all.
   const font = pig.lit ? stage.light : stage.dark
   font.draw(context, pig.name, centred(font, pig.name, column.name.x, column.name.width), y + column.name.y)
+}
+
+/** The headstone, the `kills` icon, an EMPTY slot has in its portrait's frame:
+ * the name drawer's own box, raw (130, 169 + 125·slot) on 1024×820 (0x42A640..0x42A66C),
+ * the icon 2 above its line (0x431D2A). Left column only: the campaign's own
+ * screen never has an empty slot, the fill coming before it (0x426FB1). */
+const EMPTY_ICON = { x: 130, top: 169, pitch: 125 }
+
+/** An empty slot: no portrait, badge or name (0x41D341, 0x41D55C, 0x42A671). */
+export function drawEmptySlot({ context, sprites, offset }: PlayerStage, slot: number): void {
+  const at = { x: scaleX(EMPTY_ICON.x), y: scaleY(EMPTY_ICON.top + EMPTY_ICON.pitch * slot) }
+  context.drawImage(sprites.get('kills').image, at.x, at.y - ICON_RISE + offset)
 }
 
 /** A SELECTOR a column, each on its column's own last-lit row (`rows`): it rides

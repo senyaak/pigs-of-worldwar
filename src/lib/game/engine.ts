@@ -533,7 +533,7 @@ export function createEngine(parts: EngineParts): Engine {
       // the engine is still assembling.
       killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = pigOf(pig)
-        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore), noShore !== undefined)
         // …and it is off the list of the mount it dies in and inside nothing, its
         // body where that mount last seated it (0x467D54..0x467D7E), the overkill's
         // arm aside, which jumps past (0x467CB1..0x467D10) and no pig inside meets.
@@ -570,11 +570,8 @@ export function createEngine(parts: EngineParts): Engine {
       // The effect field and the floating damage are the ENGINE's — the beat
       // after a blow waits on both (lib/game/effectField.ts, damage.ts) — so
       // they are started here and not by whoever happens to be drawing.
-      // The floating number prints over PIGS and BUILDING pieces only —
-      // play: "дамаг земли показывает урон — надо показывать урон только
-      // по свинам и строениям и машинам куда можно залезть." A bush, a
-      // fir or a bridge takes its points in silence; a vehicle joins the
-      // `structure` flag the day one is enterable. `[play]`
+      // A bush, a fir or a building set's wall takes its points with no number
+      // (0x48D9C2..0x48D9D4): `structure` names what prints one beside a pig.
       damaged: ({ at, amount, pig, structure }) => {
         if (pig !== undefined || structure) numbers.show(at, amount)
         // Any damage REVEALS — the tail of `Pig::TakeDamage` (0x47863D,
@@ -613,7 +610,10 @@ export function createEngine(parts: EngineParts): Engine {
         // …and the madness, whose timers the same tail zeroes (§ MADNESS).
         madness.cure(pig)
       },
-      struck: ({ skill, at }) => effects.hit(skill, at),
+      // …and a blade's rings are a struck pig's alone (0x476187).
+      struck: ({ skill, at, pig }) => {
+        if (pig !== undefined) effects.hit(skill, at)
+      },
       // The two a press of FIRE makes: 34's target placed or an air call's, the marker
       // (0x493A4F, 0x494009)…
       targetPlaced: ({ at }) => effects.marker(at),
@@ -1059,6 +1059,7 @@ export function createEngine(parts: EngineParts): Engine {
       still: (pig) => battle.still(pig),
       roll: random,
       seatedAt: (pig) => indoors.seatedAt(pig),
+      acting: (pig) => pig === game.currentPig,
       sideOf,
       // The poison is built below, and only asked once a body's dying starts —
       // the same late binding as `still`.
@@ -1991,7 +1992,7 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/aimError.ts).
     mapId: aimMapId(world.map),
     patches: parts.patches ?? SHIPPED_PATCHES,
-    scopeEye: createScopeEye(pose),
+    scopeEye: createScopeEye(pose, (x, z) => query.height(x, z)),
     scopeWorld
   })
 

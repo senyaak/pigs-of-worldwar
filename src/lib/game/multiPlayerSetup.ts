@@ -17,7 +17,7 @@
 //
 // Pure: sides and a roll in, sides out. Nothing handed in is written to.
 
-import type { Player } from './game'
+import type { Game, Player } from './game'
 import { rollSlot } from './nameRoll'
 import { NATIONS } from './nations'
 import type { Random } from './random'
@@ -44,7 +44,20 @@ export interface SetUpPig {
    * when CHANGE TEAM gives the side another (`speech/pigs.md`). */
   origin: Player['nation']
   rank: RosterPig['rank']
+  /** What the board prints of it: the missions it has played and its kills.
+   * 0 on a side DONE made: a game of more teams than one always rolls back
+   * (0x482BC2..0x482BF0). The campaign's army after its stop has its own
+   * (lib/game/campaignStop.ts). */
+  missions: RosterPig['missions']
+  score: RosterPig['score']
+  /** Whether the slot holds it, the slot's byte `+0x00`. Only a pig the
+   * campaign lost for good leaves its slot empty (lib/game/campaignStop.ts). */
+  here: boolean
 }
+
+/** What `Pig::Init` (0x482210) and `Team::Create` (0x4826C5) leave in a slot
+ * beside the name and the class: no record, and a pig in it. */
+export const NEW_PIG: Pick<SetUpPig, 'missions' | 'score' | 'here'> = { missions: 0, score: 0, here: true }
 
 export interface SetUpSide {
   playedBy: SidePlayedBy
@@ -114,7 +127,7 @@ export const newSides = (playedBy: readonly SidePlayedBy[], teams: readonly Team
         nation,
         picked: NOBODY,
         name: '',
-        pigs: Array.from({ length: SQUAD_SIZE }, () => ({ name: '', identity: NOBODY, face: NOBODY, origin: nation, rank: 0 })),
+        pigs: Array.from({ length: SQUAD_SIZE }, () => ({ name: '', identity: NOBODY, face: NOBODY, origin: nation, rank: 0, ...NEW_PIG })),
         renamed: Array.from({ length: FIELDED }, () => false),
         visited: false
       },
@@ -168,12 +181,19 @@ export const afterSkirmish = (sides: readonly SetUpSide[]): SetUpSide[] =>
 const withPig = (side: SetUpSide, slot: PigSlot, pig: SetUpPig): SetUpPig[] =>
   side.pigs.map((one, index) => (index === slot ? pig : one))
 
-/** RIGHT (+1) or LEFT (−1) on a pig: its next rank of the six, round the ends
- * (0x42B814..0x42B82B). */
+/**
+ * RIGHT (+1) or LEFT (−1) on a pig: its next rank of the six, round the ends
+ * (0x42B814..0x42B82B). A class that is none of the six, which only the
+ * campaign's army after its stop has, is found past the last one
+ * (0x42B807..0x42B812): LEFT gives the last, GRUNT. `[gap]` RIGHT reads past
+ * the exe's list, and what stands there is not known: here it gives the first.
+ */
 export function stepRank(sides: readonly SetUpSide[], at: SideNumber, slot: PigSlot, by: 1 | -1): SetUpSide[] {
   const side = sides[at]
   const pig = side.pigs[slot]
-  const next = (RANKS_OFFERED.indexOf(pig.rank) + by + RANKS_OFFERED.length) % RANKS_OFFERED.length
+  const offered = RANKS_OFFERED.indexOf(pig.rank)
+  const from = offered === -1 && by === -1 ? RANKS_OFFERED.length : offered
+  const next = (from + by + RANKS_OFFERED.length) % RANKS_OFFERED.length
   return withSide(sides, at, { ...side, pigs: withPig(side, slot, { ...pig, rank: RANKS_OFFERED[next] }) })
 }
 
@@ -182,13 +202,21 @@ export function stepRank(sides: readonly SetUpSide[], at: SideNumber, slot: PigS
 export const renameSide = (sides: readonly SetUpSide[], at: SideNumber, name: SetUpSide['name']): SetUpSide[] =>
   withSide(sides, at, { ...sides[at], name })
 
-/** RENAME on the pig menu: the name, and the slot marked (0x42B118..0x42B15D). */
-export function renameSetUpPig(sides: readonly SetUpSide[], at: SideNumber, slot: PigSlot, name: SetUpPig['name']): SetUpSide[] {
+/** RENAME on the pig menu: the name, and the slot marked (0x42B118..0x42B15D),
+ * but only with more than one side `inPlay` (0x42B120..0x42B126): after the
+ * campaign's stop there is none, and the next CHANGE TEAM names the pig anew. */
+export function renameSetUpPig(
+  sides: readonly SetUpSide[],
+  at: SideNumber,
+  slot: PigSlot,
+  name: SetUpPig['name'],
+  inPlay: Game['playerCount']
+): SetUpSide[] {
   const side = sides[at]
   return withSide(sides, at, {
     ...side,
     pigs: withPig(side, slot, { ...side.pigs[slot], name }),
-    renamed: side.renamed.map((one, index) => one || index === slot)
+    renamed: side.renamed.map((one, index) => one || (inPlay > 1 && index === slot))
   })
 }
 

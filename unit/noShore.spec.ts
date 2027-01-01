@@ -165,6 +165,7 @@ const field = (query: TerrainQuery, at: { x: number; z: number }): Death => {
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 1,
       poisoned: () => false,
       sweep: () => {},
