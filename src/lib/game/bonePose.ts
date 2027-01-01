@@ -13,14 +13,14 @@
 
 import { poseTurns, rootAt } from './clipPose'
 import type { ClipFrames } from './clipPose'
-import { clipSeconds, loopedAt } from './clips'
+import { CLIP_FPS, clipSeconds, loopedAt } from './clips'
 import { jointToWorld, poseSkeleton } from './skeleton'
 import type { Joint } from './skeleton'
 import type { Quat } from './quaternion'
 import type { Anim } from './anim'
 import type { Bone } from '../formats/hir'
 import type { Pig } from './game'
-import type { Point, Pose } from './pose'
+import type { ClipFrame, Point, Pose } from './pose'
 
 export interface BonePoseParts {
   /** The HIR chain. Empty means nothing can be posed. */
@@ -73,10 +73,16 @@ export function createBonePose(parts: BonePoseParts): BonePose {
     return poseSkeleton(skeleton, turnsOf(pig, worn.elapsed), lift)
   }
 
+  const jointsOn = (on: ClipFrame): Joint[] => {
+    const clip = framesOf(on.clip)
+    const seconds = on.frame / CLIP_FPS
+    return poseSkeleton(skeleton, poseTurns({ clip, seconds, overlay: null, phase: 0 }), rootAt(clip, seconds))
+  }
+
   return {
-    boneToWorld(pig: Pig, bone: number, offset: Point): Point | null {
+    boneToWorld(pig: Pig, bone: number, offset: Point, on?: ClipFrame): Point | null {
       if (skeleton.length === 0) return null
-      const joints = jointsOf(pig)
+      const joints = on === undefined ? jointsOf(pig) : jointsOn(on)
       const joint = joints[bone] ?? joints[0]
       if (!joint) return null
       return jointToWorld(joint, offset, {

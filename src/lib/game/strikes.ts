@@ -14,7 +14,7 @@
 import { fromExeSpeed } from './ballistics'
 import { flingVelocity } from './tumble'
 import type { Velocity } from './tumble'
-import { advanceSwing, beginSwing, caught, meleeOf, strikeGap, strikeOffsets } from './melee'
+import { STRIKE_FRAMES, advanceSwing, beginSwing, caught, meleeOf, strikeGap, strikeOffsets } from './melee'
 import type { StrikeGap, SwingState } from './melee'
 import { amountOf, spend } from './inventory'
 import { hurtPig, isDead } from './health'
@@ -24,7 +24,7 @@ import { originY } from './body'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import { HAND_BONE } from './pose'
-import type { Point, Pose } from './pose'
+import type { ClipFrame, Point, Pose } from './pose'
 import { reached } from './targets'
 import type { Target } from './targets'
 import type { Pig } from './game'
@@ -145,27 +145,28 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
   let report: StrikeReport | null = null
   const standing = world.targets
 
-  /** The three points the blade is sampled at, in game space. */
-  const points = (attacker: Pig, skill: number): Point[] => {
+  /** The three points the blade is sampled at, in game space, `on` the frame this
+   * strike is measured by. */
+  const points = (attacker: Pig, skill: number, on: ClipFrame): Point[] => {
     const weapon = meleeOf(skill)
     if (!weapon) return []
     // The bone carries the whole of it: where the pig stands, which way it
-    // faces, and what this frame of the swing has done to its arm. The aim
+    // faces, and what that frame of the swing has done to its arm. The aim
     // angle is NOT in it, and that is the exe's behaviour, not a gap
     // (lib/game/melee.ts).
     const blade: Point[] = []
     for (const offset of strikeOffsets(weapon)) {
-      const at = world.pose.boneToWorld(attacker, HAND_BONE, offset)
+      const at = world.pose.boneToWorld(attacker, HAND_BONE, offset, on)
       if (at) blade.push(at)
     }
     return blade
   }
 
   /** Resolve the blade against everyone standing about, once. */
-  const strike = (attacker: Pig, skill: number): void => {
+  const strike = (attacker: Pig, skill: number, on: ClipFrame): void => {
     const weapon = meleeOf(skill)
     if (!weapon) return
-    const blade = points(attacker, skill)
+    const blade = points(attacker, skill, on)
     const from = { x: attacker.position.x, z: attacker.position.z, heading: attacker.heading }
     report = { blade, attacker: { name: attacker.name, ...from }, candidates: [], dummies: [] }
     for (const target of world.pigs()) {
@@ -328,7 +329,8 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
     update(delta, actor) {
       const swing = state
       if (!swing) return
-      const { skill } = swing
+      const { skill, clip } = swing
+      let blow = swing.resolved
       for (const event of advanceSwing(swing, delta, speaking)) {
         if (event === 'start') {
           // `Pig::Attack` spends the round as the clip goes on, not when the
@@ -340,7 +342,7 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
         } else if (event === 'whoosh') {
           emit({ kind: 'whoosh' })
         } else if (event === 'strike') {
-          strike(actor, skill)
+          strike(actor, skill, { clip, frame: STRIKE_FRAMES[clip][blow++] })
         } else if (event === 'release') {
           already = new Set()
         } else if (event === 'done') {

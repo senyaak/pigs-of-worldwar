@@ -26,16 +26,23 @@ export interface Point {
  * dll 0x1000dbd1). */
 export const HAND_BONE = 5
 
+/** One whole frame of one clip. */
+export interface ClipFrame {
+  clip: number
+  frame: number
+}
+
 export interface Pose {
   /**
    * Where `offset`, given in bone `bone`'s own space, has ended up in game
-   * space for this pig, as of the pose that is on it right now.
+   * space for this pig, as of the pose that is on it right now — or, with `on`,
+   * as that frame would pose it where it stands, with no weapon channel.
    *
    * Null when this pig has no posed body to ask — a squad drawn by nothing.
    * Every caller has to mean something sensible by that: a shot that cannot
    * find its muzzle does not go off.
    */
-  boneToWorld(pig: Pig, bone: number, offset: Point): Point | null
+  boneToWorld(pig: Pig, bone: number, offset: Point, on?: ClipFrame): Point | null
 }
 
 /**

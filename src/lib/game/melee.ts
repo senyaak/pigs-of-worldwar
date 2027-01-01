@@ -26,15 +26,11 @@ export interface MeleeWeapon {
    * own space — row of the s16 table at 0x4d0ee0 that `Pig::HandToHandStrike`
    * picks by weapon (0x475a58). The same table the projectile spawner uses.
    *
-   * **Model units, not world units, and that is a judgement.** The exe builds
-   * the point off the pose matrix at `[pig+0x64]+0x7c` and compares it against
-   * pig positions, which are world; whether that matrix carries the model's
-   * half draw scale (lib/game/scale.ts) is not read. Taken as world units the
-   * bayonet would reach 460 — one and a half times the height of a pig — past
-   * a blade drawn half that long, and a bare fist would strike 100 units clear
-   * of the knuckles. Taken as model units both land where the art is. So the
-   * offset travels with the bone, through the mesh's own scale, and lines up
-   * with the weapon the player is looking at.
+   * **In the world it is half as long.** The pose the exe puts it through is
+   * built at the drawn model's half size (`anim/bone-point.md`, the arrays
+   * loaded at 0x10011A99 and 0x10011A9F), so a bayonet's tip stands 230 off
+   * the hand, and the offset goes through the bone as the art does
+   * (lib/game/skeleton.ts, `jointToWorld`).
    */
   reach: Point
   /** Health points off the target — 0x4785c0's own five-way switch. */
@@ -108,6 +104,17 @@ export const STRIKE_PHASES: Record<number, number[]> = {
   22: [1243, 1356, 1469, 1582]
 }
 
+/**
+ * The whole frame of the clip each of those strikes is measured on: the one
+ * drawn last, a frame behind the one the blow falls on, because the strike poses
+ * the pig by the cursor as it stood before this step (0x475A21,
+ * 0x46F9D6..0x46F9E2; `melee.md`, § How far each blade reaches).
+ */
+export const STRIKE_FRAMES: Record<number, number[]> = {
+  21: [18, 19, 20],
+  22: [10, 11, 12, 13]
+}
+
 /** Half the reach, the exe's way: truncated toward zero (`cdq; sub; sar 1`). */
 const half = (v: number): number => Math.trunc(v / 2)
 
@@ -158,7 +165,10 @@ export function turnBetween(a: number, b: number): number {
  * The axis tests are INDEPENDENT, exactly as 0x475c45..0x475e69 has them: x
  * against any of the three points, then y against any, then z against any. It
  * is the union's bounding box rather than a box round one point, and that is
- * the original's own sloppiness rather than a simplification here. Split out
+ * the original's own sloppiness rather than a simplification here. The box lies
+ * on the WORLD's axes whichever way the attacker faces, so a blade reaches
+ * further along a diagonal. Every place is a whole number, its fraction cut off
+ * (0x475C65, the same call as the blade's own points'). Split out
  * from the verdict so a miss can be READ rather than guessed at — the battle
  * hands the numbers to `pow.debug.strike()`.
  */
@@ -178,7 +188,7 @@ export function strikeGap(
   const nearest = (pick: (p: Point) => number, of: number): number =>
     points.length === 0
       ? Infinity
-      : Math.min(...points.map((point) => Math.abs(of - pick(point))))
+      : Math.min(...points.map((point) => Math.abs(Math.trunc(of) - Math.trunc(pick(point)))))
   // Forward is (sin h, cos h), the same as every step the pig takes
   // (lib/game/movement.ts).
   const bearing = Math.atan2(target.x - attacker.x, target.z - attacker.z)
