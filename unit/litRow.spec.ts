@@ -190,12 +190,13 @@ test('#1326 R2 with no army since the launch the squad is eight empty slots, no 
   const { screen, press } = await squad(0)
   try {
     screen.enter(Way.Unlinked)
+    // exe: 0x42F2AB..0x42F2B0, 0x42DC54..0x42DC59 — no navigation has opened
+    // record 12 yet, so its row is the item 0 it was built with.
+    expect(screen.selected()).toBe(START_MISSION)
     expect(screen.labels().slice(0, START_MISSION)).toEqual(Array(START_MISSION).fill(''))
     expect(screen.values()).toEqual(Array(SAVE_TEAM + 1).fill(null))
     // exe: 0x428968..0x42896E — an empty slot has the mission on the board, as
     // an action does: the points, NEXT MISSION = and its name.
-    press('menuDown', START_MISSION - screen.selected())
-    expect(screen.selected()).toBe(START_MISSION)
     const mission = screen.board()
     expect(mission).toHaveLength(3)
     press('menuUp', 1)

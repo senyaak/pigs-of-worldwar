@@ -420,17 +420,23 @@
   spec `unit/litRow.spec.ts`.
 - `[exe]` **The squad can be opened with no army made since the launch**: LOAD
   GAME, ESC, BACKSPACE on the main menu, and NO on REALLY QUIT?
-  ([menu-back-keys.md](menu-back-keys.md)). It has no team name, 0 points, a
-  headstone in each of the eight slots and BOOT CAMP as the next mission, on
-  the board with a slot lit as well (0x428968..0x42896E); SELECT on a slot only
+  ([menu-back-keys.md](menu-back-keys.md)). It comes up with START MISSION lit,
+  the row a launch builds it on (0x42F2AB..0x42F2B0). It has no team name, 0
+  points, a headstone in each of the eight slots (but for the first `[gap]`
+  below) and BOOT CAMP as the next mission, on the board with a slot lit as well (0x428968..0x42896E); SELECT on a slot only
   clicks (0x42BC97..0x42BCA6), and START MISSION asks PLAY TRAINING MISSION?
   (`frontend/squad-without-army.md`). `lib/game/noArmy.ts`; specs
   `unit/litRow.spec.ts`, `e2e/001/squad-without-army.spec.ts`.
-  - `[gap]` The exe draws a slot or two of it as a pig with no name, by the
-    language (the fourth on the left in English), out of a start-up error's
-    text; here every slot has its headstone.
-  - `[gap]` SAVE ARMY from there writes a slot nothing can load (0x42C399,
-    0x42D36A); here it writes nothing. What the launch does with no pigs is not
+  - `[gap]` Until SELECT TEAM or CREDITS has been opened since the launch, a
+    slot or two of it, by the language (the fourth on the left in English), has
+    neither headstone nor portrait in the exe, only a badge beside an empty
+    place: a start-up error's text is taken for a pig, in German one with a
+    name (0x41D2D7..0x41D2E5, 0x41D3A2..0x41D3DF). After either all eight have
+    their headstones (0x427E0F..0x427E2D, 0x424B46..0x424B56); here they always
+    have.
+  - `[gap]` SAVE ARMY from there writes the slot as it is (0x42C399), and LOAD
+    GAME refuses it unless SELECT TEAM or CREDITS was opened first (0x42D36A);
+    here it writes nothing. What the launch does with no pigs is not
     read; here both answers open the training ground.
   - `[gap]` The exe's front end has one army for all its screens, so after
     SELECT TEAM or MULTI-PLAYER this squad shows theirs (0x42BC42, 0x42CF8D);

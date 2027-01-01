@@ -286,7 +286,9 @@ export function initPlayerScreen(handlers: {
   let tokens = 0
   /** What START MISSION would open, or null — see `show`. */
   let mission: string | null = null
-  let selection = 0
+  /** The lit place. A launch builds record 12 on its item 0, START MISSION
+   * (0x42F2AB..0x42F2B0), so that is lit with no navigation yet. */
+  let selection = START
   let pulse = 0
   /** **Each column's selector is its own and only travels UP and DOWN**
    * (`[play]`), so a column remembers which of its rows was last lit and keeps
@@ -912,10 +914,12 @@ export function initPlayerScreen(handlers: {
       visible = true
       driveOn.restart()
       if (way === Way.Forward) selection = START
-      // Coming from another record builds the screen's widgets anew, the dials
-      // on their first rows (0x41B391..0x41B3A3), and the light then asks for
-      // its own (0x42A4F6..0x42A502). The rename's name entry is of the squad's
-      // own family and leaves them be (0x41B28C..0x41B2D2).
+      // Coming from a record of another family, not kind 0, 5, 6 or 13, clears
+      // the screen's widgets, the dials with them (0x41B391..0x41B3A3), and the
+      // light then asks for its own (0x42A4F6..0x42A502). Both name entries are
+      // of the squad's family, so the exe leaves the dials be (0x41B28C..0x41B2D2):
+      // here that holds for the rename, while forward from the team's own name
+      // entry, record 18, puts them on their first rows.
       if (way === Way.Forward || handlers.afterRecord()) {
         columnRow.fill(0)
         dialToLight()
