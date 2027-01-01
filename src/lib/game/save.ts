@@ -28,8 +28,8 @@ import { LARD } from './nations'
 import { CAMPAIGN_LENGTH, fieldedAt, freeBonus, mapAt, showsDebrief } from './missions'
 import { seeded } from './random'
 import type { Random } from './random'
-import { endFallen, FIRST_LAP, LAPS_DONE, missionStep, wrapped, type LapByte } from './missionStep'
-import { regroup, SQUAD_SIZE, writeBack, type Pig } from './roster'
+import { CAMPAIGN_END, endFallen, FIRST_LAP, LAPS_DONE, missionStep, wrapped, type LapByte } from './missionStep'
+import { raise, regroup, SQUAD_SIZE, writeBack, type Pig } from './roster'
 import { freshRotations, isRotations } from './voiceRotations'
 
 /**
@@ -287,6 +287,10 @@ export const survivalBonus = (position: number, losses: number): boolean =>
  * over the enemy at the position played (`SetOpponent(pos − 1, +0x28E)`,
  * 0x484ECD..0x484F2E, `army/campaign-lap.md` § 4).
  *
+ * A campaign that stops takes no draft: the fill is the front end's in mode 1,
+ * and the stop opens it in mode 2, which fills no team (0x427100..0x42721D), so
+ * a pig lost for good leaves its slot empty.
+ *
  * Winning FINAL takes the campaign round (lib/game/missionStep.ts): every pig
  * a Grunt again and the promotion points 0 (0x450A40..0x450A56,
  * 0x450A82..0x450A9B); the names, identities, languages, missions and scores
@@ -304,7 +308,10 @@ export function finishMission(
   const played = { position: save.position, lap: save.lap }
   const step = missionStep(played, endFallen(written))
   const round = wrapped(played, step)
-  const { squad: next, drafts } = regroup(written, save.drafts, save.nation, random)
+  const { squad: next, drafts } =
+    step.position === CAMPAIGN_END
+      ? { squad: raise(written), drafts: save.drafts }
+      : regroup(written, save.drafts, save.nation, random)
   const enemies = save.enemies.slice()
   if (showsDebrief(save.position)) enemies[save.position] = save.nation
   return {

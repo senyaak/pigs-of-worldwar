@@ -80,8 +80,13 @@ const LEVEL_START = [
 ]
 
 /** Weapons that cannot be pointed below 45° (0x46a86d): the guided missile,
- * the mortar and the jetpack. */
+ * the mortar and the jetpack. The missile is level through its draw all the
+ * same, the floor first asked at the draw's end (lib/game/sights.ts). */
 const FLOOR_LOB = [16, 28, 50]
+
+/** The two blades that hold an aim, held level whatever is asked of them
+ * (0x46a891..0x46a89b): the bayonet and the cattle prod. */
+const HELD_LEVEL = [3, 5]
 
 /** Weapons with no aiming pose to scrub (0x46a8e8) — everything thrown. */
 const NO_POSE = [19, 20, 21, 22, 23, 24, 25, 26, 27, 33, 50]
@@ -106,16 +111,7 @@ const LEVEL_BARREL = [45, 46]
 export const readyBarrelAim = (skill: number | null): number =>
   skill === null || LEVEL_BARREL.includes(skill) ? 0 : AIM_LOB
 
-/**
- * The angle a weapon is allowed to hold.
- *
- * The exe has one more rule than this, and the remake leaves it out on
- * purpose: 0x46a891 pins 3 BAYONET and 5 CATTLE PROD to zero outright, so
- * those two cannot be aimed at all in the original. The bayonet is the first
- * weapon the training ground hands out and tilting it is the whole of what a
- * player does with it here, so it aims like everything else until the fire
- * half of the mode is built and there is something else to do with it.
- */
+/** The angle a weapon is allowed to hold. */
 export function clampAim(
   skill: number | null,
   angle: number,
@@ -128,6 +124,7 @@ export function clampAim(
    */
   barrel: readonly [number, number] | null = null
 ): number {
+  if (skill !== null && HELD_LEVEL.includes(skill)) return 0
   const limited = Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, angle))
   const held =
     skill !== null && FLOOR_LOB.includes(skill)

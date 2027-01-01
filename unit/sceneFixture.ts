@@ -152,7 +152,8 @@ export const buildScene = async (
   made: Made,
   turn: () => Promise<void>,
   bus: BattleBus = createBus(),
-  drop?: DropLift
+  drop?: DropLift,
+  weather: BattleSceneParts['assets']['weather'] = { kind: 'snow', images: [skin('snow0')] }
 ): Promise<{ scene: BattleScene; game: Game }> => {
   withPage()
   const { OWN_STEPS, buildBattle } = await import('../src/renderer/src/three/battle')
@@ -184,7 +185,7 @@ export const buildScene = async (
       canopy,
       faces: FACES,
       sky: { name: 'sunny', above: model(1), below: model(1), textures: [skin('sky')] },
-      weather: { kind: 'snow', images: [skin('snow0')] }
+      weather
     },
     detail: DISTANCES[DetailLevel.High],
     computer: () => false,

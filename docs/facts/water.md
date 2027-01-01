@@ -42,8 +42,7 @@
   `lib/game/lobFlight.ts`. Spec `unit/rollerSkim.spec.ts`. `[exe]`
   weapons/fire/weightless-skim-rows.md § The ROLLER, 0x437F6C..0x437F73,
   0x436316..0x43633F; weapons/fire/water-skip.md, 0x437E70, 0x437F10.
-  The same rule on dry ground is
-  [#934](https://github.com/senyaak/pigs-of-worldwar/issues/934), not built.
+  The same rule on dry ground: [weapons/roller.md](weapons/roller.md).
 
 - **Some kinds never skip: water puts them out however fast and flat they
   come.** Past the speed and the class the arm asks the kind: 0x0C..0x17,

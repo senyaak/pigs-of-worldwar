@@ -9,6 +9,7 @@ import { missionOf } from '../../../../lib/game/generated/mission'
 import { missionColoursFor } from '../../../../lib/game/missionColours'
 import type { PaletteChange } from '../../../../lib/formats/repaint'
 import { skinOf } from '../../../../lib/game/nations'
+import { ensureScene } from '../../three/scene'
 import type { UiCore } from './core'
 
 export interface LastScreen {
@@ -23,11 +24,8 @@ export interface LastScreen {
 
 /** Copy the view and its dashboard into one canvas, before the scene goes. */
 export function captureScreen(core: UiCore): LastScreen | null {
-  const view = core.canvasHost.querySelector('canvas')
-  if (!view || view.width === 0 || view.height === 0) {
-    console.warn('the battle was put away with no view to copy: the load screen after it has nothing to lie over')
-    return null
-  }
+  // The scene's own canvas: the dashboard's stands under the same host.
+  const view = ensureScene(core.canvasHost, core.mode).canvas
   const copy = document.createElement('canvas')
   copy.width = view.width
   copy.height = view.height

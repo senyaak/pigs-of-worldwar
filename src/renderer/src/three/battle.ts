@@ -4,8 +4,8 @@
 // Everything game-space (Y-down) under the usual 180°-X group. What this
 // file owns is the WIRING and the frame's order of events; the pieces each
 // live next door — `squad.ts` the pigs, `chase.ts` the camera, `dropIn.ts`
-// the level's opening, `marker.ts` the pointer, `debug.ts` the window the
-// e2e suite looks through. The rules themselves are pure and live in
+// the level's opening, `debug.ts` the window the e2e suite looks through.
+// The rules themselves are pure and live in
 // `lib/game`; this scene feeds them intents and draws what they say.
 //
 // The parts it wires live in `battle/`, sharing one core (`battle/core.ts`).
@@ -76,7 +76,6 @@ import { createHurtSmokeArt } from './hurtSmokeArt'
 import { createChimneySmokeArt } from './chimneySmokeArt'
 import { createTargetCrossArt } from './targetCrossArt'
 import { createTargetMarkerArt } from './targetMarkerArt'
-import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
 import { createMarkArt } from './projectileMarks'
 import { createMineGround } from './mineGround'
@@ -178,7 +177,7 @@ export interface BattleScene {
    * `setIntent`, `situation`, `charging` — was the same method one level down.
    */
   readonly battle: Battle
-  /** Point the camera at the active pig and park the marker over it. */
+  /** Point the camera at the active pig. */
   focus(pig: Pig): void
   /** Whether the level's opening drop is still going: what the dashboard
    * shows the mission's title card over. */
@@ -433,9 +432,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const faces = made.keep(createFaces(squad, assets.faces))
   /** The canopy art a descent wears, and the record it lifts (three/airDrop). */
   const airDropArt = made.keep(createAirDropArt(props, assets.canopy))
-  const marker = made.keep(buildMarker(root))
   const chase = createChase(host.camera, query, (x, y, z) => {
-    // What the projectile camera swings around: the map's boxes, and the
+    // What the watching camera swings around with the patch `clearHeading` on
+    // (lib/game/patches.ts): the map's boxes, and the
     // ground itself where it stands above the line. `surface` rather than
     // `height` so the water's top does not read as a wall (lib/game/terrain.ts).
     if (obstacles.solid(x, y, z)) return true
@@ -622,7 +621,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     squad,
     faces,
     dropInArt,
-    marker,
     chase,
     link,
     engine,
@@ -696,7 +694,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
       state.flight = null
       openingAfterPause(core)
     }
-    state.time += delta
     state.lastFrame = delta
     // A GAP between two frames says a stall happened SOMEWHERE — render,
     // GC, IPC, the engine — where the engine.update line below says how
@@ -769,7 +766,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     crossPigs(core)
     // …and the name plates come and go by what that did to the camera.
     stepPlates(core, delta)
-    marker.bob(state.time)
     // …and what the engine says is in the air gets drawn where it now is. Once
     // a frame, after everything that could have moved or spent one.
     bulletArt.draw(state.now.bullets, (shot) => drawnAt(core, `shot:${shot.id}`, shot))
@@ -798,7 +794,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // …all but the one the barrel cam looks along (lib/game/hiddenBarrel.ts).
     mountArt.hideBarrel(state.now.hiddenBarrel)
     // …and every sail, pump arm and radar dish as it has turned
-    // (lib/game/turningPieces.ts), and every breakable knocked loose and every
+    // (lib/game/turningPieces.ts), every promotion point as it has turned and
+    // risen (lib/game/medalSpins.ts), and every breakable knocked loose and every
     // crate thrown where its body is, turned as it is (lib/game/wokenPieces.ts,
     // lib/game/wokenCrates.ts).
     for (const one of state.now.turning) props.pose(one.id, one)
@@ -813,14 +810,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     )
     // …and the animals, each as its draw shows it now (lib/game/animalFlock.ts).
     animalArt.draw(state.now.animals, (animal) => drawnAt(core, `animal:${animal.id}`, animal))
-    // **AND WHATEVER STANDS BETWEEN THE CAMERA AND THE PIG GOES SEE-THROUGH.**
-    // Play: "здание не просвечивает когда свинья внутри." Indoors the camera has
-    // nowhere to swing to — every heading is a wall (lib/game/sightline.ts) — so
-    // the wall fades instead. From the eye to the pig's own middle rather than its
-    // feet, or the floor it stands on counts as being in the way.
     // The eye in GAME space, wanted twice below: the sky is centred on it —
     // an infinite dome drawn at a size a depth buffer can hold (three/sky.ts) —
-    // and the see-through test measures from it. AFTER `show`, which is what
+    // and the see-through patch measures from it. AFTER `show`, which is what
     // moved the camera this frame.
     root.worldToLocal(state.eyeInGame.copy(host.camera.position))
     sky?.follow(state.eyeInGame)
@@ -833,6 +825,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // The weather rides the camera the same way, and takes its own drift off
     // how far the camera turned this frame — so it goes after `show` too.
     weather?.draw(delta)
+    // What hides the pig goes see-through, with the patch on (`battle/seeThrough.ts`).
     fadeBlockers(core)
     effectArt.draw(state.now.effects)
     colouredPuffArt.draw(state.now.effects)
