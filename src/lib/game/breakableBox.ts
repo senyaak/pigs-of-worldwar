@@ -10,14 +10,14 @@
 //
 // Pure data.
 
-/** The three sides each model's arm hands `Object::MakeCollider` 0x4AA830,
- * in the order the call takes them; the box's half-extents `[shape+0x20]`,
- * `[shape+0x24]`, `[shape+0x28]` are their halves. */
+/** The box's three sides, along its own x, y and z: what each model's arm hands
+ * `Object::MakeCollider` 0x4AA830, the x pushed first. The half-extents
+ * `[shape+0x20]`, `[shape+0x24]`, `[shape+0x28]` are their halves. */
 export const BUILT_SIDES: ReadonlyMap<string, readonly [number, number, number]> = new Map<
   string,
   readonly [number, number, number]
 >([
-  ['CRATE4', [0x100, 0xc0, 0xc0]], // kind 14, arm 0x48D307
+  ['CRATE4', [0xc0, 0xc0, 0x100]], // kind 14, arm 0x48D307
   ['BUSH1', [0xc0, 0x140, 0xc0]], // kind 76, arm 0x48D32F
   ['BUSH2', [0x1c0, 0x1c0, 0x1c0]], // kind 77, arm 0x48D31B
   ['BUSH3', [0xc0, 0x140, 0xc0]], // kind 78, arm 0x48D32F
@@ -27,8 +27,8 @@ export const BUILT_SIDES: ReadonlyMap<string, readonly [number, number, number]>
   ['TREEPA', [0x80, 0x580, 0x80]], // kind 84, arm 0x48D402
   ['TREEW', [0x100, 0x380, 0x100]], // kind 85, arm 0x48D390
   ['CACTUS', [0x80, 0x140, 0x80]], // kind 86, arm 0x48D3A4
-  ['CACT2', [0x80, 0xc0, 0x40]], // kind 87, arm 0x48D3B8
-  ['BOOTS', [0x80, 0x40, 0x40]] // kind 1, arm 0x48D2EA, the call 0x48D2F6
+  ['CACT2', [0x40, 0xc0, 0x80]], // kind 87, arm 0x48D3B8
+  ['BOOTS', [0x40, 0x40, 0x80]] // kind 1, arm 0x48D2EA, the call 0x48D2F6
 ])
 
 /** The half-extents in x and z, `[shape+0x20]` and `[shape+0x28]`, of the box
