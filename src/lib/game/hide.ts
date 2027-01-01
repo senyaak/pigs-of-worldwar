@@ -56,6 +56,8 @@ import { amountOf, spend } from './inventory'
 import { SKILL } from './skills'
 import { createGesture } from './gesture'
 import type { Gesture } from './gesture'
+import { decoyBox } from './decoyBox'
+import type { Disguises } from './disguise'
 import type { ClipTiming } from './clips'
 import type { MapObject } from '../formats/pog'
 import type { Emit, PigId } from './events'
@@ -64,6 +66,7 @@ import type { StrainParts } from './fart'
 import type { Pig } from './game'
 import { originY } from './body'
 import { hurtPig } from './health'
+import { orientedOf } from './obstacles'
 import { pickupModelOf } from './pickupModel'
 import { pigMiddle } from './pigBox'
 import { restingPlaceOf } from './scenery'
@@ -169,7 +172,7 @@ export interface Decoy {
   healBack: boolean
 }
 
-export interface Hides extends Gesture {
+export interface Hides extends Gesture, Disguises {
   /** The use: the ten-frame fuse, the gesture clip (81) with the charge spent
    * as it starts, and the disguise at its END (lib/game/gesture.ts). False
    * mid-gesture. A pig still in the disguise
@@ -189,20 +192,6 @@ export interface Hides extends Gesture {
   /** The per-turn pass has reached this pig (lib/game/battle/turnPass.ts, which
    * says when), and drops the disguise unconditionally (0x470425). */
   turnStarted(pig: Pig): void
-  /**
-   * A hit of `amount` points on a hidden pig's DECOY — the decoy's own
-   * `TakeDamage` 0x48D990 (`weapons/hidden-pig-hit.md` § The decoy's side).
-   * The caller has stopped there: nothing of the hit reaches the pig but
-   * what this hands on. An amount of 0 does nothing (0x48D9A9). The decoy
-   * loses the hit and floats its number; left at a point or more it stands,
-   * and a crate standing for the first time gets 10 points back. Under a
-   * point it breaks: the left-over, cut to whole points, is the pig's as
-   * plain damage — no knock, no freeze, no squeal (0x48DB4E) — and the pig
-   * is revealed, the decoy going in a puff after a left-over and in grey
-   * smoke without one. `by` is credited with a kill the left-over makes.
-   * Nothing for a pig that is not hiding.
-   */
-  absorb(pig: Pig, amount: number, by: PigId | undefined): void
   /** Every disguise standing — what the snapshot carries. */
   decoys(): readonly Decoy[]
   clear(): void
@@ -286,6 +275,11 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
       return true
     },
     reveal,
+    box({ id }) {
+      const decoy = standing.get(id)
+      if (decoy === undefined) throw new Error(`pig ${id} hides under no disguise`)
+      return orientedOf(decoyBox(decoy))
+    },
     absorb(pig, amount, by) {
       const decoy = standing.get(pig.id)
       if (decoy === undefined) return
