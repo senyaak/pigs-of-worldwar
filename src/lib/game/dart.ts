@@ -28,7 +28,8 @@ import { waterSkipKick } from './grenade'
 import { surfaceCrossing } from './groundSegment'
 import { cellsOf } from './mapCells'
 import type { Projectile, Shot } from './projectile'
-import { clampHeight, fall, flyFrames, pastEdge } from './roundFlight'
+import { clampHeight, fall, flyFrames, leftAt, pastEdge, putBack } from './roundFlight'
+import { frameEnd } from './roundSweep'
 import type { TerrainQuery } from './terrain'
 import { WATER_DOUSE_SPEED, contactSpeed } from './waterContact'
 import type { Mines } from './mines'
@@ -57,7 +58,7 @@ export const isDart = (row: Projectile): boolean => DART_KINDS.includes(row.kind
 const DART_MATERIAL: Bounciness = { friction: 409 / FIXED, restitution: 409 / FIXED }
 
 /** What ended a dart: a round's end, the map's edge (`'air'`), or DRY GROUND,
- * which plays its own sound and has its own picture (`dartGrounded`). */
+ * which plays its own sound (`dartGrounded`). */
 export type DartEnd = ShotEnd | 'air' | 'ground'
 
 /** A dart's flight, beside its `Shot`: what the frame step keeps. */
@@ -135,8 +136,7 @@ function meetGround(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit
     // …dry ground ends it, a rising contact out of it included: state 6
     // (0x437BED..0x437BF5, 0x437C7B, 0x437F31). The first per-kind switch
     // does nothing for either dart (0x437F4B); the second plays 0x1C I_BULIT1
-    // at 100/100 on the spot (map 0x4381C4, 0x43806C..0x4380FC), and the
-    // destructor puts down effect 0x3F where it is (0x434D73)…
+    // at 100/100 on the spot (map 0x4381C4, 0x43806C..0x4380FC)…
     if (!query.isWater(shot.x, shot.z)) {
       emit({ kind: 'dartGrounded', at: { x: shot.x, y: shot.y, z: shot.z } })
       return 'ground'
@@ -179,9 +179,13 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
   if (met !== null) return met
   flight.frames++
   clampHeight(shot)
-  const gone = pastEdge(shot)
+  if (pastEdge(shot)) {
+    // Put back, and over there (0x436110..0x43614C).
+    putBack(shot, flight.from)
+    return 'air'
+  }
   flight.from = { x: shot.x, y: shot.y, z: shot.z }
-  return gone ? 'air' : null
+  return null
 }
 
 /**
@@ -201,6 +205,8 @@ export function flyDart(
     delta,
     world.reach,
     (from, way) => {
+      /** Worked out before the ground's response turns the dart's velocity. */
+      const left = leftAt(frameEnd(shot, way), way.from)
       /** The ground this frame has crossed already, answered once and only if a body is
        * met: with none it waits for the frame's end. */
       const ground: { met: ReturnType<typeof meetGround> | undefined } = { met: undefined }
@@ -208,12 +214,14 @@ export function flyDart(
         if (ground.met === undefined) ground.met = meetGround(shot, flight, world, emit)
         return ground.met === 'ground'
       })
-      if (ground.met) return { end: ground.met, body }
-      return body && { end: body, body: null }
+      if (ground.met) return { end: ground.met, body, left }
+      return body && { end: body, body: null, left }
     },
     () => {
       const end = endDartFrame(shot, flight, world, emit)
-      return end && { end, body: null }
+      if (end === null) return null
+      // At the edge it is put back already.
+      return { end, body: null, left: end === 'air' ? { x: shot.x, y: shot.y, z: shot.z } : leftAt(shot, flight.from) }
     }
   )
 }

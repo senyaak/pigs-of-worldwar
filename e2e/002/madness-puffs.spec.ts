@@ -83,8 +83,7 @@ interface Look {
 
 /** Madden the acting pig — the touch and the canister's end, staged
  * (`pow.debug.madden`) — freeze the battle once so many fresh particles of this
- * colour are up, and read the same pixels with the puffs and without. It is left frozen,
- * without the pointer over the pig: from up there it stands before a fart. */
+ * colour are up, and read the same pixels with the puffs and without. It is left frozen. */
 const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> =>
   page.evaluate(
     ({ colour, waitFor, freshAge, reach }) =>
@@ -150,7 +149,6 @@ const lookAtThePuff = (page: Page, colour: Rgb, waitFor: number): Promise<Look> 
           const shared = spots.map(([x, y]) =>
             others.some((one) => Math.abs(x - one.x) <= one.reach && Math.abs(y - one.y) <= one.reach)
           )
-          debug.paintPointer(false)
           debug.paintPigs(false)
           debug.paintHurtSmoke(false)
           debug.paintColouredPuffs(true)
@@ -190,7 +188,6 @@ for (const { name, colour, growsTo, waitFor } of PUFFS) {
     await page.evaluate(() => {
       const { debug } = window.pow!
       debug!.paintPigs(false)
-      debug!.paintPointer(false)
     })
     await picture(page, look.eye, look.at, `${name}.png`)
     const art = puffArt(1)

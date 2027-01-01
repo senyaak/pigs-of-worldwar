@@ -4,8 +4,8 @@
 // Everything game-space (Y-down) under the usual 180°-X group. What this
 // file owns is the WIRING and the frame's order of events; the pieces each
 // live next door — `squad.ts` the pigs, `chase.ts` the camera, `dropIn.ts`
-// the level's opening, `marker.ts` the pointer, `debug.ts` the window the
-// e2e suite looks through. The rules themselves are pure and live in
+// the level's opening, `debug.ts` the window the e2e suite looks through.
+// The rules themselves are pure and live in
 // `lib/game`; this scene feeds them intents and draws what they say.
 //
 // The parts it wires live in `battle/`, sharing one core (`battle/core.ts`).
@@ -15,6 +15,7 @@ import type { DetailDistances } from '../../../lib/game/detailLevel'
 import { createEngine, STEP_SECONDS } from '../../../lib/game/engine'
 import type { BattleBus } from '../../../lib/game/events'
 import type { Game, Pig } from '../../../lib/game/game'
+import type { RespawnStore } from '../../../lib/game/respawnPoints'
 import type { Blip, Eye } from '../../../lib/game/scanner'
 import type { Collected } from '../../../lib/game/scenery'
 import { missionColoursFor } from '../../../lib/game/missionColours'
@@ -75,7 +76,6 @@ import { createHurtSmokeArt } from './hurtSmokeArt'
 import { createChimneySmokeArt } from './chimneySmokeArt'
 import { createTargetCrossArt } from './targetCrossArt'
 import { createTargetMarkerArt } from './targetMarkerArt'
-import { buildMarker } from './marker'
 import { createMineArt } from './mineArt'
 import { createMarkArt } from './projectileMarks'
 import { createMineGround } from './mineGround'
@@ -177,7 +177,7 @@ export interface BattleScene {
    * `setIntent`, `situation`, `charging` — was the same method one level down.
    */
   readonly battle: Battle
-  /** Point the camera at the active pig and park the marker over it. */
+  /** Point the camera at the active pig. */
   focus(pig: Pig): void
   /** Whether the level's opening drop is still going: what the dashboard
    * shows the mission's title card over. */
@@ -278,6 +278,8 @@ export interface BattleSceneParts {
   network: LeavePort | null
   /** Whether it opens on the PREGAME CARD (lib/game/pregameCard.ts). */
   pregame: boolean
+  /** A generated level's spawn points (lib/game/engine.ts, `EngineParts`). */
+  respawnStores: RespawnStore[] | undefined
   /** Everything the scene is made of, as it is made: what lets go of it all,
    * whole or half built. `BattleScene.dispose` is its `release`. */
   made: Made
@@ -340,6 +342,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     steps: stepping,
     network,
     pregame,
+    respawnStores,
     made,
     turn
   } = parts
@@ -426,7 +429,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const faces = made.keep(createFaces(squad, assets.faces))
   /** The canopy art a descent wears, and the record it lifts (three/airDrop). */
   const airDropArt = made.keep(createAirDropArt(props, assets.canopy))
-  const marker = made.keep(buildMarker(root))
   const chase = createChase(host.camera, query, (x, y, z) => {
     // What the projectile camera swings around: the map's boxes, and the
     // ground itself where it stands above the line. `surface` rather than
@@ -506,6 +508,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // network object a departure reads (lib/game/battle/departure.ts).
     networkGame: network !== null,
     pregame,
+    respawnStores,
     network: network === null ? ONE_MACHINE : network
   })
   const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, numbers, airDrops, dropIn } =
@@ -613,7 +616,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     squad,
     faces,
     dropInArt,
-    marker,
     chase,
     link,
     engine,
@@ -687,7 +689,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
       state.flight = null
       openingAfterPause(core)
     }
-    state.time += delta
     state.lastFrame = delta
     // A GAP between two frames says a stall happened SOMEWHERE — render,
     // GC, IPC, the engine — where the engine.update line below says how
@@ -760,7 +761,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     crossPigs(core)
     // …and the name plates come and go by what that did to the camera.
     stepPlates(core, delta)
-    marker.bob(state.time)
     // …and what the engine says is in the air gets drawn where it now is. Once
     // a frame, after everything that could have moved or spent one.
     bulletArt.draw(state.now.bullets, (shot) => drawnAt(core, `shot:${shot.id}`, shot))

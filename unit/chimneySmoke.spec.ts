@@ -18,6 +18,9 @@ import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
 import { moteSprite } from '../src/renderer/src/three/moteSprite'
 
+/** exe: weapons/round-arms.md — 17 MEDIC DART's kind, whose end is effect 0x3F. */
+const MEDIC_DART_KIND = 36
+
 /** ROAD's, half its box over the record's middle. */
 const AT: Point = { x: 10112, y: -3822, z: 8896 }
 
@@ -245,7 +248,7 @@ test.describe('#928: the smoke in the battle\'s list', () => {
   test('the pool keeps it', { tag: '@nodata' }, () => {
     // exe: 0x489168 calls 0x487410 — one of the ids the pool passes by.
     const { field, smoke } = start()
-    for (let i = 0; i < 120; i++) field.dart({ x: i, y: -100_000, z: 0 })
+    for (let i = 0; i < 120; i++) field.roundOver(MEDIC_DART_KIND, { x: i, y: -100_000, z: 0 })
     expect(field.all()).toHaveLength(50)
     expect(field.all()[0]).toBe(smoke)
   })
@@ -263,7 +266,7 @@ test.describe('#928: the smoke in the battle\'s list', () => {
 
   test('a warp of the debug surface leaves it', { tag: '@nodata' }, () => {
     const { field, smoke, frames } = start()
-    field.dart({ x: 0, y: -100_000, z: 0 })
+    field.roundOver(MEDIC_DART_KIND, { x: 0, y: -100_000, z: 0 })
     frames(3)
     field.clear()
     expect(field.all()).toEqual([smoke])

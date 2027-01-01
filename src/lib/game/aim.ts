@@ -80,7 +80,8 @@ const LEVEL_START = [
 ]
 
 /** Weapons that cannot be pointed below 45° (0x46a86d): the guided missile,
- * the mortar and the jetpack. */
+ * the mortar and the jetpack. The missile is level through its draw all the
+ * same, the floor first asked at the draw's end (lib/game/sights.ts). */
 const FLOOR_LOB = [16, 28, 50]
 
 /** The two blades that hold an aim, held level whatever is asked of them
