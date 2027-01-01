@@ -9,6 +9,10 @@
 //   wall (0x46D7BB) or past the map's edge (0x46D039);
 // - its jetpack bursting under it (0x434F81), whose press is still under way.
 //
+// A death under the follow camera, up on something else, has a call of the death's own
+// besides, which gives the dying pig the view (0x468AAE..0x468ADE):
+// senyaak/pigs-of-worldwar#1503.
+//
 // The pig the turn's end finds on nothing is not among them: that is the pass's, once
 // the turn is over (lib/game/battle/hurtWatch.ts).
 
@@ -47,7 +51,8 @@ const cameraOn = (core: BattleCore, pig: Pig): boolean => {
  * `Game::EndTurn`'s camera. `held` is the weapon the end of the turn puts away, null
  * with none out or with its shot under way.
  *
- * - On anything but the pig it is left there (0x494456).
+ * - On anything but the pig the follow camera is not asked for (0x494456). The put-away's
+ *   own view is not modelled there: the hand is empty by then.
  * - It goes to mode 2 on the pig from wherever it stands (0x49445E), or stays in mode
  *   2. With nothing to put away that is all.
  * - A weapon in hand is then put away (0x494466), which stamps mode 4's blade row and

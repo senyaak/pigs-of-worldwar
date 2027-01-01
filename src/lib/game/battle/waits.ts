@@ -74,10 +74,11 @@ const pressRunning = (core: BattleCore): boolean =>
 
 /**
  * Whether a press is under way: `[game+0x45D]`, up from a shot's press to its
- * put-away (0x4944F0). A gauge filling has not raised it yet.
+ * put-away (0x4944F0). A gauge filling has not raised it yet, and a late first mine has
+ * left it up for the next (lib/game/battle/mineLay.ts, `pressStands`).
  */
 export const pressUp = (core: BattleCore): boolean =>
-  core.state.press !== null || (core.attack.busy() && !core.attack.charging()) || gesturing(core)
+  core.state.press !== null || core.state.mineAgainFrom !== null || (core.attack.busy() && !core.attack.charging()) || gesturing(core)
 
 /**
  * Whether the clock running out has to wait for the end of a press: the exe's

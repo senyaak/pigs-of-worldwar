@@ -134,7 +134,7 @@ export const fell = (on: Field, pig: Pig): void => {
 }
 
 /** A blow that takes it apart: a death site's (0x467CFE, 0x467D06). */
-export const blowApart = (on: Field, pig: Pig): void => {
+export const blowApart = (on: Pick<Field, 'bus'>, pig: Pig): void => {
   const amount = pig.health + 1 - GIB_BELOW
   expect(hurtPig(pig, amount, false, on.bus.emit)).toBe('gibbed')
   on.bus.emit({ kind: 'damaged', at: { ...pig.position }, amount, pig: pig.id, blow: true })

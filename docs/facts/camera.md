@@ -467,11 +467,19 @@
     twice (0x467C6B, 0x467CC5): with a weapon in hand the view cuts behind it and
     the follow camera goes on from there.
   - **Only from the pig.** With the camera on its own shell or missile, on what that
-    left, on a strike, a charge, a crate or another pig, the end of the turn moves
-    nothing (0x494434..0x494459).
+    left, on a strike, a charge, a crate or another pig, the follow camera is not asked
+    for (0x494434..0x494459). The put-away still runs (0x494466), but by then the shot has
+    emptied the hand, so a hit there moves nothing. Nor does a death, unless the follow
+    camera is up already: then one of kind 1, 2 or 3 takes the view to the dying pig
+    (0x468AAE..0x468ADE). `[gap]`, below, senyaak/pigs-of-worldwar#1503.
   - **A shot under way is not put away**: from a shot's press to its own put-away the
     cut is not asked for (0x493D18, 0x4944F0), so a pig hit in the fuse has the
-    follow camera. A gauge still filling has no shot yet, and cuts.
+    follow camera. A gauge still filling has no shot yet, and cuts. So does the next
+    mine, which the turn's first leaves in the hand; but not when that first one was
+    pressed with four seconds or less left, whose press is up until the next is laid
+    (0x493B57).
+  - `[gap]` A pig with less than a point left whose body touches a buried mine ends its
+    turn too (0x476F32); that death is not built (senyaak/pigs-of-worldwar#951).
 
   `turns/run-out-camera.md`, `turns/crate-turn-camera.md`,
   `damage/hit-cancels-attack.md` § The turn,
@@ -479,7 +487,7 @@
   `lib/game/blastCamera.ts` (`follow`, `setLens`); specs
   `unit/runOutCamera.spec.ts`, `unit/endTurnCamera.spec.ts`. `[gap]` A pig the
   poison takes at the top of its turn ends that turn the same way (0x467D4F), and the
-  remake leaves the camera behind it.
+  remake leaves the camera behind it (senyaak/pigs-of-worldwar#1942).
 - `[exe]` **A crate switched on in the wait is not watched from it.** The crate
   turn asks for the chase on the crate, and mode 2 refuses a subject that is not
   a pig. Its own being nothing (a SUICIDE, a strike bomb, an ordinary shot),
@@ -527,8 +535,8 @@
   view's subject and the pig followed (kinds 1, 2 and 3 of the death
   dispatcher, 0x468ABF..0x468ADE; `weapons/fire/shockwave-camera.md` § A pig
   that dies while the view is up), so the view rests on where it died; not
-  built, after any blast: the view freezes after SUICIDE and goes back to the
-  user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A pig that
+  built, after any blast and for the pig being played too: the view freezes after
+  SUICIDE and goes back to the user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A pig that
   SUICIDE's or a strike's view follows is looked at in its model's origin, the
   hip, where the exe looks at the middle of its box, 160 over its feet
   (`PRESS_LOOK_RISE`, senyaak/pigs-of-worldwar#1505).

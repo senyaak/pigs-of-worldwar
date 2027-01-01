@@ -20,11 +20,14 @@ import { SKILL } from '../src/lib/game/skills'
 import { crushWedged } from '../src/lib/game/crush'
 import { POND, blowApart, field } from './sargeField'
 import type { Field } from './sargeField'
-import { camera, letGo, shotBattle } from './shotBattle'
+import { camera, press, shotBattle } from './shotBattle'
+import type { ShotBattle } from './shotBattle'
 
 /** Where the screen's camera is told to stand, near ABLE's corner: x and z the
  * ground, y height up; 4096ths. Anywhere the engine could not have worked out. */
 const LENS: TargetPose = { camera: { x: -7044, y: 1111, z: -7444 }, yaw: 800, pitch: 4000 }
+
+const MINE = 35
 
 const told = (on: Field, kind: BattleEvent['kind']): number => on.heard.filter((event) => event.kind === kind).length
 
@@ -83,6 +86,9 @@ test('R1 WHEN the played pig is hit with empty hands THEN the follow camera take
   const left = Math.abs((pose?.yaw ?? 0) - bearing)
   expect(left).toBeLessThan(100)
   expect(Math.abs(start - bearing)).toBeGreaterThan(3 * left)
+  blow(on, able, 1)
+  // exe: 0x49F753 — a second end of the turn asks for the mode that is up.
+  expect(on.engine.snapshot().blast).toEqual(pose)
   on.until('the other side on turn', () => on.game.currentPlayer === on.game.players[1])
   expect(on.engine.snapshot().blast).toBeNull()
 })
@@ -130,30 +136,88 @@ test('R2 WHEN its shot is in the fuse THEN no weapon is put away and the follow 
   followed(on)
 })
 
+/** A mine laid with `left` seconds on the clock, and the pig handed back with the next
+ * one in its hand. */
+const mineLeft = (left: number): { on: Field; able: Pig } => {
+  const { on, able } = turn(MINE)
+  on.game.hurryTurn(left)
+  on.engine.battle.setFiring(true, true)
+  on.engine.update(STEP_SECONDS)
+  on.engine.battle.setFiring(false, false)
+  on.until('handed back', () => !on.engine.battle.situation().locked)
+  expect(able.holding).toBe(MINE)
+  on.heard.length = 0
+  return { on, able }
+}
+
+test('R2 WHEN the turn\'s first mine has left the next in its hand THEN that one is put away, and the view cuts', { tag: '@nodata' }, () => {
+  const { on, able } = mineLeft(30)
+  on.until('the press view down', () => !on.engine.battle.view().pressing)
+  blow(on, able)
+  // exe: 0x4947DD, 0x493D18, `turns/mine-four-seconds.md` — the press is over.
+  cutBehind(on)
+})
+
+test('R2 WHEN that first mine was a late one THEN its press is still up and the follow camera takes the pig', { tag: '@nodata' }, () => {
+  const { on, able } = mineLeft(3)
+  // Off its feet it cannot lay the next one yet (0x467A28).
+  on.engine.battle.fling(able, { vx: 0, vy: -3000, vz: 0 })
+  on.until('the press view down', () => !on.engine.battle.view().pressing)
+  expect(able.holding).toBe(MINE)
+  blow(on, able)
+  // exe: 0x493B57, 0x493D20 — the press flag is still up.
+  followed(on)
+})
+
+/** The played pig's own shell of `skill` in the air, fired as a player fires it, and the
+ * camera on it. */
+const ridden = (skill: number): ShotBattle => {
+  const one = shotBattle()
+  press(one, skill)
+  one.until('the camera on it', () => camera(one) !== 'the turn')
+  one.step(3)
+  one.heard.length = 0
+  return one
+}
+
 for (const [name, skill] of [
   ['its own shell', SKILL.GRENADE],
   ['its own missile', SKILL.GUIDED_MISSILE]
 ] as const) {
   test(`R3 WHEN the camera is on ${name}, or on what it left, THEN a hit does not move the view`, { tag: '@nodata' }, () => {
-    const one = shotBattle()
-    // Up at 45 degrees, 4096ths.
-    letGo(one, skill, 0x200)
-    one.step(3)
-    const ridden = camera(one)
+    const one = ridden(skill)
+    const before = camera(one)
     const hit = (): void => {
       hurtPig(one.shooter, 10, false, one.engine.battle.announce)
       one.engine.battle.announce({ kind: 'damaged', at: { ...one.shooter.position }, amount: 10, pig: one.shooter.id, blow: true })
     }
     hit()
     // exe: 0x494434..0x494459 — the camera's subject is not the pig.
-    expect(camera(one)).toBe(ridden)
+    expect(camera(one)).toBe(before)
     expect(one.now().blast).toBeNull()
     one.until('the burst', () => one.now().blast !== null)
     const held = one.now().blast
     hit()
     expect(one.now().blast).toEqual(held)
+    expect(one.heard.filter(({ kind }) => kind === 'cameraReset'), 'no cut').toEqual([])
   })
 }
+
+test('R3, R4 WHEN it dies with the camera on its own shell THEN the view stays on the shell', { tag: '@nodata' }, () => {
+  for (const die of [
+    ({ shooter, bus }: ShotBattle): void => crushWedged(shooter, { wedgedFrames: 251, wedgeCarry: 0 }, bus.emit),
+    ({ shooter, bus }: ShotBattle): void => blowApart({ bus }, shooter)
+  ]) {
+    const one = ridden(SKILL.GRENADE)
+    const before = camera(one)
+    die(one)
+    expect(isDead(one.shooter)).toBe(true)
+    // exe: 0x494434..0x494459, 0x468AD4 — the death's own call asks for mode 2 too.
+    expect(camera(one)).toBe(before)
+    expect(one.now().blast).toBeNull()
+    expect(one.heard.filter(({ kind }) => kind === 'cameraReset'), 'no cut').toEqual([])
+  }
+})
 
 /** The deaths that end the turn, each on ABLE. */
 const DEATHS: readonly [string, boolean, (on: Field, able: Pig) => void][] = [
