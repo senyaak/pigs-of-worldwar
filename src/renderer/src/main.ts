@@ -1117,7 +1117,8 @@ const nameScreen = initNameScreen({
         ? setUp
         : what === SideNaming.Team
           ? renameSide(setUp, sideAt, name)
-          : renameSetUpPig(setUp, sideAt, slot, name)
+          : // A network game counts two from NETWORK: CONNECT on (0x42D415..0x42D434).
+            renameSetUpPig(setUp, sideAt, slot, name, netSession.held() ? NET_SIDES : sidesInPlay())
       // Both accepts run the team-name compare on the side on screen
       // (0x42B185..0x42B190): MARDY PIGS makes it Team Lard on the spot.
       setUp = mardySide(named, sideAt, lardWords(), Math.random)
@@ -1657,8 +1658,9 @@ function afterNetBattle(): void {
   openRecord('levelselect')
 }
 
-/** The network level list ignores the player count and offers the two-side
- * levels, whatever the game holds (0x428354..0x4283B5; docs/facts/exe-fixes.md). */
+/** The sides a network game counts before it starts. The network level list
+ * ignores the player count and offers the two-side levels, whatever the game
+ * holds (0x428354..0x4283B5; docs/facts/exe-fixes.md). */
 const NET_SIDES = 2
 
 const netConnect = initConnectScreen({
@@ -2016,12 +2018,19 @@ if (window.pow) {
       levelSelect.open(sides)
       openRecord('levelselect')
     },
-    stop: (lost) => {
+    stop: (lost, classes = []) => {
       const save = campaign.current()
       if (save === null) throw new Error('no campaign to stop')
       // From outside the front end's records, as behind a battle.
       show('paper')
-      toStoppedLevelSelect({ ...save, squad: save.squad.map((pig, slot) => (lost.includes(slot) ? { ...pig, fell: 0 } : pig)) })
+      toStoppedLevelSelect({
+        ...save,
+        squad: save.squad.map((pig, slot) => ({
+          ...pig,
+          rank: classes[slot] ?? pig.rank,
+          fell: lost.includes(slot) ? 0 : pig.fell
+        }))
+      })
     }
   }
   // The network screens: what each shows, and a character typed as the

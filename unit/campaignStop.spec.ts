@@ -9,10 +9,12 @@ import { NextGoes, nextPlayerGoes, stoppedSides, STOPPED_SIDES, withoutPoints } 
 import { LOAD_NO_SIDE } from '../src/lib/game/exeFault'
 import { LOAD_BAR } from '../src/lib/game/loadPage'
 import { CAMPAIGN_LENGTH } from '../src/lib/game/missions'
-import { changeTeam, newSides, openSide } from '../src/lib/game/multiPlayerSetup'
+import { changeTeam, newSides, openSide, renameSetUpPig, stepRank } from '../src/lib/game/multiPlayerSetup'
+import type { SetUpSide } from '../src/lib/game/multiPlayerSetup'
 import { SlotState } from '../src/lib/game/multiPlayerSlots'
+import { sideBadge } from '../src/lib/game/sideRows'
 import { seeded } from '../src/lib/game/random'
-import { fall, newSquad, standing } from '../src/lib/game/roster'
+import { FIELDED, fall, newSquad, standing } from '../src/lib/game/roster'
 import { finishMission, newGame, type SaveGame } from '../src/lib/game/save'
 import type { Team } from '../src/lib/game/teams'
 import { faultLine } from '../src/renderer/src/ui/battle/exeFault'
@@ -21,6 +23,10 @@ import { loadWithNoSide } from '../src/renderer/src/ui/stoppedLoad'
 const NAMES = ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY', 'SMITH', 'PONSONBY', 'PERCY']
 const AT = '2026-12-29T00:00:00.000Z'
 const NATION = 2
+
+/** A game of two sides whose PLAYER screens have both been seen. */
+const lastSetUp = (): SetUpSide[] =>
+  openSide(openSide(newSides([SlotState.Player, SlotState.Cpu], TEAMS, seeded(1)), 0, TEAMS, seeded(2)), 1, TEAMS, seeded(4))
 
 /** Six nations of nine pigs each, named for the nation and the row. */
 const TEAMS: Team[] = Array.from({ length: 6 }, (_, nation) => ({
@@ -67,19 +73,47 @@ test('#1396 R2 with no PLAYER screen seen the army is dealt anew', { tag: '@noda
 
 test('#1396 R2 a PLAYER screen seen before leaves the army as the campaign left it', { tag: '@nodata' }, () => {
   const save = stoppedCampaign()
-  const last = openSide(openSide(newSides([SlotState.Player, SlotState.Cpu], TEAMS, seeded(1)), 0, TEAMS, seeded(2)), 1, TEAMS, seeded(4))
+  const last = lastSetUp()
   const sides = openSide(stoppedSides(save, last), 0, TEAMS, seeded(3))
   // exe: 0x42D13F, 0x42D20F — both marks set, the two writes are passed over.
   expect([sides[0].name, sides[0].nation]).toEqual(['TROTTERS', NATION])
   // exe: 0x428A0B on — the board's two counts are the pig's own +8 and +0xA.
   const shown = ({ name, rank, missions, score }: SaveGame['squad'][number]) => ({ name, rank, missions, score })
   expect(sides[0].pigs).toMatchObject(save.squad.map(shown))
+  // exe: table 0x4D29F8 (0x41D585..0x41D5A2) — the SABOTEUR's, the ENGINEER's
+  // and the SCOUT's pictures, the first two on classes CHANGE RANKS never gives.
+  const standingPigs = sides[0].pigs.slice(0, FIELDED).filter((pig) => pig.here)
+  expect(standingPigs.map((pig) => pig.rank)).toEqual([6, 7, 8])
+  expect(standingPigs.map((pig) => sideBadge(pig.rank))).toEqual(['sappr', 'sappr', 'snipr'])
   // exe: 0x42B914..0x42B92F — CHANGE TEAM passes over every nation kept, the
   // last game's second side's too.
   const kept = last.map((side) => side.picked)
   let expected = (kept[0] + 1) % 6
   while (kept.includes(expected)) expected = (expected + 1) % 6
   expect(changeTeam(sides, 0, TEAMS, seeded(5))[0].nation).toBe(expected)
+})
+
+test('#1396 R2 LEFT on a class CHANGE RANKS does not offer gives GRUNT', { tag: '@nodata' }, () => {
+  const sides = openSide(stoppedSides(stoppedCampaign(), lastSetUp()), 0, TEAMS, seeded(3))
+  expect(sides[0].pigs[2].rank).toBe(6)
+  // exe: 0x42B807..0x42B827 — the search of the six runs out at place 6, and one
+  // less is the last, GRUNT.
+  expect(stepRank(sides, 0, 2, -1)[0].pigs[2].rank).toBe(0)
+  // [gap] RIGHT reads past the exe's list, at place 7: the remake gives the
+  // list's first, COMMANDO.
+  expect(stepRank(sides, 0, 2, 1)[0].pigs[2].rank).toBe(4)
+})
+
+test('#1396 R2 a pig named by hand after the stop is named anew by CHANGE TEAM, unless its slot was marked before', { tag: '@nodata' }, () => {
+  // exe: 0x42B120..0x42B126 — no mark with one side in play or none.
+  const last = renameSetUpPig(lastSetUp(), 0, 3, 'MINE', 2)
+  let sides = openSide(stoppedSides(stoppedCampaign(), last), 0, TEAMS, seeded(3))
+  sides = renameSetUpPig(sides, 0, 2, 'TYPED', STOPPED_SIDES)
+  expect(sides[0].pigs[2].name).toBe('TYPED')
+  const [army] = changeTeam(sides, 0, TEAMS, seeded(5))
+  expect(TEAMS[army.nation].pigNames).toContain(army.pigs[2].name)
+  // The mark the last set-up left holds: the campaign's own pig keeps its name.
+  expect(army.pigs[3].name).toBe(NAMES[3])
 })
 
 test('#1396 R2 the promotion points become 0, and the one side reads START GAME', { tag: '@nodata' }, () => {

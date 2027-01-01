@@ -12,12 +12,12 @@ import type { ElectronApplication, Page } from '@playwright/test'
 
 import { expect, test } from '../app'
 import { tap } from '../controller'
-import { TEST_TEAM, choose, goBack, labels, lightRow, raiseCampaign, selection, standing } from '../menu'
+import { TEST_TEAM, choose, goBack, labels, lightRow, raiseCampaign, selection, setSlots, standing } from '../menu'
 import { barFill } from '../../src/lib/game/loadPage'
 
 type Pow = {
-  levelSelect: { open(sides: number): void; stop(lost: number[]): void }
-  sideScreen: { board(): string[]; arrows(): boolean }
+  levelSelect: { open(sides: number): void; stop(lost: number[], classes?: number[]): void }
+  sideScreen: { board(): string[]; arrows(): boolean; sides(): { pigs: { rank: number }[] }[] }
   briefing: { drawn(): { page: string | null; steps: number; barNow: number } }
 }
 
@@ -104,6 +104,42 @@ test('#1396 a level picked after the stop: the army alone, START GAME, and the p
   // screen the next spec can leave.
   await page.evaluate(() => (window as unknown as { pow: Pow }).pow.levelSelect.open(2))
   await expect(page.locator('#levelselect')).toBeVisible()
+})
+
+test('#1396 R2 a PLAYER screen seen before: the army as the campaign left it, each class with its badge', async ({ app }) => {
+  const { page } = app
+  await choose(page, 'MULTI-PLAYER')
+  await expect(page.locator('#multiplayer')).toBeVisible()
+  await setSlots(page, ['PLAYER', 'PLAYER', 'OFF', 'OFF'])
+  await choose(page, 'DONE', 'multiPlayer')
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await choose(page, 'SURVIVAL-STRATEGY', 'levelSelect')
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#sides')).toBeVisible()
+  await standing(page, 'sideScreen')
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#menu')).toBeVisible()
+
+  await raiseCampaign(page, TEST_TEAM)
+  // BOMBARDIER, SABOTEUR, a lost one, SPY and HERO.
+  const classes = [2, 7, 4, 10, 14, 0, 0, 0]
+  await page.evaluate(
+    (given) => (window as unknown as { pow: Pow }).pow.levelSelect.stop([2], given),
+    classes
+  )
+  await expect(page.locator('#levelselect')).toBeVisible()
+  await standing(page, 'levelSelect')
+  await choose(page, 'SURVIVAL-STRATEGY', 'levelSelect')
+  await tap(page, 'menuSelect')
+  await expect(page.locator('#sides')).toBeVisible()
+  await standing(page, 'sideScreen')
+  // exe: 0x42D13F, 0x42D20F — neither the classes nor the names are dealt.
+  const ranks = await page.evaluate(() => (window as unknown as { pow: Pow }).pow.sideScreen.sides()[0].pigs.map((pig) => pig.rank))
+  expect(ranks).toEqual(classes)
+  expect((await labels(page, 'sideScreen')).slice(4).map((name) => name === '')).toEqual([false, false, true, false, false])
+  // exe: table 0x4D29F8 — heavy's, sapper's, none, sniper's, heavy's.
+  await page.screenshot({ path: 'test-results/campaign-stop-kept.png' })
+  expect(app.errors()).toEqual([])
 })
 
 test('#1396 R4 BACK on that level select asks, YES is the MAIN MENU, and MULTI-PLAYER works again', async ({ app }) => {

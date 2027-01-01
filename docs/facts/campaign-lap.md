@@ -106,6 +106,16 @@ the step picks are [films.md](films.md); the save's fields are
   missions and kills; no arrows blink beside the lit pig (0x427F0E..0x427F1D);
   CHANGE TEAM passes over the nations the last set-up's sides kept
   (0x42B914..0x42B92F). `ui/sideScreen.ts`.
+- `[exe]` **The army kept as the campaign left it has classes no set-up gives**,
+  and every class has its badge there ([ranks.md](ranks.md)). LEFT on a pig of
+  a class CHANGE RANKS does not offer gives GRUNT, the last of the six
+  (0x42B807..0x42B827). `stepRank` in `lib/game/multiPlayerSetup.ts`.
+- `[gap]` RIGHT on such a pig reads past the exe's list of six, onto stack this
+  path does not write, so the class it gives is not known. The remake gives
+  COMMANDO, the first of the list.
+- `[exe]` **A pig named by hand there is named anew by CHANGE TEAM**: the slot
+  is marked only with more than one side in play (0x42B120..0x42B126). A mark
+  the last set-up left still holds. `renameSetUpPig`.
 - `[exe]` **START GAME ends the program**, whichever level it is: the
   multi-player loading picture comes up, its bar makes 15 of its 17 steps, and
   the exe faults (0x47E905..0x47E983, 0x45F25D..0x45F26A). A defect, built as
