@@ -40,11 +40,9 @@ test('the row: the count, the cone and the colour', { tag: '@nodata' }, () => {
   expect(FUSE_TRAIL.heldAt).toBe(0x5a)
   // exe: effects/fuse.md, 0x48B85C — the record it renews keeps the gravity and
   // the colour Init gave it (0x4892C8): gravity 2, and the 0x4000 colour, which is
-  // red 15, green 0..14, blue nothing (effects/cloud.md, 0x489839).
+  // 16 of red in five bits a channel; what a record wears of it is the next test.
   expect(FUSE_TRAIL.gravity).toBe(2)
-  expect(FUSE_TRAIL.red).toBe(15)
-  expect(FUSE_TRAIL.greens).toBe(15)
-  expect(FUSE_TRAIL.blue).toBe(0)
+  expect(FUSE_TRAIL.colour).toEqual([16, 0, 0])
   // exe: effects/fuse.md, 0x432442 — hung 0x3C up the charge.
   expect(FUSE_LIFT).toBe(0x3c)
 })

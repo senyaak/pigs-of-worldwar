@@ -109,7 +109,7 @@ test('the field draws 0x58 and 0x5A with row 3, 0x4A with row 6, and 0x54 still 
   crack.update(FRAME_SECONDS)
   expect(crack.smoke()).toBe(12)
   expect(crack.fire()).toBe(0)
-  // UNCHANGED: the grenade's own 0x54 is row 0 — B's seventy red sprites on frame 1.
+  // UNCHANGED: the grenade's own 0x54 is row 0 — B's seventy orange sprites on frame 1.
   // exe: effects/rows.md, § Row 0.
   const grenade = createEffectField(() => 0)
   grenade.blast(AT, LOB_EFFECT_ID)
