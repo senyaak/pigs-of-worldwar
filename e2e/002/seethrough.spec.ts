@@ -207,21 +207,21 @@ test('R1 (#1342): a wall, a tree or a piece of scenery before the pig is drawn w
 
     // exe: weapons/fire/blast-visual-row.md, 0x49E000..0x4A6000 — nothing fades.
     expect(await fadedCount(page), `${what} is faded`).toBe(0)
-    const solid = await pigPixels(page, blockers.map(({ id }) => id))
     await page.screenshot({ path: `test-results/seethrough/hidden-${what.replace(' ', '-')}.png` })
+    const solid = await pigPixels(page, blockers.map(({ id }) => id))
 
     // R3: the same look with the patch on, and he shows through.
     await fadeOn(page, true)
     await advanceUntil(page, `${what} see-through`, async () => (await fadedCount(page)) > 0)
-    const faded = await pigPixels(page, [])
     await page.screenshot({ path: `test-results/seethrough/faded-${what.replace(' ', '-')}.png` })
+    const faded = await pigPixels(page, [])
     await fadeOn(page, false)
     await advance(page, 40)
     expect(await fadedCount(page), 'the patch off again').toBe(0)
 
     console.log(`${what}: ${solid.drawn} of ${solid.bare} pixels of the pig, ${faded.drawn} with the patch on`)
     expect(solid.bare, 'the pig is in the picture').toBeGreaterThan(500)
-    // A house wall has no hole; a fir has gaps between its leaves, and a dummy is thin.
+    // A house wall has no hole; round a fir and a dummy a part of him may show.
     if (whole) expect(solid.drawn, `the pig shows through ${what}`).toBe(0)
     else expect(solid.drawn, `${what} hides too little of the pig`).toBeLessThan(solid.bare * 0.6)
     expect(faded.drawn, `the patch shows the pig through ${what}`).toBeGreaterThan(solid.drawn + solid.bare * 0.2)
