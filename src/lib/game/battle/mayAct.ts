@@ -10,9 +10,13 @@ import { inTheDoor } from './doorClip'
 import { gesturing } from './waits'
 
 /** State 5, the acting pig off the ground (0x467A28, 0x468B96). A standing jump
- * is in it from the first frame of its crouch (0x46C243). */
+ * is in it from the first frame of its crouch (0x46C243), and one asked for on a walk
+ * from that frame on, the step it still takes there included (0x46B6B9, 0x46C199). */
 export const offTheGround = ({ game, jetpack, state }: BattleCore): boolean =>
-  state.loco.airborne !== null || state.loco.windUp > 0 || jetpack.holds(game.currentPig)
+  state.loco.airborne !== null ||
+  state.loco.windUp > 0 ||
+  state.loco.jumpBehind !== null ||
+  jetpack.holds(game.currentPig)
 
 /** `[pig+0x388]` above 0 (0x467A7E, 0x468BA8). Going in zeroes the count
  * (`objects/building-to-vehicle.md`, 0x469F7B), and a pig inside is not on the

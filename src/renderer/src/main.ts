@@ -31,8 +31,9 @@ import { initTitleScreen } from './ui/titleScreen'
 import { FrontendEntry, titleShows } from '../../lib/game/titleScreen'
 import { initDebrief } from './ui/debrief'
 import { ResultsPage, initBattleResults } from './ui/battleResults'
+import { leaveResults } from './ui/resultsRoad'
 import type { BattleResults } from '../../lib/game/battleResults'
-import { PageExit } from '../../lib/game/resultsKeys'
+import type { PageExit } from '../../lib/game/resultsKeys'
 import { initLoadingPig } from './ui/loadingPig'
 import type { CrossingRequest } from './ui/loadingPig'
 import { createMissionRoad } from './ui/missionRoad'
@@ -64,7 +65,7 @@ import type { ActionEnd } from './actions/actions'
 import { SCREEN, feText, loadFrontend } from './ui/barScreen'
 import { installSargeConsole, sarge } from './audio/sarge'
 import { createFrontMusic } from './audio/frontMusic'
-import { MusicStage } from '../../lib/game/frontMusic'
+import { MusicStage, endsBattleMusic } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { sharedBank } from './audio/bank'
 import { engineMix, speechIsOn } from './audio/mixer'
@@ -240,13 +241,20 @@ const promotionHint = createPromotionHint({
   stopAmbient: () => setAmbient(false)
 })
 
-/** Where a view stands for the front end's music: a record of the front
- * end, its title screen, the debrief, the newspaper, or anywhere else. */
+/** Whether the load screen that is up, or was last, lies over a battle's last
+ * frame. */
+let crossingOverBattle = false
+
+/** Where a view stands for the music: a record of the front end, its title
+ * screen, the debrief, the newspaper, a battle and what stands on its sound
+ * after it, or anywhere else. */
 const musicStage = (view: View): MusicStage => {
   if (isRecord(view)) return MusicStage.Record
   if (view === 'title') return MusicStage.Title
   if (view === 'debrief') return MusicStage.Debrief
   if (view === 'paper') return MusicStage.Paper
+  if (view === 'battle') return MusicStage.Battle
+  if (view === 'results' || (view === 'crossing' && crossingOverBattle)) return MusicStage.AfterBattle
   return MusicStage.Elsewhere
 }
 
@@ -266,7 +274,10 @@ function show(view: View, way = Way.Forward): void {
   shownView = view
   // The front end opening plays Track02, the debrief plays it again, and
   // leaving them stops it (lib/game/frontMusic.ts).
-  frontMusic.arrive(musicStage(view))
+  const stage = musicStage(view)
+  // …and what a battle left playing stops first (0x43C605, 0x47E6DA).
+  if (endsBattleMusic(stage)) battle.freeSound()
+  frontMusic.arrive(stage)
   // …and right after it the sound engine is handed its levels, the title
   // screen being inside the front end too (0x426E05..0x426EA3, after the play
   // at 0x426D36).
@@ -497,6 +508,7 @@ function screenCopy(): HTMLCanvasElement {
 /** Put the load screen up and run one crossing over `copy`. */
 function cross(request: Omit<CrossingRequest, 'odd'>, overBattle: boolean): Promise<void> {
   byId('loading-pig').classList.toggle('over-battle', overBattle)
+  crossingOverBattle = overBattle
   show('crossing')
   return loadingPig.run({ ...request, odd: oddSide(rand()) })
 }
@@ -745,7 +757,7 @@ function afterTheBattle(...[exit, fallen, kills, medals, rotations, results]: Pa
   // the skirmish table after any other (the wrapper's pick, 0x482B6B..0x482B72;
   // `debrief/notes.md` § The wrapper). The toolbar's walk-out has none.
   if (skirmishBattle && lastSkirmish && results) {
-    battleResults.show(lastSkirmish.deathMatch ? ResultsPage.DeathMatch : ResultsPage.Skirmish, results)
+    battleResults.show(lastSkirmish.deathMatch ? ResultsPage.DeathMatch : ResultsPage.Skirmish, results, lastSkirmish.network)
     show('results')
     void battleResults.load()
     return
@@ -848,9 +860,9 @@ const debrief = initDebrief({
 })
 
 // BATTLE RESULTS' two ways out (lib/game/resultsKeys.ts): ESC plays the same
-// level again from the teams as they were — nothing of a skirmish is kept, so
-// the same muster builds them again (the rollback, 0x482B95..0x482BF0), and a
-// game of more than one player opens with no load screen
+// level again from the teams as they were, off the network only — nothing of a
+// skirmish is kept, so the same muster builds them again (the rollback,
+// 0x482B95..0x482BF0), and a game of more than one player opens with no load screen
 // (`beforeMission`, 0x47E8AC); SPACE goes back over `pigbkpc1` to the level
 // select, lit on the item the skirmish was started from
 // (`frontend/generate-cursor.md` § Back from a skirmish, 0x42721D).
@@ -859,21 +871,31 @@ const resultsExits: PageExit[] = []
 const battleResults = initBattleResults({
   onExit: (exit) => {
     resultsExits.push(exit)
-    const again = lastSkirmish
-    if (exit === PageExit.Replay && again) {
-      startSkirmish(again, freshSeed())
-      return
-    }
-    if (netSession.held()) {
-      backToFrontend(afterNetBattle)
-      return
-    }
-    backToFrontend(() => {
-      // The frontend's mode 2 keeps each side's nation for its screen
-      // (0x427116..0x42714D).
-      setUp = afterSkirmish(setUp)
-      levelSelect.reopen(setUp.length)
-      openRecord('levelselect')
+    leaveResults(exit, {
+      session: netSession,
+      again: () => {
+        if (lastSkirmish === null) {
+          console.warn('BATTLE RESULTS left to play again with no skirmish played: the page stays')
+          return
+        }
+        startSkirmish(lastSkirmish, freshSeed())
+      },
+      toFrontend: backToFrontend,
+      levelSelect: () => {
+        // The frontend's mode 2 keeps each side's nation for its screen
+        // (0x427116..0x42714D).
+        setUp = afterSkirmish(setUp)
+        levelSelect.reopen(setUp.length)
+        openRecord('levelselect')
+      },
+      // The front end's mode 2 in a network game, each machine's own army kept
+      // (0x4271D6..0x42721D).
+      hostLevelSelect: () => {
+        setUp = [ownNetSide()]
+        levelSelect.reopen(NET_SIDES)
+        openRecord('levelselect')
+      },
+      playerScreen: () => toSide(0)
     })
   }
 })
@@ -1250,6 +1272,8 @@ interface Skirmish {
   sides: SetUpSide[]
   /** The level GENERATE made, whose set `map` is; null for a listed level. */
   generated: GeneratedLevel | null
+  /** A network game's battle (`[0x51ABC8]`), which ESC does not play again. */
+  network: boolean
 }
 /** The last skirmish started, or null before one. */
 let lastSkirmish: Skirmish | null = null
@@ -1510,7 +1534,7 @@ const sideScreen = initSideScreen({
     }
     if (generatedPick !== null) {
       const level = launchPick(generatedPick.level)
-      startSkirmish({ map: level.map, deathMatch: generatedPick.deathMatch, sides: setUp, generated: level }, freshSeed())
+      startSkirmish({ map: level.map, deathMatch: generatedPick.deathMatch, sides: setUp, generated: level, network: false }, freshSeed())
       return
     }
     if (picked === null) {
@@ -1518,7 +1542,7 @@ const sideScreen = initSideScreen({
       openRecord('levelselect', Way.Unlinked)
       return
     }
-    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp, generated: null }, freshSeed())
+    startSkirmish({ map: picked.map, deathMatch: picked.deathMatch, sides: setUp, generated: null, network: false }, freshSeed())
   },
   // The first side's BACK goes to where the level was chosen: the level list,
   // the cursor where the pick left it, or RANDOM GENERATED LEVEL for a
@@ -1612,7 +1636,7 @@ function startNetBattle({ start, sides, channel }: Started): void {
   const { level, seed, deathMatch } = start
   levelSelect.setCustom(level.states)
   const generated = launchFromStart(level, seed)
-  startSkirmish({ map: generated === null ? start.map : generated.map, deathMatch, sides, generated }, seed, channel)
+  startSkirmish({ map: generated === null ? start.map : generated.map, deathMatch, sides, generated, network: true }, seed, channel)
 }
 
 /** What the host's TAB starts: the level chosen, with a seed of its own
@@ -1627,20 +1651,6 @@ function hostStart(): StartBlock | null {
   if (picked === null) return null
   const level = { source: LevelSource.Listed, code: '', states: levelSelect.custom() }
   return { map: picked.map, deathMatch: picked.deathMatch, seed, level }
-}
-
-/** After a network battle (the front end's mode 2, 0x47E49F..0x47E4A1): the
- * host on the level list, the others on their PLAYER screen, the game opened
- * to joiners again, each machine's own army kept. */
-function afterNetBattle(): void {
-  netSession.afterBattle()
-  if (!netSession.hosting()) {
-    toSide(0)
-    return
-  }
-  setUp = [ownNetSide()]
-  levelSelect.reopen(NET_SIDES)
-  openRecord('levelselect')
 }
 
 /** The sides a network game counts before it starts. The network level list
@@ -1927,17 +1937,18 @@ if (window.pow) {
   // skirmish's end puts it up — on the last skirmish's map, or the
   // level select's first.
   window.pow.results = {
-    open: async (page, results: BattleResults) => {
+    open: async (page, results: BattleResults, network = false) => {
       skirmishBattle = true
       campaignBattle = false
       lastSkirmish = lastSkirmish ?? {
         map: 'PLAY1',
         deathMatch: page === ResultsPage.DeathMatch,
         sides: newSides(results.sides.map(() => SlotState.Player), teams(), Math.random),
-        generated: null
+        generated: null,
+        network
       }
       resultsExits.length = 0
-      battleResults.show(page, results)
+      battleResults.show(page, results, network)
       show('results')
       await battleResults.load()
     },

@@ -135,6 +135,10 @@ export type BattleEvent =
       /** A ROUND dealt it, a bullet in the body: the one pain squeal that
        * stays where the pig was hit (audio/battleAudio.ts). */
       round?: true
+      /** …a BLADE did, or a fire-rain DROPLET: each arm squeals at a volume and a
+       * pitch of its own (0x476097, 0x477EA5). */
+      blade?: true
+      droplet?: true
       /** The arm that dealt it plays a sound of its OWN in place of the pain
        * squeal — a turning gun's bat (`batted`, 0x440531). */
       ownSound?: boolean
@@ -142,9 +146,9 @@ export type BattleEvent =
   /** A blow a DEAD pig refuses, still heard: the blade's, the round's and the
    * hull's arms play the pain squeal after `TakeDamage`, whatever it answered
    * (0x476079..0x476097, 0x478885, 0x47843F), and it returns before the number
-   * for one in state 6 or 7 (0x467AC9..0x467AE4). `at` and `round` as on
+   * for one in state 6 or 7 (0x467AC9..0x467AE4). `at` and the arm as on
    * `damaged`, which carries every other blow's squeal. */
-  | { kind: 'squealed'; at: Point; pig: PigId; round?: true }
+  | { kind: 'squealed'; at: Point; pig: PigId; round?: true; blade?: true; droplet?: true }
   /** The training ground's floor caught this pig: it fell under one point and
    * was left on one (lib/game/health.ts, `hurtPig`). No cause is named because
    * the exe's arm does not ask for one (0x467c76). */
@@ -344,6 +348,9 @@ export type BattleEvent =
    * state machine (0x43699d), before it beds into the ground
    * (lib/game/mines.ts). */
   | { kind: 'mineArmed'; at: Point }
+  /** …and a pig has just LAID one, 35 or 36: `at` is the pig, whose place the
+   * laying arm gives the sound (0x47B2F6, lib/game/lobs.ts). */
+  | { kind: 'mineLaid'; at: Point }
   /** …or met water: every water contact reports this first, and then which of
    * the two it was (`Projectile::OnHitLandscape`, 0x4377d0). */
   | { kind: 'splashed'; at: Point }
@@ -476,9 +483,9 @@ export type BattleEvent =
    * the pig, where the bush stands. */
   | { kind: 'bushSneezed'; pig: PigId; at: Point }
   /** A blade met a DISGUISE: the exe diverts the whole strike to a knock on
-   * wood — FT_WOOD, no damage, no throw, and not a reveal
-   * (lib/game/strikes.ts). */
-  | { kind: 'struckWood'; at: Point }
+   * wood — FT_WOOD and the pig's own low squeal, no damage, no throw, and not a
+   * reveal (lib/game/strikes.ts). */
+  | { kind: 'struckWood'; at: Point; pig: PigId }
 
   // ——— the map ———
   /** Something on it has been knocked down. `bog` when it is the outhouse,
@@ -695,8 +702,10 @@ export type BattleEvent =
   /** The PREGAME CARD's light moved, or FIRE took an item (0x490976..0x490B71,
    * lib/game/battle/pregame.ts): one click each. */
   | { kind: 'pregameClicked' }
-  /** …and PLAY THIS LEVEL closed it: the battle starts. */
-  | { kind: 'pregameClosed' }
+  /** The battle STARTS, once in its life, and off the training ground a sting
+   * plays (0x496C0F..0x496C25): on its first step, or, under the pregame card,
+   * as PLAY THIS LEVEL closes it (lib/game/battle/opening.ts). */
+  | { kind: 'battleOpened' }
   /** …or GENERATE ANOTHER did: this level is thrown away for a new one. */
   | { kind: 'generateAnother' }
   /** SKIP TURN was used — in silence, but for the card put away after it. */

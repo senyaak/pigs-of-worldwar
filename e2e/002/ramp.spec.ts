@@ -295,8 +295,10 @@ test("…and the gap IS jumpable, which is what settles how a pig is held up", (
   let jumped = false
   let flew = false
   for (let i = 0; i < 220; i++) {
-    // Run west and jump at the lip — as late as the pig is still held up.
-    const wantJump = !jumped && state.x < -1150 && state.airborne === null
+    // Run west and jump at the lip: late, but a step short of where nothing holds the
+    // pig up, for it takes that frame's 52 before it leaves the ground, and off the edge
+    // it falls with no jump (exe: movement/jump.md, 0x46B6B9, 0x46B969).
+    const wantJump = !jumped && state.x < -1030 && state.airborne === null
     if (wantJump) jumped = true
     updateLocomotion(state, query, { walk: 1, turn: 0, jump: wantJump }, STEP_SECONDS, field)
     if (state.airborne !== null) flew = true

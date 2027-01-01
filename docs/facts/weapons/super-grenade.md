@@ -35,6 +35,6 @@
   `weapons/missiles/press-chain.md`), with the row's own reach, force and
   damage. 0x46 reads parameter row 0, as 0x54 does (slot 46, arm 0x488F80,
   `effects/parameters.md` § Which ids read which row), so the picture is the
-  grenade's: a dark red fireball, a near-black one, grey puffs
+  grenade's: an orange fireball, a near-black one, grey puffs
   (`effects/rows.md` § Row 0). `Lob.effect` on row 27 in
   `lib/game/grenade.ts`; `unit/superGrenadeFan.spec.ts`.

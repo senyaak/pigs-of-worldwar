@@ -5,8 +5,8 @@
 // position and the damage — and they pass it `amount >> 7`, which is the whole
 // reason health is worth counting in POINTS (lib/game/health.ts). That
 // function makes effect **0x35** and hangs the value on it at `+0xd4`, with a
-// style at `+0xd8`; a hit's colour is picked out of a 16-byte record per team at
-// 0x4cf1e4. `damage/notes.md`.
+// style at `+0xd8`; a hit's colour is picked out of a 16-byte record per skin at
+// 0x4cf1e0. `damage/notes.md`.
 //
 // So a number is an entry of the battle's one list of effects like the rest
 // (lib/game/effectField.ts, `number`), and one the pool KEEPS (0x488E6D): it is never
@@ -19,17 +19,15 @@
 // and has drifted about 50 toward −x and −z. A heal's lays a small heart round it too, every
 // sixth of its first sixty frames (0x48B92D).
 //
-// Not built, and the remake's own instead: its glyphs and their size, and the hearts,
-// for which the dashboard draws one standing beside the number (ui/hud/numbers.ts).
-// The hearts are laid and rolled all the same, since the stream moves on by them.
-//
-// Where a number ends up ON SCREEN is a projection and belongs to whatever holds the
-// camera; this is what there is, in game space (Y-down).
+// What is here is in game space (Y-down). How its digits lie on the screen is
+// lib/game/numberDigits.ts, and the digits and the hearts are drawn by
+// three/damageNumbers.ts.
 
 import type { Effect } from './effects'
 import { layMote, particleAt, stepSlots } from './particleSlots'
 import type { ParticleArray } from './particleSlots'
 import type { Mote, MoteKind } from './motes'
+import { TEAM_COLOURS } from './nations'
 import type { Point } from './pose'
 import type { Random } from './random'
 
@@ -83,23 +81,43 @@ export const NUMBER_WAIT = 25
  * Which of the two a number is — the exe's own fifth argument to 0x487B90, and
  * the only difference between a hit's number and a heal's.
  *
- * Style 0 builds its colour out of the 16-byte record per team at 0x4CF1E0
+ * Style 0 builds its colour out of the 16-byte record per skin at 0x4CF1E0
  * (0x487c33); style 1 takes the fixed word 0x6405 (0x487c19). Read as r in the
- * high five bits that is (25, 0, 5) of 31 — a hot pink-red, which is what play
- * remembers of a heal: "сердечки рядом с цифрами, покрашено всё в розовый цвет".
+ * high five bits that is (25, 0, 5) of 31, the hearts' own colour.
  */
 export type NumberStyle = 'damage' | 'heal'
 
+/** The colour a heal's number is in, the word 0x6405 (0x487C19). */
+const HEAL_COLOUR: MoteKind['colour'] = [25, 0, 5]
+
+/** The record everything hurt but a pig has its number in, the first: the dummy and the
+ * targets (0x48DA5A, 0x48DAF8), a building (0x43F75D) and a vehicle (0x49A2A5). */
+export const NO_PIGS_SKIN = 0
+
+/** The colour a hit's number is in, by the hurt pig's skin: its words' record with each
+ * channel cut to five bits (0x487C33..0x487C73). */
+const hitColour = (skin: number): MoteKind['colour'] => {
+  const [r, g, b] = TEAM_COLOURS[skin]
+  return [r >> 3, g >> 3, b >> 3]
+}
+
 /** What effect 0x35 carries: its particles, the number first, then a heal's hearts. */
 export interface DamageNumber extends ParticleArray {
-  /** The damage, in points — what the exe puts on the effect. */
+  /** The damage, in whole points — what the exe puts on the effect. */
   value: number
   style: NumberStyle
 }
 
 /** The effect's Init (0x488E4F). */
-export function beginNumber(at: Point, value: number, style: NumberStyle, array: ParticleArray): DamageNumber {
-  layMote(array, () => particleAt(NUMBER_MOTE, at, { x: 0, y: -NUMBER_CLIMB, z: 0 }))
+export function beginNumber(
+  at: Point,
+  value: number,
+  style: NumberStyle,
+  skin: number,
+  array: ParticleArray
+): DamageNumber {
+  const kind: MoteKind = { ...NUMBER_MOTE, colour: style === 'heal' ? HEAL_COLOUR : hitColour(skin) }
+  layMote(array, () => particleAt(kind, at, { x: 0, y: -NUMBER_CLIMB, z: 0 }))
   return Object.assign(array, { value, style })
 }
 
@@ -115,7 +133,7 @@ export function advanceNumber(one: DamageNumber, frame: number, random: Random):
   stepSlots(one, random)
 }
 
-/** One as a renderer projects it. */
+/** One that is up. */
 export interface FloatingDamage extends Point, Pick<DamageNumber, 'value' | 'style'> {
   /** Its particle's age: 0 at the hit, `PARTICLE_DEAD` as it goes out. */
   age: Mote['age']
@@ -123,9 +141,10 @@ export interface FloatingDamage extends Point, Pick<DamageNumber, 'value' | 'sty
 
 export interface DamageNumbers {
   /** Something took `value` points at this spot — or got them back, which is
-   * the same number in the exe with one argument changed. */
-  show(at: Point, value: number, style?: NumberStyle): void
-  /** Every one still floating, oldest first — what a renderer projects. */
+   * the same number in the exe with one argument changed. `skin` is the hurt pig's
+   * (lib/game/nations.ts), and where none is given there is no pig. */
+  show(at: Point, value: number, style?: NumberStyle, skin?: number): void
+  /** Every one still floating, oldest first. */
   all(): FloatingDamage[]
   /** How many the beat after a blow still waits for — "the last damage"
    * (lib/game/aftermath.ts). */
@@ -134,14 +153,17 @@ export interface DamageNumbers {
 
 /** The part of the battle's list this needs (lib/game/effectField.ts). */
 export interface NumberField {
-  number(at: Point, value: number, style: NumberStyle): void
+  number(at: Point, value: number, style: NumberStyle, skin?: number): void
   all(): readonly Effect[]
 }
 
 export function createDamageNumbers(field: NumberField): DamageNumbers {
   return {
-    show(where, value, style = 'damage') {
-      if (value > 0) field.number(where, value, style)
+    show(where, value, style = 'damage', skin = NO_PIGS_SKIN) {
+      // It is handed the whole points (0x467B68, 0x46807A). A hit of under one has no number
+      // (0x467B4B, 0x48D9B6), and a heal of any has (0x46806E).
+      const points = Math.trunc(value)
+      if (style === 'heal' ? value > 0 : points > 0) field.number(where, points, style, skin)
     },
     all: () =>
       field.all().flatMap(({ number }) => {

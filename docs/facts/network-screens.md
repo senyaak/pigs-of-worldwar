@@ -128,6 +128,17 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 - `[exe]` **After a battle** the host returns to the level list and the
   others to their PLAYER screen. The game opens to newcomers again
   (0x47E49F..0x47E4A1).
+- `[exe]` **BATTLE RESULTS offers no RETRY after a network battle**, and ESC
+  there does what SPACE does: the page closes, the host is on MULTI-PLAYER
+  SELECT LEVEL and a joiner on the PLAYER screen, the game still held, and no
+  battle starts (`frontend/network-results-esc.md`, 0x4845B4, 0x485208,
+  0x427207). The pad's ACTION the same (0x4852AB). It goes by the battle having
+  been a network game's, not by the game still being held. The survival page's
+  backdrop is `multipl2`, whose right-hand key box is empty (0x483D2B); the
+  death match page has `overlay` over `[ESCAPE] RETRY` at (457, 441)
+  (0x484FBD). The other machines are told nothing. `ui/battleResults.ts`,
+  `ui/resultsRoad.ts`; `unit/networkResults.spec.ts`,
+  `e2e/001/battle-results.spec.ts`.
 
 ## Not built yet
 
@@ -143,5 +154,3 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 - `[gap]` **What a joiner sees when the host leaves** was not measured
   (`frontend/network-lobby.md`, the open question). Here the joiner's game is
   lost. The read is senyaak/pigs-disasm#975.
-- `[gap]` **ESC (replay) on the results page of a network game** is not read.
-  Here it replays the battle on this machine alone. The read is senyaak/pigs-disasm#976.

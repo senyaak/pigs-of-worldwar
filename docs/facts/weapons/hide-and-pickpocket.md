@@ -7,7 +7,7 @@
   not on the list, so the pig passes for a cactus near enough, or for the crate
   ([../detail-level.md](../detail-level.md)) — the hidden pig is untargetable, off
   the plate, the blip and the picture, a blade on it KNOCKS ON WOOD for
-  nothing, the cover drops in the pig's own next turn, when its card is over
+  nothing but a low squeal ([../battle-sound.md](../battle-sound.md)), the cover drops in the pig's own next turn, when its card is over
   ([../turns.md](../turns.md)), and the enemy's spies
   start every battle hidden. The theft is the heal's cone with a looser
   filter (allies and corpses qualify), a random whole slot, a laugh, and a
@@ -57,5 +57,15 @@
   radius, the share taken uncut (0x48EB2E, 0x48CC40..0x48CC4F): a grenade 1024 from a
   `TREEG`'s middle takes 17 off it, where a pig would lose 13. `lib/game/disguise.ts`,
   `lib/game/decoyBox.ts`; `unit/disguiseBox.spec.ts`.
-  `[gap]` A grenade flies through the disguise, and a shell or a missile goes off at the
-  pig's own box ([#1838](https://github.com/senyaak/pigs-of-worldwar/issues/1838)).
+- `[exe]` **A thrown lob bounces off the disguise, and a contact round or a missile goes
+  off on it** (`weapons/fire/walk-into-lob.md` § The lob against a decoy). Whatever
+  bounces off a prop comes off a disguise the same way, at the disguise's box: the
+  disguise does not move and loses nothing, and the fuse runs on (0x413192..0x4131EF,
+  0x4382EB..0x43832D). Over 10 a frame, and more than 3 frames after its last, it clunks
+  as off any object (0x43837B..0x4383DA); off a pig in sight it is silent. A contact
+  round that is armed, the jetpack's pack and the two missiles go off there (0x438462,
+  0x438481), and a laid charge coming down on one is stilled on top of it (0x4384DF). A
+  shell over a crate flies on through the place where the pig would be. How much speed a
+  lob keeps is a prop's ([#1581](https://github.com/senyaak/pigs-of-worldwar/issues/1581)).
+  `lib/game/bodyTouch.ts` (`disguisesTouched`), `lib/game/lobs.ts` (`settle`);
+  `unit/lobMeetsDisguise.spec.ts`.

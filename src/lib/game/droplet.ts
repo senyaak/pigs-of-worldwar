@@ -162,7 +162,7 @@ export function scorch(
   const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
   const hurt = (amount: number): void => {
     const outcome = hurtPig(pig, amount, world.training, emit)
-    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true })
+    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, droplet: true })
     if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by, gibbed: true })
   }
   const points = row.damage / DAMAGE_UNIT

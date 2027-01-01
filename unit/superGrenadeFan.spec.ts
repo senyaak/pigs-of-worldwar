@@ -285,7 +285,7 @@ test('R1 (#625): a 27 that bursts draws effect 0x46, not the family default 0x54
   expect(blasts[0].force).toBe(row.force)
 })
 
-test('R1 (#625): effect 0x46 is drawn on parameter row 0 — the red fireball, the near-black one, the grey puffs', { tag: '@nodata' }, () => {
+test('R1 (#625): effect 0x46 is drawn on parameter row 0 — the orange fireball, the near-black one, the grey puffs', { tag: '@nodata' }, () => {
   // exe: effects/parameters.md § Which ids read which row — `[0x489680 + 0x46 −
   // 1]` is slot 46, whose arm 0x488F80 sets row 0 (§ A grenade explodes on row
   // 0), the same row 0x54 reads; effects/rows.md § Row 0 — B's seventy on
