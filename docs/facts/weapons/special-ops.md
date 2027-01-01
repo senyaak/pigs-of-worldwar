@@ -35,9 +35,14 @@
   send seats it beside the target, turned on the airship, as 58's does
   ([air-strike.md](air-strike.md)); when the pig is let go the camera goes onto
   it in mode 0x0A, the jetpack's view, far back, high and 45° round
-  (`lib/game/jetCamera.ts`). `objects/airship-camera.md`, 0x4705D1;
+  (`lib/game/jetCamera.ts`). It is asked for with a cut, which that mode never ends:
+  the camera is there at once and then keeps its distance and angle exactly, with no
+  glide; only the point it looks at, 1024 ahead of the pig, trails, a third of the way
+  a step (0x4A4542, 0x4A0C1F..0x4A0C4F; `frontend/pause-snap-modes.md` § Mode 0x0A).
+  `objects/airship-camera.md`, 0x4705D1;
   `objects/airship.md`, 0x49B1B6..0x49B1C5. `lib/game/strikeCamera.ts`,
-  `three/battle/watch.ts`, `unit/strikeCamera.spec.ts`.
+  `three/battle/watch.ts`, `three/chase.ts` (`jetCut`); specs
+  `unit/strikeCamera.spec.ts`, `unit/airliftCamera.spec.ts`.
 - `[gap]` **An airship shot down with the pig aboard does not let it go.**
   The airship's destructor, while it still carries a pig, puts it down through
   the same drop as cargo 4's (`turns/clock-hold.md`, 0x499F88); no shot or blast

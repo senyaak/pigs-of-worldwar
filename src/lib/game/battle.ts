@@ -112,7 +112,9 @@ import type { AmbientAirships } from './ambientAirships'
 import type { AnimalFlock } from './animalFlock'
 import type { ChargeCamera } from './chargeCamera'
 import type { ShotCamera } from './shotCamera'
+import { StrikeLook } from './strikeCamera'
 import type { StrikeCamera } from './strikeCamera'
+import type { Throw } from './cameraShake'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
 import type { Hulls } from './hullDamage'
@@ -533,6 +535,10 @@ export interface Battle {
    * the turn ends under it (lib/game/blastCamera.ts, `setLens`). Each machine's
    * own, and only ever a place to draw from. */
   setLens(pose: TargetPose): void
+  /** …and how far a blast's shake has thrown that camera off the place kept HERE: a
+   * strike's seat, or else mode 2's (three/chase.ts, `jolted`). The screen's own too:
+   * it rolls off no stream of the battle's. */
+  jolt(by: Throw): void
   /**
    * …and whether the SKILL MENU is up: the exe's mode 10, which the clock's
    * line tells from normal mode (0x491753, lib/game/sargeMultiplayer.ts).
@@ -922,6 +928,11 @@ export function createBattle(parts: BattleParts): Battle {
       state.sargeAsked = false
     },
     setLens: core.blastCamera.setLens,
+    jolt(by) {
+      const strike = core.strikeCamera.view()
+      if (strike !== null && strike.look !== StrikeLook.Pig) core.strikeCamera.jolt(by)
+      else core.blastCamera.jolt(by)
+    },
     setSpeechOn(on) {
       state.speechOn = on
     },
