@@ -277,7 +277,7 @@
   (0x48D842, 0x48D850) makes effect 0x4B, row 13, where every other breakable leaves row 0's
   0x3E. `BOG_EFFECT_ID` in `lib/game/breakable.ts`; `unit/deathBlast.spec.ts`.
 - `[gap]` **The outhouse's 0x4B hurts nobody here.** In the exe it is a blast: reach 0x800,
-  force 0x2580, damage 0x1900, fifty points (0x48D887).
+  force 0x2580, damage 0x1900, fifty points (0x48D887). senyaak/pigs-of-worldwar#1958.
 - **A gun's round or a dart ends in row 17: one small pale-green ring and nothing
   else.** `[exe]` Skills 6, 7, 8, 9, 12, 17, 18 and 45 share the destructor arm
   0x434D73 (`weapons/round-arms.md`), which spawns effect 0x3F where the round
