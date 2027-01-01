@@ -513,6 +513,7 @@ test.describe('R2: a crate on the move against a parked vehicle', () => {
         loose: () => [],
         computer: () => false,
         blow: () => {},
+        tossed: () => false,
         medals: () => ({ spin: () => {} }),
         rand: () => 0
       }).solids({ x: 0, y: -1900, z: 0 }, 300)

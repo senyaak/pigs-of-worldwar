@@ -29,6 +29,7 @@ import { SARGE_TAKE_BACK, medalTaken, medalsTakenBack } from './medalTally'
 import { MEDAL_OPCODES } from './sergeant'
 import { downOn, tileOf } from './moveObjective'
 import { ObstacleField, boxOf } from './obstacles'
+import { isDrum } from './crateBlast'
 import { pigMiddle } from './pigBox'
 import { filedBox, placedBody } from './propBox'
 import { propBoxAt } from './propBody'
@@ -773,6 +774,14 @@ export function createScenery(
   /** The pickups there are, whatever is in them. */
   const there = (): MapObject['id'][] => [...models.keys()].filter((id) => !gone.has(id))
 
+  /** The drums on the map, which no pig ever has: standing, or on their way down, when
+   * they are not in the collision world yet. */
+  const drums = (): MapObject['id'][] =>
+    there().filter((id) => {
+      const model = models.get(id)
+      return model !== undefined && isDrum(model) && !script.absent(id) && !waits(id)
+    })
+
   return {
     obstacles,
     objects,
@@ -805,7 +814,7 @@ export function createScenery(
     },
     bodyOf: (id) => bodies.get(id) ?? null,
     lying: () =>
-      [...remaining(), ...obstacles.live()].flatMap(({ id }) => {
+      [...remaining().map(({ id }) => id), ...drums()].flatMap((id) => {
         const body = bodies.get(id)
         return body === undefined || aloft.has(id) ? [] : [body]
       }),

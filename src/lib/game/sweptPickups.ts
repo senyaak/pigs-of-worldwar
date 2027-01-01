@@ -17,19 +17,19 @@
 //
 // What it does from then on is lib/game/wokenCrates.ts.
 //
-// Whatever it does to its speed, the contact is queued (0x40A296), the one with a crate
-// under its canopy too, and hurts it on the next frame (lib/game/pickupDamage.ts): the
-// explosions' ids alone, never a gas or a heal (0x4667A0..0x4667B9).
-//
-// `[gap]` A crate under its canopy that a blast touches loses the canopy, as at any touch
-// (its `OnHit`, 0x4665B1..0x4665CE), #1631.
+// Whatever it does to its speed, the contact is queued (0x40A296), ahead of both gates: a
+// gas's and the heal's as well, round a corner, their phantom skipping the sight lines
+// (`[ph+0x52]`, 0x40A12B). It is a touch as any body's is, on the next frame
+// (lib/game/pickupDamage.ts): one under its canopy loses it, with the puff and the thud
+// (0x4665B1..0x466649), and falls the rest of the way. Only the explosions' ids hurt
+// (0x4667A0..0x4667B9).
 //
 // Pure, game space (Y-down).
 
 import { catches } from './blastCatch'
 import { blastPush } from './blastPush'
 import type { Seen } from './blastSight'
-import { pushes } from './blastSweep'
+import { pushes, sweeps } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { MapObject } from '../formats/pog'
 import type { Oriented } from './orientedBox'
@@ -54,20 +54,20 @@ export interface SweptPickups {
   swept(): readonly SweptPickup[]
   /** Wake it, if it is asleep, and add this to its speed, units a frame. */
   push(id: SweptPickup['id'], by: Velocity): void
-  /** An explosion has touched it, and hurts it on the next frame
-   * (lib/game/pickupDamage.ts). */
-  struck(id: SweptPickup['id'], blast: HurtfulBlast): void
+  /** A blast has touched it, which it hears of on the next frame (lib/game/pickupDamage.ts):
+   * null for one that hurts no pickup, a gas or a heal. */
+  struck(id: SweptPickup['id'], blast: HurtfulBlast | null): void
 }
 
 /** The sweep over the pickups of a blast of `damage`, in 128ths. `unseen` is its own
  * sight (lib/game/blastSight.ts). */
 export function sweepPickups(sweep: Sweep, damage: number, pickups: SweptPickups, unseen: Seen): void {
-  if (!pushes(sweep.effect)) return
+  if (!sweeps(sweep.effect)) return
   for (const { id, box, hung } of pickups.swept()) {
     if (!catches(sweep, { box }) || unseen(box.centre, id)) continue
     // The ids a building is hurt by, asked here at 0x4667A0..0x4667B9.
-    if (hurtsBuildings(sweep.effect)) pickups.struck(id, { at: { ...sweep.at }, radius: sweep.radius, damage })
-    if (hung) continue
+    pickups.struck(id, hurtsBuildings(sweep.effect) ? { at: { ...sweep.at }, radius: sweep.radius, damage } : null)
+    if (hung || !pushes(sweep.effect)) continue
     const { x, y, z } = box.centre
     const off = { x: x - sweep.at.x, y: y - sweep.at.y, z: z - sweep.at.z }
     pickups.push(id, blastPush(sweep.force, sweep.radius, off, PICKUP_MAKE.mass))

@@ -39,6 +39,7 @@ import type { FlightGround } from './hullFlight'
 import { createMedalSpins } from './medalSpins'
 import { createPickupDamage } from './pickupDamage'
 import { BlowCause, blowPickup } from './pickupBlow'
+import { tossDrum } from './drumToss'
 import { propBoxAt } from './propBody'
 import { createWokenCrates } from './wokenCrates'
 import type { WokenCrates } from './wokenCrates'
@@ -114,7 +115,7 @@ import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
-import { blowCrate } from './crateBlast'
+import { blowCrate, isDrum } from './crateBlast'
 import { PIG_HEADING_OFFSET } from './skeleton'
 import { createGas } from './gas'
 import { createPoison } from './poison'
@@ -806,6 +807,7 @@ export function createEngine(parts: EngineParts): Engine {
     loose: () => woken.drawn(),
     computer: (pig) => played(pig),
     blow: (id) => blow(id),
+    tossed: (id, pig) => tossed(id, walkHome.walking(pig)),
     rand: exeRand(random)
   })
   const wokenCrates = createWokenCrates(crateWorld, bus.emit)
@@ -839,7 +841,14 @@ export function createEngine(parts: EngineParts): Engine {
         const falling = new Set(airDrops.live().map((one) => one.id))
         return scenery.lying().flatMap(({ id }) => (falling.has(id) ? [] : [id]))
       },
-      touched: scenery.touched,
+      touched(id) {
+        scenery.touched(id)
+        if (!parachuting(id)) return
+        const model = scenery.pickupModel(id)
+        // A drum may catch and shake on its way down, which is a body awake's.
+        if (model !== null && isDrum(model)) wokenCrates.wake(id)
+        else airDrops.touched(id)
+      },
       sinking: (id) => wokenCrates.live().some((one) => one.id === id && one.sinking > 0),
       waiting: (id) => scenery.heldAt(id) !== null,
       shift(id, to) {
@@ -861,6 +870,24 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  const parachuting = (id: MapObject['id']): boolean => airDrops.live().some((one) => one.id === id && one.parachuting)
+  /** A pig or a vehicle has touched this pickup: whether it was a drum under its parachute,
+   * which is now tossed (lib/game/drumToss.ts). `home` is a pig's walking home. */
+  const tossed = (id: MapObject['id'], home: boolean): boolean =>
+    tossDrum(
+      id,
+      home,
+      {
+        model: scenery.pickupModel,
+        parachuting,
+        touched: scenery.touched,
+        hit: pickupDamage.hit,
+        wokenCrates: () => wokenCrates,
+        bodyOf: crateWorld.bodyOf,
+        rand: exeRand(random)
+      },
+      bus.emit
+    )
 
   /**
    * The training ground's dummies — the other thing a blow can land on, and the
@@ -1285,7 +1312,7 @@ export function createEngine(parts: EngineParts): Engine {
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas(
-    { pigs, buildings, training, poison, freeze, madness, behind: (shot) => hangs.behind(shot) },
+    { pigs, buildings, training, poison, freeze, madness, pickups, behind: (shot) => hangs.behind(shot) },
     bus.emit
   )
   // An attack clears the gas's marks (0x46965E), whichever of these says it began, and
@@ -1567,11 +1594,17 @@ export function createEngine(parts: EngineParts): Engine {
       out: bodiless,
       inTheAir: offTheGround,
       pickups: () => scenery.remaining(),
+      drumsDown: () =>
+        crateWorld.sweepable().filter(({ id }) => {
+          const model = scenery.pickupModel(id)
+          return model !== null && isDrum(model) && descending(id) !== null
+        }),
       descending,
       projectiles: () => [...filed(), ...missiles(), ...tripped()],
       decoys: () => hides.decoys()
     }),
     passed(pig, id) {
+      if (tossed(id, walkHome.walking(pig))) return
       // The crate's first touch since it was sent is handed over whatever the pig
       // carries (0x4665B1, 0x466690); one touched before is as one on the ground.
       const how = { descending: airDrops.touched(id), computer: played(pig) }
@@ -1953,6 +1986,7 @@ export function createEngine(parts: EngineParts): Engine {
     airDrops,
     wokenCrates,
     blowPickup: blow,
+    tossDrum: (id) => void tossed(id, false),
     pickupDamage,
     dropIn,
     respawns,
