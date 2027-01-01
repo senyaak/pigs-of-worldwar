@@ -1,4 +1,5 @@
-// The one Three.js scene the viewer owns: renderer, camera, lights, loop.
+// The one Three.js scene the viewer owns: renderer, camera, loop. It
+// holds no lights: a model brings its own (objectMaterial.ts).
 // Content modules (pig.ts) add and remove objects; this file never knows
 // what they are.
 
@@ -72,10 +73,6 @@ export function ensureScene(container: HTMLElement, mode: DisplayMode | null = n
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x23271d)
   const camera = new THREE.PerspectiveCamera(45, size().width / size().height, 1, 10_000) // near/far refit per object in frameObject
-  scene.add(new THREE.AmbientLight(0xffffff, 0.5))
-  const sun = new THREE.DirectionalLight(0xffffff, 2)
-  sun.position.set(1, 2, 3)
-  scene.add(sun)
 
   const onInput = new Set<() => void>()
   const holds = new Set<() => boolean>()

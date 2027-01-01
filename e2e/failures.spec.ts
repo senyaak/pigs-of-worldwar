@@ -386,11 +386,13 @@ test('a battle whose shader does not compile fails as any other load does, and t
   // failures.md, "Kinds of failure"; the level that will not open goes back to
   // where its page came from (docs/facts/loading-page.md § The bar). The driver
   // is given a real bad shader, one of the scene's several, so what is refused
-  // is the driver's own answer (src/renderer/src/three/shaders.ts).
+  // is the driver's own answer (src/renderer/src/three/shaders.ts). It is the lit
+  // models' (three/objectMaterial.ts), which three counts among its `basic` ones;
+  // the loading page's own pig is not lit and keeps its shader.
   test.setTimeout(60_000)
   const realEnv = path.join(ROOT, 'real.env')
   writeFileSync(realEnv, `GAME_DIR=${GAME_DIR}\n`)
-  const expected = /^\[failure\] opening \S+: the physical shader did not compile: /
+  const expected = /^\[failure\] opening \S+: the basic shader did not compile: /
   const launched = await launchApp({ envFile: realEnv, expected: [expected] })
   try {
     const { page } = launched
@@ -399,7 +401,7 @@ test('a battle whose shader does not compile fails as any other load does, and t
       const gl = WebGL2RenderingContext.prototype
       const { shaderSource } = gl
       gl.shaderSource = function (shader, source) {
-        const bad = source.includes('#define SHADER_TYPE MeshStandardMaterial')
+        const bad = source.includes('varying vec3 vObjectLight;')
         shaderSource.call(this, shader, bad ? `${source}\nthis is no shader` : source)
       }
       return { mend: () => Object.assign(gl, { shaderSource }) }
@@ -422,8 +424,8 @@ test('a battle whose shader does not compile fails as any other load does, and t
     // …and as an action: failed, with the driver's word for it.
     const end = await openAction(page, 'CAMP')
     expect(end).toMatchObject({ name: ActionName.OpenBattle, outcome: ActionOutcome.Failed })
-    expect(end.reason).toMatch(/^the physical shader did not compile: ./)
-    await expect(line(page, 'opening CAMP: the physical shader did not compile')).toBeVisible()
+    expect(end.reason).toMatch(/^the basic shader did not compile: ./)
+    await expect(line(page, 'opening CAMP: the basic shader did not compile')).toBeVisible()
     await expect.poll(() => launched.errors.filter((e) => expected.test(e)).length).toBe(2)
     expect(launched.errors.filter((e) => !expected.test(e))).toEqual([])
 
