@@ -105,6 +105,7 @@ const bench = (record: MapObject): Bench => {
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},

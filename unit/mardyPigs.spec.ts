@@ -247,7 +247,7 @@ const twoSides = (): SetUpSide[] => {
   let sides = newSides([Player, Player], TEAMS, seeded(1))
   sides = openSide(sides, 0, TEAMS, rolls(6, [2]))
   sides = openSide(sides, 1, TEAMS, rolls(6, [3]))
-  return renameSetUpPig(sides, 0, 1, 'MINE')
+  return renameSetUpPig(sides, 0, 1, 'MINE', sides.length)
 }
 
 test('R4: a side renamed MARDY PIGS becomes TEAM LARD on the spot, its eight Lard Grunts', { tag: '@nodata' }, () => {

@@ -56,10 +56,18 @@ test("R2: a pig's class is fetext 482 + class on this board", { tag: '@nodata' }
 })
 
 test("R2: the badges are the record's own table, a GRUNT's and a COMMANDO's among them", { tag: '@nodata' }, () => {
-  // exe: table 0x4D29F8 (0x41D585..0x41D58E) — GRUNT FEBMP 211 `Hgren`,
-  // COMMANDO 212 `Hpara`, GUNNER `pcHweap`, SCOUT `snipr`, SAPPER `sappr`,
-  // ORDERLY `pcmedic`.
-  expect([0, 4, 1, 8, 5, 11].map(sideBadge)).toEqual(['Hgren', 'Hpara', 'pcHweap', 'snipr', 'sappr', 'pcmedic'])
+  // exe: table 0x4D29F8 (0x41D585..0x41D5A2, 0x41D66C), classes 0..16 — GRUNT
+  // FEBMP 211 `Hgren`, COMMANDO 212 `Hpara`, and one picture a career; 14..16
+  // have the heavy's.
+  expect(Array.from({ length: 17 }, (_, rank) => sideBadge(rank))).toEqual([
+    'Hgren',
+    ...Array(3).fill('pcHweap'),
+    'Hpara',
+    ...Array(3).fill('sappr'),
+    ...Array(3).fill('snipr'),
+    ...Array(3).fill('pcmedic'),
+    ...Array(3).fill('pcHweap')
+  ])
   expect(SIDE_BADGES).toHaveLength(6)
 })
 

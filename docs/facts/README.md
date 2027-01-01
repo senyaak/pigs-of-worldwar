@@ -46,7 +46,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps and roofs, walking them, bridges, their sound, CAMP's gap
 - [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each), what a round takes off a building and a blade does not, a building broken by a blast or by rounds: its pigs put out, then its own blast
 - [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight's aim point, which may leave it out of the top of the frame
-- [campaign-lap.md](campaign-lap.md) — after FINAL: the second lap as MARDY PIGS against the former nation, PRYING PIGS after the second, or the stop at 26 on three fallen counted over eight slots
+- [campaign-lap.md](campaign-lap.md) — after FINAL: the second lap as MARDY PIGS against the former nation, PRYING PIGS after the second, or the stop at 26 on three fallen counted over eight slots, where a level started ends the program
 - [chimney-smoke.md](chimney-smoke.md) — the smoke of the windmill's chimney on EYRIE and ROAD: when a puff comes, how it flies, the wind the sails give it, what ends it
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [clip-sounds.md](clip-sounds.md) — a pig's clips make their own noises: groans, the brush-off, the sneeze, cowering, the cold and hot idles, the itch, a tired pig's sigh, the wall scramble's scrapes and bare steps, flight, death, the clap, the winners' whoop; never the canopy
@@ -163,6 +163,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, an airburst as `WE_SUPAB`, a BIG_GUN's shell as `WE_REMO`, the tank's as `WE_SUPAB` or `WE_BAZZ`, a laid TNT as `WE_TNT2`, all off the map
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/rocket.md](weapons/rocket.md) — the rocket leaves with `L_ROC` at 100/100, goes off on whatever it touches in effect 0x4B, three orange rings, 50 points over a radius of 1024, and its touch hurts nothing
+- [weapons/roller.md](weapons/roller.md) — the roller has no gravity on the ground: it keeps its speed, and floats straight off every edge for nine frames
 - [weapons/round-life.md](weapons/round-life.md) — a gun's round flies straight for its life, then falls until something ends it; a flame goes out at its life, with a soft sound
 - [weapons/scope-zoom.md](weapons/scope-zoom.md) — the scope creeps in to ×4, or to the first body down an 8192 ray, past ×4 if it is farther; the ground alone never stops it
 - [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine

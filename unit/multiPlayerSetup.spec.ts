@@ -120,7 +120,7 @@ test('R3: CHANGE TEAM steps to the next nation not in use, and renames the team 
   let sides = openSide(fresh(), 0, TEAMS, rolls(6, [5]))
   sides = openSide(sides, 1, TEAMS, rolls(6, [0]))
   sides = renameSide(sides, 1, 'TYPED')
-  sides = renameSetUpPig(sides, 1, 2, 'MINE')
+  sides = renameSetUpPig(sides, 1, 2, 'MINE', sides.length)
   const changed = changeTeam(sides, 1, TEAMS, seeded(9))
   expect(changed[1].nation).toBe(1)
   // The typed team name is lost: `[0x51AB94 + t]` has no reader.
@@ -155,7 +155,7 @@ test('R3: SWAP POSITION exchanges the pigs whole, and the renamed marks stay wit
   // bytes 0x51A878 + 5t do not move (`refs 51A878`: 0x42A0AC, 0x42B152,
   // 0x42CF58) — the exe's defect, built as it is.
   let sides = openSide(fresh(), 0, TEAMS, seeded(3))
-  sides = renameSetUpPig(sides, 0, 0, 'MINE')
+  sides = renameSetUpPig(sides, 0, 0, 'MINE', sides.length)
   const [a, b] = sides[0].pigs
   const swapped = swapSetUpPigs(sides, 0, 0, 1)
   expect(swapped[0].pigs[0]).toEqual(b)
