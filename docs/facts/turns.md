@@ -294,7 +294,10 @@
     afresh from the clip's end (0x494598..0x494631), and what a late first mine
     gets with them (below); when they end the turn ends with no second sound and
     the camera sent to no charge. A jump taken in them ends the turn as the pig
-    lands, whatever is left of them (0x4901E3, 0x494641). A door, in or out, does
+    lands, whatever is left of them (0x4901E3, 0x494641). So does one asked for on a
+    step that ends in the water or off an edge, where there is no jump: the press is
+    enough (0x492BA2, 0x4951DB; `turns/run-away-modes.md` § The jump's mode 11). A
+    door, in or out, does
     not: the pig has the time it has left, and a jump after the door gives it back
     too (0x4935E5, 0x49432E..0x494340, 0x494729; `turns/run-away-modes.md` § The
     door button). The four seconds running out in the climb end the turn with it.

@@ -46,11 +46,15 @@ export const putOffTheEnd = ({ state }: BattleCore): void => {
 }
 
 /**
- * A jump off the ground in the four seconds of a mine whose clip the clock ran
- * out in (lib/game/battle/mineLay.ts). The run-out left `[game+0x517]` and
+ * A jump over in the four seconds of a mine whose clip the clock ran out in
+ * (lib/game/battle/mineLay.ts). The run-out left `[game+0x517]` and
  * `[game+0x518]` up and a jump fires nothing, so its end is the way to the turn's
  * end and not back to the pig (0x494641, 0x494678; `turns/mine-four-seconds.md`
  * § The run-out inside the gesture). Nothing of the camera's goes with it.
+ *
+ * The launch is not asked for: the press alone puts mode 11, and only a crouch
+ * holds it. So a running jump whose step ends in the water ends the turn as well,
+ * with no jump (`turns/run-away-modes.md` § The jump's mode 11).
  */
 export const endAfterMove = ({ state }: BattleCore): void => {
   if (state.endsWithMove) state.spent = true

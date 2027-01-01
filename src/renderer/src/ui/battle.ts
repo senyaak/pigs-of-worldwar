@@ -17,7 +17,7 @@ import { battleKeys } from '../input/bindings'
 import { controller } from '../input/controller'
 import { exposeConsole } from './battle/console'
 import type { UiCore } from './battle/core'
-import { DEFAULT_MAP, leave, putAway, start } from './battle/open'
+import { DEFAULT_MAP, freeSound, leave, putAway, start } from './battle/open'
 import { tapedBattle, tapedSkills } from '../input/commandTape'
 import type { CommandTape } from '../input/commandTape'
 import { Command } from '../../../lib/game/network/frameRecord'
@@ -97,6 +97,9 @@ export interface BattleView {
     stage?: () => void
   ): Promise<Opened>
   close(): void
+  /** The last battle's music stopped, if it still plays: the battle's sound
+   * manager is freed (0x47E6DA). */
+  freeSound(): void
   /** Whether the dashboard has finished arriving over the battle — what the
    * person is still waiting on once the view is up. */
   arrived(): boolean
@@ -242,6 +245,7 @@ export function initBattle(
       start(core, name ?? DEFAULT_MAP, drop, wearing, own, players, roll, trees, setUp, scoreGame, generated, channel, stage),
     arrived: () => hud.arrived(),
     lastScreen: () => state.lastScreen,
-    close: () => putAway(core)
+    close: () => putAway(core),
+    freeSound: () => freeSound(core)
   }
 }
