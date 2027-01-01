@@ -372,9 +372,9 @@
   - `clearHeading`: the camera that watches what a blow left tries headings up to
     96° each way until it can see it (`lib/game/sightline.ts`, `ride` in
     `three/chase.ts`). Pinned by `unit/hiddenSubject.spec.ts` R3.
-- **The `chase` view** is left only for a pig the turn is not given to, such
-  as the first survivor of an ending until the tour moves on; the exe has that
-  pig in mode 4 (0x48FB51), and this view draws no look.
+- **The `chase` view** is left only for a pig the turn is not given to, and
+  draws no look. The pig an ending starts on is not one of those: its two
+  seconds are in mode 4, as in the exe (0x48FB51).
 
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from
