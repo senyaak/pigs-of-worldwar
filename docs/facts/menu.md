@@ -396,6 +396,34 @@
   (0x47ED2B → 0x47ED5F). ESC is a navigation, so the screen left runs its
   leave first (0x42DE40): the main menu climbs out on ESC as it does on a
   choice. `ui/confirmBox.ts`, wired in `main.ts`.
+- `[exe]` **Going forward lights the first row, going back keeps the row.**
+  A navigation puts the record it opens on its item 0 (0x42DD97): NEW GAME's
+  bar on ONE PLAYER, the first bar of the MAIN MENU and of OPTIONS, START
+  MISSION on the squad. ESC to the main menu is a navigation. The back routine
+  leaves the row (0x42DC54..0x42DC59), and so does NO, which is the same
+  routine, and the name entry closing over the squad (0x42DC47..0x42DC4C). On
+  the squad come back to from another screen, only the lit pig's column has its
+  dial on that pig, the other's on its first slot (0x41B391..0x41B3A3,
+  0x427EB6..0x427F6D); after a rename both stay (0x41B28C..0x41B2D2)
+  (`frontend/confirm-box.md`, `frontend/squad-without-army.md`). `ui/way.ts`;
+  spec `unit/litRow.spec.ts`.
+- `[exe]` **The squad can be opened with no army made since the launch**: LOAD
+  GAME, ESC, BACKSPACE on the main menu, and NO on REALLY QUIT?
+  ([menu-back-keys.md](menu-back-keys.md)). It has no team name, 0 points, a
+  headstone in each of the eight slots and BOOT CAMP as the next mission, on
+  the board with a slot lit as well (0x428968..0x42896E); SELECT on a slot only
+  clicks (0x42BC97..0x42BCA6), and START MISSION asks PLAY TRAINING MISSION?
+  (`frontend/squad-without-army.md`). `lib/game/noArmy.ts`; specs
+  `unit/litRow.spec.ts`, `e2e/001/squad-without-army.spec.ts`.
+  - `[gap]` The exe draws a slot or two of it as a pig with no name, by the
+    language (the fourth on the left in English), out of a start-up error's
+    text; here every slot has its headstone.
+  - `[gap]` SAVE ARMY from there writes a slot nothing can load (0x42C399,
+    0x42D36A); here it writes nothing. What the launch does with no pigs is not
+    read; here both answers open the training ground.
+  - `[gap]` The exe's front end has one army for all its screens, so after
+    SELECT TEAM or MULTI-PLAYER this squad shows theirs (0x42BC42, 0x42CF8D);
+    here those keep their own.
 - `[exe]` **YES and NO on PLAY TRAINING MISSION? both LAUNCH; neither goes
   back to the squad.** START MISSION asks record 39 only while the campaign
   stands at position 0 (0x42C10E). YES is action 1 to record 22, the launch,

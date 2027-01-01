@@ -16,8 +16,12 @@ whatever the player has bound (0x47F06C, 0x47F08C;
   entry it puts the cursor on DELETE and presses it, so the last letter goes
   and the cursor stays there (0x42D969..0x42D988;
   `frontend/name-entry-back.md`); on the skirmish's level list it hands
-  the cursor back to the items (0x42D9A2); on a squad opened from LOAD GAME, or come back to from a save on SAVE ARMY, it asks REALLY QUIT?
-  (0x42DB2C..0x42DB62).
+  the cursor back to the items (0x42D9A2).
+- **A link to LOAD GAME or to SAVE ARMY is never followed**: REALLY QUIT?
+  opens in its place, its own way back set to the squad (0x42DB0E..0x42DB62).
+  The link is all that is asked, not the screen: so on the squad opened from
+  either list, and on the main menu after LOAD GAME was left by ESC. NO is the
+  squad there too, with or without an army ([menu.md](menu.md)).
 - **ARE YOU SURE YOU WANT TO QUIT?** is record 0, fetext 5 over 6 YES / 7 NO,
   the same box as REALLY QUIT?. BACKSPACE opens it on the squad and on
   MULTI-PLAYER SELECT LEVEL when nothing is behind them, as after a battle

@@ -40,6 +40,7 @@ import { loadSprites } from './ui/sprites'
 import { initTeamScreen } from './ui/teamScreen'
 import { initNameScreen } from './ui/nameScreen'
 import { initPlayerScreen } from './ui/playerScreen'
+import { Way } from './ui/way'
 import { initMultiPlayer } from './ui/multiPlayer'
 import { initLevelSelect } from './ui/levelSelect'
 import { initSideScreen } from './ui/sideScreen'
@@ -84,6 +85,7 @@ import type { SaveGame } from '../../lib/game/save'
 import { NextGoes, STOPPED_SIDES, nextPlayerGoes, stoppedSides, withoutPoints } from '../../lib/game/campaignStop'
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
+import { NO_ARMY } from '../../lib/game/noArmy'
 import type { LevelPick } from '../../lib/game/levelSelect'
 import { LevelSource, launchFromCode, launchFromCustom, launchFromStart } from '../../lib/game/generated/launch'
 import { anotherCode } from '../../lib/game/generated/levelCode'
@@ -248,15 +250,6 @@ const musicStage = (view: View): MusicStage => {
   return MusicStage.Elsewhere
 }
 
-/** How a view is come to. */
-enum Way {
-  /** A navigation: the record opened is linked back to the one it left. */
-  Forward,
-  /** The back routine, which has followed the link already, or an overlay's
-   * opening and closing, which navigates nowhere. */
-  Unlinked
-}
-
 /** Where BACKSPACE goes (lib/game/backLinks.ts). */
 const backLinks = createBackLinks()
 const isRecord = (view: View): view is FrontendRecord => Object.hasOwn(screens, view)
@@ -312,7 +305,7 @@ function show(view: View, way = Way.Forward): void {
   // A frontend screen draws and listens only while it is the view — and they
   // share one controller, so the one being left has to stop hearing it.
   for (const [name, screen] of Object.entries(screens)) {
-    if (view === name) screen.enter()
+    if (view === name) screen.enter(way)
     else screen.leave()
   }
   // The two PASSAGES between the squad and a battle are not bar screens, but
@@ -403,11 +396,7 @@ function toSquad(way = Way.Forward, entry = SquadEntry.Navigated): void {
     sergeant = entered.sergeant
     return entered.save
   })
-  const save = campaign.current()
-  if (!save) {
-    show('menu')
-    return
-  }
+  const save = campaign.current() ?? NO_ARMY
   // The same compare raises the PRYING PIGS flag on that name; a campaign is one side
   // (0x426FA4, 0x42CE2E), so its tail leaves the flag up (0x42B362).
   pryingPigs = pryingFlag(pryingPigs, {
@@ -706,7 +695,7 @@ const briefing = initBriefing({
   // A level that will not open is a walk back to the squad, not a hang — or,
   // for a skirmish, which has no squad, to the main menu, where a skirmish
   // that ends with no results lands too (afterTheBattle).
-  onFailed: () => (skirmishBattle ? show('menu') : toSquad())
+  onFailed: () => (skirmishBattle || !campaign.current() ? show('menu') : toSquad())
 })
 
 // How a battle comes back decides where it lands: a walked-out mission goes
@@ -1168,8 +1157,7 @@ const refreshSquad = (save: ReturnType<typeof campaign.current>): void => {
 // the campaign's (`campaign.amend`).
 const playerScreen = initPlayerScreen({
   onStart: () => {
-    const save = campaign.current()
-    if (!save) return
+    const save = campaign.current() ?? NO_ARMY
     // A team named NAUGHTY PIGS gets the level select instead, PLAY TRAINING
     // MISSION? included: the name compare on entering the squad raises the
     // flag (0x42B1F0, 0x42B253) and START MISSION's arm tests it after the
