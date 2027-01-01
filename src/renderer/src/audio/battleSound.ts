@@ -77,6 +77,15 @@ export interface BattleSound extends SceneSound {
    * or the sergeant's, held or not (0x43C270([mgr+0x148]) at 0x492406;
    * audio/pigVoice.ts). */
   speechOff(): void
+  /**
+   * The battle is left: every effect stops, a loop and a muted one among them
+   * (0x43C430 at 0x47E466), and every line, the sergeant's and the pigs'
+   * (0x43C5A0 at 0x47E471). The disc is not touched: what it plays goes on
+   * until `dispose`.
+   */
+  left(): void
+  /** …and its sound manager is freed, which stops the disc (0x439A25..0x439A33
+   * at 0x47E6DA; lib/game/frontMusic.ts, `endsBattleMusic`). */
   dispose(): void
 }
 
@@ -273,6 +282,15 @@ export function createBattleSound(
     }
   }
 
+  const left = (): void => {
+    waiting = null
+    // STOPPED, not disposed: he outlives the battle, and the console keeps
+    // him between missions.
+    sarge.stop()
+    ears.silence()
+    voice.dispose()
+  }
+
   return {
     music: () => music.played(),
     rotations: (pig) => voice.rotations(pig),
@@ -322,16 +340,10 @@ export function createBattleSound(
     sargeSpoken: () => sarge.spoken(),
     saying: () => voice.saying(),
     speakers: () => voice.speakers(),
+    left,
     dispose() {
-      // STOPPED, not disposed: he outlives the battle, and the console keeps
-      // him between missions.
-      sarge.stop()
-      // …and every effect still sounding, a drone's loop, the ambience and the
-      // tick among them: the battle's end stops every channel (0x43C430 at
-      // 0x47E466).
-      ears.silence()
+      left()
       music.dispose()
-      voice.dispose()
       // The BANK is borrowed the same way the sergeant is — `sharedBank` is
       // one promise for the whole app, and disposing it here is what play
       // heard as "перезапуск миссии ломает звуки": the second battle got the

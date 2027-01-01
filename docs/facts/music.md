@@ -56,6 +56,25 @@ file holds the disc itself, the end of a battle and the front end's piece.
 - `[exe]` **A death match ended on its target score is code 1, and silent**
   (0x4966EA..0x49672C; [death-match.md](death-match.md)).
 
+## After the battle: the music plays on over its own pages
+
+- `[exe]` **Leaving a battle stops its effects and its lines, and not its
+  music.** The battle loop's exit releases the twenty-four channels (0x43C430 at
+  0x47E466) and deletes every line (0x43C5A0 at 0x47E471), and asks nothing of
+  the disc. So Track31, or a turn's sting still ringing, goes on over the load
+  screen after the battle (0x47E588). `anim/ambience.md`, `anim/pause-sound.md`
+  § Left by ABORT.
+- `[exe]` **What ends it is the next play or the sound manager's end.** In the
+  campaign the debrief's Track02 cuts it (0x43C605 in the play at 0x48491F).
+  After a skirmish it plays on under the results page, and stops as the page is
+  left: the manager is freed (0x47E6DA; 0x439A25..0x439A33) before the films,
+  the front end and a RETRY's new battle. `anim/cd-music.md` § Every play.
+- `[exe]` **An ABORT leaves silence**: the pause has paused the disc and nothing
+  lets it go on (0x492289..0x4922DE).
+- Code: `left` and `dispose` in `src/renderer/src/audio/battleSound.ts`,
+  `endsBattleMusic` in `src/lib/game/frontMusic.ts`, asked by `show` in
+  `src/renderer/src/main.ts`; `unit/battleLeft.spec.ts`.
+
 ## A generated level's card: silence, then a sting
 
 - `[exe]` **Nothing plays under the card, and PLAY THIS LEVEL plays one of the

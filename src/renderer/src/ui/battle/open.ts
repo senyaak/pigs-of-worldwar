@@ -503,7 +503,8 @@ const open = async (
   // announces, sound listens, the scene listens and draws. Built here rather
   // than inside any of them, because the moment one builds another they stop
   // being separable — which is what `npm run boundaries` checks.
-  state.sound?.dispose()
+  if (state.sound !== null) state.sound.dispose()
+  freeSound(core)
   const bus = createBus()
   // The training ground says so, because its end of mission is the sergeant's
   // rather than the closing track.
@@ -675,10 +676,24 @@ export const putAway = (core: UiCore): void => {
   clear(core)
 }
 
-/** The view left with no battle in it. */
+/** The music the last battle left behind it, let go with the rest of its sound
+ * (lib/game/frontMusic.ts, `endsBattleMusic`). */
+export const freeSound = ({ state }: UiCore): void => {
+  if (state.soundLeft !== null) state.soundLeft.dispose()
+  state.soundLeft = null
+}
+
+/** The view left with no battle in it, and quiet but for the music
+ * (audio/battleSound.ts, `left`). */
 const clear = (core: UiCore): void => {
   const { hud, speech, state } = core
   unlink(core)
+  if (state.sound !== null) {
+    freeSound(core)
+    state.sound.left()
+    state.soundLeft = state.sound
+    state.sound = null
+  }
   state.scene?.dispose()
   state.scene = null
   state.game = null

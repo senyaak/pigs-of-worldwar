@@ -61,7 +61,7 @@ import type { ActionEnd } from './actions/actions'
 import { SCREEN, feText, loadFrontend } from './ui/barScreen'
 import { installSargeConsole, sarge } from './audio/sarge'
 import { createFrontMusic } from './audio/frontMusic'
-import { MusicStage } from '../../lib/game/frontMusic'
+import { MusicStage, endsBattleMusic } from '../../lib/game/frontMusic'
 import { installSoundConsole } from './audio/console'
 import { sharedBank } from './audio/bank'
 import { engineMix, speechIsOn } from './audio/mixer'
@@ -235,13 +235,20 @@ const promotionHint = createPromotionHint({
   stopAmbient: () => setAmbient(false)
 })
 
-/** Where a view stands for the front end's music: a record of the front
- * end, its title screen, the debrief, the newspaper, or anywhere else. */
+/** Whether the load screen that is up, or was last, lies over a battle's last
+ * frame. */
+let crossingOverBattle = false
+
+/** Where a view stands for the music: a record of the front end, its title
+ * screen, the debrief, the newspaper, a battle and what stands on its sound
+ * after it, or anywhere else. */
 const musicStage = (view: View): MusicStage => {
   if (isRecord(view)) return MusicStage.Record
   if (view === 'title') return MusicStage.Title
   if (view === 'debrief') return MusicStage.Debrief
   if (view === 'paper') return MusicStage.Paper
+  if (view === 'battle') return MusicStage.Battle
+  if (view === 'results' || (view === 'crossing' && crossingOverBattle)) return MusicStage.AfterBattle
   return MusicStage.Elsewhere
 }
 
@@ -270,7 +277,10 @@ function show(view: View, way = Way.Forward): void {
   shownView = view
   // The front end opening plays Track02, the debrief plays it again, and
   // leaving them stops it (lib/game/frontMusic.ts).
-  frontMusic.arrive(musicStage(view))
+  const stage = musicStage(view)
+  // …and what a battle left playing stops first (0x43C605, 0x47E6DA).
+  if (endsBattleMusic(stage)) battle.freeSound()
+  frontMusic.arrive(stage)
   // …and right after it the sound engine is handed its levels, the title
   // screen being inside the front end too (0x426E05..0x426EA3, after the play
   // at 0x426D36).
@@ -502,6 +512,7 @@ function screenCopy(): HTMLCanvasElement {
 /** Put the load screen up and run one crossing over `copy`. */
 function cross(request: Omit<CrossingRequest, 'odd'>, overBattle: boolean): Promise<void> {
   byId('loading-pig').classList.toggle('over-battle', overBattle)
+  crossingOverBattle = overBattle
   show('crossing')
   return loadingPig.run({ ...request, odd: oddSide(rand()) })
 }
