@@ -53,7 +53,12 @@ export enum MusicStage {
   Debrief = 'debrief',
   /** The newspaper after a campaign win, before the battle's manager goes. */
   Paper = 'paper',
-  /** Anywhere else: a film, the load screen, the map chain, a battle. */
+  /** The battle itself. */
+  Battle = 'battle',
+  /** What stands on the battle's own sound manager once the battle is left: the
+   * load screen over its last frame and the page after a skirmish. */
+  AfterBattle = 'afterBattle',
+  /** Anywhere else: a film, any other load screen, the map chain. */
   Elsewhere = 'elsewhere'
 }
 
@@ -96,10 +101,23 @@ export function cueOnArrival(from: MusicStage | null, to: MusicStage): MusicCue 
       // The paper is drawn before the battle's manager is freed (0x47E68E,
       // 0x47E6DA): the debrief's piece plays on under it.
       return from === MusicStage.Debrief ? { act: MusicAct.None } : { act: MusicAct.Stop }
+    case MusicStage.Battle:
+    case MusicStage.AfterBattle:
     case MusicStage.Elsewhere:
       return { act: MusicAct.Stop }
   }
 }
+
+/**
+ * Whether arriving at `to` is the end of the music a battle left behind it.
+ * Leaving a battle stops its effects and its lines (0x43C430 at 0x47E466,
+ * 0x43C5A0 at 0x47E471) and leaves the disc alone: a piece still playing, the
+ * won battle's or a turn's, goes on over the load screen and a skirmish's page.
+ * The debrief's own play stops it (0x43C605 in 0x48491F's), and with no debrief
+ * the battle's sound manager does as it is freed, ahead of whatever comes next
+ * (0x439A25..0x439A33 at 0x47E6DA).
+ */
+export const endsBattleMusic = (to: MusicStage): boolean => to !== MusicStage.Battle && to !== MusicStage.AfterBattle
 
 /** One pass of the keeper. `quiet` is "no track plays and no speech line is up". */
 export function keeperPass(count: number, quiet: boolean): { count: number; cue: MusicCue } {

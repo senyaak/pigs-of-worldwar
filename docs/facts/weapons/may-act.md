@@ -7,7 +7,7 @@ the battle; the player's press, the aim keys, the aim view and the computer's
 arms all ask that one answer.
 
 - `[exe]` **A pig may not act** while:
-  - it is in the air: a jump from its crouch on, a fall, a flight, a jetpack's
+  - it is in the air: a jump from the frame it is asked on, a fall, a flight, a jetpack's
     ride, a canopy (0x467A28, the crouch 0x46C243);
   - its landing's clip plays, or its get-up's after a flight (0x467A35,
     0x467A41). A move key ends either at once, a turn key too (0x46AF7F);
