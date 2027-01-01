@@ -233,8 +233,13 @@ test.describe('R3 once a battle step, whatever the screen’s rate', () => {
   }
 
   test('the same throws and the same place at 25, 50 and 150 pictures a second', { tag: '@nodata' }, () => {
-    const { left } = drawn(1, SHAKEN)
-    for (const pictures of [2, 6]) expect(off(drawn(pictures, SHAKEN).left, left), `${pictures} a step`).toBeLessThan(1e-6)
+    // In the middle of the shake, and when it is over.
+    for (const steps of [10, SHAKEN]) {
+      const { left } = drawn(1, steps)
+      for (const pictures of [2, 6]) {
+        expect(off(drawn(pictures, steps).left, left), `${pictures} a step, ${steps} steps`).toBeLessThan(1e-6)
+      }
+    }
   })
 
   test('between two steps the picture goes evenly from one throw to the next', { tag: '@nodata' }, () => {
