@@ -349,7 +349,7 @@ test('R1 a picked pocket is the shot at the clip end, whatever the verdict', { t
   )
   expect(pockets.begin(thief)).toBe(true)
   expect(heard.some((event) => event.kind === 'shot')).toBe(false)
-  while (pockets.running()) pockets.update(STEP_SECONDS, thief)
+  while (pockets.running()) pockets.update(STEP_SECONDS)
   // exe: weapons/espionage.md, 0x47361D — the end of 54's clip calls
   // `Pig::Shoot`, nobody in reach or not; its head lets the hold go (0x479FAF).
   expect(heard).toContainEqual({ kind: 'shot', pig: thief.id, skill: SKILL.PICK_POCKET })

@@ -36,6 +36,7 @@ import type { BattleEvent } from '../src/lib/game/events'
 import { die } from '../src/lib/game/health'
 import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
+import { quietPress } from './quietPress'
 import { noEjects } from './quietWalk'
 
 const GAS = 26
@@ -222,11 +223,7 @@ const battleField = (): {
     bus,
     walkHome: { struck: () => {}, hurt: () => {} },
     // A hit calls off whatever is in its fuse: nothing is, here.
-    attack: { hurt: () => {} },
-    swings: { hurt: () => {} },
-    heals: { hurt: () => {} },
-    firstAid: { hurt: () => {} },
-    shockwave: { hurt: () => {} },
+    ...quietPress(),
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
     scoreboard: createScoreboard(),
