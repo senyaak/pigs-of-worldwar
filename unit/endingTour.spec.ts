@@ -259,6 +259,20 @@ test('#1698 R5 the first two seconds are the acting pig’s, in the turn’s own
   expectTurnsView(on, on.ours[2])
 })
 
+test('#1698 R5 a view the turn left up is not the ending\'s', { tag: '@nodata' }, () => {
+  const on = field({ acting: 2 })
+  on.removed(...on.theirs)
+  on.end()
+  const { snapshot } = on.engine
+  on.engine.snapshot = () => {
+    const now = snapshot()
+    return { ...now, jetpack: { ...now.jetpack, pilot: { pig: on.ours[2].id } as unknown as typeof now.jetpack.pilot } }
+  }
+  on.step()
+  // exe: 0x48FB51 — mode 4 is asked for whatever mode the turn ended in.
+  expectTurnsView(on, on.ours[2])
+})
+
 test('#1698 R5 after the other side’s turn it is the last of ours to have played', { tag: '@nodata' }, () => {
   const on = field({ sides: [3, 2], acting: 0 })
   while (on.game.timeLeft > STEP_SECONDS) on.game.tick(STEP_SECONDS)

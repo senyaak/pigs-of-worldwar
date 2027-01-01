@@ -20,10 +20,12 @@ import { drawnAt, drawnStance, pigShot, watchedSpot } from './drawn'
  */
 export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): void => {
   const { dropInArt, chase, state } = core
-  const acting = soldier.pig.id === state.now.acting
-  // The ending asks for this view of its own acting pig alone, which need not be
-  // the last one to have played (three/battle/endingWatch.ts).
-  const inMode4 = acting || state.now.ending !== null
+  // The ending asks for mode 4 on its own acting pig, which need not be the last
+  // one to have played, and nothing the turn left up has the camera any more
+  // (0x48FB51; three/battle/endingWatch.ts).
+  const ending = state.now.ending !== null
+  const acting = !ending && soldier.pig.id === state.now.acting
+  const inMode4 = acting || ending
   // THE GUIDED MISSILE is RIDDEN: the fire arm hands the camera the missile
   // in mode 4 (0x47ABF3, `weapons/missiles.md`), the weapon-in-hand chase, on
   // the missile rather than the pig — behind it along its own heading, from
