@@ -29,5 +29,11 @@ specs `unit/nameRoll.spec.ts`, `unit/campaign.spec.ts`.
   their identities back. The first drafts after FINAL are rolled before the team
   turns into Team Lard (0x426FB1, 0x427048), off the old nation's rows.
   `regroup` in `lib/game/roster.ts`.
+- `[gap]` **MULTI-PLAYER's sides do not share those records here.** The exe rolls
+  its four teams into the same ones, the player's and the enemy's first, as
+  MULTI-PLAYER opens, at DONE and on each side's screen (0x42CF8D, 0x42C070,
+  0x42A0B9); the remake rolls its sides over empty slots (`newSides` in
+  `lib/game/multiPlayerSetup.ts`), and the next campaign does not hear of them.
+  Only which names can come up in which slot differs.
 - A battle the console opens has no campaign: its side 0 is the nation's first
   names in order, the remake's own, and its enemy is rolled as it opens.
