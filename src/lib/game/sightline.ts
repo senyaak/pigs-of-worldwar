@@ -3,10 +3,10 @@
 // **This is the remake's own and the original has nothing like it**, which was
 // checked rather than assumed: `Map::IsBlocked` has ten callers in the whole
 // binary and not one is in the camera code (0x49e000..0x4a6000), nor is the
-// watery test. The camera's only question about the world is
-// `Map::SampleHeight`, at fifteen sites, and all it does with the answer is
-// keep itself off the ground. So in the original a wall between you and your
-// grenade simply hides it.
+// watery test. It asks for the ground's height (`Map::SampleHeight`), to keep
+// itself off the ground, and the one ray it casts, 0x4A0550, only limits the
+// sniper rifle's zoom. So in the original a wall between you and your grenade
+// simply hides it.
 //
 // Play asked for it anyway — "давай всё равно сделаем камеру, а то не удобно" —
 // so it is here, a patch that is switched off (`clearHeading` in

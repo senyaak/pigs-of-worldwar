@@ -6,8 +6,8 @@
 // the camera round whatever is in the way, has nowhere to swing to inside a room:
 // every heading is a wall. So the wall gets out of the way instead.
 //
-// The original does nothing of the kind, and `sightline.ts` says why in full: the
-// camera's only question about the world is `Map::SampleHeight`. Both files are the
+// The original does nothing of the kind, and `sightline.ts` says why in full:
+// nothing in the camera's code looks for what hides its subject. Both files are the
 // remake's own, a patch that is switched off (`seeThrough` and `clearHeading` in
 // lib/game/patches.ts).
 //

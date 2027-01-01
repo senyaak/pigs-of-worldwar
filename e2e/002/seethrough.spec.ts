@@ -1,9 +1,9 @@
 // PHASE 002 — WHAT STANDS BETWEEN THE CAMERA AND THE PIG: it hides him, and with
 // the patch `seeThrough` on he is seen through it.
 //
-// exe: weapons/fire/blast-visual-row.md § The camera does NOT avoid walls. The
-// camera's code (0x49E000..0x4A6000) asks the world nothing but the ground's
-// height, so in the shipped game a wall is drawn whole and hides the pig (#1342).
+// exe: weapons/fire/blast-visual-row.md § The camera does NOT avoid walls.
+// Nothing in the camera's code (0x49E000..0x4A6000) looks for what stands before
+// the pig, so in the shipped game a wall is drawn whole and hides him (#1342).
 //
 // The fade is what play asked for, a patch that is off (lib/game/patches.ts):
 //

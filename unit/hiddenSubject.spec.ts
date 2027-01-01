@@ -4,9 +4,9 @@
 //
 // exe: weapons/fire/blast-visual-row.md § The camera does NOT avoid walls.
 // `Map::IsBlocked` has ten callers and none is in the camera's code
-// (0x49E000..0x4A6000), which asks nothing but the ground's height, at fifteen
-// sites. So a wall in the way changes nothing. The swing round it is the
-// remake's own, a patch that is off.
+// (0x49E000..0x4A6000); the one ray that code casts, 0x4A0550, only limits the
+// sniper rifle's zoom (weapons/fire/scope-zoom-limit.md). So a wall in the way
+// changes nothing. The swing round it is the remake's own, a patch that is off.
 
 import { test, expect } from '@playwright/test'
 import * as THREE from 'three'

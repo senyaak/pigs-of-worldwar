@@ -1141,8 +1141,8 @@ export function createChase(
       // Mode 0's look, 0x46 above the crate (0x49FCF8), eased from the old
       // mode's (0x49F78C..0x49F790); the turn's mode 4 hands it the camera.
       lookToward(CHASE_LOOK, delta, delta === null || !snapped)
-      // exe: the camera keeps its heading, whatever hides the point: its code
-      // (0x49E000..0x4A6000) asks nothing but the ground's height
+      // exe: the camera keeps its heading, whatever hides the point: nothing in
+      // its code (0x49E000..0x4A6000) looks for what stands in the way
       // (`weapons/fire/blast-visual-row.md` § The camera does NOT avoid walls).
       // The swing round a wall is a patch play asked for (lib/game/patches.ts).
       const back = rowDistance(BACK, carried)
