@@ -1,8 +1,9 @@
 // PHASE 002 (domain) — A PIG NOT ON TURN THAT DROWNS has no camera and holds no turn
 // (#1270). A whole headless battle with a pond in it; no installation.
 //
-// Only the turn-end pass sends the camera to a corpse (0x497791..0x4977A7), and a
-// corpse in the water marks itself (0x46F60D), so no pass finds it:
+// Outside camera mode 2 (#1503) only the turn-end pass sends the camera to a corpse
+// (0x497791..0x4977A7), and a corpse in the water marks itself (0x46F60D), so no
+// pass finds it:
 // `damage/dying-body.md` § The camera on a dying pig.
 
 import { test, expect } from '@playwright/test'
@@ -122,4 +123,15 @@ test('UNCHANGED: the acting pig drowned has the camera, and its turn ends', { ta
   expect(on.engine.battle.view().aftermath?.on).toBe(`pig:${able.id}`)
   on.until('the other side on turn', () => on.game.currentPlayer === on.game.players[1])
   expect(able.gone).toBe(true)
+})
+
+test('UNCHANGED: the acting pig dead for want of a shore has its beat, and its turn ends', { tag: '@nodata' }, () => {
+  const on = field(1, 1, { pond: true })
+  const [able] = on.ours
+  able.position = { ...POND }
+  on.bus.emit(noShoreDeath(on.engine.query, able))
+  expect(able.gone).toBe(true)
+  expect(on.engine.battle.view().aftermath, 'the spot is watched').toMatchObject({ at: { x: POND.x, z: POND.z } })
+  // exe: damage/remains.md, 0x4731FA..0x47320F — the turn handed on.
+  on.until('the other side on turn', () => on.game.currentPlayer === on.game.players[1])
 })
