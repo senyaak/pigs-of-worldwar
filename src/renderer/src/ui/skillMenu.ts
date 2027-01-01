@@ -21,27 +21,26 @@
 // is drawn on a picture that slot says it was, at the counter it says.
 
 import { SKILL_ICON, skillName } from '../../../lib/game/skills'
-import { UNLIMITED } from '../../../lib/game/inventory'
 import type { Slot } from '../../../lib/game/inventory'
 import { BATTLE_STRETCH, loadFont } from './font'
 import type { Font } from './font'
-import { loadArchiveBmps, loadTims } from './sprites'
+import { loadArchiveBmps, loadLanguageSprites, loadTims } from './sprites'
 import type { Sprite, SpriteSet } from './sprites'
 import { reportFailure } from '../failures/report'
-import { cellAlong, menuCells, openingCell } from './skillMenuCells'
+import { cellTowards, cursorMoves, menuCells, openingCell } from './skillMenuCells'
 import type { MenuCells } from './skillMenuCells'
 import {
-  COLUMNS,
   FRAME_ART,
   captionOf,
   captionPoint,
   cellPoint,
   cellShown,
+  countDigit,
   countPoint,
   framePieces,
+  halfToned,
   highlightPoint,
-  menuPlace,
-  shownAmount
+  menuPlace
 } from './skillMenuLayout'
 
 const MENU_ART = 'Language/Tims/MENUTIMS.MAD'
@@ -53,9 +52,13 @@ const CAPTION_FONT = 'SMALL'
 /** White for a cell with some left, grey for none (0x4593A3..0x4593DA). */
 const WHITE: [number, number, number] = [255, 255, 255]
 const GREY: [number, number, number] = [128, 128, 128]
-/** A cell's count. The exe blits a digit of `smlfont.bmp` there
- * (0x45982A..0x4598D6); these letters stand in for it until that is built. */
-const COUNT_FONT = 'CHARS2'
+/** Two pictures loose in `Language/Tims` (`library/dashboard-art.md`): the
+ * digits of a cell's count, loaded keyed on green, which the strip has none
+ * of, and so a black box round each (0x457738, 0x44DA4A), and the half-tone over
+ * a cell with none left, loaded keyed on its first texel, the black half of its
+ * chequer (0x457722). */
+const COUNT_DIGITS = 'smlfont'
+const HALF_TONE = 'smlhalft'
 
 export interface SkillMenu {
   load(): Promise<void>
@@ -79,7 +82,10 @@ export interface SkillMenu {
    */
   refill(carrying: Slot[]): void
   close(): void
-  /** Move the cursor. */
+  /** Whether a direction does anything, and clicks: not on a menu of SKIP TURN
+   * alone, nor on a shut one (ui/skillMenuCells.ts, `cursorMoves`). */
+  cursorMoves(): boolean
+  /** Move the cursor as one press does: one step across or one down. */
   move(dx: number, dy: number): void
   /** The skill under the cursor, or null when the menu is down or the cell empty. */
   chosen(): number | null
@@ -108,7 +114,7 @@ interface MenuArt {
   icons: SpriteSet
   frame: SpriteSet
   caption: { white: Font; grey: Font }
-  count: Font
+  loose: SpriteSet
 }
 
 export function createSkillMenu(): SkillMenu {
@@ -121,14 +127,14 @@ export function createSkillMenu(): SkillMenu {
     async load() {
       if (art) return
       try {
-        const [icons, frame, white, grey, count] = await Promise.all([
+        const [icons, frame, white, grey, loose] = await Promise.all([
           loadArchiveBmps(MENU_ART),
           loadTims(FRAME_ART),
           loadFont(CAPTION_FONT, { colour: WHITE, stretch: BATTLE_STRETCH }),
           loadFont(CAPTION_FONT, { colour: GREY, stretch: BATTLE_STRETCH }),
-          loadFont(COUNT_FONT)
+          loadLanguageSprites('', [COUNT_DIGITS, HALF_TONE], [], [HALF_TONE])
         ])
-        art = { icons, frame, caption: { white, grey }, count }
+        art = { icons, frame, caption: { white, grey }, loose }
       } catch (error) {
         // A stripped install has no menu art; the battle plays on without it.
         reportFailure('loading the skill menu', error)
@@ -160,10 +166,10 @@ export function createSkillMenu(): SkillMenu {
       up = false
     },
 
+    cursorMoves: () => up && cursorMoves(cells),
+
     move(dx, dy) {
-      if (!up) return
-      // A row is four cells (0x49300A, 0x459308..0x459334).
-      cursor = cellAlong(cells, cursor, dx + dy * COLUMNS)
+      if (up) cursor = cellTowards(cells, cursor, dx, dy)
     },
 
     chosen: () => (up ? (cells[cursor]?.skill ?? null) : null),
@@ -174,7 +180,7 @@ export function createSkillMenu(): SkillMenu {
 
     draw(context, viewWidth, viewHeight, strings, counter) {
       if (!art) return
-      const { icons, frame, caption, count } = art
+      const { icons, frame, caption, loose } = art
       const place = menuPlace(viewWidth, viewHeight, counter)
 
       // 0x4591F0: the frame. Its pieces go through the library's sort list;
@@ -183,18 +189,22 @@ export function createSkillMenu(): SkillMenu {
         context.drawImage(frame.get(piece.name).image, piece.x, piece.y)
       }
 
-      // 0x459550: one icon per cell, its count at its top left — unlimited ones
-      // carry no number. The cells are `menuCells`'s: a pig's own slots lie in
-      // rising skill order (0x468F80, docs/facts/pig-slots.md), and the exe's
-      // own passes over them are not built yet (#407).
+      // 0x459550: one icon per cell, the half-tone over it with none left, and
+      // its count at its top left. The cells are `menuCells`'s: a pig's own
+      // slots lie in rising skill order (0x468F80, docs/facts/pig-slots.md), and
+      // the exe's own passes over them are not built yet (#407).
       cells.forEach((slot, index) => {
         if (slot === null || !cellShown(place, index, slot.skill, viewWidth)) return
         const cell = cellPoint(place, index)
         const icon = iconFor(icons, slot.skill)
         if (icon) context.drawImage(icon.image, cell.x, cell.y)
-        if (slot.amount === UNLIMITED) return
-        const at = countPoint(place, index)
-        count.draw(context, String(shownAmount(slot.amount)), at.x, at.y)
+        if (halfToned(slot.amount)) context.drawImage(loose.get(HALF_TONE).image, cell.x, cell.y)
+        const digit = countDigit(slot.amount)
+        if (digit !== null) {
+          const { x, y, width, height } = digit
+          const at = countPoint(place, index)
+          context.drawImage(loose.get(COUNT_DIGITS).image, x, y, width, height, at.x, at.y, width, height)
+        }
       })
 
       const mark = highlightPoint(place, cursor)

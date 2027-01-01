@@ -117,6 +117,7 @@ export const tapedSkills = (skills: SkillMenu, tape: () => CommandTape | null): 
   open: () => skills.open(),
   chosen: () => skills.chosen(),
   selectable: () => skills.selectable(),
+  cursorMoves: () => skills.cursorMoves(),
   toggle(carrying) {
     note(tape, { c: Command.MenuToggle, carrying })
     return skills.toggle(carrying)

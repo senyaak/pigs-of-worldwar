@@ -5,7 +5,7 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-import { holding, tap } from './controller'
+import { holding, tap, walkMenu } from './controller'
 import { advanceUntil } from './heldClock'
 import { viewOf } from './view'
 
@@ -21,7 +21,7 @@ async function takeFromMenu(page: Page, skill: number): Promise<void> {
   expect(cell, `${skill} is not in the menu`).toBeGreaterThanOrEqual(0)
   // exe: 0x492FFD — every opening puts the cursor on the first cell.
   await tap(page, 'skills')
-  for (let step = 0; step < cell; step++) await tap(page, 'turnRight')
+  await walkMenu(page, 0, cell)
   await tap(page, 'fire')
   expect(await holding(page), `${skill} is in hand`).toBe(skill)
 }
