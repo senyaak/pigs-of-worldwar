@@ -77,6 +77,25 @@ side dropped and the crates about (`fielding.ts`).
   GENBRACK, GENMUD, GENCHALK, GENLAVA (0x41A4F3..0x41A4FD).
   `GROUND_SET_MAPS`.
 
+## The sky
+
+- `[exe]` **The SKY row picks a mission record, and the mood and the colours are
+  both that record's**: the launch copies the first one whose mood is
+  `{6, 8, 2, 5}[sky]` (0x41A4E0..0x41A54E), whatever the ground set. SUNNY is
+  ROAD's, SUNSET SNIPER's, NIGHT BAY's, GLOOMY TRENCH's. Off its mood come the
+  sky, the fog, the rain under GLOOMY, the cold stand at NIGHT and under GLOOMY
+  (0x496850; `[game+0x328]`, which SNOWY ground sets and the first pass writes
+  over, `frontend/level-code.md` § The parameters) and the unfilled hoof puff at
+  NIGHT ([sky.md](sky.md), [effects.md](effects.md)); off the rest of it the
+  colours of the models, the ground and the pigs
+  ([mission-colours.md](mission-colours.md)). A level from a code never draws
+  GLOOMY. `missionOf` in `lib/game/generated/mission.ts`;
+  `unit/generatedMood.spec.ts`, `unit/generatedLevelJob.spec.ts`,
+  `e2e/002/generated-night.spec.ts`.
+- `[gap]` **The night's sound bank**: the exe takes `sfxnight.srl` for the night
+  moods and sunset (0x485577..0x48558B, `anim/unbanked-sounds.md`); every battle
+  here plays the day's, on a listed map too.
+
 ## The ground
 
 - `[exe]` **The `.GEN` is read the way the exe searches it**: `JOINS` for each
@@ -324,11 +343,6 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
   `CODE:` and the code (0x45BC40..0x45BC5C, `frontend/level-code.md` § In a
   network game): senyaak/pigs-of-worldwar#1788. Only one player's opening card
   is drawn (`ui/titleCard.ts`).
-- `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
-  mission records (`frontend/custom-generated-level.md` § The launch); here a
-  generated map takes the default mood, 6, whatever its SKY, and with it that
-  mood's colours ([mission-colours.md](mission-colours.md)):
-  senyaak/pigs-of-worldwar#1414.
 - `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
   row): the boxes' copies and the mines' second field are not built; a code
   never sets it (#1424). `terrain/gen-ground.md` § The mirrored level. The pigs'
