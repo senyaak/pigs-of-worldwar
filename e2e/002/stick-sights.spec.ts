@@ -80,8 +80,11 @@ const push = (page: Page, x: number, y: number): Promise<void> =>
     [x, y]
   )
 
-const aimOf = (page: Page): Promise<number | null> =>
-  page.evaluate(() => (window as unknown as Window).pow.debug.aim())
+const aimOf = async (page: Page): Promise<number> => {
+  const aim = await page.evaluate(() => (window as unknown as Window).pow.debug.aim())
+  if (aim === null) throw new Error('nothing that aims is out')
+  return aim
+}
 const headingOf = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as Window).pow.debug.currentHeading())
 
@@ -89,8 +92,16 @@ const headingOf = (page: Page): Promise<number> =>
  * over: ten passes of the exe's, on the ramp of 1 a pass to 16 (0x495EB3). */
 const TEN_PASSES = 10 * EXE_FRAME_MS
 
+/** The most the rifle's sights sway by themselves over that, 4096ths of a turn: two
+ * a pass in the first seconds, and one pass more than ten where the first falls
+ * part-way (exe: weapons/fire/sights-sway.md § The step). */
+const SWAY = 2 * 11
+
 /** The smallest turn between two headings, radians. */
 const turned = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+
+/** The size of a turn in 4096ths. */
+const unitsOf = (turn: number): number => Math.round((Math.abs(turn) * 4096) / (2 * Math.PI))
 
 test.beforeAll(() => {
   if (!existsSync(PHASE_ENV)) {
@@ -121,18 +132,20 @@ test('down the rifle cam the stick aims and turns the view', async ({ app }) => 
       await drawnIn(page, 'scope')
       await page.screenshot({ path: test.info().outputPath('stick-sights-before.png') })
 
-      // Resting, nothing moves: there is no tremor (weapons/fire/aim-view-input.md).
+      // Resting, the stick asks for nothing and the sights only sway: 2 a pass at
+      // most on either axis (exe: weapons/fire/sights-sway.md, 0x495526, 0x495675).
       const rest = { aim: await aimOf(page), heading: await headingOf(page) }
       await advance(page, TEN_PASSES)
-      expect(await aimOf(page)).toBe(rest.aim)
-      expect(turned(rest.heading, await headingOf(page))).toBe(0)
+      const swayed = await aimOf(page)
+      expect(Math.abs(swayed - rest.aim), 'the aim').toBeLessThanOrEqual(SWAY)
+      expect(turned(rest.heading, await headingOf(page)), 'the heading').not.toBe(0)
+      expect(unitsOf(turned(rest.heading, await headingOf(page))), 'the heading').toBeLessThanOrEqual(SWAY)
 
       // Back, fully: the weapon points up (0x495F59..0x496014, plus to
       // ChangeAimAngle as BACK's own push).
-      if (rest.aim === null) throw new Error('nothing that aims is out')
       await push(page, 0, 1)
       await advance(page, TEN_PASSES)
-      expect(await aimOf(page), 'the stick never aimed').toBeGreaterThan(rest.aim)
+      expect(await aimOf(page), 'the stick never aimed').toBeGreaterThan(swayed + SWAY)
       await push(page, 0, 0)
       await advance(page, EXE_FRAME_MS)
       await page.screenshot({ path: test.info().outputPath('stick-sights-aimed.png') })
@@ -140,15 +153,18 @@ test('down the rifle cam the stick aims and turns the view', async ({ app }) => 
       // Right, fully: the same way the RIGHT key turns (0x496113..0x496167).
       const keyFrom = await headingOf(page)
       await hold(page, 'turnRight', TEN_PASSES)
-      const keyWay = Math.sign(turned(keyFrom, await headingOf(page)))
-      expect(keyWay, 'the RIGHT key did not turn the sights').not.toBe(0)
+      const keyTurned = turned(keyFrom, await headingOf(page))
+      const keyWay = Math.sign(keyTurned)
+      expect(unitsOf(keyTurned), 'the RIGHT key did not turn the sights').toBeGreaterThan(SWAY)
       // A pass with the key up and the stick centred, so that what turns from
       // here on is the stick.
       await advance(page, EXE_FRAME_MS)
       const stickFrom = await headingOf(page)
       await push(page, 1, 0)
       await advance(page, TEN_PASSES)
-      expect(Math.sign(turned(stickFrom, await headingOf(page))), 'the stick never turned').toBe(keyWay)
+      const stickTurned = turned(stickFrom, await headingOf(page))
+      expect(unitsOf(stickTurned), 'the stick never turned').toBeGreaterThan(SWAY)
+      expect(Math.sign(stickTurned), 'the stick turned the other way').toBe(keyWay)
       await push(page, 0, 0)
       await advance(page, EXE_FRAME_MS)
       await page.screenshot({ path: test.info().outputPath('stick-sights-turned.png') })

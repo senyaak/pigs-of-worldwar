@@ -313,9 +313,8 @@ const THROW_CEILING = 1024
  * The breath hardly moves it: of clip 27 (IDLE, 36 frames) the exe's aiming body
  * takes only where the root is, which rises and falls by 1.5 and goes no other way
  * (weapons/fire/rifle-cam.md § The breath; what ours still does besides is in
- * docs/facts/weapons/scope-zoom.md). Our angle moves for the keys and the
- * stick alone (lib/game/sights.ts, lib/game/scopeStick.ts); the exe's also sways
- * by itself (weapons/fire/sights-sway.md, 0x495470), which is #1862.
+ * docs/facts/weapons/scope-zoom.md). What does move it is the aim: the keys, the
+ * stick and the sway (lib/game/sights.ts, lib/game/sway.ts).
  */
 
 /**
