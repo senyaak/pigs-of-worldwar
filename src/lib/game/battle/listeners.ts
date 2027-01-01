@@ -237,7 +237,8 @@ export const listen = (core: BattleCore): void => {
       // the aftermath cannot end under one — it was just aimed at where the
       // SHOT landed instead of where the body lies. The dying clip starting
       // (lib/game/corpses.ts, the state 6 → 7 edge) re-points it, or begins
-      // one for a death no blow announced (a drowning). The body may go on
+      // one for a death no blow announced (the acting pig's drowning; any other
+      // pig's is `unwatched`, and the turn goes on). The body may go on
       // moving — the sink — so the per-frame mirror below
       // (`corpses.watching()`, beside the crate's) keeps following it. A pig
       // the turn's end found dead has the camera from the pass instead, the
