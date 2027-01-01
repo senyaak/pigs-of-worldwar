@@ -19,7 +19,7 @@ import type { Page } from '@playwright/test'
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
 import { chooseSkill, holding, press, release, swapMap, tap, warp } from '../controller'
-import { holdClock } from '../heldClock'
+import { advance, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 import { drawnIn, drawnOutOf } from '../view'
 import { boxOf } from '../../src/lib/game/obstacles'
@@ -116,6 +116,10 @@ test('the rifle cam lays the black mask with its round hole, and the crosshair',
     for (const one of up.at.slice(3)) expect(clear(one), `open inside the hole: ${one}`).toBe(true)
     // exe: sights-art.md § `target` — 82 dark grey texels, one a pixel.
     expect(up.grey, 'the crosshair’s dark grey pixels').toBe(82)
+    // exe: weapons/fire/sights-sway.md § The shot goes where the picture showed — it
+    // is the view that sways, and the cross stays where it is.
+    await advance(page, 1000)
+    expect((await readHud(page, spots)).grey, 'the crosshair a second on').toBe(82)
   } finally {
     await release(page, 'aimMode')
   }

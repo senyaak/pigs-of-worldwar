@@ -21,9 +21,9 @@
   the hand all through it. `clipPose` in `lib/game/clipPose.ts`, walked by the rules
   in `lib/game/skeleton.ts` and drawn by `three/poseBones.ts`; specs
   `unit/aimTorso.spec.ts`, `e2e/000/birth-spots.spec.ts`,
-  `e2e/000/rifle-eye.spec.ts`, `e2e/002/armed-breath.spec.ts` (the canvas). `[exe]`
-  `anim/bone-point.md`, `_d3d.dll`
-  0x10011A80..0x10011DDE; `weapons/fire/muzzle-in-box.md`.
+  `e2e/000/rifle-eye.spec.ts`, `e2e/002/armed-breath.spec.ts` (the canvas).
+  `[exe]` `anim/bone-point.md`, `_d3d.dll` 0x10011A80..0x10011DDE;
+  `weapons/fire/muzzle-in-box.md`.
 - **The pump fires ONE row a frame**: it compares the clip's cursor with the
   next row, dispatches it once the cursor has reached it, and steps the row
   index, which only putting the clip on again sets back to 0 (0x473467..0x473498,
