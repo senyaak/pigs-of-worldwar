@@ -9,6 +9,8 @@ import { pigMiddle } from '../../../lib/game/pigBox'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { TerrainQuery } from '../../../lib/game/terrain'
+import { SHIPPED_PATCHES } from '../../../lib/game/patches'
+import type { Patches } from '../../../lib/game/patches'
 import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLook, pressSpot } from '../../../lib/game/pressCamera'
@@ -300,27 +302,20 @@ const THROW_CEILING = 1024
  * settles the argument the table could not. 0x4a2e30 does not build a
  * position from the mode table's 2048 at all — it takes a fixed point in
  * BONE 5's space and turns it into a world point with the very call the
- * muzzle and the bayonet use (weapons/fire/rifle-cam.md). It reads a row
- * number that is a constant, 14 (0x4a2e72), takes that row's x and z out of
- * the muzzle-offset table, 44 and 230, with y given as 0 (0x4a2e86,
- * 0x4a2e8d), and turns the point into the world through bone 5, the HAND
- * (0x4a2ec0) —
- *
- * and row 14 of that table is **(44, 32, 230)** — the PISTOL's muzzle offset,
- * used as the camera mount for every gun. `[cam+0x60]` is 0 for this mode
- * (`0x49f740(0x0E, 0)`), which takes the short branch at 0x4a303a: no
- * smoothing, the camera is where the hand is, this frame.
+ * muzzle and the bayonet use (weapons/fire/rifle-cam.md): **(44, 32, 0)** from
+ * bone 5, the HAND (0x4a2ec0), for every gun. `[cam+0x60]` is 0 for this mode
+ * (`0x49f740(0x0E, 0)`), which takes the short branch at 0x4a303a: the camera is
+ * where the hand is this frame, its height alone lagging.
  *
  * So the aim view IS first person, play was right, and the mode table's
  * distance column is simply not what this handler reads.
  *
- * **And this is where the wobble comes from.** The camera rides the hand, the
- * hand rides the chest, and the chest breathes: with the aim pose held on the
- * arm and clip 27 (IDLE, 36 frames) under it, this mount point travels about
- * 32 model units across, 26 up and 13 forward over one breath. Nothing in the
- * binary drifts the aim ANGLE — the remake looked and wrote up the negative
- * result — because it does not need to: the angle moves for the keys and the
- * stick alone (lib/game/sights.ts, lib/game/scopeStick.ts).
+ * The breath hardly moves it: of clip 27 (IDLE, 36 frames) the exe's aiming body
+ * takes only where the root is, which rises and falls by 1.5 and goes no other way
+ * (weapons/fire/rifle-cam.md § The breath; what ours still does besides is in
+ * docs/facts/weapons/scope-zoom.md). Our angle moves for the keys and the
+ * stick alone (lib/game/sights.ts, lib/game/scopeStick.ts); the exe's also sways
+ * by itself (weapons/fire/sights-sway.md, 0x495470), which is #1862.
  */
 
 /**
@@ -804,9 +799,10 @@ export function createChase(
   /**
    * What the view cannot pass, in game space. Optional, and only `ride` uses
    * it — the ordinary chase does not dodge, because a pig you are driving is
-   * where you already know it is. Null keeps the old behaviour exactly.
+   * where you already know it is. Asked only with the patch `clearHeading` on.
    */
-  blocked: Blocked | null = null
+  blocked: Blocked | null = null,
+  patches: Pick<Patches, 'clearHeading'> = SHIPPED_PATCHES
 ): Chase {
   /** Smoothed camera position (world space). */
   const at = new THREE.Vector3()
@@ -1138,13 +1134,13 @@ export function createChase(
       // Mode 0's look, 0x46 above the crate (0x49FCF8), eased from the old
       // mode's (0x49F78C..0x49F790); the turn's mode 4 hands it the camera.
       lookToward(CHASE_LOOK, delta, delta === null || !snapped)
-      // Swing round whatever is in the way. THE REMAKE'S OWN — the original
-      // has no line-of-sight test anywhere in its camera code, which was
-      // checked (lib/game/sightline.ts says where) — and play asked for it
-      // because watching a grenade through a wall is no use.
+      // exe: the camera keeps its heading, whatever hides the point: nothing in
+      // its code (0x49E000..0x4A6000) looks for what stands in the way
+      // (`weapons/fire/blast-visual-row.md` § The camera does NOT avoid walls).
+      // The swing round a wall is a patch play asked for (lib/game/patches.ts).
       const back = rowDistance(BACK, carried)
       const lift = rowDistance(LIFT, carried)
-      const seen = blocked
+      const seen = patches.clearHeading && blocked
         ? clearHeading(point, heading, back, lift, blocked)
         : heading
       const target = new THREE.Vector3(point.x, -point.y, -point.z)

@@ -1,7 +1,7 @@
 // THE LOAD SCREEN between two screens (src/renderer/src/ui/loadingPig.ts): a
 // grunt crossing the screen after every campaign or skirmish battle, before
-// every one-player mission and on the way back to the squad after the debrief
-// (`pigmap/load-screen.md`, 0x47FCD0).
+// every one-player mission but a RETRY's and on the way back to the squad after
+// the debrief (`pigmap/load-screen.md`, 0x47FCD0).
 //
 // It runs its whole course: only the picture branch's look-around takes a key,
 // so a spec waits it out. How long that is, is the exe's: over a 640-wide

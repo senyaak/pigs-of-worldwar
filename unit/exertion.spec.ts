@@ -15,6 +15,7 @@ import type { BattleCore } from '../src/lib/game/battle/core'
 import { burst } from '../src/lib/game/blast'
 import { NO_BODY } from '../src/lib/game/body'
 import { createBullets } from '../src/lib/game/bullets'
+import type { Disguises } from '../src/lib/game/disguise'
 import {
   EXERTION_MAX,
   EXERTION_PER_FRAME,
@@ -34,6 +35,7 @@ import { ANIM, createLocomotion, updateLocomotion } from '../src/lib/game/locomo
 import type { Intent, LocomotionState } from '../src/lib/game/locomotion'
 import { meleeOf } from '../src/lib/game/melee'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { pigBoxOn } from '../src/lib/game/pigBox'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { createStrikes } from '../src/lib/game/strikes'
 import type { TerrainQuery } from '../src/lib/game/terrain'
@@ -365,11 +367,11 @@ const twoPigs = (): [Pig, Pig] => {
 }
 
 /** A blast of `points` at full strength on the pig's own soles. */
-const blastOn = (pig: Pig, points: number, soak?: (pig: Pig, amount: number) => void): void =>
+const blastOn = (pig: Pig, points: number, disguises?: Disguises): void =>
   burst(
     { x: pig.position.x, y: pig.position.y, z: pig.position.z },
     { damage: points * DAMAGE_UNIT, reach: blastReach(1024) },
-    { pigs: () => [pig], targets: [], present: () => true, training: false, soak },
+    { pigs: () => [pig], targets: [], present: () => true, training: false, disguises },
     () => {}
   )
 
@@ -401,7 +403,7 @@ test.describe('R1 winded by a blow', () => {
     pig.health = 50
     pig.hidden = true
     const soaked: number[] = []
-    blastOn(pig, 1, (_pig, amount) => void soaked.push(amount))
+    blastOn(pig, 1, { box: () => pigBoxOn(pig.position), absorb: (_pig, amount) => void soaked.push(amount) })
     expect(soaked, 'the share went to the decoy').toEqual([1])
     expect(pig.exertion).toBe(0)
   })
@@ -459,8 +461,11 @@ test.describe('R1 winded by a blow', () => {
         mines: { tread: () => false },
         pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
         random: () => 0.5,
-        soak: (_pig, amount) => {
-          soaked += amount
+        disguises: {
+          box: () => pigBoxOn(victim.position),
+          absorb: (_pig, amount) => {
+            soaked += amount
+          }
         }
       },
       () => {}

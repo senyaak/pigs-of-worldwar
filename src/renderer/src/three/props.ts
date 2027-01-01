@@ -124,7 +124,7 @@ export interface MapProps {
    *
    * Play: "здание не просвечивает когда свинья внутри." WHICH records are in the
    * way is the engine's answer (lib/game/seeThrough.ts); this is the art half.
-   * Once a frame.
+   * Once a frame, while the patch `seeThrough` is on (lib/game/patches.ts).
    */
   fade(ids: readonly number[]): void
   /** How many are faded right now — what a spec can ask, since transparency is
@@ -151,13 +151,7 @@ export function buildMapProps(objects: MapObject[], props: MapProp[]): MapProps 
       // place in the .mtd the model was read with, and the proving ground
       // draws out of four of them (main/provingGround.ts).
       geometry: buildModelGeometry(model, prop.textures),
-      // **UNLIT, and `modelMesh.ts` says why in full**: half of what a prop's
-      // NO2 holds is not normals but fragments of the game's own machine code,
-      // and a quad's normal indices are its vertex indices, so the faces point
-      // straight into it. The original cannot be lighting props off that. This
-      // puts them on the same footing as the ground, which has always been unlit
-      // because the art carries its own light.
-      materials: buildTextureMaterials(model, prop.textures, { lit: false })
+      materials: buildTextureMaterials(model, prop.textures)
     }
     built.set(prop.name, look)
     for (const [id, worn] of signBoardLooks(prop, look)) {

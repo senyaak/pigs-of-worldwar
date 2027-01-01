@@ -32,7 +32,6 @@ import type { ColouredPuffArt } from '../colouredPuffArt'
 import type { HurtSmokeArt } from '../hurtSmokeArt'
 import type { TargetMarkerArt } from '../targetMarkerArt'
 import type { ChimneySmokeArt } from '../chimneySmokeArt'
-import type { ActiveMarker } from '../marker'
 import type { MineArt } from '../mineArt'
 import type { MarkArt } from '../projectileMarks'
 import type { MineGround } from '../mineGround'
@@ -71,7 +70,6 @@ export interface SceneCore {
   /** Every pig's face (three/faces.ts). */
   faces: Faces
   dropInArt: DropInArt
-  marker: ActiveMarker
   chase: Chase
   link: BrainLink
   engine: Engine

@@ -136,7 +136,8 @@ test('R1: a skim that leaves it heading down sends it on under the water to the 
   }
   expect(ended).toBe('air')
   expect(flown.flight.frames).toBe(62)
-  expect(flown.shot.x).toBeCloseTo(16009, -1)
+  // …and puts it back on the x it had a frame before, 281 short (0x436110..0x43613E).
+  expect(flown.shot.x).toBeCloseTo(15728, -1)
   expect(flown.shot.y).toBeCloseTo(6949.8, 0)
   expect(skims(flown)).toBe(1)
   // One contact in all: the skim's own. Under the surface there is no floor.
@@ -190,7 +191,8 @@ test('R1: a skim that leaves it climbing but under the surface brings it out on 
   expect(skims(flown)).toBe(2)
   expect(ended).toBe('air')
   expect(flown.flight.frames).toBe(6 + 53)
-  expect(flown.shot.x).toBeCloseTo(15892, -1)
+  // …from x 15892, put back where it stood a frame before (0x436110..0x43613E).
+  expect(flown.shot.x).toBeCloseTo(15597, -1)
   expect(flown.shot.y).toBeCloseTo(2100.5, 0)
 })
 
@@ -249,12 +251,13 @@ test('R2: it ends on dry ground, and at the map\'s edge', { tag: '@nodata' }, ()
   // 15871 finishes it (0x436044..0x43614C).
   const ground = dart(FIELD, { x: 0, y: -40, z: 100 }, 200, 80, 3)
   expect(frame(ground)).toBe('ground')
-  // …telling it where it stopped, for its sound and its ring (#558: map
-  // 0x4381C4, 0x43806C..0x4380FC; the destructor 0x434D73).
+  // …telling it where it stopped, for its sound (#558: map 0x4381C4,
+  // 0x43806C..0x4380FC).
   expect(ground.events).toEqual([{ kind: 'dartGrounded', at: { x: ground.shot.x, y: ground.shot.y, z: ground.shot.z } }])
   const edge = dart(FIELD, { x: 15700, y: -500, z: 100 }, 299, 0, 3)
   expect(frame(edge)).toBe('air')
-  expect(edge.shot.x).toBeGreaterThan(15871)
+  // exe: 0x436110..0x43613E — put back on its stored x and z, and no height is.
+  expect(edge.shot).toMatchObject({ x: 15700, y: -500, z: 100 })
 })
 
 test('the walk finds a crossing from above, and from under only up through one tile', { tag: '@nodata' }, () => {

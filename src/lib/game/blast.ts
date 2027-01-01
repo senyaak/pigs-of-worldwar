@@ -28,7 +28,8 @@ import { PROP_MASS } from './propBody'
 import type { PropBody } from './propBody'
 import type { Pig } from './game'
 import type { Target } from './targets'
-import type { Emit, PigId } from './events'
+import type { Disguises } from './disguise'
+import type { Emit } from './events'
 import { blastSmoke } from './hurtSmoke'
 import { hurtsBuildings, wreckCharge } from './wreck'
 import type { Wreckable, Wrecks } from './wreck'
@@ -138,14 +139,14 @@ export interface BlastWorld {
    */
   spin?: { coin: Random; add: (pig: Pig, amount: Spin) => void }
   /**
-   * A hidden pig's DECOY takes the share in its place (lib/game/hide.ts
-   * `absorb`): the sweep's candidates leave the pig's body out (0x406A3F),
-   * the decoy's own effect arm runs the falloff onto itself (0x48EB2E), and
-   * the pig gets only the left-over of the share that breaks it, as plain
-   * damage (0x48DB4E). `by` is the blast's owner. Optional the way `fling`
-   * is: a bare spec has no disguises.
+   * A hidden pig's DECOY is caught, and takes its share, in its place
+   * (lib/game/disguise.ts): the sweep's candidates leave the pig's body out
+   * (0x406A3F), the decoy's own effect arm runs the falloff onto itself
+   * (0x48EB2E), and the pig gets only the left-over of the share that breaks
+   * it, as plain damage (0x48DB4E). Optional the way `fling` is: a bare spec
+   * has no disguises.
    */
-  soak?: (pig: Pig, amount: number, by: PigId | undefined) => void
+  disguises?: Disguises
   /**
    * Whether this pig carries a STATUS a heal would take off (lib/game/
    * poison.ts) — the second half of the heal arm's own gate (0x4778D8):
@@ -340,6 +341,19 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     // A pig INSIDE a building or a vehicle, or whose own shot is still leaving, is
     // out of every blast's sweep (lib/game/wreck.ts, `Wrecks.sheltered`).
     if (buildings !== undefined && buildings.sheltered(pig)) continue
+    // A DISGUISED pig is not in the sweep at all: its body carries the
+    // out-of-the-physics bit the candidates skip (0x406A3F,
+    // `weapons/fire/phantom-sweep.md`), so the pig's blast arm (0x477C22) is
+    // never reached — no winding, no smoke, no throw, no spin. Its DECOY is
+    // found instead, by its own box, and takes its share uncut as any breakable
+    // does (0x48EB2E..0x48EB36).
+    if (pig.hidden && world.disguises !== undefined) {
+      const box = world.disguises.box(pig)
+      if (!catches(sphere, { box }) || unseen(box.centre)) continue
+      const share = shareOf(box, box.centre)
+      if (share > 0) world.disguises.absorb(pig, share / DAMAGE_UNIT, by)
+      continue
+    }
     if (!catchesPig(sphere, pig)) continue
     const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     const dx = body.x - at.x
@@ -362,15 +376,6 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     }
     const points = took(dx, dy, dz)
     if (points <= 0) continue
-    // A DISGUISED pig is not in the sweep at all: its body carries the
-    // out-of-the-physics bit the candidates skip (0x406A3F,
-    // `weapons/fire/phantom-sweep.md`), so the pig's blast arm (0x477C22) is
-    // never reached — no winding, no smoke, no throw, no spin. Its DECOY is
-    // found instead and takes the share (lib/game/hide.ts `absorb`).
-    if (pig.hidden && world.soak) {
-      world.soak(pig, points, by)
-      continue
-    }
     // …and it WINDS the pig: twice what the arm deals, in 128ths, added right
     // after its `TakeDamage` (0x477C54, lib/game/exertion.ts).
     exert(pig, blowExertion(points))
@@ -428,7 +433,7 @@ export function sweepBurst(at: Point, charge: Charge, world: BlastWorld, emit: E
     if (hit === PieceHit.Refused) continue
     // The number is the whole points, and under one there is none (0x48D9B6, 0x48DA4B).
     const amount = Math.trunc(share / DAMAGE_UNIT)
-    if (amount > 0) emit({ kind: 'damaged', at: dummy, amount, structure: dummy.structure, metal: dummy.metal })
+    if (amount > 0) emit({ kind: 'damaged', at: dummy, amount, structure: dummy.printsHit, metal: dummy.metal })
     if (hit === PieceHit.Broke) {
       standing.splice(i, 1)
       emit({

@@ -174,13 +174,37 @@ side dropped (`fielding.ts`).
   set up, `pigsPerSide` pigs each, side after side (0x4A68D0), each at its
   tile's centre and its side's spawn point there. On one machine the drop
   draws from the clock's stream (`dropStream`, 0x45398A..0x4539A2).
-- `[gap]` **A dropped pig is left "in the parachute state at ground height"**
-  (0x453ECE..0x453ED7); what that state does with it there is unread
-  (`parachute/drop-heights.md` § What is still open). Here it stands:
-  senyaak/pigs-disasm#970.
-- `[gap]` **The yaw a pig is made with before the turn** is unread
-  (`objects/gen-objects.md` § Open): here its facing is the turn alone:
-  senyaak/pigs-disasm#970.
+- `[exe]` **Every pig of every side opens facing the map's +x**, mirrored or
+  not, on one machine and in a network game. It is made with yaw 0 (0x4A6946)
+  and put under its canopy (0x47173D); the turn is drawn for it all the same
+  (0x453EDA..0x453EE5), and turning a pig under a canopy does nothing
+  (0x46AF38..0x46AF41; `parachute/generated-drop.md` § The facing). A defect, in
+  [exe-fixes.md](exe-fixes.md). `fieldGenerated`;
+  `unit/generatedLanding.spec.ts`.
+- `[exe]` **The battle's first step lands them where they stand**, on a rare
+  slope the third: they hang at their standing height (0x453ECE..0x453ED7), so no
+  canopy is drawn. On dry ground (0x477186, 0x4717D0) each raises the landing's
+  dust, `I_PICKUP` at 40, pitch 150, and a footstep at 60, loses no health, and
+  gets up once, 11 steps that a move cuts (0x46EDA2..0x46EE04). `DropLift.Placed`
+  in `lib/game/parachute.ts`, `lib/game/dropIn.ts`, `dropLanded` in
+  `lib/game/engine.ts`; `unit/generatedLanding.spec.ts`.
+- `[gap]` **The canopy of a pig the first step does not land** is not drawn here;
+  the exe can show it for up to two pictures, on a rare slope
+  (`parachute/generated-drop.md` § The landing).
+- `[exe]` **In a network game START OF GAME waits for it**: the camera goes on
+  the pig whose turn it will be (0x48FCFF, 0x4969A4), and the first turn's card
+  is held until nothing has moved for five steps in a row and the sergeant is
+  silent, about a quarter of a second (0x490C35..0x490C83). The get-up is not
+  waited for. `lib/game/battle/openingWait.ts`; `unit/generatedLanding.spec.ts`.
+- `[gap]` **The camera's glide to that pig's front for the wait** (0x4969CD) is not
+  built: here it stands behind the pig from the first picture on
+  (`canopyDrawn` in `lib/game/dropIn.ts`; `unit/generatedOpeningCamera.spec.ts`):
+  senyaak/pigs-of-worldwar#1206.
+- `[exe]` **In a death match a dead pig comes back at one of its side's drop
+  spots**, facing the turn drawn for that spot (0x453F1C..0x453F64,
+  0x4676D0..0x4676E0). `stores` of `fieldGenerated`;
+  `unit/generatedLanding.spec.ts`; the rest of the comeback is
+  [death-match.md](death-match.md)'s.
 
 ## The crates
 
@@ -278,12 +302,12 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
 - `[gap]` **START OF GAME asks for no key here**, so with no canopy up the still
   picture lasts one step of 40 ms, as the exe's does with FIRE still held; there it
   otherwise stands until a key: senyaak/pigs-of-worldwar#1816.
-- `[gap]` **No canopy is up when the card closes on a generated level**: its pigs
-  stand from the start (`lib/game/generated/fielding.ts`). In the exe they are
-  under canopies at the height they stand at, and the first world steps land them,
-  so only a FIRE already held takes the card before that (`turns/no-pig-camera.md`
-  § With and without canopies). The glide and the long still picture are built
-  and pinned headless.
+- `[exe]` **No canopy is up when the card closes on a generated level**: the
+  first steps under it have landed the pigs (§ The pigs), and PLAY THIS LEVEL
+  looks for none (0x49694E..0x496956). Only a FIRE already held as the battle
+  starts takes the card before that, and then START OF GAME waits as in a network
+  game (`parachute/generated-drop.md` § What it holds up).
+  `unit/generatedLanding.spec.ts`.
 - `[gap]` **A mirrored level** has more ways out of the still picture:
   senyaak/pigs-of-worldwar#1846.
 

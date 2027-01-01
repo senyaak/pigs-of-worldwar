@@ -43,8 +43,8 @@ export interface PigSpawn {
   /** Class index — Grunt 0, Gunner 1, … The map's own spawn markers carry
    * it (lib/game/spawns.ts); a fabricated spawn leaves it a grunt. */
   pigClass?: number
-  /** How the pig drops into the level under a canopy — which of the exe's
-   * two heights it starts at (lib/game/parachute.ts, `DropLift`). Absent for
+  /** How the pig drops into the level under a canopy — which height it
+   * starts at (lib/game/parachute.ts, `DropLift`). Absent for
    * a pig that stands on its marker from the first frame. */
   drop?: DropLift
   /** Whether the pig opens the level inside the nearest building or vehicle

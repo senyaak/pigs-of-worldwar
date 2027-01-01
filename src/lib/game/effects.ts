@@ -134,6 +134,8 @@ export interface HitEffect {
   id: number
   /** The parameter row that id resolves to, through `0x48ccc0`. */
   kind: number
+  /** False for one no wait of the battle counts, nor anything it makes (`waitedOn`). */
+  waits?: false
   rings: RingStage[]
   bursts?: BurstStage[]
   clouds?: CloudStage[]
@@ -514,18 +516,40 @@ export const TNT_EFFECT: HitEffect = {
 }
 
 /**
- * **A DART's finish is parameter row 17**, effect id **0x3F**: the destructor
- * arm both darts share, 0x434D73, spawns it where the dart is
- * (`weapons/medic.md`), and id 0x3F's Init arm 0x489067 pushes row 17
- * (`effects/rows.md`, § Row 17). Stage F alone, on the effect's first frame:
- * one flat pale-green ring, radius 0 growing 25 a frame, its band 7 thicker a
- * frame, age step 16. The row's clouds, its G and H rings and its bursts are
- * authored with their enable bytes at 0.
+ * **What a gun's round or a dart leaves where it ends is parameter row 17**, effect
+ * id **0x3F**: the destructor arm 0x434D73 spawns it where the round is
+ * (`weapons/round-arms.md`; which rounds, lib/game/roundPuff.ts), and id 0x3F's Init
+ * arm 0x489067 pushes row 17 (`effects/rows.md`, § Row 17). Stage F alone, on the
+ * effect's first frame: one flat pale-green ring, radius 0 growing 25 a frame, its
+ * band 7 thicker a frame, age step 16. The row's clouds, its G and H rings and its
+ * bursts are authored with their enable bytes at 0.
+ *
+ * No wait counts it: no wait of the exe's asks after an effect (`turns/aftermath.md`
+ * § After a death), and a shot's turn is to end no later for its puff.
  */
-export const DART_EFFECT: HitEffect = {
+export const ROUND_EFFECT: HitEffect = {
   id: 0x3f,
   kind: 17,
+  waits: false,
   rings: [ring(1, 0, 25, 0, 0, 7, 16, [16, 22, 15])]
+}
+
+/**
+ * **…and the 11 SNIPER RIFLE's is row 18**, effect id **0x40** (the destructor arm
+ * 0x434DA2, 0x434DCD; the Init arm 0x489075; `effects/rows.md`, § Row 18): three rings
+ * in one place, stages F, G and H, alike but for when and the colour. Red on the
+ * effect's first frame, orange on its third, a pale yellow on its fourth, each growing
+ * 40 a frame, its band 10 thicker, age step 8. Its clouds and bursts are row 17's, off.
+ */
+export const SNIPER_ROUND_EFFECT: HitEffect = {
+  id: 0x40,
+  kind: 18,
+  waits: false,
+  rings: [
+    ring(1, 0, 40, 0, 0, 10, 8, [16, 0, 0]),
+    ring(3, 0, 40, 0, 0, 10, 8, [17, 8, 0]),
+    ring(4, 0, 40, 0, 0, 10, 8, [21, 20, 6])
+  ]
 }
 
 /**
@@ -945,7 +969,7 @@ export function beginEffect(effect: HitEffect, at: Effect['at'], berth: Berth): 
   if (effect.gas !== undefined) return entry(berth, at, { gas: beginGasPuffs(effect.gas, at, berth.particles) })
   // Effect 0x03 lays its own when it has thrown its children (`makeInert`).
   if (effect.kind >= 0) layEmber(berth.particles, at)
-  return entry(berth, at, { row: effect })
+  return entry(berth, at, { row: effect, waits: effect.waits ?? true })
 }
 
 /**
@@ -1083,7 +1107,7 @@ const seen = (effect: Effect): boolean =>
  * smoking one does for seconds, nor a shot's muzzle effect, nor what hangs on a
  * projectile, which is waited on itself, nor the puff of a let-go, nor a lit drum's, nor a target marker, nor a number,
  * which has a wait of its own (lib/game/damage.ts), nor a chimney's smoke, which has no
- * end. The remake's own: what the exe waits on
+ * end, nor what a round leaves where it ends. The remake's own: what the exe waits on
  * instead is #1189.
  */
 export function waitedOn(effect: Effect): boolean {
@@ -1196,6 +1220,7 @@ function launch(effect: Effect, row: HitEffect, random: Random, raise: Raise): E
   let heir: Effect | null = null
   const make: Raise = (room, build) => {
     const child = raise(room, build)
+    if (child !== null && !effect.waits) child.waits = false
     if (child !== null && child.slot === slot) heir = child
     return child
   }

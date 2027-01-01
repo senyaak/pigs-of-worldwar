@@ -35,6 +35,7 @@ export interface Model {
   normals: Float32Array
   uvs: Float32Array
   boneIndices: Int16Array
+  lightBone: number
   groups: ModelGroup[]
   triangleCount: number
   sourceTriangles: number

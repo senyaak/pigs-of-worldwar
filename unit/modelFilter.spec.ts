@@ -29,8 +29,8 @@ function texture(holes: boolean): { name: string; width: number; height: number;
 }
 
 const sampled = (material: THREE.Material): THREE.Texture => {
-  if (!(material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshStandardMaterial)) {
-    throw new Error('a model material is basic or standard')
+  if (!(material instanceof THREE.MeshBasicMaterial)) {
+    throw new Error('a model material is a basic one, lit or not')
   }
   if (material.map === null) throw new Error('a model material has its map')
   return material.map

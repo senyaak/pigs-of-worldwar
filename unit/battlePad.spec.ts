@@ -183,6 +183,7 @@ async function rig(
       calls.push(['menu', menu.open])
       return menu.open
     },
+    refill: () => {},
     close: () => {
       menu.open = false
       calls.push(['menu', false])
