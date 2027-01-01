@@ -138,7 +138,6 @@ test('down the rifle cam the stick aims and turns the view', async ({ app }) => 
       await advance(page, TEN_PASSES)
       const swayed = await aimOf(page)
       expect(Math.abs(swayed - rest.aim), 'the aim').toBeLessThanOrEqual(SWAY)
-      expect(turned(rest.heading, await headingOf(page)), 'the heading').not.toBe(0)
       expect(unitsOf(turned(rest.heading, await headingOf(page))), 'the heading').toBeLessThanOrEqual(SWAY)
 
       // Back, fully: the weapon points up (0x495F59..0x496014, plus to

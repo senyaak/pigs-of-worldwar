@@ -23,6 +23,11 @@ Down the rifle cam the aim itself trembles and wanders. `weapons/fire/sights-swa
 - `[exe]` **Nobody else sways**: not a pillbox's barrel cam, not the throw camera,
   not the computer's pig, not a paused battle, and nobody in a network game
   (0x495479, 0x47FC21, 0x49205F).
+- `[gap]` Not built: **a settle wait that starts down the rifle cam leaves the view
+  up, and the sway with it, until the battle is handed back**
+  (`weapons/fire/sights-in-settle-wait.md`, 0x495240..0x49533D). Here the wait takes
+  the sights down. Whether the aim sways there as the heading does is still open in
+  `weapons/fire/sights-sway.md`.
 - Each step is two rolls of the battle's own stream, the aim's and then the
   heading's, made after every other roll of the step, where the exe's driver makes
   them (0x47FC23). A pass is counted from the one the view came up on, as a walk

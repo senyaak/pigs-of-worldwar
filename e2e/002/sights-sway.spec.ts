@@ -42,10 +42,15 @@ for (const [name, skill] of [
         ways.push(await facing())
       }
       await shot(`after-${SECONDS}s`)
-      for (let at = 1; at < ways.length; at++) expect(ways[at], `second ${at}`).not.toEqual(ways[at - 1])
+      // A walk at random may stand where it stood a second ago, or at its start, so
+      // what is held against the first way is the one furthest from it.
+      const [first] = ways
+      const away = (way: typeof first): number => Math.hypot(way.x - first.x, way.y - first.y, way.z - first.z)
+      const furthest = ways.reduce((far, way) => (away(way) > away(far) ? way : far))
+      expect(away(furthest), 'the view never moved').toBeGreaterThan(0)
 
-      // From where the camera stands now, along its first way and its last: the same
-      // world at the same moment, so what differs is the sway.
+      // From where the camera stands now, along those two ways: the same world at the
+      // same moment, so what differs is the sway.
       const changed = await page.evaluate(
         ({ was, now, reach }) => {
           const debug = window.pow!.debug!
@@ -57,7 +62,7 @@ for (const [name, skill] of [
           const [before, after] = [debug.pixelsFrom(eye, along(was), spots), debug.pixelsFrom(eye, along(now), spots)]
           return after.filter((one, i) => one.some((channel, k) => channel !== before[i][k])).length
         },
-        { was: ways[0], now: ways[ways.length - 1], reach: REACH }
+        { was: first, now: furthest, reach: REACH }
       )
       expect(changed, 'of 625 spots in the hole').toBeGreaterThan(30)
     } finally {
