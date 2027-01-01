@@ -154,6 +154,7 @@ const world = (
         landed: () => {},
         sank: () => {},
         blow: () => {},
+        spin: () => {},
         rand: () => 0
       },
       emit

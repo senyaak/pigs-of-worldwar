@@ -33,8 +33,10 @@ import type { Scenery } from './scenery'
 import { createAirDrops } from './airDrop'
 import type { AirDrops } from './airDrop'
 import { wreckAmbient } from './ambientWreck'
-import { crateWorldOf } from './crateWorld'
+import { crateWorldOf, medalWorldOf } from './crateWorld'
 import { meetFallingCrates } from './fallingCrates'
+import type { FlightGround } from './hullFlight'
+import { createMedalSpins } from './medalSpins'
 import { createPickupDamage } from './pickupDamage'
 import { BlowCause, blowPickup } from './pickupBlow'
 import { propBoxAt } from './propBody'
@@ -767,15 +769,19 @@ export function createEngine(parts: EngineParts): Engine {
    * canopy: the engine's for the same reason, the waits holding on it
    * (lib/game/wokenCrates.ts). What it runs into is built further down and only
    * asked inside a step. */
+  // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
+  const crateGround: FlightGround = {
+    height: setDownGround(cellsOf(query)),
+    normal: (x, z) => query.normal(x, z),
+    tileType: (x, z) => query.tileType(x, z)
+  }
+  /** The promotion points, turning and bobbing (lib/game/medalSpins.ts). */
+  const medals = createMedalSpins(medalWorldOf({ scenery, airDrops, ground: crateGround }))
   const crateWorld = crateWorldOf({
     scenery,
     airDrops,
-    // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
-    ground: {
-      height: setDownGround(cellsOf(query)),
-      normal: (x, z) => query.normal(x, z),
-      tileType: (x, z) => query.tileType(x, z)
-    },
+    medals: () => medals,
+    ground: crateGround,
     isWater: (x, z) => query.isWater(x, z),
     // The battle is built below, and nothing wakes before its first step.
     pigs: () => battle.pigsNearPieces(),
@@ -2060,6 +2066,8 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/wokenCrates.ts).
     ambient.update(STEP_SECONDS)
     wokenCrates.update(STEP_SECONDS)
+    // …and every promotion point turns and bobs (lib/game/medalSpins.ts).
+    medals.update(STEP_SECONDS)
     // …and what a blast took off each and the fuses of the drums alight, once the bodies
     // have moved (lib/game/pickupDamage.ts).
     pickupDamage.update(STEP_SECONDS)
@@ -2337,7 +2345,7 @@ export function createEngine(parts: EngineParts): Engine {
           pitch: one.lean.pitch,
           roll: one.lean.roll
         })),
-        turning: turning.drawn(),
+        turning: [...turning.drawn(), ...medals.drawn()],
         loose: [...woken.drawn(), ...wokenCrates.drawn()],
         effects: [...effects.all()],
         groundMarks: groundMarks.all(),
