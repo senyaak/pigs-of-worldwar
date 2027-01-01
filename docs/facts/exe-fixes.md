@@ -1172,6 +1172,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
   `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
   [remains.md](remains.md)). No patch is written.
+- **A first mine laid late lays a second by itself.** With four seconds or less
+  left, or the clock out during the laying, the turn's first mine gets the forced
+  four seconds (0x4942FF..0x494313), whose arm expects the empty hand a charge or a
+  second mine leaves. The first mine empties it only by the count of mines laid
+  (0x47B374), so with another left it stays in the hand, and the press flag
+  `[game+0x45D]` the shot left up, which the put-away or the plain hand-back would
+  have lowered, is taken for a press on the next step (0x493B57): the pig lays the
+  next mine where it stands, FIRE not touched. Source: `turns/mine-four-seconds.md`
+  § Case 3 with another mine; #933. Built as the exe has it: `pressStands` in
+  `lib/game/battle/mineLay.ts`, pinned by `unit/secondMine.spec.ts`. A patch would
+  put the mine away with the forced four seconds, as the last mine's are. None is
+  written.
 - **A poisoned pig on more than ten points and less than eleven gets its card
   and then dies.** The handover takes the turn from a poisoned pig on ten
   points or fewer, 0x500 (0x48F8FB), but a pig is dead under one point

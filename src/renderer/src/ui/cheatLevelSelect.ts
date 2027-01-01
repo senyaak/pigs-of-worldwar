@@ -57,6 +57,8 @@ export function initCheatLevelSelect(handlers: {
     opens: 0,
     pig: false,
     underlay: () => {},
+    onEnter: () => {},
+    onTick: () => {},
     onStep: () => {},
     // Every item launches: kind 2's select arm sends record 44 to record 22
     // whatever the row (0x42BC0C..0x42BC15).
