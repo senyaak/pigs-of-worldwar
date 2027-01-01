@@ -22,6 +22,10 @@
 // pig here rather than in a list beside it.
 
 import type { Pig as BattlePig } from './game'
+import { rollSlot, rollTeam } from './nameRoll'
+import type { HeldIdentities } from './nameRoll'
+import type { Random } from './random'
+import type { Team } from './teams'
 import { freshRotations, type VoiceRotations } from './voiceRotations'
 
 /** Eight slots, and the original never has more or fewer (0x482820). */
@@ -67,7 +71,7 @@ export interface Pig {
   face: number
   /** The NATION its name row comes from (lib/game/nations.ts), what its
    *  language `+0x03` is the skin of (0x4825DE..0x48264C): the team's own
-   *  nation, but for a Team Lard pig its row's (lib/game/lardRoll.ts). */
+   *  nation, but for a Team Lard pig its row's (lib/game/nameRoll.ts). */
   origin: number
   /** The class, an index into `gtext` 63 (Grunt) onward. A draft is a Grunt. */
   rank: number
@@ -156,14 +160,9 @@ export function fall(squad: Pig[], slot: number): void {
 }
 
 /**
- * A squad of eight built from a nation's names.
- *
- * The original draws eight of the nation's NINE, at random and without
- * replacement — `0x482520` rolls `rand() % 9` against the identity table at
- * 0x4D3040 and re-rolls while the identity is taken. Which eight is the
- * caller's business (and its random stream's, `lib/game/random.ts`); what this
- * module insists on is that the identities are the ones the names came from,
- * because that is what stays unique for the life of the campaign.
+ * A squad of eight built from a nation's names, each with the identity its name
+ * came from, which is what stays unique for the life of the campaign. Who the
+ * eight of a new campaign are is the roller's (`rollSquad`).
  *
  * A nation's row `k` is `{k, k, k, nation}` (0x4D3040): the face is the
  * identity and the name comes from `nation`, which every pig takes as its
@@ -185,6 +184,16 @@ export function newSquad(names: string[], identities: number[], nation: Pig['ori
     // `Team::Create` writes 2 into every slot it fills (0x4826C5).
     lossMark: false
   }))
+}
+
+/**
+ * A new campaign's eight: `Team::Create` rolls them out of the nation's nine
+ * (0x42BC42, 0x4826BD; lib/game/nameRoll.ts) into the player's record, whose
+ * slots last held `held`. Each has the name, the voice and the face of its row.
+ */
+export function rollSquad(nation: Pig['origin'], team: Team, held: HeldIdentities, random: Random): Pig[] {
+  const rows = rollTeam(nation, held, random)
+  return newSquad(rows.map((row) => team.pigNames[row.name]), rows.map((row) => row.identity), nation)
 }
 
 /**
@@ -247,12 +256,6 @@ export const voiced = (squad: Pig[], rotations: readonly VoiceRotations[]): Pig[
     slot < rotations.length ? { ...pig, rotations: { ...rotations[slot] } } : pig
   )
 
-/** The lowest identity nobody in the squad is using. */
-function freeIdentity(squad: readonly (Pig | null)[]): number {
-  const taken = new Set(squad.flatMap((pig) => (pig ? [pig.identity] : [])))
-  for (let id = 0; ; id++) if (!taken.has(id)) return id
-}
-
 export interface Regrouped {
   squad: Pig[]
   /** The running draft count, which is what numbers the names. */
@@ -268,13 +271,19 @@ export interface Regrouped {
  * `word` is what a draft is called before its number — `fetext` 0x113, DRAFT.
  * It is a parameter because this module is pure and the strings are the
  * frontend's. `nation` is the team's: `Recruit` 0x482720 runs the name roller
- * 0x482520 (0x482765), which draws one of the nation's rows, so the draft's
- * face is its identity and its origin the nation. A Team Lard team's roller
- * draws one of the twenty rows instead, each with a face and an origin of its
- * own (`frontend/mardy-pigs.md` § The pigs); that roll, like the ordinary
- * one, is not built here: the draft takes the lowest free identity.
+ * 0x482520 (0x482765) off `random`, which draws one of the nation's rows, or of
+ * Team Lard's twenty: the draft's voice, face and origin (lib/game/nameRoll.ts).
+ * The row's name is written over with DRAFT and the number
+ * (0x4827C9..0x4827E0). A slot still empty keeps its old pig's identity, and
+ * the roll refuses that one too (0x482559..0x482579).
  */
-export function regroup(squad: Pig[], drafts: number, nation: Pig['origin'], word = 'DRAFT'): Regrouped {
+export function regroup(
+  squad: Pig[],
+  drafts: number,
+  nation: Pig['origin'],
+  random: Random,
+  word = 'DRAFT'
+): Regrouped {
   const holes = squad.length - standingCount(squad)
   const returned: number[] = []
 
@@ -297,16 +306,17 @@ export function regroup(squad: Pig[], drafts: number, nation: Pig['origin'], wor
   // order takes a DRAFT (0x48284D), swaps it with the tail slot
   // (0x482852..0x48287C) and moves the tail on (0x482879). So the bench pigs
   // from the bottom step into the holes and the drafts stand at the bottom.
+  const identities = Array.from({ length: SQUAD_SIZE }, (_, slot) => squad[slot]?.identity ?? 0)
   let tail = SQUAD_SIZE - slots.filter((pig) => pig === null).length
   let count = drafts
   for (let slot = 0; slot < SQUAD_SIZE; slot++) {
     if (slots[slot] !== null) continue
-    const identity = freeIdentity(slots)
+    const row = rollSlot(nation, identities, slot, random)
     const draft: Pig = {
       name: `${word}${++count}`,
-      identity,
-      face: identity,
-      origin: nation,
+      identity: row.identity,
+      face: row.face,
+      origin: row.nation,
       rank: 0,
       missions: 0,
       score: 0,
@@ -320,6 +330,8 @@ export function regroup(squad: Pig[], drafts: number, nation: Pig['origin'], wor
     }
     slots[slot] = slots[tail]
     slots[tail] = draft
+    identities[slot] = identities[tail]
+    identities[tail] = row.identity
     tail++
   }
   // The swap leaves a slot empty only when it meets an empty tail slot, which

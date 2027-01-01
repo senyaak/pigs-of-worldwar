@@ -94,6 +94,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [movement.md](movement.md) — a pig in the air, frame by frame; contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
 - [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
+- [name-roll.md](name-roll.md) — who a team's pigs are: the roller over a nation's nine rows or Team Lard's twenty, for a new squad, a draft and the enemy
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [network-battle.md](network-battle.md) — a network battle: the start's wait for every machine, the others' turns played here, the waits on a slow link, a player who leaves, the chat line
 - [network-screens.md](network-screens.md) — NETWORK: CONNECT, GAMES and PLAYERS: the address entry, the games list, joining and hosting, the own army, the four-slot lobby and its lamps, the chat, the host's TAB
@@ -102,7 +103,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [pause.md](pause.md) — the pause, its flying camera, its menu and font, ABORT, a battle stepping only once shown
 - [pickup-damage.md](pickup-damage.md) — what hurts a crate or a drum, a crate that goes up under a point, a drum that burns first, how they set each other off, the one knocked from below, the one past the map's outer line
 - [pig-slots.md](pig-slots.md) — a pig's slots in rising skill order: which events re-sort them, the cap at 99, who reads the order
-- [pig-voices.md](pig-voices.md) — a human's turn opens on its pig's line, the computer's on a hum and the music; a shot and a swing say one line from one rotation; the swing does not wait for it; a pig's line is heard from the pig, faint and to the side when far; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
+- [pig-voices.md](pig-voices.md) — a human's turn opens on its pig's line, the computer's on a hum and the music; a shot and a swing say one line from one rotation; both wait for its end; a pig's line is heard from the pig, faint and to the side when far; a pig's place in its lines is saved with the campaign; the press of 51..53 mutters; a poisoned pig makes P_SICK, never a cough; a winded pig pants P_BREAT2
 - [pigmap.md](pigmap.md) — territories are grey masks added to the map
 - [prop-order.md](prop-order.md) — the order the props are drawn in, far to near by the depth of each one's middle, and so which of two faces in one plane shows
 - [proving-ground.md](proving-ground.md) — the remake's own test map: its layout, where its ground, records and models come from

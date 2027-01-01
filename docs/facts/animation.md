@@ -179,7 +179,7 @@
   0x478AD9, 0x478AF1.
 - **A Lard pig rests in its own eyes, like anyone.** Its identity and its
   nation come off the name row the launch rolls for it, one of Team Lard's
-  twenty (`lib/game/lardRoll.ts`), and that nation is 0..5, never Lard: one
+  twenty (`lib/game/nameRoll.ts`, [name-roll.md](name-roll.md)), and that nation is 0..5, never Lard: one
   rests wide-eyed, one pained, one with its eyes shut. Five of the rows (9, 11,
   13, 16, 19) rest relaxed, which Lard is drawn angry in. `[exe]`
   `anim/faces.md` § A Lard pig's R, 0x472860..0x472922, 0x4D33A0; the roll
