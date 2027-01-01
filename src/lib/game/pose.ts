@@ -36,7 +36,8 @@ export interface Pose {
   /**
    * Where `offset`, given in bone `bone`'s own space, has ended up in game
    * space for this pig, as of the pose that is on it right now — or, with `on`,
-   * as that frame would pose it where it stands, with no weapon channel.
+   * as that frame would pose it where it stands, with no weapon channel and the
+   * fractions of its x and z cut off.
    *
    * Null when this pig has no posed body to ask — a squad drawn by nothing.
    * Every caller has to mean something sensible by that: a shot that cannot

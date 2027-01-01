@@ -85,8 +85,11 @@ export function createBonePose(parts: BonePoseParts): BonePose {
       const joints = on === undefined ? jointsOf(pig) : jointsOn(on)
       const joint = joints[bone] ?? joints[0]
       if (!joint) return null
+      const { x, y, z } = pig.position
       return jointToWorld(joint, offset, {
-        at: pig.position,
+        // A pig posed for a frame stands on a whole place, its fraction cut off
+        // (exe 0x44116F, 0x4411B1).
+        at: on === undefined ? pig.position : { x: Math.trunc(x), y, z: Math.trunc(z) },
         heading: pig.heading,
         footOffset: pig.body.footOffset
       })

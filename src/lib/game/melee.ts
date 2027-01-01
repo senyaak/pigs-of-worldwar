@@ -168,7 +168,8 @@ export function turnBetween(a: number, b: number): number {
  * the original's own sloppiness rather than a simplification here. The box lies
  * on the WORLD's axes whichever way the attacker faces, so a blade reaches
  * further along a diagonal. Every place is a whole number, its fraction cut off
- * (0x475C65, the same call as the blade's own points'). Split out
+ * (0x475C65, the same call as the blade's own points' and, before them, the
+ * attacker's place, 0x44116F, 0x4411B1: lib/game/bonePose.ts). Split out
  * from the verdict so a miss can be READ rather than guessed at — the battle
  * hands the numbers to `pow.debug.strike()`.
  */

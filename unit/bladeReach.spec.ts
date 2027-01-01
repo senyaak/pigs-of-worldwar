@@ -160,6 +160,21 @@ test('a pose asked for on a frame is that frame whole, whatever the pig wears', 
   }
 })
 
+test('a pose asked for on a frame stands on a whole place', { tag: '@nodata' }, () => {
+  // exe: anim/bone-point.md § The model's own matrix, 0x44116F, 0x4411B1 — the body's x
+  // and z, each fraction cut off toward nought, before the bone is put on them.
+  const clip: ClipFrames = { frameCount: 1, rotations: new Float32Array(15 * 3) }
+  const skeleton = Array.from({ length: 15 }, (_, index) => ({ parentIndex: Math.max(0, index - 1), x: 0, y: 0, z: 0 }))
+  const pose = createBonePose({ skeleton, clips: [clip], anim: createAnim([clip]) })
+  const pig = pigAt(1, -7.9, 100.9)
+  const at = (on?: ClipFrame): Point => pose.boneToWorld(pig, 5, { x: 100, y: 0, z: 0 }, on)!
+  expect(at({ clip: 0, frame: 0 }).x).toBeCloseTo(-7, 4)
+  expect(at({ clip: 0, frame: 0 }).z).toBeCloseTo(150, 4)
+  // The pose the pig wears stays where the pig is.
+  expect(at().x).toBeCloseTo(-7.9, 4)
+  expect(at().z).toBeCloseTo(150.9, 4)
+})
+
 test('the prod throws a pig 2317 over level ground in 26 steps, and the landing costs nothing', { tag: '@nodata' }, () => {
   const ground = terrain(() => 0)
   const thrown = createLocomotion(ground, 0, 0, 0)

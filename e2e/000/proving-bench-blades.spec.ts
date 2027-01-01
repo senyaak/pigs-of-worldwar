@@ -112,8 +112,8 @@ const expectThrown = ({ throws, bearing, carried }: SwingReport, speed: number):
 }
 
 /** Whether one swing, faced `degrees` round from the map's z axis, lands on a dummy whose
- * middle is this far straight ahead. */
-async function strikesAt(skill: number, degrees: number, ahead: number): Promise<boolean> {
+ * middle is this far straight ahead of a whole place, the swinger `past` it along z. */
+async function strikesAt(skill: number, degrees: number, ahead: number, past = 0): Promise<boolean> {
   const bench = await openBench()
   const { engine, heard, pig, dummies } = bench
   const [target, ...others] = dummies
@@ -122,7 +122,7 @@ async function strikesAt(skill: number, degrees: number, ahead: number): Promise
   const facing = (degrees * Math.PI) / 180
   // A whole place on the strip, up both axes from the map's middle: every place the strike
   // compares has its fraction cut off toward nought, so the last unit hangs on it.
-  standAt(bench, pig, 1000, 100)
+  standAt(bench, pig, 1000, 100 + past)
   pig.heading = facing
   standAt(bench, target, 1000 + Math.sin(facing) * ahead, 100 + Math.cos(facing) * ahead)
   pressFire(bench)
@@ -209,3 +209,10 @@ for (const { skill, name, axis, best, diagonal } of REACHES) {
     expect(await strikesAt(skill, best, diagonal + 1)).toBe(false)
   })
 }
+
+test('3 BAYONET: a swinger part of a unit on reaches no further', async () => {
+  // exe: weapons/melee.md, 0x475A21; 0x44116F, 0x4411B1: the swinger's place loses its
+  // fraction before the blade is put on it, so from z 100.9 it reaches what it does from 100.
+  expect(await strikesAt(BAYONET, 0, 398, 0.9)).toBe(true)
+  expect(await strikesAt(BAYONET, 0, 399, 0.9)).toBe(false)
+})

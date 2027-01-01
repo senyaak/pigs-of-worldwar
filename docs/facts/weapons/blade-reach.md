@@ -14,8 +14,9 @@
   The blade is three points, its tip, its middle and the hand, and the box round
   them, 170 across and 360 up or down, lies on the map's axes whichever way the
   pig faces; each axis takes the point nearest on it, with every fraction cut off
-  (0x475C6A..0x475E69). `weapons/melee.md` § How far each blade reaches;
-  `strikeGap` in `src/lib/game/melee.ts`.
+  (0x475C6A..0x475E69). So is the swinger's own place before the blade is put on it
+  (0x44116F, 0x4411B1; `src/lib/game/bonePose.ts`). `weapons/melee.md` § How far each
+  blade reaches; `strikeGap` in `src/lib/game/melee.ts`.
 - `[exe]` **The tip stands half its row off the hand**, 230 for the bayonet: the
   pose it goes through is at the drawn model's half size (`anim/bone-point.md`,
   0x10011A99). `jointToWorld` in `src/lib/game/skeleton.ts`.
