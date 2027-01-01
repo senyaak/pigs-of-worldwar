@@ -417,7 +417,10 @@ test('IN THE APP: the pig jumps into the shelter and is gone from the picture', 
   // **AND IT IS NOT DRAWN.** The exe clears `[pig+0x30]`, which is the byte its
   // own draw loop gates every object on.
   await advanceUntil(page, 'the pig off the picture', async () => !(await shelter(page)).drawn, 4000)
-  // …nor is the shelter faded for it: there is nothing behind the wall to see.
+  // …nor is the shelter faded for it with the patch on (lib/game/patches.ts,
+  // `seeThrough`): there is nothing behind the wall to see.
+  await page.evaluate(() => window.pow!.debug!.seeThrough(true))
+  await advance(page, STEP_SECONDS * 1000)
   expect(await faded(page), 'the shelter went see-through').toBe(0)
 
   // Driving does nothing at all in there. The door held the controls, and the

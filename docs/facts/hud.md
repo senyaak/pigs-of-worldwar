@@ -1,5 +1,11 @@
 # The battle HUD
 
+- `[exe]` **No mark hangs over the pig on turn**, on foot, in a mount or dead in
+  one (`scanner/acting-pig-mark.md`, 0x44E290..0x44E5E5). The camera behind it
+  tells it from the rest, its blink on the battle map, and in the targeting view
+  its X, which blinks (0x440B40..0x440B47). `unit/battleInPieces.spec.ts`,
+  `e2e/002/suicide-removed.spec.ts`.
+
 - `[exe]` **The pig NAME plates are SMALL — settled twice, and the font
   GLOBALS are context-switched slots, not files.** The plates tried BIG,
   then CHARS2, and play sent both back; the 2026-08-28 re-read pinned the

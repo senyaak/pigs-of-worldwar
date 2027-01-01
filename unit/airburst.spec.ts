@@ -113,7 +113,7 @@ function fireOne(aim: number): {
     fixed: false,
     atRest: true,
     healBack: null,
-    structure: false,
+    printsHit: false,
     metal: false,
     bog: false,
     bodiless: false,
