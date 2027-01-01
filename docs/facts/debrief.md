@@ -177,7 +177,9 @@ One rule for all three pages, the campaign's and the two BATTLE RESULTS below;
   0x47ED88, 0x485230; 0x4845AB, 0x4851FF). The teams are rolled back either
   way (0x482B95..0x482BF0), which in the remake is nothing to do: a
   skirmish's teams are mustered afresh for every battle. The level select is
-  lit on the item the skirmish was started from ([menu.md](menu.md)).
+  lit on the item the skirmish was started from ([menu.md](menu.md)). After a
+  network battle every key continues, and neither page offers RETRY
+  ([network-screens.md](network-screens.md) § NETWORK: PLAYERS).
   `lib/game/resultsKeys.ts`;
   `unit/resultsKeys.spec.ts`.
 

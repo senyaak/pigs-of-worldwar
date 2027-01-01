@@ -36,9 +36,9 @@
 // off: the cut aims at the body and leaves the tilt as it is, the tail eases it
 // toward none and adds it to the pitch (0x4A0DC7..0x4A0E35), where it rests 3
 // above (lib/game/handLook.ts). A turn ended by a shot or with an empty hand
-// reaches the pass in mode 2, which has none; a weapon still in hand when the
-// clock runs out leaves mode 4's (`turns/crate-turn-camera.md`, 0x494466;
-// lib/game/battle/runOut.ts). It goes on from one pig of the pass to the next:
+// reaches the pass in mode 2, which has none; a weapon the turn's
+// end puts away leaves mode 4's (`turns/crate-turn-camera.md`, 0x494466;
+// lib/game/battle/endTurnCamera.ts). It goes on from one pig of the pass to the next:
 // mode 3 asked for in mode 3 changes nothing (0x49F755).
 //
 // Its frame is lib/game/pressCamera.ts's — x and z the ground plane, y HEIGHT —

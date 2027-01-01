@@ -1,4 +1,4 @@
-// PHASE 002 (app) — A BAZOOKA'S BLAST THROWS FIVE JETS OF SMOKE, AND NO RED.
+// PHASE 002 (app) — A BAZOOKA'S BLAST THROWS FIVE JETS OF SMOKE, AND NO ORANGE.
 //
 // Kind 10's destructor pushes effect 0x53, which reads parameter row 1: one
 // near-black cloud, two grey bursts and, on its third frame, a five-way fan of grey
@@ -24,8 +24,8 @@
 // alone over the frozen frame (`pow.debug.paintJets`) and so is its trail, each
 // against the frame with no jet at all. A head's pixel is the bare one with the heads'
 // own light added, 0x4210's grey, and a trail puff's with row 1's darker (8,8,8), texel
-// times colour (e2e/puffLight.ts), and the fireball turns nothing red, because row 1 has
-// no red cloud.
+// times colour (e2e/puffLight.ts), and the fireball turns nothing orange: every spot it lights
+// is lit in row 1's own near-black (e2e/cloudLight.ts).
 
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -37,6 +37,8 @@ import { targetsOf } from '../../src/lib/game/targets'
 import { TerrainQuery } from '../../src/lib/game/terrain'
 import { GAME_DIR, PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
+import { notOf, readable } from '../cloudLight'
+import type { CloudRead } from '../cloudLight'
 import { beginTurn, warp, weaponOut } from '../controller'
 import { chargeAndFire } from '../gauge'
 import { openBattle } from '../load'
@@ -88,13 +90,8 @@ const ART = softBlob()
 /** Two jets' pixels at least this far apart: the five are apart, not one blot. */
 const APART = 8
 
-/** A pixel the fireball turned red: this much more red with it than without it, and
- * hardly any more green. Row 0's red cloud adds `cloudChannel(16)` = 100 of red alone;
- * row 1's near-black (3,2,0) adds 18 of red and 12 of green a record, two thirds of
- * its red however many are stacked (exe: effects/rows.md; effects/cloud.md, 0x489FF5).
- * A green the picture has at white already cannot say. */
-const RED_GAIN = 20
-const GREEN_SHARE = 0.2
+/** exe: effects/rows.md, § Row 1, A — the one cloud's colour. */
+const NEAR_BLACK: Rgb = [3, 2, 0]
 
 interface Spot {
   x: number
@@ -133,10 +130,11 @@ interface Frame {
    * trail puff. */
   heads: Read[]
   trails: Read[]
-  /** The spots of any kind that gained red. */
-  red: number
-  /** Fireball sprites the view reports in row 0's red (16,0,0). */
-  redSprites: number
+  /** The pixel under each fireball sprite in the picture, with the fireball alone of all
+   * the effects and with none. */
+  fire: CloudRead[]
+  /** Each fireball sprite's colour, as the view has it. */
+  worn: Rgb[]
 }
 
 /** What the view made of the jets, frame by frame, all through one lens. */
@@ -152,7 +150,7 @@ const campQuery = (): TerrainQuery =>
 /**
  * A spot to fire from: dry and walkable, with dry, open ground for a long way
  * ahead along +z (heading 0) and no dummy anywhere near that line — a dummy coming
- * apart throws row 0, which is red, and water takes the rocket without a blast.
+ * apart throws row 0, which is orange, and water takes the rocket without a blast.
  */
 const clearRange = (): { x: number; z: number } => {
   const query = campQuery()
@@ -185,7 +183,7 @@ const holding = (page: Page): Promise<number | null> =>
  * once their first LAST_AGE ticks are over. */
 const watchTheJets = (page: Page): Promise<void> =>
   page.evaluate(
-    ({ jets, perJet, head, trail, lastAge, redGain, greenShare }) => {
+    ({ jets, perJet, head, trail, lastAge }) => {
       const { pow } = window
       if (!pow || !pow.debug || !pow.battle) throw new Error('no battle scene is up')
       const { debug, battle } = pow
@@ -194,7 +192,7 @@ const watchTheJets = (page: Page): Promise<void> =>
       type Rgb = [number, number, number]
       type Read = { child: number; spot: Pixel; lit: Rgb; bare: Rgb }
       type Particle = Spot & { child: number; type: number; age: number; width: number }
-      type Frame = { age: number; particles: Particle[]; heads: Read[]; trails: Read[]; red: number; redSprites: number }
+      type Frame = { age: number; particles: Particle[]; heads: Read[]; trails: Read[]; fire: { lit: Rgb; bare: Rgb }[]; worn: Rgb[] }
       type Lens = { view: number[]; projection: number[]; width: number; height: number }
       type Watched = { lens: Lens; frames: Frame[] }
       const w = window as unknown as { __jets?: Promise<Watched> }
@@ -292,16 +290,17 @@ const watchTheJets = (page: Page): Promise<void> =>
           const trailsAt = newest.flatMap(under)
           const trailSpots = trailsAt.map(({ spot }) => spot)
           const fireSpots = fire.map(pixelOf).filter((one): one is Pixel => one !== null)
-          // Everything, all but the fireball, then the heads alone, the trail alone and
-          // no jet.
+          // The fireball alone, no effect, then the heads alone, the trail alone and no jet.
           // The rocket's trail and a hurt pig's smoke out of every draw: a square in front of one of them cuts it (exe:
           // effects/particle-sprite.md § What a square hides).
           debug.paintTrails(false)
           debug.paintHurtSmoke(false)
-          const all = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
-          debug.paintFireball(false)
-          const noFire = debug.pixelsFrom(eye, at, [...headSpots, ...fireSpots])
+          debug.paintPuffs([])
           debug.paintFireball(true)
+          const fireLit = debug.pixelsFrom(eye, at, fireSpots)
+          debug.paintFireball(false)
+          const noFire = debug.pixelsFrom(eye, at, fireSpots)
+          debug.paintEffects(true)
           debug.paintJets([head])
           const headLit = debug.pixelsFrom(eye, at, headSpots)
           debug.paintJets([trail])
@@ -313,18 +312,13 @@ const watchTheJets = (page: Page): Promise<void> =>
           debug.paintTrails(true)
           battle.pause(false)
 
-          const red = all.filter((lit, i) => {
-            const red = lit[0] - noFire[i][0]
-            return red >= redGain && lit[1] < 255 && lit[1] - noFire[i][1] <= red * greenShare
-          }).length
           frames.push({
             age,
             particles,
             heads: headsAt.map((one, i) => ({ ...one, lit: headLit[i], bare: noJet[i] })),
             trails: trailsAt.map((one, i) => ({ ...one, lit: trailLit[i], bare: noJet[headSpots.length + i] })),
-            red,
-            // exe: effects/rows.md, row 0 — the grenade's red cloud is (16,0,0).
-            redSprites: fire.filter((one) => one.colour[0] === 16 && one.colour[1] === 0).length
+            fire: fireLit.map((lit, i) => ({ lit, bare: noFire[i] })),
+            worn: fire.map((one) => one.colour)
           })
           requestAnimationFrame(sample)
         }
@@ -336,9 +330,7 @@ const watchTheJets = (page: Page): Promise<void> =>
       perJet: PER_JET,
       head: HEAD,
       trail: TRAIL,
-      lastAge: LAST_AGE,
-      redGain: RED_GAIN,
-      greenShare: GREEN_SHARE
+      lastAge: LAST_AGE
     }
   )
 
@@ -381,7 +373,7 @@ test.beforeAll(() => {
   }
 })
 
-test("a bazooka's blast throws five jets of smoke, and no red fireball", async ({ app }) => {
+test("a bazooka's blast throws five jets of smoke, and no orange fireball", async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page)
@@ -405,7 +397,9 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
     trail: shownAsLight(one, lens, TRAIL)
   }))
   for (const one of seen) {
-    console.log(`age ${one.age}, red spots ${one.red}, red sprites ${one.redSprites}`)
+    console.log(
+      `age ${one.age}, spots under the cloud ${one.fire.length}, told ${readable(one.fire).length}, not its own ${notOf(NEAR_BLACK, one.fire).length}`
+    )
     console.log(`  heads ${one.head.said}`)
     console.log(`  trails ${one.trail.said}`)
   }
@@ -419,9 +413,14 @@ test("a bazooka's blast throws five jets of smoke, and no red fireball", async (
   expect(jetsShowing('head'), 'jets whose heads were added to the picture').toBeGreaterThanOrEqual(HEADS_FLOOR)
   // They leave together, so the last frame is the one they are apart on.
   expect(apart(seen[seen.length - 1].heads.map(({ spot }) => spot)), 'the heads are one blot').toBe(true)
-  // …and no red, in the picture or in the view.
-  expect(frames.filter((one) => one.red > 0).map((one) => one.age), 'a spot gained red').toEqual([])
-  expect(frames.every((one) => one.redSprites === 0), 'a red fireball sprite went up').toBe(true)
+  // …and no orange, in the picture or in the view.
+  const fire = frames.flatMap((one) => one.fire)
+  expect(readable(fire).length, 'spots under the cloud that can be told').toBeGreaterThan(0)
+  expect(notOf(NEAR_BLACK, fire), "spots under the cloud lit by another's colour").toEqual([])
+  expect(
+    frames.flatMap(({ worn }) => worn).filter((one) => one.some((c, k) => c !== NEAR_BLACK[k])),
+    'fireball sprites of another colour'
+  ).toEqual([])
   // …and R1: behind a head its trail, in row 1's (8,8,8) and not the head's grey (exe:
   // effects/smoke-jets.md, 0x48c4c8, 0x48A9D8; effects/streamers.md, setter 0x487043).
   expect(jetsShowing('trail'), 'jets whose trail was added to the picture').toBeGreaterThanOrEqual(TRAILS_FLOOR)

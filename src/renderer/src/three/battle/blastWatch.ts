@@ -19,7 +19,7 @@ import { drawActing } from './drawn'
 export const watchBlast = (core: SceneCore, active: Soldier | undefined, delta: number): boolean => {
   const pose = core.state.now.blast
   if (pose === null) return false
-  core.chase.target(pose, delta)
+  core.chase.blast(pose, delta)
   drawActing(core, active)
   core.state.lastView = 'blast'
   return true

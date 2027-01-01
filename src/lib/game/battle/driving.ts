@@ -22,6 +22,7 @@ import { stepIntoWalkers } from './homeThrow'
 import { driveHull } from './hull'
 import { pigMayAct } from './mayAct'
 import { meetPigs } from './pigMeeting'
+import { endAfterMove } from './runOut'
 import { dryInside } from './swimmer'
 import { committed } from './waits'
 import { walkGrantFor } from '../walkGrant'
@@ -149,7 +150,7 @@ export const drivePig = (
     const walks = state.loco.airborne === null
     const out = outOfPhysics(core)
     const bodies = walks ? everyone().filter((pig) => pig !== acting && !out(pig)).map((pig) => ({ ...pig.position })) : []
-    const { x, y, z } = state.loco
+    const { x, y, z, jumpReadyIn } = state.loco
     updateLocomotion(
       state.loco,
       query,
@@ -161,6 +162,9 @@ export const drivePig = (
       walks ? withPigs(scenery.obstacles, bodies) : scenery.obstacles
     )
     tried = state.loco.tried
+    // Off the ground on a jump, which alone starts the count to the next one: the
+    // end of the jump's mode 11 (0x492BA2, 0x47084B; lib/game/battle/runOut.ts).
+    if (state.loco.jumpReadyIn > jumpReadyIn) endAfterMove(core)
   }
   state.jumpRequested = false
   // …and the DOOR overrules all of it. The exe adds its own step to the body's

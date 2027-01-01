@@ -4,33 +4,26 @@
 //
 // Game space (Y-down), under the battle's converted root.
 
-import type { Blob, CloudRecords } from '../../../lib/game/cloud'
+import type { Blob, Cloud, CloudColour } from '../../../lib/game/cloud'
 import type { Effect } from '../../../lib/game/effects'
 import type { Point } from '../../../lib/game/pose'
 import { cloudSprite } from './cloudSprite'
-import type { CloudColour } from './cloudSprite'
 import { createSquarePool, filedAt } from './squarePool'
 import type { SquareParts } from './squarePool'
 
 /** One of a cloud's records as the last layout left it: where its sprite stands, game space,
- * its authored colour, its cloud's age and its drawn width. */
+ * the colour it wears, its cloud's age and its drawn width. */
 export interface DrawnBlob {
   at: Point
   colour: CloudColour
-  age: CloudRecords['age']
+  age: Cloud['age']
   width: number
-}
-
-/** A cloud to draw: its records, and the colour of each. */
-export interface ColouredCloud {
-  records: CloudRecords
-  colourOf(nth: number): CloudColour
 }
 
 export interface CloudPool {
   /** Lay out exactly the clouds `cloudsOf` finds on these effects, the whole of the
    * engine's list in its order, and hide the rest. */
-  draw(effects: readonly Effect[], cloudsOf: (effect: Effect) => readonly ColouredCloud[]): void
+  draw(effects: readonly Effect[], cloudsOf: (effect: Effect) => readonly Cloud[]): void
   /** Show what the last layout put up, or hide it. */
   show(live: boolean): void
   /** Every record the last layout put up. */
@@ -47,16 +40,16 @@ export function createCloudPool(parts: SquareParts): CloudPool {
       const height = parts.squares.height()
       const laid = effects.flatMap((effect, e) =>
         cloudsOf(effect)
-          .flatMap(({ records, colourOf }) => records.blobs.map((blob: Blob, i) => ({ records, blob, colour: colourOf(i) })))
-          .map(({ records, blob, colour }, n) => ({
-            authored: colour,
-            age: records.age,
+          .flatMap((cloud) => cloud.blobs.map((blob: Blob, i) => ({ cloud, blob, worn: cloud.colours[i] })))
+          .map(({ cloud, blob, worn }, n) => ({
+            worn,
+            age: cloud.age,
             place: filedAt(e, n),
-            ...cloudSprite(records, blob, colour, height)
+            ...cloudSprite(cloud, blob, worn, height)
           }))
       )
       pool.draw(laid)
-      drawn = laid.map(({ authored, age, x, y, z, width }) => ({ at: { x, y, z }, colour: authored, age, width }))
+      drawn = laid.map(({ worn, age, x, y, z, width }) => ({ at: { x, y, z }, colour: worn, age, width }))
     },
     show: (live) => pool.show(() => live),
     drawn: () => drawn,

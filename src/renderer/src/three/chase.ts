@@ -25,8 +25,12 @@ import { barrelCamRest, barrelCamStep } from '../../../lib/game/barrelCam'
 import type { BarrelCamPose } from '../../../lib/game/barrelCam'
 import { cutAgain, openPassCamera, stepPassCamera } from '../../../lib/game/passCamera'
 import type { PassCamera, Visited } from '../../../lib/game/passCamera'
-import { openRide, rideOn, startOver } from '../../../lib/game/rideCamera'
+import { joltRide, openRide, rideOn, startOver } from '../../../lib/game/rideCamera'
 import type { Ride } from '../../../lib/game/rideCamera'
+import { createCameraShake } from '../../../lib/game/cameraShake'
+import type { Throw } from '../../../lib/game/cameraShake'
+import { exeRand } from '../../../lib/game/random'
+import type { Random } from '../../../lib/game/random'
 import type { FlightShot } from '../../../lib/game/snapshot'
 import { lookAlong } from './lookAlong'
 
@@ -365,23 +369,29 @@ const THROW_CEILING = 1024
  */
 
 /**
- * **THE SHAKE, and it is the exe's own** (0x4A0520 + 0x49FEA0, called from the
- * blast at 0x43AE06): the amplitude falls QUADRATICALLY with the distance from
- * the camera to the bang and is nothing at all past `SHAKE_REACH`, and every
- * frame jitters all three axes by up to ±amplitude and takes `SHAKE_DECAY` off
- * it. `amp = (10000 − min(d²/26844, 10000)) / 100`, then `Shake(max(amp/2, 1),
- * 2)` — and `Shake` doubles what it is handed, so the amplitude really is that
- * 0..100.
+ * **WHAT BECOMES OF A SHAKE IS THE VIEW'S** (lib/game/cameraShake.ts has the throws;
+ * `weapons/fire/shake-by-view.md` the views, handler by handler). The exe throws the
+ * camera itself, once a step, and the view's handler goes on from there:
  *
- * The decay is two a frame at the exe's own thirtieth, written as a rate so it
- * does not change with ours. The jitter is drawn with `Math.random`, which is
- * allowed HERE and nowhere the rules can see it: a camera is not part of the
- * battle and lockstep never has to agree about one (CLAUDE.md).
+ * - the views that glide come back from where it put them: `follow` but for the
+ *   scope, `press`, `charge`, `ride`, `pursue`, `barrel`, and `visit` as it backs off
+ *   from a dying pig. The jetpack's view and the crate's only as long as they are
+ *   asked for without a cut: neither handler ends one, so after it they are back at
+ *   once (`weapons/fire/shake-by-view.md`);
+ * - the ones that stand still are left there: `watch`, `seat`, `rest`, `stand`, and
+ *   `blast` until the pig followed is far enough off to be glided after;
+ * - the ones whose place is written anew are back at once: `visit` on a living pig,
+ *   `follow` on the pig an airship let go (`jetCut`), and the `scope` over the ground. The scope's height comes back a third a step
+ *   (0x4A3072), and `target` is between the two (`LEVEL_BACK`).
  */
-export const SHAKE_REACH = 16384
-const SHAKE_FALL = 26844
-const SHAKE_TOP = 10000
-const SHAKE_DECAY = 2 / FRAME_SECONDS
+/** The targeting view comes back over the ground by this much of the way a step, and
+ * keeps the height it was thrown to (0x4A2D79..0x4A2E1A)… */
+const LEVEL_BACK = 0.333
+/** …and so does the scope in height (the double at 0x4BD6C8, 0x4A3072). */
+const SCOPE_BACK = 0.333
+/** The share of its gap a step that mode 0x0A's look point comes on by behind a pig,
+ * its place taken whole or not (the float at 0x4BD688, 0x4A0ABD..0x4A0B44). */
+const TRAIL_BACK = 0.333
 
 /** Where a pig is being drawn, and which way it faces. Not the pig itself: the
  * rig frames what is on SCREEN (three/tween.ts). */
@@ -432,6 +442,11 @@ export type View =
   /** Far back, high and round to one side, looking ahead of him: a pig on a
    * JETPACK — the exe's mode 0x0A (lib/game/jetCamera.ts). */
   | 'jet'
+  /** …and the same mode 0x0A asked for with a cut, on the pig 57's airship let go
+   * (0x49B1C5). Its handler never ends a cut, so the camera takes its place whole at
+   * every step, for as long as the view lasts (0x4A0C1F..0x4A0C4F, 0x4A4611;
+   * `frontend/pause-snap-modes.md` § Mode 0x0A). */
+  | 'jetCut'
   /** …and the same mode 0x0A on 34 HOMING MISSILE: the fire arm hands the
    * camera the missile (0x49EC20 at 0x47AFE6), whose own yaw it turns by and
    * whose own position it looks ahead of (lib/game/jetCamera.ts). */
@@ -510,22 +525,34 @@ const HAND_ROW_VIEWS: ReadonlySet<View> = new Set(Object.values(HAND_VIEW))
  * `scope` is in here for completeness and is never read: that view is first
  * person and leaves `want` before any of this (it is bolted to the hand).
  */
-const RIG: Record<
-  View,
-  {
-    close: number
-    lift: number | null
-    pitch?: number
-    ahead?: number
-    raise?: number
-    turn?: number
-    /** How far above the subject's point the gaze rests; `GAZE` when absent,
-     * which is the remake's own for a pig. */
-    gaze?: number
-    look: number
-    floor: boolean
-  }
-> = {
+interface Rig {
+  close: number
+  lift: number | null
+  pitch?: number
+  ahead?: number
+  raise?: number
+  turn?: number
+  /** How far above the subject's point the gaze rests; `GAZE` when absent,
+   * which is the remake's own for a pig. */
+  gaze?: number
+  look: number
+  floor: boolean
+}
+
+/** Mode 0x0A on a pig, all four of its row's and its handler's numbers: 5000 from the
+ * look point at 45° above level, 45° round, and the look point 1024 ahead of the pig
+ * (lib/game/jetCamera.ts). The common tail still holds it off the ground. */
+const JET_RIG: Rig = {
+  close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
+  lift: null,
+  pitch: JET_PITCH,
+  ahead: JET_AHEAD,
+  turn: JET_TURN,
+  look: NO_LOOK,
+  floor: true
+}
+
+const RIG: Record<View, Rig> = {
   chase: { close: 1, lift: LIFT, look: NO_LOOK, floor: true },
   face: { close: -1, lift: FACE_LIFT, look: NO_LOOK, floor: true },
   melee: { close: MELEE_CLOSE, lift: LIFT, turn: MELEE_TURN, look: NO_LOOK, floor: true },
@@ -556,33 +583,13 @@ const RIG: Record<
   // about the world origin at a fixed height and only LOOKS at a pig
   // (lib/game/mapView.ts, three/battle.ts).
   map: { close: 0, lift: 0, look: NO_LOOK, floor: false },
-  // Mode 0x0A, all four of its row's and its handler's numbers: 5000 from the
-  // look point at 45° above level, 45° round, and the look point 1024 ahead
-  // of the pig (lib/game/jetCamera.ts). The common tail still holds it off the
-  // ground.
-  jet: {
-    close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
-    lift: null,
-    pitch: JET_PITCH,
-    ahead: JET_AHEAD,
-    turn: JET_TURN,
-    look: NO_LOOK,
-    floor: true
-  },
+  jet: JET_RIG,
+  jetCut: JET_RIG,
   // …and mode 0x0A on the HOMING MISSILE: the same row and handler, the look
   // point 1024 ahead of the missile's own position with nothing added above
   // it (0x4A44B6..0x4A4514) — the pig's `GAZE` is the remake's own, and a
   // missile has no body to frame.
-  rideJet: {
-    close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
-    lift: null,
-    pitch: JET_PITCH,
-    ahead: JET_AHEAD,
-    turn: JET_TURN,
-    gaze: 0,
-    look: NO_LOOK,
-    floor: true
-  },
+  rideJet: { ...JET_RIG, gaze: 0 },
   // Mode 4 on the GUIDED MISSILE, whichever row the turn left (0x47ABF3,
   // lib/game/handRow.ts): the same rig as the pig's own `lob`, on the missile.
   rideBlade: handRig(HandRow.Blade),
@@ -652,8 +659,7 @@ export interface Chase {
    */
   watch(
     at: { x: number; y: number; z: number },
-    /** The frame, for the shake's decay — absent, the rattle simply does not
-     * wear off this frame. */
+    /** The frame, for the shake — absent, none of it goes by. */
     delta?: number | null
   ): void
   /**
@@ -669,10 +675,16 @@ export interface Chase {
     delta: number | null
   ): void
   /**
-   * A BLAST went off at `at` (game space): shake the lens. The exe's own
-   * reaction to an explosion and the only one it has (`SHAKE_REACH`).
+   * A BLAST went off at `at` (game space): shake the camera. The exe's own
+   * reaction to an explosion and the only one it has (lib/game/cameraShake.ts).
    */
   shake(at: { x: number; y: number; z: number }): void
+  /**
+   * How far the shake has thrown the camera since this was last asked, height up,
+   * while it stands where the ENGINE keeps it (`blast`, `seat`): the engine's place
+   * is moved by it (lib/game/battle.ts, `jolt`), and the next picture finds it there.
+   */
+  jolted(): Throw
   /**
    * **PURSUE a thrown thing: line up behind the way the throwing pig faces, then
    * ride round.** The exe's mode 0x0D, which is what asking for 0x0B gets you.
@@ -733,7 +745,7 @@ export interface Chase {
   charge(middle: { x: number; y: number; z: number }, heading: number, carried: boolean, delta: number | null): void
   /** Where the camera stands and looks, in the frame `target` takes: what the
    * battle's follow camera goes on from (lib/game/blastCamera.ts, `setLens`).
-   * Without the shake, which is laid over the view and not part of it. */
+   * What the shake has thrown it by is in it, but for a throw still being drawn. */
   lens(): TargetPose
   /**
    * **THE TARGETING VIEW**, camera mode 9: 34 HOMING MISSILE in hand, and the
@@ -741,13 +753,17 @@ export interface Chase {
    * stepped a frame at a time with the exe's arithmetic (lib/game/targetView.ts,
    * lib/game/homingAim.ts); this only carries it into the scene's axes. No
    * spring of this rig's, and no ground floor: mode 9 never calls the common
-   * tail (`weapons/fire/targeting-camera.md`).
-   *
-   * **…and THE BLAST VIEW, camera mode 2**, which the engine steps the same
-   * way and in the same frame (lib/game/blastView.ts, lib/game/blastCamera.ts):
-   * its own ground floor is in the handler, not here.
+   * tail (`weapons/fire/targeting-camera.md`). What a blast throws it by stays this
+   * side: the point it aims 34 at is the battle's, the same on every screen.
    */
   target(pose: TargetPose, delta: number | null): void
+  /**
+   * **THE BLAST VIEW, camera mode 2**, which the engine steps in the same frame
+   * (lib/game/blastView.ts, lib/game/blastCamera.ts): its own ground floor is in the
+   * handler, not here. The handler goes on from wherever the shake has thrown the
+   * camera (0x4A1330), so the engine is told (`jolted`).
+   */
+  blast(pose: TargetPose, delta: number | null): void
   /**
    * **THE BARREL CAM**, camera mode 0x11: the aim view held with a pillbox's
    * 45 or 46. The camera goes out to just past the muzzle and looks the way
@@ -793,6 +809,36 @@ export interface Chase {
   reset(): void
 }
 
+/** What a view keeps from one picture to the next, and the others let go of. */
+enum Kept {
+  Ride = 'ride',
+  Barrel = 'barrel',
+  Visit = 'visit',
+  Rest = 'rest',
+  Trail = 'trail',
+  /** How far the shake has thrown it off a place it is given each picture. */
+  Given = 'given',
+  /** …and off one that the engine moves with it. */
+  Engine = 'engine'
+}
+
+/** A view whose place is given it each picture, and moves by itself. */
+enum Moving {
+  Target = 'target',
+  Scope = 'scope'
+}
+/** …and the place of a cut the press view stands at, which is that one place. */
+type Given = Moving | PressCut['eye']
+const sameGiven = (a: Given, b: Given): boolean =>
+  typeof a === 'string' || typeof b === 'string' ? a === b : a.x === b.x && a.y === b.y && a.z === b.z
+
+/** How much of its place a view's handler writes anew each step. */
+enum Anew {
+  None = 'none',
+  Ground = 'ground',
+  All = 'all'
+}
+
 export function createChase(
   camera: THREE.PerspectiveCamera,
   query: TerrainQuery,
@@ -802,7 +848,10 @@ export function createChase(
    * where you already know it is. Asked only with the patch `clearHeading` on.
    */
   blocked: Blocked | null = null,
-  patches: Pick<Patches, 'clearHeading'> = SHIPPED_PATCHES
+  patches: Pick<Patches, 'clearHeading'> = SHIPPED_PATCHES,
+  /** What the shake rolls off: this screen's own, never the battle's
+   * (lib/game/cameraShake.ts). */
+  random: Random = Math.random
 ): Chase {
   /** Smoothed camera position (world space). */
   const at = new THREE.Vector3()
@@ -815,8 +864,13 @@ export function createChase(
    * `[cam+0x64]`, which every view with a look point keeps and the ride begins
    * from. The scope and the barrel cam have none and leave it. */
   let lookedAt: Spot = { x: 0, y: 0, z: 0 }
-  /** How hard the lens is still shaking, world units (`SHAKE_REACH`). */
-  let shaking = 0
+  const shake = createCameraShake(exeRand(random))
+  /** How far the shake has thrown the camera off the place a view is GIVEN, height up:
+   * the targeting view's, the scope's, the press view's after a pause's cut. `from` is
+   * which of them. */
+  let thrown: { from: Given; off: Spot } | null = null
+  /** …and off the engine's own, not yet told to it (`jolted`). */
+  let untold: Throw = { x: 0, y: 0, z: 0 }
   /** Where the barrel cam has the camera and its look, while it has it
    * (lib/game/barrelCam.ts); null under every other view, so the next barrel
    * cam starts from wherever the camera then stands. */
@@ -835,25 +889,63 @@ export function createChase(
    * at (`rest`). Null under every other view, but not under the pause's flight,
    * which moves the screen's camera and not this rig. */
   let resting: THREE.Quaternion | null = null
+  /** Where the look point is that the camera is bolted to in `jetCut`, game space: it
+   * comes on after the pig. Null under every other view. */
+  let trail: { x: number; y: number; z: number } | null = null
   /** The follow views' and the press view's look above the subject, the exe's
    * `[cam+0x6C]` in 4096ths (lib/game/handLook.ts). The other views build no
    * look of their own and leave it at none. */
   let above: Look = restingLook(NO_LOOK)
 
-  /**
-   * One frame of the SHAKE: jitter where the camera has already been put and
-   * take the decay off. Called after the position is written and before the
-   * look, so the subject stays centred while the world rattles round it.
-   */
-  const rattle = (delta: number | null): void => {
-    if (shaking <= 0) return
-    camera.position.x += (Math.random() * 2 - 1) * shaking
-    camera.position.y += (Math.random() * 2 - 1) * shaking
-    camera.position.z += (Math.random() * 2 - 1) * shaking
-    shaking = Math.max(0, shaking - SHAKE_DECAY * (delta ?? 0))
+  /** The view now up, and what only another one keeps is let go of. */
+  const take = (view: Kept | null): void => {
+    if (view !== Kept.Ride) riding = null
+    if (view !== Kept.Barrel) barrelled = null
+    if (view !== Kept.Visit) visiting = null
+    if (view !== Kept.Rest) resting = null
+    if (view !== Kept.Trail) trail = null
+    if (view !== Kept.Given) thrown = null
+    if (view !== Kept.Engine) untold = { x: 0, y: 0, z: 0 }
+  }
+  /** The shake's share of this picture: what it has thrown the camera by since the
+   * last one, height up, for the view to take into its place. */
+  const pass = (delta: number | null): Spot => {
+    if (delta !== null && snapped) return shake.pass(delta / FRAME_SECONDS)
+    shake.cut()
+    return { x: 0, y: 0, z: 0 }
+  }
+  const moved = (spot: Spot, by: Spot): Spot => ({ x: spot.x + by.x, y: spot.y + by.y, z: spot.z + by.z })
+  /** A view that keeps its own place goes on from where it was thrown. */
+  const passHere = (delta: number | null): void => {
+    at.add(sceneOf(pass(delta)))
+  }
+  /** How far this picture is off the place `from` was given: what it was thrown by,
+   * less what `back` of it a step has come back. */
+  const passGiven = (from: Given, delta: number | null, back: (off: Spot, left: (share: number) => number) => Spot): Spot => {
+    const held = thrown !== null && sameGiven(thrown.from, from) ? thrown.off : { x: 0, y: 0, z: 0 }
+    const frames = (delta ?? 0) / FRAME_SECONDS
+    const off = back(moved(held, pass(delta)), (share) => (1 - share) ** frames)
+    thrown = { from, off }
+    return off
+  }
+  /** Draw it from `at`: turned first and thrown after, as the exe does
+   * (0x49FEAA, 0x49FFFA). `turnIt` turns the camera from where it is put for it.
+   * `anew` is a view whose place over the ground, or all of it, is written anew. */
+  const draw = (turnIt: () => void, anew: Anew = Anew.None): void => {
+    const growing = sceneOf(shake.growing())
+    const leaving = sceneOf(shake.leaving())
+    camera.position.copy(at)
+    if (anew === Anew.None) camera.position.sub(leaving)
+    turnIt()
+    camera.position.copy(at).add(growing)
+    if (anew === Anew.None) return
+    camera.position.x += leaving.x
+    camera.position.z += leaving.z
+    if (anew === Anew.All) camera.position.y += leaving.y
   }
   /** Look along the exe's yaw and pitch from where the camera stands. */
-  const aimAlong = (yawUnits: number, pitchUnits: number): void => lookAlong(camera, at, yawUnits, pitchUnits)
+  const aimAlong = (yawUnits: number, pitchUnits: number): void =>
+    lookAlong(camera, camera.position, yawUnits, pitchUnits)
 
   /** A point of the scene's in the game's ground plane, height up, and back. */
   const spotOf = (p: THREE.Vector3): Spot => ({ x: p.x, y: p.y, z: -p.z })
@@ -867,24 +959,23 @@ export function createChase(
 
   /** Aimed at the subject with the look added to the pitch, in the vertical
    * plane through both (0x4A0E14..0x4A0E35): the common tail, which modes 0
-   * and 4 both end in (`scanner/plates-up.md`). The camera is already at `at`. */
+   * and 4 both end in (`scanner/plates-up.md`), from where the camera is put. */
   const aimWithLook = (target: THREE.Vector3): void => {
-    const flat = Math.hypot(target.x - at.x, target.z - at.z)
+    const from = camera.position
+    const flat = Math.hypot(target.x - from.x, target.z - from.z)
     const lean = lookRadians(drawnLook(above))
     if (lean === 0 || flat === 0) camera.lookAt(target)
     else
       camera.lookAt(
-        new THREE.Vector3(target.x, at.y + flat * Math.tan(Math.atan2(target.y - at.y, flat) + lean), target.z)
+        new THREE.Vector3(target.x, from.y + flat * Math.tan(Math.atan2(target.y - from.y, flat) + lean), target.z)
       )
   }
 
   /** The press view on `look`, height up (lib/game/pressCamera.ts): the pig
    * acting a skill out, or the charge the clock ran out over. */
   const pressOn = (look: Spot, heading: number, carried: boolean, delta: number | null): void => {
-    riding = null
-    barrelled = null
-    visiting = null
-    resting = null
+    take(null)
+    passHere(delta)
     lookedAt = { ...look }
     const ground = (x: number, z: number): number => -query.surface(x, z)
     const next = (from: Spot, frames: number): Spot =>
@@ -910,10 +1001,8 @@ export function createChase(
     }
     at.set(eye.x, eye.y, -eye.z)
     snapped = true
-    camera.position.copy(at)
-    rattle(delta)
     // Aimed at it, with what is left of the old view's look above it.
-    aimWithLook(new THREE.Vector3(look.x, look.y, -look.z))
+    draw(() => aimWithLook(new THREE.Vector3(look.x, look.y, -look.z)))
   }
 
   /**
@@ -1037,64 +1126,92 @@ export function createChase(
     return { position, target }
   }
 
+  /** Mode 0x0A asked for with a cut: the rig put whole on its place at every step,
+   * round a look point that comes on toward 1024 ahead of the pig. It begins at the pig
+   * itself, and the mode's own first step is the cut's (0x49FD12..0x49FDC7). */
+  const bolted = (stance: Stance, nodeY: number, delta: number | null): void => {
+    take(Kept.Trail)
+    // Whatever it was thrown by is not in the place that is written anew.
+    pass(delta)
+    const ahead = { x: Math.sin(stance.heading) * JET_AHEAD, z: Math.cos(stance.heading) * JET_AHEAD }
+    const held = delta === null ? null : trail
+    const from = held ?? { x: stance.x, y: nodeY, z: stance.z }
+    const share = 1 - (1 - TRAIL_BACK) ** (held === null ? 1 : (delta ?? 0) / FRAME_SECONDS)
+    trail = {
+      x: from.x + (stance.x + ahead.x - from.x) * share,
+      y: from.y + (nodeY - from.y) * share,
+      z: from.z + (stance.z + ahead.z - from.z) * share
+    }
+    const behind = { ...stance, x: trail.x - ahead.x, z: trail.z - ahead.z }
+    const { position, target } = want(behind, trail.y, 0, 'jetCut', 0, 0, null, true)
+    lookToward(NO_LOOK, delta, true)
+    lookedAt = spotOf(target)
+    at.copy(position)
+    snapped = true
+    draw(() => aimWithLook(target), Anew.All)
+  }
+
   return {
     follow(stance, nodeY, rise, delta, view, aim = 0, yaw = 0, eye = null) {
-      riding = null
-      barrelled = null
-      visiting = null
-      resting = null
+      if (view === 'jetCut') {
+        bolted(stance, nodeY, delta)
+        return
+      }
+      const scoped = view === 'scope'
+      take(scoped ? Kept.Given : null)
       const cut = delta === null || !snapped
       const { position, target } = want(stance, nodeY, rise, view, aim, yaw, eye, cut)
       // The look above the subject: a snap has no old view to ease from, and
       // the scope, bolted to the hand, has none at all.
-      lookToward(RIG[view].look, delta, cut || view === 'scope')
-      if (view !== 'scope') lookedAt = spotOf(target)
+      lookToward(RIG[view].look, delta, cut || scoped)
+      if (!scoped) lookedAt = spotOf(target)
       // The scope SNAPS. Easing a first-person view is motion sickness: the
       // whole point of it is that the barrel and the frame are the same thing.
-      if (cut || view === 'scope') {
+      if (scoped) {
+        // Over the ground it is where the hand is, this step as any; its height
+        // comes back to the hand's from where it was thrown.
+        const off = passGiven(Moving.Scope, delta, (by, left) => ({ x: 0, y: by.y * left(SCOPE_BACK), z: 0 }))
+        const ahead = target.sub(position)
+        at.copy(position).add(sceneOf(off))
+        snapped = true
+        draw(() => camera.lookAt(ahead.add(camera.position)), Anew.Ground)
+        return
+      }
+      passHere(delta)
+      if (cut) {
         at.copy(position)
         snapped = true
       } else if (wait <= 0) {
         at.lerp(position, 1 - Math.exp(-6 * delta))
       }
-      camera.position.copy(at)
-      rattle(delta)
-      aimWithLook(target)
+      draw(() => aimWithLook(target))
     },
     watch(point, delta = null) {
-      riding = null
-      barrelled = null
-      visiting = null
-      resting = null
+      take(null)
       above = restingLook(NO_LOOK)
-      // Mode 1 in full: the position is left alone — `at` is not touched, so
+      // Mode 1 in full: the position is left alone — only a blast moves `at`, so
       // whatever view the throw was made from is still standing there and the
       // next `follow` carries on from it — and only the aim moves. A subject
       // that comes at the lens moves it no more than any other: the camera code
       // has no collision query (weapons/fire/shot-camera-modes.md, 0x4a11e0).
       const look = new THREE.Vector3(point.x, -point.y, -point.z)
-      camera.position.copy(at)
-      rattle(delta)
-      camera.lookAt(look)
+      passHere(delta)
+      draw(() => camera.lookAt(look))
     },
     seat(eye, look, delta) {
-      riding = null
-      barrelled = null
-      visiting = null
-      resting = null
+      take(Kept.Engine)
       above = restingLook(NO_LOOK)
-      at.set(eye.x, -eye.y, -eye.z)
+      untold = moved(untold, pass(delta))
+      at.copy(sceneOf(moved({ x: eye.x, y: -eye.y, z: eye.z }, untold)))
       lookedAt = { x: look.x, y: -look.y, z: look.z }
       snapped = true
-      camera.position.copy(at)
-      // The shake runs in every mode (0x49FEB0, after the handler).
-      rattle(delta)
-      camera.lookAt(new THREE.Vector3(look.x, -look.y, -look.z))
+      draw(() => camera.lookAt(new THREE.Vector3(look.x, -look.y, -look.z)))
     },
     pursue(point, pig, shot, delta) {
-      barrelled = null
-      visiting = null
-      resting = null
+      take(Kept.Ride)
+      const taken = pass(delta)
+      at.add(sceneOf(taken))
+      if (riding !== null) joltRide(riding.ride, taken)
       const middle = pigMiddle(pig)
       const thrower = { middle: { x: middle.x, y: -middle.y, z: middle.z }, heading: pig.heading }
       if (riding === null) {
@@ -1122,15 +1239,11 @@ export function createChase(
       above = drawn.tilt
       lookedAt = { ...drawn.look }
       snapped = true
-      camera.position.copy(at)
-      rattle(delta)
-      aimWithLook(sceneOf(drawn.look))
+      draw(() => aimWithLook(sceneOf(drawn.look)))
     },
     ride(point, heading, carried, delta) {
-      riding = null
-      barrelled = null
-      visiting = null
-      resting = null
+      take(null)
+      passHere(delta)
       // Mode 0's look, 0x46 above the crate (0x49FCF8), eased from the old
       // mode's (0x49F78C..0x49F790); the turn's mode 4 hands it the camera.
       lookToward(CHASE_LOOK, delta, delta === null || !snapped)
@@ -1160,9 +1273,7 @@ export function createChase(
       } else {
         at.lerp(position, 1 - Math.exp(-6 * delta))
       }
-      camera.position.copy(at)
-      rattle(delta)
-      aimWithLook(target)
+      draw(() => aimWithLook(target))
     },
     // The view's own frame is the game's ground plane with height UP; the
     // scene's is three's, z the game's negated (the root's half turn).
@@ -1183,26 +1294,24 @@ export function createChase(
       }
     },
     stand(cut, delta) {
-      riding = null
-      barrelled = null
-      visiting = null
-      resting = null
+      take(Kept.Given)
       // No look of its own (0x49F794), and the common tail that adds one is not
       // reached (0x4A36C5).
       above = restingLook(NO_LOOK)
       // The view's own frame has height UP; three's z is the game's negated.
-      at.set(cut.eye.x, cut.eye.y, -cut.eye.z)
+      const eye = sceneOf(cut.eye)
+      const ahead = sceneOf(cut.look).sub(eye)
+      // Thrown, it stays there and is not turned again (0x4A36C5).
+      at.copy(sceneOf(passGiven(cut.eye, delta, (by) => by))).add(eye)
       lookedAt = { ...cut.look }
       snapped = true
-      camera.position.copy(at)
-      // The shake runs in every mode (0x49FEB0, after the handler).
-      rattle(delta)
-      camera.lookAt(new THREE.Vector3(cut.look.x, cut.look.y, -cut.look.z))
+      draw(() => camera.lookAt(ahead.add(camera.position)))
     },
     barrel(hinge, heading, aim, delta) {
-      riding = null
-      visiting = null
-      resting = null
+      take(Kept.Barrel)
+      const taken = pass(delta)
+      at.add(sceneOf(taken))
+      if (barrelled !== null) barrelled = { ...barrelled, at: moved(barrelled.at, taken) }
       above = restingLook(NO_LOOK)
       // The view's own frame is the game's ground plane with height UP; the
       // scene's is three's, z the game's negated.
@@ -1229,52 +1338,61 @@ export function createChase(
       }
       at.set(barrelled.at.x, barrelled.at.y, -barrelled.at.z)
       snapped = true
-      camera.position.copy(at)
-      // The shake runs in every mode (0x49FEB0, after the handler).
-      rattle(delta)
       const pitch = (barrelled.pitch / 4096) * 2 * Math.PI
       const reach = 1000
       // Forward is (sin h, cos h) in the game's ground plane.
-      camera.lookAt(
-        new THREE.Vector3(
-          at.x + Math.sin(barrelled.heading) * Math.cos(pitch) * reach,
-          at.y + Math.sin(pitch) * reach,
-          at.z - Math.cos(barrelled.heading) * Math.cos(pitch) * reach
-        )
+      const ahead = new THREE.Vector3(
+        Math.sin(barrelled.heading) * Math.cos(pitch) * reach,
+        Math.sin(pitch) * reach,
+        -Math.cos(barrelled.heading) * Math.cos(pitch) * reach
       )
+      draw(() => camera.lookAt(ahead.add(camera.position)))
     },
     target(pose, delta) {
-      riding = null
-      barrelled = null
-      visiting = null
-      resting = null
+      take(Kept.Given)
       above = restingLook(NO_LOOK)
+      const off = passGiven(Moving.Target, delta, (by, left) => ({
+        x: by.x * left(LEVEL_BACK),
+        y: by.y,
+        z: by.z * left(LEVEL_BACK)
+      }))
       // The view's frame is the game's ground plane with height UP; three's
       // z is the game's negated.
-      at.set(pose.camera.x, pose.camera.y, -pose.camera.z)
+      at.copy(sceneOf(moved(pose.camera, off)))
       snapped = true
-      camera.position.copy(at)
-      // The shake runs in every mode (0x49FEB0, after the handler).
-      rattle(delta)
-      aimAlong(pose.yaw, pose.pitch)
+      draw(() => aimAlong(pose.yaw, pose.pitch))
+    },
+    blast(pose, delta) {
+      take(Kept.Engine)
+      above = restingLook(NO_LOOK)
+      untold = moved(untold, pass(delta))
+      at.copy(sceneOf(moved(pose.camera, untold)))
+      snapped = true
+      draw(() => aimAlong(pose.yaw, pose.pitch))
+    },
+    jolted() {
+      const by = untold
+      untold = { x: 0, y: 0, z: 0 }
+      return by
     },
     rest(delta) {
       const stood = resting ?? camera.quaternion.clone()
-      riding = null
-      barrelled = null
-      visiting = null
+      take(Kept.Rest)
+      passHere(delta)
       above = restingLook(NO_LOOK)
       resting = stood
       snapped = true
-      camera.position.copy(at)
-      // The shake runs in every mode (0x49FEB0, after the handler).
-      rattle(delta)
-      camera.quaternion.copy(stood)
+      draw(() => camera.quaternion.copy(stood))
     },
     visit(subject, delta) {
-      riding = null
-      barrelled = null
-      resting = null
+      take(Kept.Visit)
+      const taken = pass(delta)
+      // A dead pig's is cut to once and goes on from where it stands; a living one's
+      // place is written anew every step (0x4A1AB9..0x4A1C7F).
+      if (visiting !== null && visiting.now.settled) {
+        visiting.before = { ...visiting.before, camera: moved(visiting.before.camera, taken) }
+        visiting.now = { ...visiting.now, camera: moved(visiting.now.camera, taken) }
+      }
       // The collision ground, `Map::SampleHeight` (0x4A5140), height up.
       const ground = (x: number, z: number): number => -query.height(x, z)
       if (visiting === null || visiting.pig !== subject.pig) {
@@ -1310,28 +1428,17 @@ export function createChase(
         -between(before.camera.z, now.camera.z)
       )
       snapped = true
-      camera.position.copy(at)
-      // The shake runs in every mode (0x49FEB0, after the handler).
-      rattle(delta)
-      aimAlong(round(before.yaw, now.yaw), round(before.pitch, now.pitch))
+      draw(
+        () => aimAlong(round(before.yaw, now.yaw), round(before.pitch, now.pitch)),
+        now.settled ? Anew.None : Anew.All
+      )
       if (now.onCut) return 'cut'
       return subject.fallen ? 'backOff' : 'rest'
     },
-    /**
-     * A BANG at `at` (game space): shake the lens by what the exe would
-     * (`SHAKE_REACH`). The loudest one wins — a second blast inside the first
-     * one's ring does not add to it, which is the exe's own write rather than
-     * an accumulation.
-     */
-    shake(at) {
-      const d = Math.hypot(
-        camera.position.x - at.x,
-        camera.position.y + at.y,
-        camera.position.z + at.z
+    shake(bang) {
+      shake.bang(
+        Math.hypot(camera.position.x - bang.x, camera.position.y + bang.y, camera.position.z + bang.z)
       )
-      const fall = Math.min((d * d) / SHAKE_FALL, SHAKE_TOP)
-      const amp = (SHAKE_TOP - fall) / 100
-      if (amp > shaking) shaking = amp
     },
     hold(flung, driving, delta) {
       if (flung) wait = CHASE_DELAY
@@ -1353,10 +1460,7 @@ export function createChase(
     reset() {
       wait = 0
       snapped = false
-      riding = null
-      barrelled = null
-      visiting = null
-      resting = null
+      take(null)
     }
   }
 }

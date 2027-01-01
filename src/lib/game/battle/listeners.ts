@@ -1,6 +1,7 @@
 // What the battle hears on its own bus.
 
 import { beginAftermath, watchAftermath } from '../aftermath'
+import { JETPACK_EFFECT_ID } from '../blast'
 import { ClockHold, holdAfterShot } from '../clockHold'
 import { dispatchedAtOnce } from '../corpses'
 import { handling } from '../events'
@@ -13,6 +14,7 @@ import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
 import { ShovedFrom, dropAndShove } from './dropAndShove'
 import { listenDoorCut } from './doorCut'
+import { listenEndTurnCamera } from './endTurnCamera'
 import { takenFromMenu } from './menuFire'
 import { listenSarge } from './sargeVoice'
 import { beginSettle } from './settleBeat'
@@ -23,6 +25,8 @@ import { beginWade, pilotDown } from './wade'
 // where the exe hangs it too (0x48d750), and every weapon simply announces.
 export const listen = (core: BattleCore): void => {
   const { game, scenery, effects, walkHome, emit, everyone, state } = core
+  // The camera as the turn ends, ahead of all that changes what it reads.
+  listenEndTurnCamera(core)
   // …and a door clip a hurt or a landing cuts short (lib/game/battle/doorCut.ts).
   listenDoorCut(core)
   // …and what is under way of a press (lib/game/battle/attackCut.ts).
@@ -215,8 +219,12 @@ export const listen = (core: BattleCore): void => {
       // frame it stops existing.
       // …but a crate that went up under a vehicle, which nobody fired: the exe's wait is
       // after a weapon's use, and the drive goes on.
-      blasted: ({ at, unwatched }) => {
+      // …and not for a jetpack's pack: its burst makes nothing the camera's subject
+      // (0x434E73..0x434EF2, `weapons/jetpack-landing-camera.md`). One with its pilot
+      // on has ended the turn, and that has its camera; one let go leaves it on him.
+      blasted: ({ at, effect, unwatched }) => {
         if (unwatched === true) return
+        if (effect === JETPACK_EFFECT_ID) state.spotUnseen = true
         if (!state.aftermath) state.aftermath = beginAftermath(at)
       },
       // …and a BULLET earns the same beat wherever it ended — a body, the

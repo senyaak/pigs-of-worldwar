@@ -115,7 +115,7 @@ test('R3: a step on a bridge over type-1 grass is the tile\'s: its sound and its
   expect(stepCue(step.surface, step.foot, step.soft).sound).toBe('FT_GRASS')
   // …and builds effect 0x28, whose records are 0x0080, dark green (0, 4, 0)
   // (effects/hoof-puff.md, 0x4892e5..0x48934d).
-  expect(throwHoofPuff(step.surface, step.at, false, () => 0.5).cloud?.colour).toEqual([0, 4, 0])
+  expect(throwHoofPuff(step.surface, step.at, false, () => 0.5).cloud?.colours[0]).toEqual([0, 4, 0])
 })
 
 test('R3: a deck that holds the feet more than 32 over the grass takes the default arm', { tag: '@nodata' }, () => {

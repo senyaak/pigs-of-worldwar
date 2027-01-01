@@ -78,7 +78,8 @@
 - **A turn opens on its side's clip.** The pig whose turn it is plays clip
   0x37 from its first frame if a human's side plays it, clip 0x1C if the
   computer's does, one pass, then stands about through START OF TURN and on
-  into the turn with the picker's clips. `lib/game/turnReact.ts`,
+  into the turn with the picker's clips. A turn the sergeant opened has none
+  ([sergeant-turn-start.md](sergeant-turn-start.md)). `lib/game/turnReact.ts`,
   `announceTurn` in `lib/game/battle/handover.ts`, `startingBeat` in
   `lib/game/battle/dress.ts`. `[exe]` `anim/idle.md` row 7, 0x4724E2,
   0x472501, 0x4725D0, the tail 0x4727F8.

@@ -184,9 +184,9 @@ test('the clock running out over a laid TNT puts the camera on it until it goes 
   })
   expect((await see(page)).view).toBe('blast')
   await page.screenshot({ path: test.info().outputPath('charge-blast.png') })
-  // The burst shakes the lens evenly about where the view stands, by less than a
-  // hundred each way and dying out (three/chase.ts, `rattle`), so it is the middle
-  // of the frames until the turn moves on that is held against where it stood.
+  // The burst throws the camera by less than a hundred an axis a step, dying out, and
+  // mode 2 goes on from there (weapons/fire/shake-by-view.md, 0x4A1330): the view
+  // wanders off, and never further between two frames than one throw.
   const shaken: Spot[] = []
   await advanceUntil(page, 'the turn moved on', async () => {
     const seen = await see(page)
@@ -196,7 +196,9 @@ test('the clock running out over a laid TNT puts the camera on it until it goes 
   })
   // exe: turns/aftermath.md — fifteen quiet frames at the least, 0.6 s.
   expect(shaken.length).toBeGreaterThan(0.6 / STEP_SECONDS)
-  const mean = (of: (one: Spot) => number): number => shaken.reduce((sum, one) => sum + of(one), 0) / shaken.length
-  const held: Spot = { x: mean((one) => one.x), y: mean((one) => one.y), z: mean((one) => one.z) }
-  expect(apart(held, last.eye), 'mode 2 holds where the view stood').toBeLessThan(25)
+  for (const [frame, eye] of shaken.entries()) {
+    const from = frame === 0 ? last.eye : shaken[frame - 1]
+    const moved = Math.max(Math.abs(eye.x - from.x), Math.abs(eye.y - from.y), Math.abs(eye.z - from.z))
+    expect(moved, `mode 2 stands but for the shake, frame ${frame}`).toBeLessThan(100)
+  }
 })

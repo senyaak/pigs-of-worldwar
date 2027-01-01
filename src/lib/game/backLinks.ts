@@ -10,11 +10,13 @@
 // record ESC left (`frontend/escape-and-pause.md`, `frontend/confirm-box.md`
 // § ESC and BACKSPACE on record 39).
 //
-// Two records ask before they go:
+// Two things ask before they go:
 //
-// - the squad come to from LOAD GAME or from SAVE ARMY goes to REALLY QUIT? and
-//   not back to the slots (0x42DB2C..0x42DB62), the box linked to the squad. The
-//   same arm takes the box ESC opened over SAVE ARMY to the squad;
+// - a link to LOAD GAME or to SAVE ARMY is never followed: REALLY QUIT? opens in
+//   its place, the box linked to the squad (0x42DB0E..0x42DB62). The arm asks
+//   only what the link is, not which record is current: the squad come to from
+//   either list, and the main menu LOAD GAME was left for by ESC. On the box
+//   ESC opened over SAVE ARMY, which is REALLY QUIT? itself, it is the squad;
 // - the squad and the level select with no link — after a battle, whose end
 //   opens the front end on them — ask ARE YOU SURE YOU WANT TO QUIT?, record 0
 //   (0x42DB6D..0x42DB80). Any other record without a link stays.
@@ -75,11 +77,11 @@ export function createBackLinks(): BackLinks {
         links.set('surequit', current)
         return 'surequit'
       }
-      if (current === 'player' && (link === 'load' || link === 'save')) {
-        links.set('reallyquit', current)
+      if (link === 'load' || link === 'save') {
+        if (current === 'reallyquit') return 'player'
+        links.set('reallyquit', 'player')
         return 'reallyquit'
       }
-      if (current === 'reallyquit' && link === 'save') return 'player'
       // The main menu's entry zeroes its own link (0x42CE1F).
       if (link === 'menu') links.delete('menu')
       return link
