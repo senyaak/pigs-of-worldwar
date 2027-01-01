@@ -33,11 +33,30 @@ import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
 import { nationAtTurnStart } from './sargeMultiplayer'
 import { openSelection, seatSelected } from './selection'
-import { sargeUp } from './sargeVoice'
+import { sargeMute } from './sargeVoice'
 import { dryInside } from './swimmer'
 import { endTurnBeat } from './turnEnd'
 import { turnPass } from './turnPass'
 import { drawWeapon } from './weaponOut'
+
+/**
+ * **A TURN THAT IS PLAYED STARTS** — the end of `Game::NextTurn`, in its order
+ * (`turns/sarge-turn-start.md`, `turns/start-waits.md`): the sergeant's remark first
+ * (0x48FBC0), then the card with the turn's opening, and neither over what is still
+ * coming down: there the card waits for the drop (0x48FBD9; `arrivalBeat`), and the
+ * drop for his line.
+ *
+ * **His hint or his goad skips the opening** (0x48FBC7), but not the one a drop has put
+ * off: what ends the drop never asks him (0x491198..0x491240).
+ *
+ * The battle's first turn starts here in no battle: START OF GAME goes to its card by
+ * itself (0x490CF9), so he has no remark on it (`openingDrop`).
+ */
+export const startTurn = (core: BattleCore): void => {
+  const opens = !remarkTakesOpening(core)
+  if (core.state.arriving) return
+  announceTurn(core, opens)
+}
 
 /**
  * **THE CARD GOES UP** — the exe's mode 4 entry (0x4911e0), run once a turn,
@@ -46,11 +65,14 @@ import { drawWeapon } from './weaponOut'
  * Not a poll on `game.starting`: the beat can be cut before any step reads
  * it — a spec's own door does exactly that (`cutTurnStart`) — and a turn
  * whose card was never seen would go by in silence. So it is announced where
- * the turn actually STARTS, and there are two such places: the handover, and
- * the frame the opening drop lands.
+ * the turn actually STARTS, and there are three such places: the handover, and
+ * the frame the opening drop or a turn's own lands.
+ *
+ * `opens` is whether the turn has its opening, `Pig::React(7)`: the pig's clip, and
+ * its line or its hum.
  */
-export const announceTurn = (core: BattleCore): void => {
-  const { game, emit, computerTurn, state, poison, indoors } = core
+export const announceTurn = (core: BattleCore, opens: boolean): void => {
+  const { game, emit, computerTurn, poison, indoors } = core
   emit({
     kind: 'turnBegan',
     pig: game.currentPig.id,
@@ -65,45 +87,61 @@ export const announceTurn = (core: BattleCore): void => {
     // (0x472512, 0x4725CE) and whether the pig is inside a vehicle or a
     // building (0x4724FE, `[pig+0x2ec]` 3 or 4) — `anim/idle.md`.
     poisoned: poison.poisoned(game.currentPig),
-    sheltered: indoors.inside(game.currentPig) !== null
+    sheltered: indoors.inside(game.currentPig) !== null,
+    opens
   })
   // …and the same arm's clip, by the same split: 0x37 on a human's pig, 0x1C
   // on the computer's, one pass from the first frame (lib/game/turnReact.ts).
-  // The pig then stands about through the card (`startingBeat`).
-  const opening = openingReact(computerTurn())
-  core.anim.replay(game.currentPig, opening.clip, opening.passes)
+  // The pig then stands about through the card (`startingBeat`), and with no
+  // opening it stands about from the start.
+  if (opens) {
+    const opening = openingReact(computerTurn())
+    core.anim.replay(game.currentPig, opening.clip, opening.passes)
+  }
   // …and under SELECT PIG the turn goes to PIG SELECTION once the card is
   // over, mode 5 for NORMAL's 6 (0x48FE4B..0x48FE61) — the first turn's too,
   // which START OF GAME hands to mode 4 the same way (0x490D05..0x490D0F).
   if (game.selectPig) openSelection(core)
-  // …and the SERGEANT's own remark on the top of a turn (0x497F80): the goad,
-  // file 04 when the player leads and the enemy is nearly beaten, 02 when he
-  // trails with three of his own gone, one turn in four (lib/game/sergeant.ts,
-  // `sargeAtTurnStart`). The line plays over the card.
-  //
-  // **Only over the player's OWN turn**: the arm wants the acting side of kind
-  // 0, the human at this machine, where 2 is the computer (0x498009,
-  // `army/team-kind.md`).
-  //
-  // **His two HINTS come first, in the same arm** (lib/game/sergeant.ts,
-  // `sargeHint`): once the enemy is down to its last pig, medals still to be
-  // had and a medal on the ground. A hint said is the turn's one remark, the
-  // goad is not looked at (0x498166).
-  //
-  // **Not a word of it for a side with no pig on the map (0x497FBD), with
-  // SPEECH off, or while he is still talking.** Three gates over the whole
-  // arm leave it before anything is looked at or rolled: that one, the sound
-  // manager's SPEECH byte clear (0x497FCE; the pause menu's switch,
-  // `frontend/escape-and-pause.md`), and a line of his still playing
-  // (`0x43BB10() == 3`, 0x497FDC). So a hint owed waits for a turn he is
-  // quiet at, its latch with it, and the stream is not touched.
+}
+
+/**
+ * The SERGEANT's own remark on the top of a turn (0x497F80), and its answer: whether
+ * the turn goes without its opening. The goad is file 04 when the player leads and the
+ * enemy is nearly beaten, 02 when he trails with three of his own gone, one turn in
+ * four (lib/game/sergeant.ts, `sargeAtTurnStart`). The line plays over the card.
+ *
+ * **Only over the player's OWN turn**: the arm wants the acting side of kind
+ * 0, the human at this machine, where 2 is the computer (0x498009,
+ * `army/team-kind.md`).
+ *
+ * **His two HINTS come first, in the same arm** (lib/game/sergeant.ts,
+ * `sargeHint`): once the enemy is down to its last pig, medals still to be
+ * had and a medal on the ground. A hint said is the turn's one remark, the
+ * goad is not looked at (0x498166).
+ *
+ * **Not a word of it for a side with no pig on the map (0x497FBD), with
+ * SPEECH off, or while he is still talking.** Three gates over the whole
+ * arm leave it before anything is looked at or rolled: that one, the sound
+ * manager's SPEECH byte clear (0x497FCE; the pause menu's switch,
+ * `frontend/escape-and-pause.md`), and a line of his still playing
+ * (`0x43BB10() == 3`, 0x497FDC). So a hint owed waits for a turn he is
+ * quiet at, its latch with it, and the stream is not touched.
+ *
+ * **A game of more than one player has an arm of its own** (0x497FF6): the
+ * acting side praised in its own nation's file, and neither hint nor goad
+ * (lib/game/battle/sargeMultiplayer.ts). **That praise takes no opening away**: it
+ * raises `[game+0x538]`, and what is answered is `[game+0x537]` (0x4982D2, 0x4982D9).
+ * The exe's oversight, built as it has it (docs/facts/exe-fixes.md).
+ */
+const remarkTakesOpening = (core: BattleCore): boolean => {
+  const { game, state, emit } = core
   const own = sideCount(game.currentPlayer.pigs)
-  if (own.standing === 0 || !state.speechOn || sargeUp(state)) return
-  // **A game of more than one player has an arm of its own** (0x497FF6): the
-  // acting side praised in its own nation's file, and neither hint nor goad
-  // (lib/game/battle/sargeMultiplayer.ts).
-  const said = game.playerCount > 1 ? nationAtTurnStart(core, standing(core)) : hintOrGoad(core, own.gone)
-  if (said) emit({ kind: 'sergeant', section: said.section, line: said.line })
+  if (own.standing === 0 || sargeMute(state)) return false
+  const nation = game.playerCount > 1
+  const said = nation ? nationAtTurnStart(core, standing(core)) : hintOrGoad(core, own.gone)
+  if (said === null) return false
+  emit({ kind: 'sergeant', section: said.section, line: said.line })
+  return !nation
 }
 
 /** The one-player arm (0x497FFC): a hint, else the goad. `gone` is how many of
@@ -272,8 +310,7 @@ export const handOver = (core: BattleCore): void => {
   // for what a missed turn before this one brought (`arrivalBeat`).
   bringIn(core)
   roundStrip(core)
-  if (state.arriving) return
-  announceTurn(core)
+  startTurn(core)
 }
 
 /**
@@ -552,7 +589,7 @@ export const openingDrop = (core: BattleCore, delta: number): boolean => {
   // later one is announced by the handover; this one has no handover behind
   // it, and the drop is what has been holding it off.
   state.wasDropping = false
-  announceTurn(core)
+  announceTurn(core, true)
   return false
 }
 
@@ -561,6 +598,6 @@ export const openingDrop = (core: BattleCore, delta: number): boolean => {
 export const arrivalBeat = (core: BattleCore, delta: number): boolean => {
   if (!core.state.arriving) return false
   if (arrivalWait(core, delta)) return true
-  announceTurn(core)
+  announceTurn(core, true)
   return false
 }

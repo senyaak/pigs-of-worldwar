@@ -23,6 +23,10 @@ import type { UiCore } from './core'
  * script's own "say nothing" (lib/game/tutorial.ts). Every step in the
  * script arrives here — the opening beats, a crate collected, a crate
  * placed.
+ *
+ * **With SPEECH off the words still come up**: every step of the exe's hands the
+ * bar its text first and asks for the clip after it, and only the clip's builder
+ * tests the switch (0x43B539; `speech/line-handle.md`).
  */
 export const sergeant = (core: UiCore, clip: number): void => {
   const { hud, speech, state } = core
