@@ -31,7 +31,7 @@ const LEVEL = 0
 const BREAST = 160
 
 /** Spots of the band that must be lit: nothing stands over the rifle's ring, and the
- * struck dummy hides some of the sniper's. */
+ * struck dummy, thrown from under the sniper's, can hide some of it. */
 const ALL_ROUND = 60
 const PAST_THE_DUMMY = 32
 
