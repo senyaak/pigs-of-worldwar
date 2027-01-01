@@ -27,6 +27,12 @@ and death lines are written up where they are built,
   ([weapons/bursts.md](weapons/bursts.md)). `[exe]` `speech/line-handle.md`.
   Code: `src/lib/game/shot.ts`, `src/lib/game/melee.ts` `advanceSwing`. Spec:
   `unit/pressFuse.spec.ts`.
+- `[gap]` **51 to 56 do not wait for a line.** Their press starts none, but in
+  the exe the same gate holds them while the pig is still saying one it started
+  before, its turn's opening line for one (0x46DBD6), and the press view stays up
+  for as long. Here their clip goes on when the ten frames are out
+  (`src/lib/game/gesture.ts`, `src/lib/game/healing.ts`). `[exe]`
+  `speech/line-handle.md`, `weapons/fire/press-camera.md` § What the player sees.
 - **One line at a time, and a pig's new line cuts the one up.** The test at
   the head of 0x43AF70, 0x43BB10, looks at the sound manager's one current
   line, whoever started it, not at the pig's own. So a pig's line asked for

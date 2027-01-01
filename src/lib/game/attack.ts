@@ -717,7 +717,8 @@ export function createAttack(parts: AttackParts): Attack {
       laying = null
       if (!owed || holding === null) return
       spend(acting.carrying, holding)
-      // The last one puts the hands away when the sequence ends (0x46E3EE).
+      // The last one leaves the hands empty: the blow has ended the turn, whose end
+      // puts the weapon away (0x494466).
       if (amountOf(acting.carrying, holding) === 0) acting.holding = null
     },
     release() {
