@@ -12,6 +12,7 @@ import type { Pig } from '../src/lib/game/game'
 import { snapObjects } from '../src/lib/game/snapObjects'
 import { createIndoors } from '../src/lib/game/indoors'
 import { createHide } from '../src/lib/game/hide'
+import { FIRE_FUSE } from '../src/lib/game/shot'
 import type { Decoy, Hides } from '../src/lib/game/hide'
 import { NO_POSE } from '../src/lib/game/pose'
 import { createScenery } from '../src/lib/game/scenery'
@@ -233,7 +234,7 @@ test.describe('R2 a pickup the map script holds back is a candidate at its recor
 })
 
 /** HIDE as the battle wires it: the decoy numbered by the scenery's counter
- * (lib/game/engine.ts). No clips, so the disguise lands at the press. */
+ * (lib/game/engine.ts). No clips, so the disguise lands at the end of the press's fuse. */
 const hidesOf = (scenery: Scenery, pigs: Pig[], objects: MapObject[] = []): Hides =>
   createHide({ pigs: () => pigs, objects, pickups: () => [], clips: [], claimId: () => scenery.claimId(), pose: NO_POSE, random: () => 0, training: false }, () => {})
 
@@ -249,6 +250,7 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     const [scout] = field({ x: 300, z: 0 })
     const hides = hidesOf(scenery, [scout])
     expect(hides.begin(scout)).toBe(true)
+    hides.update(FIRE_FUSE)
     // Nothing disguisable near: CRATE4, the fallback (weapons/espionage.md).
     expect(hides.decoys()[0].model).toBe('CRATE4')
     // The pig pass is left out here so the second pass is seen alone.
@@ -266,6 +268,7 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     const [scout] = field({ x: 0, z: 500 })
     const hides = hidesOf(scenery, [scout], [record('TREEP', 1, 0, 0, 900)])
     hides.begin(scout)
+    hides.update(FIRE_FUSE)
     expect(hides.decoys()[0].model).toBe('TREEP')
     // exe: objects/breakable-box.md, arm 0x48D37C — TREEP is built 0x5C0
     // tall, its half 736; weapons/espionage.md § Where the decoy stands.
@@ -281,6 +284,7 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     const pigs = field({ x: 300, z: 0 })
     const hides = hidesOf(scenery, pigs)
     hides.begin(pigs[0])
+    hides.update(FIRE_FUSE)
     // exe: weapons/targeting.md § The snap — the pig pass skips states 8 and
     // 1 alone (0x497B93..0x497BA5), not a hidden pig, and the object list is
     // walked only when it took nobody (0x497D45).
@@ -293,6 +297,7 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     const [scout] = field({ x: 300, z: 0 })
     const hides = hidesOf(scenery, [scout])
     hides.begin(scout)
+    hides.update(FIRE_FUSE)
     hides.reveal(scout.id)
     // exe: turns/top-of-turn-pass.md — the unhide marks the decoy finished
     // (0x47D3F4..0x47D408) and the world step deletes it, off the object list.
@@ -309,6 +314,7 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     const [left] = field({ x: -600, z: 0 })
     const treeHides = hidesOf(withTree, [left])
     treeHides.begin(left)
+    treeHides.update(FIRE_FUSE)
     expect(snapTarget(ORIGIN, [], candidatesOf(tree, withTree, treeHides.decoys())).target.x).toBe(600)
 
     const crateFirst = sceneryOf([])
@@ -316,12 +322,14 @@ test.describe('R1 (#607) a HIDE decoy is a candidate as a breakable', () => {
     const [early] = field({ x: -600, z: 0 })
     const lateHides = hidesOf(crateFirst, [early])
     lateHides.begin(early)
+    lateHides.update(FIRE_FUSE)
     expect(snapTarget(ORIGIN, [], candidatesOf([], crateFirst, lateHides.decoys())).target).toEqual({ x: 0, y: 0, z: 600 })
 
     const decoyFirst = sceneryOf([])
     const [first] = field({ x: -600, z: 0 })
     const firstHides = hidesOf(decoyFirst, [first])
     firstHides.begin(first)
+    firstHides.update(FIRE_FUSE)
     decoyFirst.handOut(7, 1, { x: 0, y: 0, z: 600 }, 0)
     expect(snapTarget(ORIGIN, [], candidatesOf([], decoyFirst, firstHides.decoys())).target.x).toBe(-600)
   })

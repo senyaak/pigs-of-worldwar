@@ -50,6 +50,7 @@ import type { TerrainQuery } from '../src/lib/game/terrain'
 import { quietWalkHome, stepAshore } from './ashore'
 import { canopyOver } from './canopyFixture'
 import { terrain } from './fixture'
+import { quietPress } from './quietPress'
 
 /** Steps of the engine in one of the exe's frames: 2.4, a frame of 1/25 s cut into
  * the engine's 1/60 (lib/game/engine.ts). Not a whole number, so never rounded per frame. */
@@ -105,24 +106,21 @@ const doused = (query: TerrainQuery, pigClass = COMMANDO): Scene => {
     state,
     drowning,
     scenery: { obstacles: NO_OBSTACLES, remaining: () => [], counting: () => false },
-    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
+    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {}, wornBy: () => ({ index: null }) },
+    // The water's bite calls off a press under way: none is.
+    ...quietPress(),
     attack: {
+      ...quietPress().attack,
       swallow: () => {
         swallowed++
       },
       settled: () => false,
       busy: () => false,
-      hurt: () => {},
       release: () => {}
     },
     // The run-out's holster puts 50 away, which closes 34's view were it up
     // (lib/game/battle/turnEnd.ts); it is not.
     homingAim: { open: () => false, putAway: () => {} },
-    swings: { running: () => false, hurt: () => {} },
-    // The water's bite calls off a skill in its fuse: none is.
-    heals: { hurt: () => {} },
-    firstAid: { hurt: () => {} },
-    shockwave: { hurt: () => {} },
     tumbles: { live: () => 0, has: () => false },
     walkHome: quietWalkHome({ everyone: () => pigs, query, drowning, emit: bus.emit }),
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
@@ -430,19 +428,12 @@ const rodeIn = (): Scene & { attack: Attack; jetpack: Jetpack } => {
     state,
     drowning,
     scenery: { obstacles: NO_OBSTACLES, remaining: () => [], counting: () => false },
-    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
-    attack,
+    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {}, wornBy: () => ({ index: null }) },
     // What the clock's beat asks after the handback (lib/game/battle/waits.ts
     // `committed`): nothing of these runs here.
-    heals: { running: () => false, hurt: () => {} },
-    pockets: { running: () => false },
-    hides: { running: () => false },
-    sacrifice: { running: () => false },
-    firstAid: { running: () => false, hurt: () => {} },
-    shockwave: { running: () => false, hurt: () => {} },
-    airStrike: { running: () => false },
+    ...quietPress(),
+    attack,
     homingAim: { open: () => false },
-    swings: { running: () => false, hurt: () => {} },
     tumbles: { live: () => 0, has: () => false },
     walkHome: quietWalkHome({ everyone: () => pigs, query, drowning, emit: bus.emit }),
     // Nobody is MAD: no timer is up, nothing holds the wait (lib/game/madRun.ts).
