@@ -273,6 +273,21 @@ test('a blow on the acting pig ends the turn and shuts its menu at once', { tag:
   expect(one.shuts()).toEqual([MenuShut.TurnEnd])
 })
 
+test('#1378 R1 WHEN the skill menu is up THEN the turn clock counts down as it does with the menu shut', { tag: '@nodata' }, () => {
+  const up = opened()
+  const shut = opened()
+  shut.engine.battle.setSkillMenu(false)
+  const from = up.game.timeLeft
+  expect(shut.game.timeLeft).toBe(from)
+  for (const one of [up, shut]) one.step(15 / STEP_SECONDS)
+  // exe: turns/clock-hold.md § The turn clock is a start stamp, 0x48FECD..0x48FEFA
+  // holds it in modes 0..4, 8 and 9 and under the flag `[game+0x4D8]`; the open
+  // menu is mode 10 (0x491700), and raises no flag.
+  expect(from - up.game.timeLeft, 'the seconds gone with the menu up').toBeCloseTo(15, 6)
+  expect(up.game.timeLeft).toBe(shut.game.timeLeft)
+  expect(up.shuts(), 'the menu stood open all along').toEqual([])
+})
+
 test('the clock running out shuts an open menu with the turn', { tag: '@nodata' }, () => {
   const one = opened(3)
   one.until(() => one.shuts().length > 0, 'the menu shuts')
