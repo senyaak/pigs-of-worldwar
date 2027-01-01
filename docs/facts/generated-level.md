@@ -194,7 +194,8 @@ side dropped (`fielding.ts`).
   the pig whose turn it will be (0x48FCFF, 0x4969A4), and the first turn's card
   is held until nothing has moved for five steps in a row and the sergeant is
   silent, about a quarter of a second (0x490C35..0x490C83). The get-up is not
-  waited for. `lib/game/battle/openingWait.ts`; `unit/generatedLanding.spec.ts`.
+  waited for. Here the camera stands behind that pig, where the exe's glides to
+  its front for the wait (0x4969CD). `lib/game/battle/openingWait.ts`; `unit/generatedLanding.spec.ts`.
 - `[exe]` **In a death match a dead pig comes back at one of its side's drop
   spots**, facing the turn drawn for that spot (0x453F1C..0x453F64,
   0x4676D0..0x4676E0). `stores` of `fieldGenerated`;
