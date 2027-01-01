@@ -235,8 +235,25 @@
   calls `Game::ClearMenu` (0x492A8B → 0x492FD0), which zeroes the cursor's
   column and row without a branch (0x492FFD, 0x493003), so the cell left at the
   last shut is forgotten. The refresh while the menu is up (0x491725) builds
-  without it and keeps the cursor. `src/renderer/src/ui/skillMenu.ts`;
-  `unit/skillMenuCursor.spec.ts`.
+  without it and keeps the cursor. A pig with nothing to list has an empty first
+  cell, and its menu opens on SKIP TURN's (`skills/menu-cursor.md` § Where the
+  cursor starts, 0x492AB2..0x492ACC). `src/renderer/src/ui/skillMenu.ts`;
+  `unit/skillMenuCursor.spec.ts`, `unit/skillMenuCells.spec.ts`.
+- `[exe]` **SKIP TURN stands in the bottom right window, cell 15, whatever the
+  pig has** (`skills/menu.md` § The builder, 0x468F13..0x468F39): what the pig
+  may choose from fills the windows in order from the top left, fifteen at most
+  (0x465787), and those between are empty. The same in a building and in a
+  vehicle. `src/renderer/src/ui/skillMenuCells.ts`;
+  `unit/skillMenuCells.spec.ts`, `e2e/002/skill-menu.spec.ts`.
+- `[exe]` **An open menu follows its pig, half a second behind at most.** Once
+  more than fifty hundredths have gone since it opened, or since the last time
+  was due, the windows are filled anew from what the pig has now
+  (0x491706..0x491725): a skill from a crate that came down on it, a number that
+  changed, a skill that is gone with those after it moved up. The cursor stays
+  on its window, whatever that holds then, for the builder writes the cells
+  alone (0x468BD0..0x468F43). An empty one is not chosen (0x493333). `menuBeat`,
+  `lib/game/battle/menuGate.ts`; `src/renderer/src/ui/battle/menu.ts`;
+  `unit/menuGate.spec.ts`, `e2e/002/skill-menu.spec.ts`.
 - `[exe]` **The skill menu does not open on a pig that is off the ground,
   wedged, in the water, dead or acting a skill out** (`turns/kept-turn.md` § The
   skill menu opens again, 0x468B90 asked at 0x492A29): state 5, which is a jump
@@ -249,12 +266,10 @@
   [turns.md](turns.md). `lib/game/menuGate.ts`, `lib/game/battle/menuGate.ts`;
   `unit/menuGate.spec.ts`, `e2e/002/skill-menu.spec.ts`.
 - `[exe]` **An open menu asks the same every half second, and shuts by itself at
-  a no.** Once more than fifty hundredths have gone since it opened, or since the
-  last time was due, the menu is built anew (0x491706..0x491716), and the
-  builder asks the gate first (0x468BD6): the menu shuts with a sound
-  ([moment-sounds.md](moment-sounds.md)), the turn goes on and the old skill is
-  drawn again (0x493530). A pig back on its feet before the half second is up
-  keeps its menu.
+  a no.** The builder that fills it anew asks the gate first (0x468BD6): the
+  menu shuts with a sound ([moment-sounds.md](moment-sounds.md)), the turn goes
+  on and the old skill is drawn again (0x493530). A pig back on its feet before
+  the half second is up keeps its menu.
 - `[exe]` **The turn's end shuts it at once** (`Game::EndTurn`,
   `turns/notes.md` § The END of a turn, 0x494482..0x4944A2): a blow on the acting pig, or the clock run out, with the
   skill put away. `menuBeat`, `lib/game/battle/menuGate.ts`.
@@ -262,6 +277,5 @@
   cell's count is the frontend's CHARS2 letters where the exe blits one 6×10
   digit of `smlfont.bmp`; a cell with none left is not half-toned with
   `smlhalft.bmp`; a newly chosen skill's icon and the highlight do not fly to
-  the weapon slot as the menu slides away; the cursor's moves are the remake's,
-  not 0x4930BF..0x4932DE's; and SKIP TURN follows the pig's skills where the
-  builder puts it in the last cell, 15 (`skills/menu.md`).
+  the weapon slot as the menu slides away; and the cursor's moves are the
+  remake's, not 0x4930BF..0x4932DE's.

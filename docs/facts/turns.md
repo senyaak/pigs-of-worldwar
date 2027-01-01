@@ -137,7 +137,8 @@
   ending), and the clock running out during a ride the hold let go does not
   cut the ride: the turn ends once it is over. Mode by mode it holds in
   the start and end of the game, the lost turn, the start of a turn and the
-  pause, and everywhere else only by the flag. What the clock is heard to do
+  pause, and everywhere else only by the flag: with the skill menu up (mode 10,
+  0x491700) it runs (`unit/menuGate.spec.ts`). What the clock is heard to do
   in its last fifteen seconds is [battle-sound.md](battle-sound.md).
   `turns/clock-hold.md`
   (0x48FECD, 0x493B50, 0x479FAF, 0x494607, 0x4944B0, 0x4900FF..0x4901D8);
