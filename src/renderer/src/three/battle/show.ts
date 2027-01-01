@@ -19,11 +19,9 @@ import { survey } from './survey'
 export const show = (core: SceneCore, delta: number): void => {
   const {
     host,
-    query,
     sounds,
     squad,
     dropInArt,
-    marker,
     chase,
     engine,
     weapons,
@@ -52,7 +50,6 @@ export const show = (core: SceneCore, delta: number): void => {
   // still running, a removed one's (lib/game/health.ts, `remove`) or a dead
   // one's whose dying has played out. Everything else goes on being drawn.
   const active = squad.of(state.now.acting)
-  if (active === undefined) marker.hide()
   // The acting pig stands where the locomotion state says, through the START OF
   // TURN card too: a wall may throw it from under that (lib/game/battle/flight.ts,
   // `wallAtTurnStart`). One still on its canopy is the drop's to draw — and one
@@ -66,7 +63,6 @@ export const show = (core: SceneCore, delta: number): void => {
     // pig itself is not moved by this — `place` draws (three/squad.ts).
     const at = stanceAt(core, engine.alpha())
     active.place(at.x, at.y, at.z, at.heading)
-    marker.moveTo(at.x, query.height(at.x, at.z), at.z)
   }
   if (!state.now.dropping && !state.now.starting && !state.now.over) {
     // The camera stops holding the moment the player drives (three/chase.ts).
