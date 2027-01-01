@@ -179,13 +179,15 @@ export function drawPig(stage: PlayerStage, slot: number, pig: ShownPig): void {
 
 /** The headstone, the `kills` icon, an EMPTY slot has in its portrait's frame:
  * the name drawer's own box, raw (130, 169 + 125·slot) on 1024×820 (0x42A640..0x42A66C),
- * the icon 2 above its line (0x431D2A). Left column only: the campaign's own
- * screen never has an empty slot, the fill coming before it (0x426FB1). */
-const EMPTY_ICON = { x: 130, top: 169, pitch: 125 }
+ * the right column 733 further on, the icon 2 above its line (0x431D2A). On the
+ * campaign's own screen the fill comes first (0x426FB1), so its slots are empty
+ * only with no army at all (lib/game/noArmy.ts). */
+const EMPTY_ICON = { x: 130, column: 733, top: 169, pitch: 125 }
 
 /** An empty slot: no portrait, badge or name (0x41D341, 0x41D55C, 0x42A671). */
-export function drawEmptySlot({ context, sprites, offset }: PlayerStage, slot: number): void {
-  const at = { x: scaleX(EMPTY_ICON.x), y: scaleY(EMPTY_ICON.top + EMPTY_ICON.pitch * slot) }
+export function drawEmptySlot({ context, sprites, layout, offset }: PlayerStage, slot: number): void {
+  const { column, row } = placeOf(layout, slot)
+  const at = { x: scaleX(EMPTY_ICON.x + EMPTY_ICON.column * column), y: scaleY(EMPTY_ICON.top + EMPTY_ICON.pitch * row) }
   context.drawImage(sprites.get('kills').image, at.x, at.y - ICON_RISE + offset)
 }
 

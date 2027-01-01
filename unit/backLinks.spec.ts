@@ -80,6 +80,20 @@ test('NO on the REALLY QUIT? asked over SAVE ARMY is the squad', { tag: '@nodata
   expect(links.back('player')).toBe('name')
 })
 
+test('#1326 R1 R2 LOAD GAME left by ESC: BACKSPACE on the main menu asks REALLY QUIT?, and NO is the squad', { tag: '@nodata' }, () => {
+  const links = walked('menu', 'oneplayer', 'load', 'menu')
+  expect(links.leadsBack('menu')).toBe(true)
+  // exe: 0x42DB12..0x42DB5C — a link to record 10 is replaced by record 24,
+  // whatever record is current, and record 24's own is set to record 12.
+  expect(links.back('menu')).toBe('reallyquit')
+  // exe: 0x42DBCE — the main menu's link went with it.
+  expect(links.leadsBack('menu')).toBe(false)
+  expect(links.back('reallyquit')).toBe('player')
+  // No navigation has opened the squad, so nothing is behind it (0x42DB6D..0x42DB80).
+  expect(links.back('player')).toBe('surequit')
+  expect(links.back('surequit')).toBe('player')
+})
+
 test('with nothing behind them the squad and the level select ask, and no other record does', { tag: '@nodata' }, () => {
   for (const record of ['player', 'levelselect'] as const) {
     const links = walked('menu', 'oneplayer', record)
