@@ -183,9 +183,8 @@ export function createMadRun(world: {
   const frame = (pig: Pig, acting: Pig, loco: LocomotionState): void => {
     held = true
     if (world.madness.countDown(pig)) {
-      // Over: the bit off, released cleared (0x46D228..0x46D23D), and the pig
-      // stands where the run left it.
-      if (legs.delete(pig.id) && !outOfIt(pig, acting, loco)) stand(pig)
+      // Over: the bit off, released cleared (0x46D228..0x46D23D). `update` takes its
+      // legs.
       return
     }
     if (outOfIt(pig, acting, loco)) {
@@ -193,6 +192,8 @@ export function createMadRun(world: {
       return
     }
     const own = legsOf(pig, acting, loco)
+    // On the step it hops behind: the exe has it in the air by this frame.
+    if (own.loco.jumpBehind !== null) return
     // `Pig::Turn(rand & 0x3F − 0x20)`: that many 4096ths of a circle this frame,
     // which is the key's own `TURN_REQUEST` scaled (lib/game/locomotion.ts).
     const jitter = Math.floor(world.random() * JITTER_SPAN) - JITTER_BIAS
@@ -258,10 +259,11 @@ export function createMadRun(world: {
         carry -= FRAME_SECONDS
         held = false
         for (const pig of pigs) if (world.madness.mad(pig)) frame(pig, acting, loco)
-        // Legs whose pig is no longer mad — healed, or the turn's pass — go.
-        for (const id of [...legs.keys()]) {
+        // Legs whose pig is no longer mad — run out, healed, or the turn's pass — go,
+        // and it stands where the run left it; a hop asked for is made first.
+        for (const [id, own] of [...legs]) {
           const pig = pigs.find((one) => one.id === id)
-          if (pig === undefined || !world.madness.mad(pig)) {
+          if (pig === undefined || (!world.madness.mad(pig) && own.loco.jumpBehind === null)) {
             legs.delete(id)
             if (pig !== undefined && !outOfIt(pig, acting, loco)) stand(pig)
           }

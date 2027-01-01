@@ -161,6 +161,21 @@ const aimMoved = (one: Scene): number => {
 
 // ---- R1 the holds ----
 
+test('#1726: a jump asked for on a run holds FIRE from that frame on, its last step included', { tag: '@nodata' }, () => {
+  const one = scene()
+  one.drawn(SKILL.RIFLE)
+  one.engine.battle.setIntent(1, 0, true)
+  one.step(5)
+  one.engine.battle.jump()
+  one.step()
+  expect(one.engine.battle.view().loco.airborne, 'still on its step').toBeNull()
+  one.press()
+  // exe: movement/jump.md, 0x46C199, 0x46C22F — the update that reads the key ends in state 5;
+  // weapons/fire/may-act.md, 0x467A28 — which no press passes.
+  expect(shooting(one)).toBe(false)
+  one.until(() => one.engine.battle.view().loco.airborne !== null, 'the pig leaves the ground')
+})
+
 test('R1 WHEN the pig jumps THEN FIRE and the aim keys do nothing, from the crouch on', { tag: '@nodata' }, () => {
   const one = scene()
   one.drawn(SKILL.RIFLE)

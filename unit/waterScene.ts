@@ -22,7 +22,7 @@ import { terrain, terrainBlocks } from './fixture'
 const WATER = 0x24
 /** The shore runs along x = 1024: water on the near side, dry land past it. */
 export const SHORE = 1024
-const wetTile = (x: number, z: number): { type?: number } =>
+export const wetTile = (x: number, z: number): { type?: number } =>
   x < SHORE && x > -8192 && Math.abs(z) < 8192 ? { type: WATER } : {}
 const clipOf = (frameCount: number): ClipFrames => ({ frameCount, rotations: new Float32Array(frameCount * 15 * 3) })
 
@@ -58,15 +58,23 @@ export interface Scene {
 }
 
 /** A pig at `x`, a while into its turn. It faces the shore, or the water. Every
- * clip has twenty keyframes but those `keyframes` names. */
+ * clip has twenty keyframes but those `keyframes` names. `ground` is the tiles, by
+ * their low corners. */
 export const scene = (
   x: number,
   {
     facing = 'shore',
     objects = [],
     mates = 0,
-    keyframes = {}
-  }: { facing?: 'shore' | 'water'; objects?: MapObject[]; mates?: number; keyframes?: Readonly<Record<number, number>> } = {}
+    keyframes = {},
+    ground = wetTile
+  }: {
+    facing?: 'shore' | 'water'
+    objects?: MapObject[]
+    mates?: number
+    keyframes?: Readonly<Record<number, number>>
+    ground?: typeof wetTile
+  } = {}
 ): Scene => {
   // More pigs of the acting one's side, on dry ground.
   const others = Array.from({ length: mates }, (_, k) => k)
@@ -88,7 +96,7 @@ export const scene = (
   const engine = createEngine({
     world: {
       game,
-      blocks: terrainBlocks(flat, wetTile),
+      blocks: terrainBlocks(flat, ground),
       terrainArt: [],
       objects,
       clips: Array.from({ length: 128 }, (_, clip) => clipOf(keyframes[clip] ?? 20)),
@@ -98,7 +106,7 @@ export const scene = (
     },
     bus,
     onChanged: () => {},
-    query: terrain(flat, wetTile),
+    query: terrain(flat, ground),
     computer: () => false
   })
   const step = (count = 1): void => {

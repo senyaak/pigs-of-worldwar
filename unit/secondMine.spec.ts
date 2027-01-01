@@ -1,7 +1,7 @@
 // PHASE 002 (domain) — WHAT A MINE LAID LEAVES THE PIG (#933): the next mine in the
 // hand after the turn's first, a second laid by itself after a late first one, and
-// what a run-out clock makes of the four seconds: a jump in them ends the turn, a
-// door gives the pig back (lib/game/battle/mineLay.ts, lib/game/battle/runOut.ts). A
+// what a run-out clock makes of the four seconds: a jump in them ends the turn, in
+// the water with no jump as well (#1726), a door gives the pig back (lib/game/battle/mineLay.ts, lib/game/battle/runOut.ts). A
 // whole headless engine plays each turn on its own clock.
 //
 // `[exe]`, the disasm repo: `turns/mine-four-seconds.md`; `turns/run-away-modes.md`
@@ -45,6 +45,13 @@ const SHELTER = {
   fields: []
 } as unknown as MapObject
 
+/** Type 4 under the water bit. */
+const WATER = 0x24
+/** Where the water begins in front of the pig, and how far from it the pig stands: less
+ * than the step a running jump is asked on. */
+const SHORE = 512
+const SHORT = 30
+
 interface Scene {
   game: Game
   engine: Engine
@@ -58,15 +65,22 @@ interface Scene {
   menuShut: () => boolean
 }
 
-/** A minute's turn of a pig with this many of `skill`, one in its hand and out. */
-const scene = (skill: number, amount: number, objects: MapObject[] = []): Scene => {
+interface Ground {
+  objects?: MapObject[]
+  shore?: boolean
+}
+
+/** A minute's turn of a pig with this many of `skill`, one in its hand and out, on dry
+ * ground or a step short of the water. */
+const scene = (skill: number, amount: number, { objects = [], shore = false }: Ground = {}): Scene => {
   const game = new Game({
     players: [
       { name: 'A', pigNames: ['acting'] },
       { name: 'B', pigNames: ['other'] }
     ],
     spawns: [
-      { x: 0, z: 0, heading: 0 },
+      // Class 4 is spared by the water in a one-player game (0x47008D), so no turn ends by it.
+      shore ? { x: 0, z: SHORE - SHORT, heading: 0, pigClass: 4 } : { x: 0, z: 0, heading: 0 },
       { x: 9000, z: 9000, heading: 0 }
     ],
     turnSeconds: 60
@@ -76,10 +90,11 @@ const scene = (skill: number, amount: number, objects: MapObject[] = []): Scene 
   const events: BattleEvent[] = []
   bus.on((event) => events.push(event))
   const flat = (): number => 0
+  const wet = (_: number, z: number): { type?: number } => (shore && z >= SHORE && z < 8192 ? { type: WATER } : {})
   const engine = createEngine({
     world: {
       game,
-      blocks: terrainBlocks(flat),
+      blocks: terrainBlocks(flat, wet),
       terrainArt: [],
       objects,
       clips: Array.from({ length: 90 }, () => ({ frameCount: 28 })) as never,
@@ -89,7 +104,7 @@ const scene = (skill: number, amount: number, objects: MapObject[] = []): Scene 
     },
     bus,
     onChanged: () => {},
-    query: terrain(flat),
+    query: terrain(flat, wet),
     computer: () => false
   })
   const step = (): void => {
@@ -265,8 +280,8 @@ test('R3 WHEN four seconds are left to the hundredth THEN the wait is forced, an
 
 /** The clock gone inside the first mine's clip, the second laid by itself, and the
  * pig handed back on its four seconds. */
-const lateFour = (objects: MapObject[] = []): Scene => {
-  const one = scene(MINE, 3, objects)
+const lateFour = (ground: Ground = {}): Scene => {
+  const one = scene(MINE, 3, ground)
   one.game.hurryTurn(0.3)
   lay(one)
   expect(one.told('clockRanOut'), 'the clock went in the clip').toBe(1)
@@ -305,6 +320,58 @@ test('R4 WHEN the clock ran out in the gesture THEN a second mine goes down all 
   endsNow(one)
 })
 
+test('R4 WHEN the jump is asked for on a run THEN it ends the turn as it lands, once', { tag: '@nodata' }, () => {
+  const one = lateFour()
+  one.engine.battle.setIntent(1, 0, true)
+  one.step()
+  jump(one)
+  // exe: movement/jump.md § The launch — the step first, so it came down further on.
+  expect(one.pig.position.z).toBeGreaterThan(300)
+  expect(one.engine.battle.situation().locked).toBe(true)
+  one.engine.battle.setIntent(0, 0, false)
+  endsNow(one)
+  const next = one.game.currentPig
+  for (let at = 0; at < 60; at++) one.step()
+  expect(one.game.currentPig, 'one end, one turn').toBe(next)
+})
+
+/** A jump asked for on a step that ends in the water, and to that step's end. */
+const jumpIntoTheWater = (one: Scene): void => {
+  one.engine.battle.setIntent(1, 0, true)
+  one.engine.battle.jump()
+  one.until('over the shore', () => one.pig.position.z > SHORE, 0.2)
+  one.step()
+  one.engine.battle.setIntent(0, 0, false)
+}
+
+test('R4 WHEN the step of the jump ends in the water THEN there is no jump, and the turn ends all the same, once', { tag: '@nodata' }, () => {
+  const one = lateFour({ shore: true })
+  jumpIntoTheWater(one)
+  // exe: 0x492BA2, 0x46BCCF, 0x4951DB → 0x494641 — the press alone put mode 11, nothing in
+  // the step or the splash holds it, and the flags the run-out left send its end to mode 13.
+  expect(one.engine.battle.view().loco.airborne).toBeNull()
+  expect(one.engine.battle.view().loco.swimming).toBe(true)
+  expect(one.engine.battle.situation().locked).toBe(true)
+  expect(one.game.timeLeft).toBeGreaterThan(3)
+  endsNow(one)
+  const next = one.game.currentPig
+  for (let at = 0; at < 60; at++) one.step()
+  expect(one.game.currentPig, 'one end, one turn').toBe(next)
+})
+
+test('R4 WHEN the step of the jump ends in the water and the clock did not run out in the gesture THEN the pig swims on', { tag: '@nodata' }, () => {
+  const one = scene(MINE, 1, { shore: true })
+  one.game.hurryTurn(3)
+  lay(one)
+  expect(one.told('clockRanOut')).toBe(0)
+  jumpIntoTheWater(one)
+  // exe: with both flags down the same end is 0x494729.
+  expect(one.engine.battle.view().loco.swimming).toBe(true)
+  for (let at = 0; at < 25; at++) one.step()
+  stillItsOwn(one)
+  endsWithTheFour(one)
+})
+
 /** The door button, and to the step the pig is inside the shelter. */
 const goIn = (one: Scene): void => {
   one.engine.battle.action(ActionPress.DoorOrPutAway)
@@ -329,7 +396,7 @@ const endsWithTheFour = (one: Scene): void => {
 }
 
 test('R4 WHEN a door is taken in them instead THEN the pig is inside with the time left, and the turn ends when the four seconds do', { tag: '@nodata' }, () => {
-  const one = lateFour([SHELTER])
+  const one = lateFour({ objects: [SHELTER] })
   goIn(one)
   // exe: turns/run-away-modes.md § The door button, 0x4935E5, 0x49432E..0x494340 —
   // the door's own record lowers both flags, and its clip's end is 0x494729.
@@ -340,7 +407,7 @@ test('R4 WHEN a door is taken in them instead THEN the pig is inside with the ti
 })
 
 test('R4 WHEN the pig comes out again and jumps THEN both give it back, and the turn ends when the four seconds do', { tag: '@nodata' }, () => {
-  const one = lateFour([SHELTER])
+  const one = lateFour({ objects: [SHELTER] })
   goIn(one)
   one.step()
   one.engine.battle.action(ActionPress.DoorOrPutAway)
@@ -356,7 +423,7 @@ test('R4 WHEN the pig comes out again and jumps THEN both give it back, and the 
 })
 
 test('R4 WHEN the four seconds run out in the climb THEN the turn ends with it', { tag: '@nodata' }, () => {
-  const one = lateFour([SHELTER])
+  const one = lateFour({ objects: [SHELTER] })
   one.game.hurryTurn(0.2)
   goIn(one)
   // exe: turns/run-away-modes.md § The door button, 0x490105, 0x4901E3 — put off to
