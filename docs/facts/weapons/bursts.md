@@ -168,19 +168,32 @@
   `weapons/fire/pig-fire-does-not-fire.md`. Built as `Attack.hurt`
   (lib/game/attack.ts) for every press whose fuse is the attack's own — a
   gun, a throw or a laid charge after its gauge, the jetpack, the guided and
-  homing missiles — wired in lib/game/battle/listeners.ts; the same arm
+  homing missiles — wired in lib/game/battle/attackCut.ts; the same arm
   restarts the count of frames outside the box
   ([../map-limit.md](../map-limit.md)). `unit/hitCancelsShot.spec.ts`.
 - `[exe]` **…and every other skill still in its fuse.** `Pig::Fire` raises the
-  same pending shot for each of them (0x469374), so the hit calls off a swing,
-  the HEALING HANDS, the first-aid kit and the shockwave too: no clip, no act,
-  and nothing spent, the clip and the spend being `Pig::Attack`'s (0x46971A,
+  same pending shot for each of them (0x469374), so the hit calls off a swing
+  and 51 to 56 too: no clip, no act, and nothing spent, the clip and the spend being `Pig::Attack`'s (0x46971A,
   0x46975E). The press's shout or mutter plays on. A blow has then ended the
-  turn (0x467C6B), the HEALING HANDS' too, which keep it when they land. A hit
-  after the clip has started finds the kit or the blade's use spent. Built as
-  `hurt` in lib/game/strikes.ts, lib/game/healing.ts, lib/game/firstAid.ts and
-  lib/game/shockwave.ts, wired beside `Attack.hurt`.
-  `unit/hitCallsOffSkill.spec.ts`.
+  turn (0x467C6B), the HEALING HANDS' too, which keep it when they land. Built
+  as `hurt` in lib/game/strikes.ts, lib/game/healing.ts and lib/game/gesture.ts
+  (51, 53 to 56), wired beside `Attack.hurt`. `unit/hitCallsOffSkill.spec.ts`.
+- `[exe]` **A hit after the clip has started: what acts at the clip's END never
+  does.** The same arm lowers the mid-attack flag (0x467BDB), and the end of the
+  sequence, where 51 SUICIDE, 53 MEDIC, 54 PICK POCKET, 55 HIDE, 56 SHOCKWAVE,
+  58 AIR STRIKE and 59 act, runs only with it up (0x473600, 0x47361F). The use
+  is spent already. The clip itself runs on, and its own sounds with it
+  (0x473733). `damage/hit-cancels-attack.md` § The clip mid-way. Built as `hurt`
+  in lib/game/gesture.ts and lib/game/airStrike.ts. `unit/hitInClip.spec.ts`.
+- `[exe]` **…and what acts IN the clip is stopped by the throw, not the hurt.**
+  A grenade leaves the hand, a charge goes down, the HEALING HANDS land and a
+  blade strikes at events of the clip, which ask no flag (0x474DA8). A blow that
+  makes the pig fly puts the flight's clip over the attack's (0x470C70,
+  0x470CF5), so an event still to come never does: no grenade, no charge, its
+  round spent all the same. One already past is not taken back. A hurt that
+  throws nobody leaves the clip to its event. `damage/hit-cancels-attack.md`.
+  Built as `thrown` in the same modules and lib/game/attack.ts, wired in
+  lib/game/battle/attackCut.ts. `unit/hitInClip.spec.ts`.
 - `[exe]` **The turn after a shot called off ends as it would have after the
   shot.** What it does is settled at the press, by the skill's record
   (0x494315..0x494340), and a blow on the acting pig ends it anyway (0x467C6B).
@@ -193,9 +206,6 @@
 
 ## Divergences
 
-- `[gap]` **51 SUICIDE, 54 PICK POCKET and 55 HIDE have no fuse to be hit in.**
-  The exe gives them the same ten frames (0x46937B); the remake starts their
-  clip at the press (senyaak/pigs-of-worldwar#1268).
 - `[gap]` **A pig that landed on dry ground in its own burst is still getting up when
   the burst is over**, as the exe has it: its flag outlives the get-up's clip, and the
   pig may not act the while. What it wears goes by the rounds left. With none the
@@ -215,7 +225,3 @@
 - `[gap]` **A burst in the water runs the worn clip at its own rate**, where the exe
   moves its cursor by the turn, 9/32 of a step and backwards to the left
   (0x46C3F1..0x46C406).
-- **Not read: a hit while a throw's or a lay's clip runs.** The same arm
-  lowers the mid-attack flag (0x467BDB); whether the clip's own event still
-  throws the grenade or lays the charge after it is not read, so the remake
-  leaves a throw's wind-up and a lay alone (senyaak/pigs-disasm#697).

@@ -24,7 +24,7 @@ import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import { layerFires, weaponLayer } from './controls'
 import { SKILL } from './skills'
-import { spend } from './inventory'
+import { amountOf, spend } from './inventory'
 import type { Slot } from './inventory'
 import { spendMagazine } from './magazine'
 import type { Pig } from './game'
@@ -67,11 +67,11 @@ export interface AttackParts {
   /** The healing hands — a press lights their fuse, and whom they heal is
    * looked for when they land (lib/game/healing.ts). */
   heals: Heals
-  /** The pickpocket's tiptoe — a press starts the clip and the verdict
-   * lands at its end (lib/game/pickpocket.ts). */
+  /** The pickpocket's tiptoe — a press lights the fuse and the verdict
+   * lands at the clip's end (lib/game/pickpocket.ts). */
   pockets: { begin(pig: Pig): boolean }
-  /** …and the disguise (lib/game/hide.ts): the pig vanishes at the press
-   * and the record's own flags end the turn behind it. */
+  /** …and the disguise (lib/game/hide.ts): the pig vanishes at the clip's
+   * end and the record's own flags end the turn behind it. */
   hides: { begin(pig: Pig): boolean }
   /** …and the last resort, which spends the pig itself
    * (lib/game/suicide.ts). */
@@ -212,7 +212,7 @@ export interface Attack {
   striking(): boolean
   /**
    * Whether the acting pig is still SAYING its firing line — the shot waits for
-   * it (play's rule, lib/game/shot.ts). Polled once a frame from wherever the
+   * it (0x46DBD6, lib/game/shot.ts). Polled once a frame from wherever the
    * voice actually is, which is the presentation layer.
    */
   setSpeaking(saying: boolean): void
@@ -223,9 +223,18 @@ export interface Attack {
    * `Pig::Attack` only while that is up (0x46DBC3,
    * `speech/line-handle.md`) — the line's wait included, since the fuse is
    * the same pending shot until `Pig::Attack` lowers it. What has already
-   * left — a round, a throw's clip — is not this.
+   * left is not this, nor is a throw's clip or a lay's: its event asks for no
+   * flag (0x474DA8), and only `thrown` stops it.
    */
   hurt(): void
+  /**
+   * The acting pig was THROWN with `holding` in hand: the flight's clip takes
+   * the place of a throw's or a lay's (0x470CF5), so an event 65 still to come
+   * never does, and no grenade leaves and no charge goes down. The round is
+   * spent all the same, as `Pig::Attack` had spent it with the clip (0x46975E;
+   * `damage/hit-cancels-attack.md`).
+   */
+  thrown(acting: Pig, holding: Pig['holding']): void
   /**
    * The JETPACK's pilot is the player's again — 0x494729, NORMAL MODE on the
    * same pig — while what the press loosed may still be out: a let-go pack
@@ -372,9 +381,9 @@ export function createAttack(parts: AttackParts): Attack {
       if (acting.holding === SKILL.HEALING_HANDS) {
         return parts.heals.begin(acting) ? 'used' : 'none'
       }
-      // PICK POCKET answers it too — the tiptoe clip starts and the steal
-      // lands at its END, the exe's own shape (lib/game/pickpocket.ts). The
-      // charge goes at the press, whiff or not: the generic spend, not the
+      // PICK POCKET answers it too — the fuse, the tiptoe clip, and the steal
+      // at its END, the exe's own shape (lib/game/pickpocket.ts). The charge
+      // goes as the clip starts, whiff or not: the generic spend, not the
       // heal's exempt one.
       if (acting.holding === SKILL.PICK_POCKET) {
         return parts.pockets.begin(acting) ? 'used' : 'none'
@@ -511,8 +520,8 @@ export function createAttack(parts: AttackParts): Attack {
       // of `Pig::Fire` makes the very call the gun arm makes — category 1, the
       // pig's own `[slot+5]` counter plus one, stepped and wrapped past 11
       // after it (0x469444 against 0x46949C, `speech/pigs.md`). So a swing and
-      // a shot walk ONE rotation of twelve lines, and the swing does not wait
-      // for its line: the ten-frame wind-up is the swing's own fuse.
+      // a shot walk ONE rotation of twelve lines, and the swing waits for its
+      // line as the shot does (0x46DBD6, lib/game/strikes.ts).
       parts.bark(acting.holding)
       return 'used'
     },
@@ -576,7 +585,7 @@ export function createAttack(parts: AttackParts): Attack {
       }
       // Ten frames between the press and the bullet, and the frame the fuse
       // runs out is the frame it leaves — unless the pig is still saying its
-      // line, which holds the trigger down until it has finished (play's rule,
+      // line, which holds the trigger down until it has finished (0x46DBD6,
       // lib/game/shot.ts).
       //
       // …the frame a GUN's leaves. `Pig::Attack` starts the attack clip at that
@@ -699,6 +708,18 @@ export function createAttack(parts: AttackParts): Attack {
     },
     hurt() {
       if (firing?.phase === 'fuse') firing = null
+    },
+    thrown(acting, holding) {
+      throwing = 0
+      const winding = firing?.phase === 'wind'
+      const owed = winding || (laying !== null && laying.untilDown > 0)
+      if (winding) firing = null
+      laying = null
+      if (!owed || holding === null) return
+      spend(acting.carrying, holding)
+      // The last one leaves the hands empty: the blow has ended the turn, whose end
+      // puts the weapon away (0x494466).
+      if (amountOf(acting.carrying, holding) === 0) acting.holding = null
     },
     release() {
       if (firing === null) return

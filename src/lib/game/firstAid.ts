@@ -29,11 +29,9 @@
 
 import { heal, maxHealthFor } from './health'
 import { originY } from './body'
-import { amountOf, spend } from './inventory'
+import { createGesture } from './gesture'
+import type { Gesture } from './gesture'
 import { SKILL } from './skills'
-import { weaponOf } from './weapons'
-import { FIRE_FUSE } from './shot'
-import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
@@ -69,37 +67,13 @@ export interface FirstAidWorld {
   afflicted: (pig: Pig) => boolean
 }
 
-export interface FirstAid {
-  /** The kit used, straight out of the skill menu (lib/game/menuFired.ts).
-   * False while one is already under way; otherwise the fuse is lit, and it
-   * never refuses — there is no target to miss. */
-  begin(pig: Pig): boolean
-  /** Whether a use is under way — the fuse or the clip. The pig is committed
-   * for the whole of it. */
-  running(): boolean
-  /** Count the fuse and the clip down, and land the kit at the end. */
-  update(delta: number): void
-  /** The pig using it was hurt, for any amount but none: a kit
-   * still in its fuse is never used, and is kept (`Attack.hurt`, lib/game/attack.ts). */
-  hurt(): void
-  /** A new turn, or a warp. A use cut short still goes through: the press
-   * was answered, the same rule the other gestures follow (lib/game/suicide.ts). */
-  reset(): void
-}
+/** The kit used, straight out of the skill menu (lib/game/menuFired.ts): the
+ * fuse, clip 81, and the points at its end (lib/game/gesture.ts). It never
+ * refuses but while one is under way, since there is no target to miss. */
+export type FirstAid = Gesture
 
 export function createFirstAid(world: FirstAidWorld, emit: Emit): FirstAid {
-  /** The pig using it, which stage it is in, and the seconds left of that. */
-  let pending: { pig: Pig; stage: 'fuse' | 'clip'; left: number } | null = null
-
-  /** The fuse is out: `Pig::Attack` spends the kit and puts clip 81 on. */
-  const attack = (pig: Pig): number => {
-    spend(pig.carrying, SKILL.MEDIC)
-    const clip = weaponOf(SKILL.MEDIC).attackClip
-    emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
-    return clipSeconds(world.clips[clip])
-  }
-
-  /** The clip is out: the arm, and then the holster. */
+  /** The clip is out: the arm. */
   const land = (pig: Pig): void => {
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     // P_HEAL, before the gate — a wasted kit makes it too.
@@ -111,46 +85,17 @@ export function createFirstAid(world: FirstAidWorld, emit: Emit): FirstAid {
       // a zero shows no number, and the sigh is still `Pig::Heal`'s (0x46809F).
       emit({ kind: 'healed', at, amount, pig: pig.id })
     }
-    // The last kit puts the hands away when the clip ends (0x46E3EE,
-    // `weapons/melee.md`), the way the last bayonet does.
-    if (amountOf(pig.carrying, SKILL.MEDIC) === 0) pig.holding = null
   }
 
-  /** Run whatever is left, at once. */
-  const finish = (): void => {
-    if (!pending) return
-    const { pig, stage } = pending
-    pending = null
-    if (stage === 'fuse') attack(pig)
-    land(pig)
-  }
+  const gesture = createGesture({ skill: SKILL.MEDIC, clips: world.clips, act: land }, emit)
 
   return {
+    ...gesture,
     begin(pig) {
-      if (pending) return false
+      if (gesture.running()) return false
       // The press mutters at once, ahead of the fuse (lib/game/pressMutter.ts).
       pressMutter(pig, emit)
-      pending = { pig, stage: 'fuse', left: FIRE_FUSE }
-      return true
-    },
-    running: () => pending !== null,
-    update(delta) {
-      if (!pending) return
-      pending.left -= delta
-      if (pending.left > 0) return
-      if (pending.stage === 'fuse') {
-        // What overran the fuse comes off the clip, so the two add up.
-        const over = -pending.left
-        pending.stage = 'clip'
-        pending.left = attack(pending.pig) - over
-        // A world with no clips to time (a bare spec) has no clip to wait for.
-        if (pending.left > 0) return
-      }
-      finish()
-    },
-    hurt() {
-      if (pending?.stage === 'fuse') pending = null
-    },
-    reset: finish
+      return gesture.begin(pig)
+    }
   }
 }

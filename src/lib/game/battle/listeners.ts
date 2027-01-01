@@ -8,6 +8,7 @@ import type { Pig } from '../game'
 import { drawnRow } from '../handRow'
 import { DecoyGoes } from '../hide'
 import { SKILL } from '../skills'
+import { listenAttackCut } from './attackCut'
 import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
 import { ShovedFrom, dropAndShove } from './dropAndShove'
@@ -24,6 +25,8 @@ export const listen = (core: BattleCore): void => {
   const { game, scenery, effects, walkHome, emit, everyone, state } = core
   // …and a door clip a hurt or a landing cuts short (lib/game/battle/doorCut.ts).
   listenDoorCut(core)
+  // …and what is under way of a press (lib/game/battle/attackCut.ts).
+  listenAttackCut(core)
   listenSarge(core)
   const sideOf = (pig: Pig): number => game.players.findIndex((player) => player.pigs.includes(pig))
   /** A death at a death site, `[0x537F18]` on the acting side and `[0x537F14]` on any
@@ -56,15 +59,9 @@ export const listen = (core: BattleCore): void => {
       hurt: ({ pig, amount }) => {
         // `Pig::TakeDamage`'s arm, on every hurt but one of exactly 0
         // (0x467BD6..0x467C02, `damage/hit-cancels-attack.md`): the count of
-        // frames outside the box starts again (0x467BF4, lib/game/walkHome.ts)…
+        // frames outside the box starts again (0x467BF4, lib/game/walkHome.ts). What it
+        // calls off of a press is lib/game/battle/attackCut.ts.
         walkHome.hurt(pig)
-        // …and a shot still in its fuse never leaves (0x467BE8,
-        // lib/game/attack.ts), nor does a skill go off that counts the fuse
-        // itself: `Pig::Fire` raises the one pending shot for all of them
-        // (0x469374). Only the acting pig has one.
-        if (pig === game.currentPig.id) {
-          for (const pressed of [core.attack, core.swings, core.heals, core.firstAid, core.shockwave]) pressed.hurt()
-        }
         const hurt = everyone().find((one) => one.id === pig)
         if (!hurt) return
         core.scoreboard.hurt(game.currentPig, sideOf(game.currentPig), sideOf(hurt), amount)

@@ -54,10 +54,10 @@ export const advanceHands = (
   heals.update(delta, acting)
   // …and the tiptoe's, whose end is where the steal lands
   // (lib/game/pickpocket.ts).
-  pockets.update(delta, acting)
+  pockets.update(delta)
   // …and the disguise's, whose end is where the pig becomes the bush
   // (lib/game/hide.ts).
-  hides.update(delta, acting)
+  hides.update(delta)
   // …and the gesture that ends the pig (lib/game/suicide.ts). It takes no
   // actor: the pig it is spending is the one it was begun with, and by the
   // time this lands the turn may already have moved on.

@@ -20,13 +20,19 @@ and death lines are written up where they are built,
   0x469444 and 0x46949C. Code: the one `bark` event, spoken by
   `PigVoice.fire`. Spec: `unit/battleCry.spec.ts`, and end to end in
   `e2e/002/shoot.spec.ts`.
-- **The swing does not wait for its line; the shot does.** The shot holds its
-  fuse until the pig has finished speaking, which is play's rule for firing
-  (`src/lib/game/shot.ts`). The exe waits for neither, and play's words are
-  about the shot, so the swing goes in over its cry the way the exe's does:
-  the melee arm returns right after the call (0x46946A, 0x469585) and the
-  ten-frame fuse runs down in `Pig::Update` (0x46DBB1) into `Pig::Attack`.
-  `[exe]` `weapons/melee.md` for the swing; the shot's wait is `[play]`.
+- **The swing waits for its line, and so does the shot.** With the ten-frame
+  fuse out, `Pig::Update` starts the attack only once the pig's line is over
+  (0x46DBD6), whichever arm of the press asked for the line (the blade's is
+  0x469444). A hit in the wait calls either off
+  ([weapons/bursts.md](weapons/bursts.md)). `[exe]` `speech/line-handle.md`.
+  Code: `src/lib/game/shot.ts`, `src/lib/game/melee.ts` `advanceSwing`. Spec:
+  `unit/pressFuse.spec.ts`.
+- `[gap]` **51 to 56 do not wait for a line.** Their press starts none, but in
+  the exe the same gate holds them while the pig is still saying one it started
+  before, its turn's opening line for one (0x46DBD6), and the press view stays up
+  for as long. Here their clip goes on when the ten frames are out
+  (`src/lib/game/gesture.ts`, `src/lib/game/healing.ts`). `[exe]`
+  `speech/line-handle.md`, `weapons/fire/press-camera.md` § What the player sees.
 - **One line at a time, and a pig's new line cuts the one up.** The test at
   the head of 0x43AF70, 0x43BB10, looks at the sound manager's one current
   line, whoever started it, not at the pig's own. So a pig's line asked for

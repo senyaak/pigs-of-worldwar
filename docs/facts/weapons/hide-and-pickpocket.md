@@ -33,7 +33,9 @@
   GAS touches NOBODY: the hidden pig's body is out of the physics
   (`[body+0x44] & 1`, the sweep's own first test at 0x406AEA) and the
   decoy's effect arm excludes the status-gas ids 0x5C..0x61 — a bush does
-  not breathe, so do not "fix" gas to poison a hidden pig. The disguise
+  not breathe, so do not "fix" gas to poison a hidden pig. Both
+  clips go on ten frames after the press (0x46937B, 0x46DBC3), the charge
+  spent there (0x46975E). `unit/pressFuse.spec.ts`. The disguise
   lands at the END of the gesture clip (81), the exe's own shape — it hid
   at the press for a while (`[deliberate]`) and play revoked that. The
   clip's sound is DECODED (anim/audio-events.md): a fatigue-gated breath at
