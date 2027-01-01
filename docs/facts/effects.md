@@ -59,11 +59,10 @@
   800 nearer than a square after it, and so cuts what of that model is behind the square:
   [#1133](https://github.com/senyaak/pigs-of-worldwar/issues/1133). Against the ground and
   the models the depth is 24 bits and not 16
-  ([#1665](https://github.com/senyaak/pigs-of-worldwar/issues/1665)). And while a prop is
-  faded out of the camera's way, which the exe does not do, no square and no flake hides
-  anything, or it would cut a hole in the prop, and the squares, the flakes and the marks
-  behind that prop show through it (`three/addedOrder.ts`); the fade goes with
-  [#1342](https://github.com/senyaak/pigs-of-worldwar/issues/1342).
+  ([#1665](https://github.com/senyaak/pigs-of-worldwar/issues/1665)). With the patch
+  `seeThrough` on ([camera.md](camera.md)), while a prop is faded out of the camera's way no
+  square and no flake hides anything, or it would cut a hole in the prop, and the squares,
+  the flakes and the marks behind that prop show through it (`three/addedOrder.ts`).
 - `[exe]` **Which particle wears which puff.** `ptp1`, a neutral grey that takes the
   particle's tint: the target marker (0x486D1A;
   [weapons/homing-missile.md](weapons/homing-missile.md)), a chimney's smoke (0x487191;

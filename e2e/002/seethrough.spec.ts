@@ -1,4 +1,11 @@
-// PHASE 002 — SEEING THE PIG THROUGH A WALL.
+// PHASE 002 — WHAT STANDS BETWEEN THE CAMERA AND THE PIG: it hides him, and with
+// the patch `seeThrough` on he is seen through it.
+//
+// exe: weapons/fire/blast-visual-row.md § The camera does NOT avoid walls. The
+// camera's code (0x49E000..0x4A6000) asks the world nothing but the ground's
+// height, so in the shipped game a wall is drawn whole and hides the pig (#1342).
+//
+// The fade is what play asked for, a patch that is off (lib/game/patches.ts):
 //
 // Play: "здание не просвечивает когда свинья внутри", and then "там
 // полупрозрачность — в exe посмотри." He is right that the original has one, and
@@ -22,7 +29,7 @@
 //
 // And CAMP's house is not a BUILDING at all — it is eighteen scenery pieces
 // (lib/game/breakable.ts) — so the exe's rule would not cover the case play is
-// standing in. What the remake does is the general version of it: whatever stands
+// standing in. What the patch does is the general version of it: whatever stands
 // between the camera and the pig goes see-through (lib/game/seeThrough.ts,
 // three/props.ts).
 
@@ -45,7 +52,7 @@ import {
   silhouetteOf
 } from '../../src/lib/game/seeThrough'
 import { PIG_HEIGHT, PIG_HOLD } from '../../src/lib/game/obstacles'
-import { advanceUntil, holdClock } from '../heldClock'
+import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
@@ -133,11 +140,101 @@ async function chaseAtRest(page: Page): Promise<void> {
   })
 }
 
-test('the app fades the house round a pig inside it, and nothing in the open', async ({
+/** Switch the patch that fades what hides the pig, for the battle that is up. */
+const fadeOn = (page: Page, on: boolean): Promise<void> =>
+  page.evaluate((live) => window.pow!.debug!.seeThrough(live), on)
+
+/** A pig this far past a thing, straight down the camera's line, is behind it. */
+const BEHIND = 250
+
+/** The pig with something of each sort before him: inside the house, whose wall
+ * is on the camera's side, and behind a fir and a dummy, his back to them. */
+const HIDERS = ['TREEP', 'DUMMY'].map((name) => CAMP.find((one) => one.name === name)!)
+const HIDDEN = [
+  { what: 'the house', ...INDOORS, hider: /^ST/, whole: true },
+  ...HIDERS.map((one) => ({
+    what: one.name,
+    x: one.x,
+    z: one.z + BEHIND,
+    hider: new RegExp(`^${one.name}$`),
+    whole: false
+  }))
+]
+
+/** How many pixels the acting pig changes in the picture the camera has now: as
+ * it is drawn, and with these records left out of it. */
+const pigPixels = (page: Page, without: readonly number[]): Promise<{ drawn: number; bare: number }> =>
+  page.evaluate((left) => {
+    const debug = window.pow!.debug!
+    const eye = debug.camera()
+    const facing = debug.facing()
+    const at = { x: eye.x + facing.x * 1000, y: eye.y + facing.y * 1000, z: eye.z + facing.z * 1000 }
+    const { width, height } = debug.lensFrom(eye, at)
+    const spots: [number, number][] = []
+    for (let y = 0; y < height; y++) {
+      for (let x = Math.floor(width / 4); x < (width * 3) / 4; x++) spots.push([x, y])
+    }
+    const count = (gone: readonly number[]): number => {
+      debug.paintActing(true)
+      const on = debug.pixelsFrom(eye, at, spots, gone)
+      debug.paintActing(false)
+      const off = debug.pixelsFrom(eye, at, spots, gone)
+      debug.paintActing(true)
+      return on.filter((one, i) => one.reduce((sum, c, k) => sum + Math.abs(c - off[i][k]), 0) > 10).length
+    }
+    return { drawn: count([]), bare: count(left) }
+  }, without)
+
+test('R1 (#1342): a wall, a tree or a piece of scenery before the pig is drawn whole and hides him', async ({ app }) => {
+  test.setTimeout(90_000)
+  const { page } = app
+  await openBattle(page)
+  await holdClock(page)
+  const blockers = sightBlockers(CAMP)
+  const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
+  for (const { what, x, z, hider, whole } of HIDDEN) {
+    await warp(page, x, z, 0)
+    await chaseAtRest(page)
+    const camera = await cameraAt(page)
+    const eye = { x: camera.x, y: -camera.y, z: -camera.z }
+    const between = crossedTowards(
+      blockers,
+      eye,
+      silhouetteOf(eye, { x, y: query.height(x, z), z }, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2)
+    )
+    const names = between.map((id) => CAMP.find((one) => one.id === id)!.name)
+    expect(names.some((name) => hider.test(name)), `${what} is before the pig, not ${names.join(', ')}`).toBe(true)
+
+    // exe: weapons/fire/blast-visual-row.md, 0x49E000..0x4A6000 — nothing fades.
+    expect(await fadedCount(page), `${what} is faded`).toBe(0)
+    const solid = await pigPixels(page, blockers.map(({ id }) => id))
+    await page.screenshot({ path: `test-results/seethrough/hidden-${what.replace(' ', '-')}.png` })
+
+    // R3: the same look with the patch on, and he shows through.
+    await fadeOn(page, true)
+    await advanceUntil(page, `${what} see-through`, async () => (await fadedCount(page)) > 0)
+    const faded = await pigPixels(page, [])
+    await page.screenshot({ path: `test-results/seethrough/faded-${what.replace(' ', '-')}.png` })
+    await fadeOn(page, false)
+    await advance(page, 40)
+    expect(await fadedCount(page), 'the patch off again').toBe(0)
+
+    console.log(`${what}: ${solid.drawn} of ${solid.bare} pixels of the pig, ${faded.drawn} with the patch on`)
+    expect(solid.bare, 'the pig is in the picture').toBeGreaterThan(500)
+    // A house wall has no hole; a fir has gaps between its leaves, and a dummy is thin.
+    if (whole) expect(solid.drawn, `the pig shows through ${what}`).toBe(0)
+    else expect(solid.drawn, `${what} hides too little of the pig`).toBeLessThan(solid.bare * 0.6)
+    expect(faded.drawn, `the patch shows the pig through ${what}`).toBeGreaterThan(solid.drawn + solid.bare * 0.2)
+  }
+  expect(app.errors()).toEqual([])
+})
+
+test('R3 (#1342): with the patch on the app fades the house round a pig inside it, and nothing in the open', async ({
   app
 }) => {
   const { page } = app
   await openBattle(page)
+  await fadeOn(page, true)
   // Out on the map first: nothing between the camera and the pig.
   await holdClock(page)
   await warp(page, 3000, 3000, 0)

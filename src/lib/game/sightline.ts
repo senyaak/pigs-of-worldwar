@@ -9,7 +9,8 @@
 // grenade simply hides it.
 //
 // Play asked for it anyway — "давай всё равно сделаем камеру, а то не удобно" —
-// so it is here, in its own file, marked, and easy to delete.
+// so it is here, a patch that is switched off (`clearHeading` in
+// lib/game/patches.ts).
 //
 // Pure: game space (Y-down), and the caller supplies the only thing this cannot
 // know, which is what counts as solid.

@@ -8,7 +8,8 @@
 //
 // The original does nothing of the kind, and `sightline.ts` says why in full: the
 // camera's only question about the world is `Map::SampleHeight`. Both files are the
-// remake's own, marked, and easy to delete.
+// remake's own, a patch that is switched off (`seeThrough` and `clearHeading` in
+// lib/game/patches.ts).
 //
 // This half is the RULES — which records are between two points — and the fading
 // itself is art (three/props.ts).

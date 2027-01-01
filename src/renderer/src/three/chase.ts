@@ -9,6 +9,8 @@ import { pigMiddle } from '../../../lib/game/pigBox'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
 import type { TerrainQuery } from '../../../lib/game/terrain'
+import { SHIPPED_PATCHES } from '../../../lib/game/patches'
+import type { Patches } from '../../../lib/game/patches'
 import { clearHeading } from '../../../lib/game/sightline'
 import type { Blocked } from '../../../lib/game/sightline'
 import { pressEase, pressLook, pressSpot } from '../../../lib/game/pressCamera'
@@ -804,9 +806,10 @@ export function createChase(
   /**
    * What the view cannot pass, in game space. Optional, and only `ride` uses
    * it — the ordinary chase does not dodge, because a pig you are driving is
-   * where you already know it is. Null keeps the old behaviour exactly.
+   * where you already know it is. Asked only with the patch `clearHeading` on.
    */
-  blocked: Blocked | null = null
+  blocked: Blocked | null = null,
+  patches: Pick<Patches, 'clearHeading'> = SHIPPED_PATCHES
 ): Chase {
   /** Smoothed camera position (world space). */
   const at = new THREE.Vector3()
@@ -1138,13 +1141,13 @@ export function createChase(
       // Mode 0's look, 0x46 above the crate (0x49FCF8), eased from the old
       // mode's (0x49F78C..0x49F790); the turn's mode 4 hands it the camera.
       lookToward(CHASE_LOOK, delta, delta === null || !snapped)
-      // Swing round whatever is in the way. THE REMAKE'S OWN — the original
-      // has no line-of-sight test anywhere in its camera code, which was
-      // checked (lib/game/sightline.ts says where) — and play asked for it
-      // because watching a grenade through a wall is no use.
+      // exe: the camera keeps its heading, whatever hides the point: its code
+      // (0x49E000..0x4A6000) asks nothing but the ground's height
+      // (`weapons/fire/blast-visual-row.md` § The camera does NOT avoid walls).
+      // The swing round a wall is a patch play asked for (lib/game/patches.ts).
       const back = rowDistance(BACK, carried)
       const lift = rowDistance(LIFT, carried)
-      const seen = blocked
+      const seen = patches.clearHeading && blocked
         ? clearHeading(point, heading, back, lift, blocked)
         : heading
       const target = new THREE.Vector3(point.x, -point.y, -point.z)
