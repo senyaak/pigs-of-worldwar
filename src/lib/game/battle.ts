@@ -73,7 +73,7 @@ import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
-import { sargeUp } from './battle/sargeVoice'
+import { sargeMute, sargeUp } from './battle/sargeVoice'
 import { clockBeat, plantAfterShot, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
 import { offerTurnStart } from './battle/turnStart'
@@ -510,9 +510,11 @@ export interface Battle {
    */
   setSargeSpeaking(saying: boolean): void
   /** …as last told, or asked for in this very frame: a line of his is up,
-   * `0x43BB10() == 3` — what a made crate's line is skipped on
-   * (lib/game/scenery.ts, `make`; lib/game/battle/sargeVoice.ts). */
+   * `0x43BB10() == 3` (lib/game/battle/sargeVoice.ts). */
   sargeSpeaking(): boolean
+  /** …or SPEECH is off: either way he says nothing now, and a made crate's line is
+   * skipped, roll and all (lib/game/scenery.ts, `make`). */
+  sargeMute(): boolean
   /** A frame's steps are about to run, the sound's flags told: what was asked
    * for in the last one is the sound's to answer for now (lib/game/engine.ts,
    * `update`, `advance`). */
@@ -912,6 +914,7 @@ export function createBattle(parts: BattleParts): Battle {
       state.sargeSpeaking = saying
     },
     sargeSpeaking: () => sargeUp(state),
+    sargeMute: () => sargeMute(state),
     frameBegins() {
       state.sargeAsked = false
     },

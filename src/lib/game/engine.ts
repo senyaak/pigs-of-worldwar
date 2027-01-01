@@ -719,7 +719,7 @@ export function createEngine(parts: EngineParts): Engine {
     random,
     bus.emit,
     // Asked only from inside a battle frame, so the battle is there by then.
-    () => battle.sargeSpeaking(),
+    () => battle.sargeMute(),
     // The proving ground's own rule for a taken crate goes before a death match's.
     game.scoreGame === null || isProvingGround(world.map)
       ? null

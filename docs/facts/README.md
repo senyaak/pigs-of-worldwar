@@ -121,6 +121,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain; the targeting view's fade to black and lifted haze
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
+- [speech-off.md](speech-off.md) — with SPEECH off no spoken line is made and none of the sergeant's rolled for; the instructor's words stay on the bar; VOICES leaves the line in the air
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [strength-strip.md](strength-strip.md) — the bar's tall strip of each side's health at a round's first turn and a death match's comeback, its shrink to the losses, the death match's score lines, the bar cut at every turn
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte

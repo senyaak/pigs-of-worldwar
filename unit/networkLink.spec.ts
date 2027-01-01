@@ -12,11 +12,12 @@
 import { test, expect } from '@playwright/test'
 
 import type { Bone } from '../src/lib/formats/hir'
+import type { MapObject } from '../src/lib/formats/pog'
 import type { ClipFrames } from '../src/lib/game/clipPose'
 import { createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
-import type { BattleEvent } from '../src/lib/game/events'
+import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import { SHIPPED_PATCHES } from '../src/lib/game/patches'
 import type { PlayerId, Said } from '../src/lib/game/network/wire'
@@ -33,6 +34,7 @@ import type { BattleLink } from '../src/renderer/src/ui/network/battleLink'
 import type { StepWork } from '../src/renderer/src/three/battle'
 import type { BattleChannel, BattleNews } from '../src/renderer/src/ui/network/session'
 import { terrain, terrainBlocks } from './fixture'
+import { carrier } from './scriptCarrier'
 
 const GRUNT = 0
 /** A frame of the spec's clock: a sixtieth, in milliseconds and seconds. */
@@ -132,6 +134,7 @@ function speaking(speechOn: boolean, line: number): MachineSound & { asked(): nu
 interface Machine {
   engine: Engine
   link: BattleLink
+  bus: BattleBus
   heard: BattleEvent[]
   /** The battle's step the first event of a kind came on, −1 before it. */
   firstAt(kind: BattleEvent['kind']): number
@@ -148,8 +151,8 @@ const CLIPS: ClipFrames[] = Array.from({ length: 100 }, () => ({ frameCount: 1, 
 const SKELETON: Bone[] = Array.from({ length: 15 }, (_, bone) => ({ parentIndex: bone === 0 ? -1 : 0, x: 0, y: 0, z: 0 }))
 
 /** One machine of the battle: the same two sides of two pigs on both, each
- * with a rifle in hand where `sound` is given. */
-function machine(channel: BattleChannel, clock: { now: number }, sound: MachineSound | null = null): Machine {
+ * with a rifle in hand where `sound` is given, and `objects` on the ground. */
+function machine(channel: BattleChannel, clock: { now: number }, sound: MachineSound | null = null, objects: MapObject[] = []): Machine {
   const game = new Game({
     players: IDS.map((id) => ({ name: `TEAM ${id}`, pigNames: [`a${id}`, `b${id}`] })),
     spawns: IDS.flatMap((_, side) => [
@@ -200,7 +203,7 @@ function machine(channel: BattleChannel, clock: { now: number }, sound: MachineS
   })
   const flat = (): number => 0
   const engine = createEngine({
-    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects: [], clips: CLIPS, skeleton: SKELETON, map: 'SPEC', parachutes: false },
+    world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects, clips: CLIPS, skeleton: SKELETON, map: 'SPEC', parachutes: false },
     bus,
     onChanged: () => {},
     query: terrain(flat),
@@ -221,6 +224,7 @@ function machine(channel: BattleChannel, clock: { now: number }, sound: MachineS
   return {
     engine,
     link,
+    bus,
     heard,
     firstAt: (kind) => first.get(kind) ?? -1,
     gaveUp: () => gaveUp,
@@ -360,6 +364,48 @@ test.describe('two machines', () => {
       expect(guest.firstAt('fired')).toBe(host.firstAt('fired'))
       // The turn passed at both, to the same battle.
       expect(host.link.role()).toBe(Role.Remote)
+      expect(guest.link.role()).toBe(Role.Local)
+      expect(looks(guest)).toBe(looks(host))
+    })
+  }
+
+  // The sergeant's line over a made crate is a roll of the battle's own stream, and
+  // with SPEECH off none is taken (exe: 0x43B856, ahead of 0x43B8EE). Were the
+  // machines' settings to differ, both would go by the acting one's.
+  for (const [who, hostOn, guestOn] of [
+    ['on at the acting machine alone', true, false],
+    ['on at the other machine alone', false, true]
+  ] as const) {
+    test(`#1743: with SPEECH ${who}, a crate made is spoken of alike at both`, { tag: '@nodata' }, () => {
+      const clock = { now: 0 }
+      const wire = transport()
+      const crate = (): MapObject[] => [carrier(1, 1, 0, 51, 1, { x: 3000, z: -3000 })]
+      const host = machine(wire.channel(1), clock, speaking(hostOn, 1), crate())
+      const guest = machine(wire.channel(2), clock, speaking(guestOn, 1), crate())
+      // The record breaks on the step the host's pig pulls the trigger, at each.
+      for (const one of [host, guest])
+        one.bus.on((event) => {
+          if (event.kind === 'bark') one.bus.emit({ kind: 'broke', target: 1, at: { x: 1000, y: 0, z: 0 }, bog: false })
+        })
+      const shooter =
+        (frame: number) =>
+        (battle: Engine['battle']): void => {
+          battle.setIntent(0, 0, false)
+          battle.setStick(STILL_STICK)
+          battle.setAim(0)
+          battle.setSighting(false)
+          battle.setFiring(frame === 30, frame === 30)
+        }
+      for (let at = 0; host.link.role() === Role.Local && at < 60 * 30; at++) {
+        host.frame(shooter(at))
+        clock.now += FRAME_MS
+        guest.frame(idle)
+      }
+      for (let more = 0; more < 10 && guest.link.role() === Role.Remote; more++) guest.frame(idle)
+      const of = (one: Machine, kind: BattleEvent['kind']): BattleEvent[] => one.heard.filter((event) => event.kind === kind)
+      expect(of(host, 'crateMade')).toHaveLength(1)
+      expect(of(host, 'sergeant')).toHaveLength(hostOn ? 1 : 0)
+      expect(of(guest, 'sergeant')).toEqual(of(host, 'sergeant'))
       expect(guest.link.role()).toBe(Role.Local)
       expect(looks(guest)).toBe(looks(host))
     })
