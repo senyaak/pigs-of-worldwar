@@ -137,6 +137,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/bazooka-on-water.md](weapons/bazooka-on-water.md) — the bazooka's rocket is lifted onto the water by its box, skims it frame after frame, and is doused under 150
+- [weapons/blade-reach.md](weapons/blade-reach.md) — how far each of the five blades strikes, along a map axis and on a diagonal; which frames strike; the bayonet and the prod held level; where the prod throws a pig
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns, the flame thrower and the pillbox's two guns loose a burst a press
 - [weapons/cluster-air-strike.md](weapons/cluster-air-strike.md) — the cluster air strike is the air strike with three fire bombs that burst in the air into twelve droplets
