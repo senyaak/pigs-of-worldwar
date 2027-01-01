@@ -29,6 +29,20 @@ type Spot = { x: number; y: number; z: number }
 /** measured: SNOWY ground, sky 2, four large objects. */
 const CODE = 'AAAAAAAAAAA'
 
+/** The clock the drop and the crates are drawn off (0x45398A..0x4539A2): the same
+ * ones every run, with a crate in the picture. */
+const MILLISECONDS = 5003
+
+/** Open the level with the clock standing at `ms`, and let it go. */
+async function openAt(page: Page, ms: number): Promise<void> {
+  await page.evaluate((at) => {
+    performance.now = () => at
+  }, ms)
+  await openGenerated(page, CODE)
+  // The page's own clock is the prototype's, under what was put over it.
+  await page.evaluate(() => Reflect.deleteProperty(performance, 'now'))
+}
+
 /** The ids of what stands on the level, and more. */
 const EVERY_RECORD = Array.from({ length: 100 }, (_, id) => id)
 
@@ -65,7 +79,7 @@ const warp = (page: Page, x: number, z: number, heading: number): Promise<void> 
 test('a code\'s level comes up at night, its crates on its ground and both in the night\'s colours', async ({ app }) => {
   const { page } = app
   expect(levelFromCode(CODE).parameters.sky).toBe(2)
-  await openGenerated(page, CODE)
+  await openAt(page, MILLISECONDS)
   await takeCard(page, PregameItem.Play)
   await landed(page)
   await beginTurn(page)
