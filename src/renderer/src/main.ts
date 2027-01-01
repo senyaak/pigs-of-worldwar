@@ -68,7 +68,7 @@ import { armySound, endShowSound, openMenusSound, reopenMenusSound } from './aud
 import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
-import { fall, newSquad, SQUAD_SIZE } from '../../lib/game/roster'
+import { fall, newSquad, rollSquad, SQUAD_SIZE } from '../../lib/game/roster'
 import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
 import { paperAfterWin, paperFor } from '../../lib/game/newspaper'
 import { filmsAfterWin } from '../../lib/game/films'
@@ -77,6 +77,7 @@ import { MARDY_SARGE } from '../../lib/game/campaignLap'
 import { enterSquad, SquadEntry } from '../../lib/game/squadEntry'
 import type { NaughtyFlag, SquadWords } from '../../lib/game/squadEntry'
 import { isComplete, newGame, nextMap, TrainingAnswer } from '../../lib/game/save'
+import type { SaveGame } from '../../lib/game/save'
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
@@ -103,6 +104,7 @@ import { nations } from '../../lib/game/teams'
 import type { Team } from '../../lib/game/teams'
 import type { FrontendRecord } from '../../lib/game/backLinks'
 import { NAUGHTY_PIGS_TEXT, cheatPick, isNaughtyPigs } from '../../lib/game/cheatLevelSelect'
+import { LARD_NAME_TEXT, LARD_ROWS } from '../../lib/game/nameRoll'
 import { LARD_TEAM_TEXT, MARDY_PIGS_TEXT, lardNameText, mardySide } from '../../lib/game/mardyPigs'
 import type { LardWords } from '../../lib/game/mardyPigs'
 import {
@@ -567,16 +569,19 @@ function backToFrontend(then: () => void = toSquadAfterBattle): void {
     .then(() => then())
 }
 
+/** Who the campaign's next mission is against: the save's own list, the
+ * training ground's enemy where that has none (0x41A3DE..0x41A41A). */
+const enemyOf = (save: SaveGame): number => save.enemies[save.position] ?? bootCampEnemy(save.nation)
+
 /**
- * What the last LAUNCH rolled its enemy from. `[exe]` A launch rolls the
- * enemy's names, voices and origins (0x41A320); the debrief's RETRY sets the
- * level up again without one, so the same pigs stand there, FINAL's ACEs
- * included (`army/final-army.md` § RETRY). So every way out of the frontend
- * into a mission draws a new one (`launch`) and RETRY keeps it.
+ * The LAUNCH's own part: the enemy's eight are rolled. Every way out of the
+ * frontend into a mission runs it and the debrief's RETRY does not, so the same
+ * pigs stand there again, FINAL's ACEs included (`army/final-army.md` § RETRY;
+ * `campaign.launchEnemy`).
  */
-let launchRoll = 0
 const launch = (): void => {
-  launchRoll = Math.floor(Math.random() * 2 ** 32)
+  const save = campaign.current()
+  if (save) campaign.launchEnemy(enemyOf(save), Math.random)
 }
 
 /**
@@ -648,7 +653,7 @@ function leaveForMission(): void {
 function toBriefing(): void {
   const save = campaign.current()
   const position = save ? save.position : 0
-  const enemy = save ? (save.enemies[position] ?? bootCampEnemy(save.nation)) : null
+  const enemy = save ? enemyOf(save) : null
   show('briefing')
   // …and the same pair dresses the two squads: the player's own nation and
   // whoever this mission is against. The MAP says only where the pigs stand
@@ -674,14 +679,15 @@ function toBriefing(): void {
         })),
         // …and the team's lap byte, which the battle setup hands the computer
         // (0x430A13..0x430A25): on the second lap it aims with no error.
-        lap: save.lap
+        lap: save.lap,
+        enemy: campaign.enemySquad()
       }
     : undefined
   // The campaign is a battle of one side (`[0x5206F0]` = 1); the load steps
   // the page's bar at each of its stages.
   briefing.show(1, position, enemy, (stage) =>
     battle
-      .open(level, true, wearing, own, undefined, seeded(launchRoll), undefined, undefined, undefined, undefined, null, stage)
+      .open(level, true, wearing, own, undefined, undefined, undefined, undefined, undefined, undefined, null, stage)
       .then((one) => one.ok)
   )
 }
@@ -1235,13 +1241,12 @@ const playerScreen = initPlayerScreen({
  * Start a campaign: the name the player typed, the army they picked, and the
  * eight pigs that army fields.
  *
- * The squad's names are the nation's own, out of `fetext` — six blocks of ten
- * from 166, the side then its nine pigs (`lib/game/teams.ts`) — and eight is
- * what a squad holds (`lib/game/roster.ts`). The state is `campaign.ts`'s.
+ * The squad is rolled out of the nation's nine names (`rollSquad`,
+ * lib/game/roster.ts), over the identities the record held before. The state is
+ * `campaign.ts`'s.
  */
 function startCampaign(name: string, nation: number): void {
-  const pigNames = Array.from({ length: SQUAD_SIZE }, (_, i) => feText(166 + nation * 10 + 1 + i))
-  campaign.begin(name, nation, newSquad(pigNames, [], nation))
+  campaign.begin(name, nation, rollSquad(nation, teams()[nation], campaign.heldIdentities(), Math.random))
   toSquad()
 }
 
@@ -1308,7 +1313,7 @@ function startSkirmish(skirmish: Skirmish, seed: number, channel: BattleChannel 
   )
 }
 
-/** The six nations' team and pig names, out of `fetext` (lib/game/teams.ts). */
+/** The six nations' and Team Lard's team and pig names, out of `fetext` (lib/game/teams.ts). */
 const teams = (): Team[] => nations(Array.from({ length: TEXTS_READ }, (_, at) => feText(at)))
 
 /** What MARDY PIGS reads out of fetext: the name compared, Team Lard's name
@@ -1325,7 +1330,8 @@ const squadWords = (): SquadWords => ({
   naughty: feText(NAUGHTY_PIGS_TEXT),
   prying: feText(PRYING_PIGS_TEXT)
 })
-const TEXTS_READ = 226
+/** To Team Lard's last name, where the teams' names end (lib/game/teams.ts). */
+const TEXTS_READ = LARD_NAME_TEXT + LARD_ROWS.length
 
 // A MULTI-PLAYER game's sides as they are set up (lib/game/multiPlayerSetup.ts):
 // made at DONE, dressed and changed on their PLAYER screens, kept over the

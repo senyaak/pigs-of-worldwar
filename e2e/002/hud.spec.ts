@@ -21,6 +21,7 @@ import { parseTim } from '../../src/lib/formats/tim'
 import { parseTab } from '../../src/lib/formats/tab'
 import { parseBmp } from '../../src/lib/formats/bmp'
 import { parseText } from '../../src/lib/formats/text'
+import { LARD } from '../../src/lib/game/nations'
 import { nations } from '../../src/lib/game/teams'
 import { FULLY_IN } from '../../src/lib/game/platesUp'
 import { MAX_TEAMS } from '../../src/lib/game/spawns'
@@ -73,7 +74,7 @@ test('the battle font is GameChars, and it has letters to write with', () => {
   expect(table.glyphs[0x41 - 0x1f].width).toBeGreaterThan(0)
 })
 
-test('the squads are the game\'s own six nations, out of fetext', () => {
+test('the squads are the game\'s own six nations and Team Lard, out of fetext', () => {
   const dir = path.join(GAME_DIR, 'Language', 'Text')
   const teams = nations(
     parseText(readFileSync(path.join(dir, 'fetext.bin')), readFileSync(path.join(dir, 'fetext.ofs')))
@@ -84,17 +85,25 @@ test('the squads are the game\'s own six nations, out of fetext', () => {
     'UNCLE HAMS HOGS',
     'PIGGYSTROIKA',
     'SUSHI-SWINE',
-    'SOW-A-KRAUTS'
+    'SOW-A-KRAUTS',
+    'TEAM LARD'
   ])
   // Nine pigs a side, and the British are the ones every battle opens with.
-  for (const team of teams) expect(team.pigNames, team.name).toHaveLength(9)
+  for (const team of teams.slice(0, MAX_TEAMS)) expect(team.pigNames, team.name).toHaveLength(9)
   expect(teams[0].pigNames).toEqual([
     'NOBBY', 'GINGER', 'DEN', 'MONTY', 'BASIL', 'PONSONBY', 'PERCY', 'SMITH', 'JONES'
   ])
 
-  // Six blocks for six nations. A marker's side bit does NOT index this list —
+  // exe: 0x482604..0x482609 - Team Lard's twenty from fetext 0xE3
+  // (`frontend/mardy-pigs.md` § The pigs, the table).
+  expect(teams[LARD].pigNames).toEqual([
+    'SIMON', 'TAPPER', 'JOHN', 'ANDY', 'MARK', 'JAKE', 'MARTYN', 'IZZY', 'RICKI', 'DOLLY',
+    'FIL', 'ADE', 'SHORTY', 'BEN', 'BADDERS', 'PHILIP', 'JIM', 'PAUL', 'JAMES', 'SWEETY'
+  ])
+
+  // Six blocks for six nations, then Lard's. A marker's side bit does NOT index this list —
   // it is a slot, and who wears what comes off the save (lib/game/nations.ts).
-  expect(teams).toHaveLength(MAX_TEAMS)
+  expect(teams).toHaveLength(MAX_TEAMS + 1)
 })
 
 test('the dashboard is painted over the battle, and it counts down', async ({ app }) => {

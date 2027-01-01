@@ -96,7 +96,7 @@ export interface Pig {
   /**
    * The NATION its name comes from, 0..5 — the exe's `[slot+3]`, which holds
    * it as a skin (`Team::SkinOf`, 0x48264C). The side's own for everyone but a
-   * Team Lard pig, whose name row says another (lib/game/lardRoll.ts).
+   * Team Lard pig, whose name row says another (lib/game/nameRoll.ts).
    */
   origin: number
   /**

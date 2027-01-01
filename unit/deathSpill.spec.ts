@@ -18,6 +18,7 @@ import { createPockets } from '../src/lib/game/pickpocket'
 import { UNLIMITED, give } from '../src/lib/game/inventory'
 import type { Slot } from '../src/lib/game/inventory'
 import { outfit } from '../src/lib/game/kits'
+import { FIRE_FUSE } from '../src/lib/game/shot'
 import { SKILL } from '../src/lib/game/skills'
 import { STEP_SECONDS } from '../src/lib/game/engine'
 import { NO_BODY } from '../src/lib/game/body'
@@ -226,6 +227,7 @@ test('R1 a skill stolen by PICK POCKET spills', { tag: '@nodata' }, () => {
     heard.push(event)
   )
   expect(pockets.begin(thief)).toBe(true)
+  pockets.update(FIRE_FUSE)
   const scenery = field(heard, () => thief)
   // exe: skills/shockwave-held.md — the thief's new slot has its byte written
   // 1 (0x47C63A), so it spills (0x468477); its own PICK POCKET does not.

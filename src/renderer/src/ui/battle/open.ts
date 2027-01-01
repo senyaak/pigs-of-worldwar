@@ -31,6 +31,7 @@ import { pigsPerSide } from '../../../../lib/game/multiPlayerFielding'
 import { battleSetup } from '../../../../lib/game/battleSetup'
 import { FieldRow } from '../../../../lib/game/fieldConditions'
 import type { OwnSquad } from '../../../../lib/game/muster'
+import type { NameRow } from '../../../../lib/game/nameRoll'
 import { FIRST_LAP } from '../../../../lib/game/missionStep'
 import type { LapByte } from '../../../../lib/game/missionStep'
 import { isComputers } from '../../../../lib/game/multiPlayerSetup'
@@ -105,9 +106,12 @@ export type Opened = { ok: true } | { ok: false; why: Error }
 /** The campaign's own side as a battle opens it: the squad the muster fields
  * (lib/game/muster.ts) and its team's lap byte, which the battle setup reads
  * off the player's team for the computer (0x430A13..0x430A25,
- * `Game.secondLap`). */
+ * `Game.secondLap`), and the enemy the launch rolled. */
 export interface CampaignSquad extends OwnSquad {
   lap: LapByte
+  /** The computer's eight (lib/game/nameRoll.ts), or null for a battle opened
+   * with no launch before it. */
+  enemy: readonly NameRow[] | null
 }
 
 /** (Re)start the battle on `name` — fresh spawns, fresh turn order — and
@@ -261,9 +265,9 @@ const open = async (
   // does not place the same things in every game, and the count is the
   // battle's own — every slot not OFF off MULTI-PLAYER (lib/game/muster.ts,
   // `fieldMap`). The
-  // roll is Team Lard's name rows, the campaign's last enemy and no one else's,
-  // so two machines need not share it, and a MULTI-PLAYER game's markers
-  // (lib/game/multiPlayerFielding.ts). The last mission's army is off its own
+  // roll is a MULTI-PLAYER game's markers (lib/game/multiPlayerFielding.ts), and
+  // the enemy's pigs where no launch rolled them, which is never a game of two
+  // machines. The last mission's army is off its own
   // names (lib/game/finalArmy.ts).
   // The map as the rules see it, built ONCE and handed to the scene, which
   // hands it to the engine — the water mask walks every texel of the ground
@@ -276,7 +280,7 @@ const open = async (
   // and the generator's in a network game (`dropStream`, 0x45398A..0x4539A2).
   const { objects: placed, squads, stores } =
     generated === null
-      ? { ...fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), sides, SHIPPED_PATCHES), stores: undefined }
+      ? { ...fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), sides, SHIPPED_PATCHES, own?.enemy ?? null), stores: undefined }
       : {
           objects: fielded(records, players),
           ...fieldGenerated(
@@ -291,8 +295,8 @@ const open = async (
   // this game really has, which is when the exe's loader swaps them
   // (lib/game/treeSwap.ts). A draw apiece out of a stream of the LOAD's own:
   // the battle rolls from its own seed (lib/game/engine.ts), so no tree picked
-  // here moves a roll of the battle's. Not the launch's `roll` either, which
-  // RETRY keeps for its pigs while the map it loads again picks its trees anew.
+  // here moves a roll of the battle's. RETRY, which keeps its launch's pigs,
+  // picks its trees anew.
   const props = objectsResult.ok ? objectsResult.props : []
   const objects = swapTrees(placed, {
     level,

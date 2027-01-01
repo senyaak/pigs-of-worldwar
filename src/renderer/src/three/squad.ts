@@ -21,6 +21,7 @@ import type { BodyArt, BodyArts, PigBodies } from './pigBodies'
 import { bodyNames, classArt } from './soldiers'
 import type { Dress } from './soldiers'
 import { HEAD, unresolve } from './heldWeapon'
+import { LitAs } from './lightNormals'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { HAT_CLASSES, skinOf } from '../../../lib/game/nations'
 
@@ -151,7 +152,7 @@ function wearHat(
   pigClass: number
 ): Hat | null {
   if (!hat || !HAT_CLASSES.has(pigClass)) return null
-  const geometry = buildModelGeometry(hat.model, hat.textures)
+  const geometry = buildModelGeometry(hat.model, hat.textures, LitAs.Piece)
   unresolve(hat.model, geometry, mesh.bones)
   const worn = new THREE.Mesh(geometry, buildTextureMaterials(hat.model, hat.textures))
   worn.rotation.y = Math.PI
