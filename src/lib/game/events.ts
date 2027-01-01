@@ -55,10 +55,13 @@ export type Struck = Exclude<ShotEnd, 'water'>
 
 /** What stopped a round, by whatever names its ends: when that is the ground or the
  * water, `body` is what the same step met beside it and was still hit (`land`,
- * lib/game/bullets.ts). */
+ * lib/game/bullets.ts). `left` is where its destructor finds it: a point at the end of
+ * the frame it was in (`leftAt`, lib/game/roundFlight.ts), a round of some size where
+ * the sweep put it. */
 export interface RoundEnd<End = ShotEnd> {
   end: End
   body: Struck | null
+  left: Point
 }
 
 export type BattleEvent =
@@ -258,10 +261,13 @@ export type BattleEvent =
   | { kind: 'blasted'; at: Point; effect: number; radius: number; force: number; quiet?: true; unwatched?: true }
   /** A PROJECTILE is gone and its destructor has run (`Projectile::Detonate`,
    * 0x4327E0), whatever it did there: a burst, a last cloud, a flame going out or
-   * nothing at all. `at` is its own centre made whole (lib/game/burstPoint.ts),
+   * nothing at all. `at` is its own centre made whole (lib/game/burstPoint.ts), for a
+   * gun's round and a dart where its last frame ends and not where it touched
+   * (`leftAt`, lib/game/roundFlight.ts),
    * `projectile` its kind, `damage` its row's +0x0C in 128ths. Not said of one the
    * water put out or of a mine that beds in, which both leave the routine at its
-   * top. A scorch is what hangs off it (lib/game/scorch.ts). */
+   * top. What hangs off it is a round's puff (lib/game/roundPuff.ts) and a scorch
+   * (lib/game/scorch.ts). */
   | { kind: 'detonated'; at: Point; projectile: ProjectileKind; damage: number }
   /** A crate or a drum went up here (lib/game/crateBlast.ts): its noise, `E_1`, and an
    * oil drum's `BG_GAS` with it (0x46535F, 0x4653DC). Its blast, or a DRUM2's cloud, is
@@ -307,8 +313,7 @@ export type BattleEvent =
    * its own, heard as well (lib/game/bullets.ts, `land`). */
   | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean; body?: Struck }
   /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
-   * landscape handler's I_BULIT1 at 100/100 on the spot, and its destructor's
-   * effect 0x3F (lib/game/dart.ts). */
+   * landscape handler's I_BULIT1 at 100/100 on the spot (lib/game/dart.ts). */
   | { kind: 'dartGrounded'; at: Point }
   /** A FLAME (14 FLAME THROWER's, the pillbox's 46's) is over here, whatever
    * ended it but water: its destructor's one sound, and no effect (0x434E1E,

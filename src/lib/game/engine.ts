@@ -645,8 +645,10 @@ export function createEngine(parts: EngineParts): Engine {
       // 0x1E through the same spawner (0x47457A, 0x474E45; lib/game/clipNoises.ts).
       thudDust: ({ at }) => effects.landingDust(at),
       blasted: ({ at, effect }) => effects.blast(at, effect),
-      // …and what a projectile's end leaves on the ground (lib/game/scorch.ts).
+      // …and what a projectile's end leaves: a round's puff where it was
+      // (lib/game/roundPuff.ts), and a mark on the ground (lib/game/scorch.ts).
       detonated: (end) => {
+        effects.roundOver(end.projectile, end.at)
         const scorch = scorchOf(end, query)
         if (scorch !== null) groundMarks.lay(scorch)
       },
@@ -696,9 +698,7 @@ export function createEngine(parts: EngineParts): Engine {
       crateSplashed: ({ at }) => effects.splash(at),
       // A leaping fish falling back: effect 0x1F at its body's point
       // (0x439030..0x439058; lib/game/fishLeap.ts).
-      fishLanded: ({ at }) => effects.fishSplash(at),
-      // A dart ended on dry ground: its destructor's ring (lib/game/dart.ts).
-      dartGrounded: ({ at }) => effects.dart(at)
+      fishLanded: ({ at }) => effects.fishSplash(at)
     })
   )
 
