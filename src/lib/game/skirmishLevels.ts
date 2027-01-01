@@ -11,6 +11,11 @@
 // past the others, the way it was going (0x4282FB..0x428469). The select tests
 // nothing, so the cursor alone keeps an unoffered level from starting.
 //
+// **With no side at all**, after the campaign's stop (lib/game/campaignStop.ts),
+// the column read for the count 0 falls on the row's path, and one level of each
+// list is lit for the length of its name: a defect of the exe, built as it has it
+// (docs/facts/exe-fixes.md).
+//
 // Pure.
 
 import type { Game } from './game'
@@ -96,14 +101,27 @@ export const LEVELS: Record<LevelList, readonly LevelRow[]> = {
 /** A row of a list, 0..9. */
 export type LevelIndex = number
 
+/** How much of a row's path stands before its column for no side: the column
+ * is `[row + 0x0C]` and the path begins at `+4` (0x4283C8..0x4283D5). */
+const PATH_BEFORE_NO_SIDE = 8
+/** What a path holds before the map's name, the map's first letter and a
+ * backslash (`C\CREEPY2`; `frontend/skirmish-levels.py`). */
+const PATH_FOLDER = 2
+
 /** Whether a row can be lit in a game of `sides`: its column for that many
- * sides (0x4283B7..0x4283D5). */
-export const offered = (list: LevelList, row: LevelIndex, sides: Sides): boolean => LEVELS[list][row].sides.includes(sides)
+ * sides (0x4283B7..0x4283D5). For none the column is the path's own ninth to
+ * twelfth bytes, which only a path longer than eight fills
+ * (`army/campaign-lap.md` § 7). */
+export function offered(list: LevelList, row: LevelIndex, sides: Sides): boolean {
+  const level = LEVELS[list][row]
+  if (sides === 0) return level.map !== null && PATH_FOLDER + level.map.length > PATH_BEFORE_NO_SIDE
+  return level.sides.includes(sides)
+}
 
 /** Walk from `row` the way `by` points, over the ten rows and round their ends,
  * until a row is offered — `row` itself if it is (0x4283E0..0x4283EF). Every
- * list offers something at two, three and four sides; a side count no list
- * knows stays where it is. */
+ * list offers something at two, three and four sides, and at none; a side count
+ * no list knows stays where it is. */
 function walkToOffered(list: LevelList, row: LevelIndex, by: 1 | -1, sides: Sides): LevelIndex {
   for (let walked = 0; walked < LEVEL_ROWS; walked++) {
     const at = (row + by * walked + LEVEL_ROWS * 2) % LEVEL_ROWS
