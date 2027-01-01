@@ -10,6 +10,7 @@ import { expect, test } from '@playwright/test'
 
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { fireButton } from '../src/lib/game/battle/firing'
+import { mineLaid } from '../src/lib/game/battle/mineLay'
 import { createState } from '../src/lib/game/battle/state'
 import type { BattleState } from '../src/lib/game/battle/state'
 import { menuShut } from '../src/lib/game/battle/view'
@@ -31,7 +32,8 @@ interface Turn {
   pig: Pig
   /** Seconds the clock was last cut to, if it was. */
   hurried: () => number | null
-  /** Press FIRE with `skill` in hand; whether the press was answered. */
+  /** Press FIRE with `skill` in hand, and play a mine's clip out; whether the
+   * press was answered. */
   press: (skill: number) => boolean
   /** Put the pig in the water, `[pig+0x384]` above 0, or take it out. */
   soak: (frames: number) => void
@@ -60,6 +62,7 @@ const turn = (): Turn => {
       get currentPig() {
         return pig
       },
+      timeLeft: 60,
       hurryTurn: (seconds: number) => {
         hurried = seconds
       }
@@ -71,7 +74,8 @@ const turn = (): Turn => {
       },
       begin: () => (swallowed ? 'none' : 'used'),
       elsewhere: () => false,
-      striking: () => false
+      striking: () => false,
+      busy: () => false
     },
     state,
     drowning: { soaked: () => soaked },
@@ -91,6 +95,7 @@ const turn = (): Turn => {
       state.holding = skill
       const weaponUses = state.weaponUses
       fireButton(core, pig)
+      mineLaid(core)
       return state.weaponUses > weaponUses
     },
     soak: (frames) => {
