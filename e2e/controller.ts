@@ -359,6 +359,23 @@ export const holding = (page: Page): Promise<number | null> =>
   })
 
 /**
+ * Walk the open menu's cursor from a filled cell to `to`, a press a step: to the
+ * row's start, down or up, and across. The cursor stops at the grid's edge, and
+ * goes on to SKIP TURN where the next cell is empty (exe: 0x493077..0x4932DE,
+ * unit/skillMenuCursor.spec.ts).
+ */
+export async function walkMenu(page: Page, from: number, to: number): Promise<void> {
+  const row = (cell: number): number => Math.floor(cell / 4)
+  const times = async (count: number, action: Action): Promise<void> => {
+    for (let step = 0; step < count; step++) await tap(page, action)
+  }
+  await times(from % 4, 'turnLeft')
+  await times(row(to) - row(from), 'walkBack')
+  await times(row(from) - row(to), 'walkForward')
+  await times(to % 4, 'turnRight')
+}
+
+/**
  * Take a particular SKILL in hand through the real menu.
  *
  * By skill and not by cell, deliberately. The menu's cells hold whatever the
@@ -368,7 +385,7 @@ export const holding = (page: Page): Promise<number | null> =>
  * happened. This opens the menu, takes what is under the cursor with FIRE //
  * SELECT, and if it is the wrong thing, opens it again and tries the next
  * cell. Every opening puts the cursor back on the first cell (exe:
- * `Game::ClearMenu`, 0x492FFD), so try `step` walks `step` cells from there.
+ * `Game::ClearMenu`, 0x492FFD), so try `step` walks to cell `step` from there.
  * Each press waits out its frame (`call`): the menu opens on one pass and is
  * chosen from on a later one, as in the exe. Not for a pig that holds 53 MEDIC
  * or 55 HIDE ahead of what is wanted: trying their cell uses them.
@@ -376,7 +393,7 @@ export const holding = (page: Page): Promise<number | null> =>
 export async function chooseSkill(page: Page, skill: number, cells = 12): Promise<boolean> {
   for (let step = 0; step < cells; step++) {
     await press(page, 'skills')
-    for (let move = 0; move < step; move++) await tap(page, 'turnRight')
+    await walkMenu(page, 0, step)
     await tap(page, 'fire')
     if ((await holding(page)) === skill) {
       await weaponOut(page)

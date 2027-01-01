@@ -17,8 +17,10 @@ import {
   captionPoint,
   cellPoint,
   cellShown,
+  countDigit,
   countPoint,
   framePieces,
+  halfToned,
   highlightPoint,
   menuPlace,
   shownAmount
@@ -118,6 +120,24 @@ test('R3: the icons stand four by four from W − 309, the highlight 15 left and
   expect(cellShown(place, 0, 0x43, W)).toBe(false)
   expect(cellShown(place, 0, SKILL.GRENADE, W)).toBe(true)
   expect(cellShown(menuPlace(W, H, 15), 0, SKILL.GRENADE, W)).toBe(false)
+})
+
+test('#1444 R1 WHEN a cell has a count THEN it is that digit of smlfont.bmp, 9 for more, and none for unlimited', { tag: '@nodata' }, () => {
+  // exe: the rectangle (6·d, 0, 6·d + 6, 10) of the strip (0x45989E..0x4598B6).
+  expect(countDigit(3)).toEqual({ x: 18, y: 0, width: 6, height: 10 })
+  // exe: 0x45982A skips an amount below 0 and no other: none left is a 0.
+  expect(countDigit(0)).toEqual({ x: 0, y: 0, width: 6, height: 10 })
+  expect(countDigit(UNLIMITED)).toBeNull()
+  // exe: 0x4597E5..0x4597F2 — over 9 is 9.
+  expect(countDigit(12)).toEqual({ x: 54, y: 0, width: 6, height: 10 })
+  expect(countDigit(12)).toEqual(countDigit(9))
+})
+
+test('#1444 R2 WHEN a cell has none left THEN its icon is half-toned, and no other', { tag: '@nodata' }, () => {
+  // exe: 0x4597FD..0x45980B — the amount as shown 0, or 0x15F.
+  expect(halfToned(0)).toBe(true)
+  expect(halfToned(0x15f)).toBe(true)
+  for (const amount of [1, 9, 12, UNLIMITED]) expect(halfToned(amount), `${amount}`).toBe(false)
 })
 
 test('R2: the caption reads the name and X with the amount, 9 for more, the name alone for unlimited', { tag: '@nodata' }, () => {
