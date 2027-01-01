@@ -18,7 +18,9 @@ VOICES. Read in `speech/line-handle.md` § When no line starts and
 
 - **The instructor's words stay on the screen.** At each of his fifteen calls the
   bar is handed its text first, and neither the script nor the bar looks at the
-  flag. `ui/battle/tutorial.ts`. `[exe]`
+  flag. Five steps, clips 1, 21, 26, 27 and 28, have a blank text: the bar does not
+  open for them (0x45EB9B..0x45EBB0), so with SPEECH off they show and say nothing.
+  `ui/battle/tutorial.ts`. `[exe]`
 
 - **VOICES turned off on VOLUME CONTROL leaves the line in the air to its end**:
   that row writes the flag and nothing else (0x42B5B0). The pause's SPEECH cuts

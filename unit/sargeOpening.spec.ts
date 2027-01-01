@@ -172,7 +172,8 @@ test('#1571 R3 the drop waits for his line, and the opening with it', { tag: '@n
 
 test("#1571 the battle's first turn has no remark of his", { tag: '@nodata' }, () => {
   for (const seed of MANY) {
-    const on = field(2, seed)
+    // Our side ahead: the nation's praise is for a side that leads (exe: 0x498276).
+    const on = field(2, seed, { theirHealth: 20 })
     // exe: 0x497F80 has one caller, 0x48FBC0 in `Game::NextTurn`; START OF GAME goes
     // to the first card by itself (0x490CF9..0x490DF5).
     expect(files(on)).toEqual([])

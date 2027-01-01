@@ -121,6 +121,8 @@ test("#1743 R2 with SPEECH off the instructor's words come up on the bar, and no
   const bar: string[] = []
   // exe: tutorial/voice.md — clip N goes with `gtext` 209 + N.
   const battleText = Array.from({ length: 240 }, (_, index) => `gtext ${index}`)
+  // exe: clip 21's text is one space, which the bar refuses (0x45EB9B..0x45EBB0).
+  battleText[230] = ' '
   // Only what the script reads of the battle view (ui/battle/tutorial.ts).
   const core = {
     speech,
@@ -137,7 +139,7 @@ test("#1743 R2 with SPEECH off the instructor's words come up on the bar, and no
   // The bar has its text before the clip is asked for, and its own call tests no
   // switch (exe: 0x45EB10 at 0x465B99, ahead of 0x43B530 at 0x465BAB; the same at
   // each of the instructor's fifteen calls).
-  expect(bar).toEqual([lineFor(battleText, 6), lineFor(battleText, 21)])
+  expect(bar).toEqual([lineFor(battleText, 6), ''])
   // exe: 0x43B539..0x43B54B — refused.
   expect([asked, speech.spoken(), speech.saying()]).toEqual([[], [], 0])
   setSpeechOn(true)
