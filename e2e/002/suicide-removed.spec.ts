@@ -64,8 +64,8 @@ const place = (page: Page, id: number): Promise<{ place: Place; shown: Rgb[]; hi
     const { width, height } = debug.lensFrom(eye, at)
     const step = Math.floor(height * 0.03)
     const spots: [number, number][] = []
-    // From under its feet to over the pointer that hangs above whoever acts
-    // (three/marker.ts), whose cone is as high as a pig again.
+    // From under its feet to as high above its head as a pig again: a mark that
+    // hung there would be in the lens too.
     for (let across = -4; across <= 4; across++) {
       for (let down = -14; down <= 4; down++) {
         spots.push([Math.floor(width / 2) + across * step, Math.floor(height / 2) + down * step])
@@ -166,6 +166,7 @@ test('R1, R3 the suicider is off the canvas from its blast on, and the blast cam
     .toBeCloseTo(OFF_AT.x, 0)
   expect(await page.evaluate((skill) => (window as unknown as { pow: Pow }).pow.give(skill), SKILL.SUICIDE)).toBe(true)
   const before = await place(page, ids.ours)
+  await page.screenshot({ path: test.info().outputPath('suicide-before.png') })
   // The pig is what those pixels show.
   const its = before.shown.flatMap((pixel, at) => (off(pixel, before.hidden[at]) > ANOTHER ? [at] : []))
   expect(its.length, 'the pig is not in the lens').toBeGreaterThan(15)
@@ -203,12 +204,12 @@ test('R1, R3 the suicider is off the canvas from its blast on, and the blast cam
   // looks it is far nearer to.
   const left = its.filter((at) => 2 * off(seen.after[at], before.hidden[at]) > off(seen.after[at], before.shown[at]))
   expect(left.length / its.length, 'something is still drawn where it stood').toBeLessThan(0.05)
-  // …and the pointer over it is gone with it: all there is above the pig but
-  // the sky, and the one yellow thing there.
+  // exe: scanner/acting-pig-mark.md, 0x44E290..0x44E5E5 — no mark hangs over the
+  // pig on turn: above it is the sky alone, and nothing yellow.
   const top = Math.min(...its.map((at) => before.place.spots[at][1]))
-  const pointed = before.hidden.flatMap(([red, , blue], at) => (before.place.spots[at][1] < top && red - blue > 40 ? [at] : []))
-  expect(pointed.length, 'the pointer is not in the lens').toBeGreaterThan(0)
-  expect(pointed.filter((at) => seen.after[at][0] - seen.after[at][2] > 40), 'the pointer still hangs there').toEqual([])
+  const above = before.hidden.filter((_, at) => before.place.spots[at][1] < top)
+  expect(above.length, 'nothing above the pig is in the lens').toBeGreaterThan(20)
+  expect(above.filter(([red, , blue]) => red - blue > 40), 'a mark hangs over the pig on turn').toEqual([])
   // exe: weapons/fire/follow-camera.md — mode 2 has the camera, for the pig that
   // was thrown; and that pig is drawn where it flies, with the acting pig off
   // the scene.

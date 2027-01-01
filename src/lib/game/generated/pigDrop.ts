@@ -71,9 +71,10 @@ export interface DroppedPig {
   /** The body's height there, `Map::SampleHeight` + 160, up-positive (0x453E85). */
   standing: number
   /**
-   * The turn `Pig::Turn` is handed (0x453EF0), 0..4094: the yaw becomes
-   * `(yaw − turn) & 0xFFF` (0x46AFA2..0x46AFB4). The spawn point keeps x,
-   * `standing`, z and this (0x453F1C..0x453F64).
+   * The turn drawn for it, 0..4094. `Pig::Turn` is handed it (0x453EF0) and
+   * does nothing, the pig being in its parachute state (0x46AF38..0x46AF41;
+   * `parachute/generated-drop.md` § The facing). The spawn point keeps x,
+   * `standing`, z and this as its yaw (0x453F1C..0x453F64).
    */
   turn: number
 }

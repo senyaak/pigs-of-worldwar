@@ -332,8 +332,6 @@ export interface DebugHooks {
   paintActing(live: boolean): void
   /** …and every pig, the same way. */
   paintPigs(live: boolean): void
-  /** …and the pointer over the acting pig, the same way. */
-  paintPointer(live: boolean): void
   /** Where a pig's head bone is drawn, world space; null for a pig with no
    * soldier. */
   headAt(id: number): Spot | null
@@ -763,6 +761,9 @@ declare global {
           speech: boolean
         } | null
         pause(wanted?: boolean): boolean
+        /** The last battle put away as it last stood: what the load screen
+         * after it lies over (ui/battle/lastScreen.ts). */
+        lastScreen(): HTMLCanvasElement | null
       }
       /** The BRIEFING — whether the load is in and a key would start the
        * mission, and what its canvas was given since the page went up: the

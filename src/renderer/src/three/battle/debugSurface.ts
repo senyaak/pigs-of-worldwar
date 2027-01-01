@@ -64,7 +64,6 @@ export const exposeDebug = (core: SceneCore): void => {
     grenadeArt,
     mineArt,
     markArt,
-    marker,
     mineGround,
     remainsArt,
     decoyArt,
@@ -440,7 +439,6 @@ export const exposeDebug = (core: SceneCore): void => {
       const soldier = squad.of(game.currentPig.id)
       if (soldier) soldier.node.visible = live
     },
-    paintPointer: (live) => (live ? marker.show() : marker.hide()),
     paintPigs: (live) => {
       for (const soldier of squad.members) soldier.node.visible = live
     },

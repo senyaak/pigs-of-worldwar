@@ -129,16 +129,18 @@ test('R3 a decoy: its top is landed on, its side loses the canopy, whatever it p
   }
 })
 
-test('R3 its box is turned with the pig: a CRATE4 lies its long side across the way the pig faced', { tag: '@nodata' }, () => {
+test('R3 its box is turned with the pig: a CRATE4 lies its long side along the way the pig faced', { tag: '@nodata' }, () => {
   // exe: 0x47D2CC, 0x47D2D8 hands the constructor the pig's yaw, which turns the
   // body by it less 0x400 (0x48D51F..0x48D54C). Facing +z, this engine's heading
-  // 0, is the exe's yaw 0x400: no turn, the 0x100 side along x (0x48D307).
+  // 0, is the exe's yaw 0x400: no turn, the 0xC0 side along x (0x48D307;
+  // objects/breakable-box.md: the x is pushed first), 96 out, and at 128 there is nothing.
   expect(decoyBox(decoyOf('CRATE4')).turn).toBeCloseTo(0, 6)
-  expect(against(listed({ decoys: [decoyOf('CRATE4', 0)] }), 128)).toBe(CanopyTouch.Lost)
-  // Facing +x: the 0xC0 side along x, 96 out, and at 128 there is nothing.
+  const straight = listed({ decoys: [decoyOf('CRATE4', 0)] })
+  expect(against(straight, 128)).toBeNull()
+  expect(against(straight, 96)).toBe(CanopyTouch.Lost)
+  // Facing +x: the 0x100 side along x.
   const turned = listed({ decoys: [decoyOf('CRATE4', Math.PI / 2)] })
-  expect(against(turned, 128)).toBeNull()
-  expect(against(turned, 96)).toBe(CanopyTouch.Lost)
+  expect(against(turned, 128)).toBe(CanopyTouch.Lost)
   // An eighth the other way: the exe's yaw goes against this engine's heading.
   expect(decoyBox(decoyOf('CRATE4', -Math.PI / 4)).turn).toBeCloseTo(Math.PI / 4, 6)
 })

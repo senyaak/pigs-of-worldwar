@@ -15,7 +15,7 @@
 // every other place a tremor could live was searched and cleared
 // (`weapons/fire/aim-view-input.md` § What ELSE that handler does).
 
-import { SIGHT_RAMP, clampAim, createAim, updateAim } from './aim'
+import { SIGHT_RAMP, clampAim, createAim, readyAim, updateAim } from './aim'
 import type { AimState } from './aim'
 import type { KeyPairs } from './controls'
 import { NOTHING_HIT } from './scopeRay'
@@ -101,6 +101,13 @@ export interface Sights {
    * it is so here from the draw's start, `Pig::MayAct` keeping every reader of
    * the aim out of the draw. `inside` as in `SightsFrame`. */
   rearm(holding: number | null, barrel?: readonly [number, number] | null, inside?: boolean): void
+  /** The draw clip starts on foot: the aim stands where the draw itself writes it,
+   * its floor not asked, so 16 GUIDED MISSILE is level (0x469137 → 0x4691A5). */
+  drawBegins(holding: number | null): void
+  /** …and has run out: the change of nothing it ends with asks the floor, which
+   * lifts 16 to 0x200 in one step, whether or not the pig may act (0x46E7EE,
+   * 0x46A7F9..0x46A801, 0x46A877..0x46A88A). */
+  drawEnds(holding: number | null): void
   /**
    * What `Pig::Turn` is asked for this frame on the sights' account: the turn
    * keys' requests, then what the stick asked. A pig on its feet turns by them
@@ -223,6 +230,12 @@ export function createSights(): Sights {
       aim = createAim(holding, barrel)
       if (!inside && !weaponOf(holding).aims) aim.angle = 0
     },
+    drawBegins(holding) {
+      if (weaponOf(holding).aims) aim.angle = readyAim(holding)
+    },
+    drawEnds(holding) {
+      aim.angle = clampAim(holding, aim.angle)
+    },
     turnStep({ holding, mayAct, firing, turning, pairs, delta }) {
       const stick = stickTurned
       stickTurned = []
@@ -248,7 +261,12 @@ export function createSights(): Sights {
         aim.angle = clampAim(holding, aim.angle + handed, barrel)
       } else {
         drop('aim')
-        handed = updateAim(aim, holding, mayAct && weapon.aims ? push : 0, delta, barrel)
+        // Refused, it is left whole: the floor is not asked either.
+        if (mayAct) handed = updateAim(aim, holding, weapon.aims ? push : 0, delta, barrel)
+        else {
+          aim.rate = 0
+          handed = 0
+        }
       }
       // …and the analogue byte, on the same terms as the keys.
       if (nudged !== 0 && mayAct && weapon.aims) {

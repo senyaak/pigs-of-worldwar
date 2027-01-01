@@ -98,6 +98,7 @@ test.describe('R3 the keys', () => {
     load: async () => {},
     open: () => false,
     toggle: () => false,
+    refill: () => {},
     close: () => {},
     move: () => {},
     chosen: () => null,

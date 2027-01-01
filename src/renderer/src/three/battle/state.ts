@@ -25,8 +25,6 @@ export interface SceneState {
    * disturb what the see-through test is holding. */
   mapEye: THREE.Vector3
   mapLook: THREE.Vector3
-  /** Seconds the battle has been on screen. */
-  time: number
   /** …and the plates' pair, for the same reason (`plates.ts`). */
   plateEye: THREE.Vector3
   plateLook: THREE.Vector3
@@ -69,7 +67,6 @@ export const createSceneState = (engine: Engine): SceneState => {
     mapLook: new THREE.Vector3(),
     plateEye: new THREE.Vector3(),
     plateLook: new THREE.Vector3(),
-    time: 0,
     lastView: 'chase',
     plates: newPlatesUp(),
     now: engine.snapshot(),
