@@ -138,7 +138,8 @@
   JUMPABLE.** Nothing covers x −1536..−1024 between its two deck sections, so
   the walk ends in the air — which is what the tutorial's own JUMP THE GAP line
   is for (`gtext` clip 18, `tutorial/notes.md`). It has to be taken from the
-  lip: the spec walks to −1172, jumps, and lands at −1665 on the far deck.
+  lip, x −1024, or from as far past it as the box holds the pig, −1104: asked for at
+  −1042 it comes down at −1535, its box on the far deck (`e2e/002/ramp.spec.ts`).
 
   **The jump's own numbers are not the problem and were re-read to be sure.**
   The forward impulse fires ONCE, at a count of three exactly — `[esi+0x20C]` counts
