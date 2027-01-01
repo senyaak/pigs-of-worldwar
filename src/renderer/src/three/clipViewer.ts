@@ -5,7 +5,7 @@
 // is a loop with a clock of its own so a model can be looked at on its own,
 // and it is the same sampler underneath (lib/game/clipPose.ts).
 
-import { poseTurns } from '../../../lib/game/clipPose'
+import { clipPose } from '../../../lib/game/clipPose'
 import type { ClipFrames } from '../../../lib/game/clipPose'
 import { clipSeconds } from '../../../lib/game/clips'
 import type { Pig } from './pig'
@@ -23,7 +23,7 @@ export function createPlayer(pig: Pig): Player {
 
   const write = (): void => {
     const runs = playing ? clipSeconds(playing) : 0
-    const turns = poseTurns({
+    const { turns } = clipPose({
       clip: playing,
       seconds: runs > 0 ? elapsed % runs : 0,
       overlay: null,

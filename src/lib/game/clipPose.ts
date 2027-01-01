@@ -22,7 +22,7 @@
 
 import { CLIP_FPS } from './clips'
 import type { ClipTiming } from './clips'
-import { NO_TURN, fromEulerXYZ, multiply, slerp } from './quaternion'
+import { NO_TURN, fromEulerXYZ, inverse, multiply, slerp } from './quaternion'
 import type { Quat } from './quaternion'
 
 /** How many bones a keyframe carries (lib/formats/mcap.ts). */
@@ -88,19 +88,17 @@ export function rootAt(clip: ClipFrames | null, seconds: number): { x: number; y
 const OVERLAY_BONES = [1, 2, 3, 4, 5, 6, 7, 8]
 
 /**
- * …with the hip's share of it FOLDED INTO THE SPINE instead of written to the
- * hip, which is the one place this departs from the loop counts above.
+ * The bone the upper chain hangs on the hip by, and where its hip's turn goes.
  *
- * The library writes its two halves into two separate pose arrays — the weapon
- * channel's nine into 0x11cc0b40, the primary's six into 0x11cc0a30 — and then
- * puts the PRIMARY channel's bone 0 into the second array's own bone-0 slot
- * (0x1001223f). So the model's root is the primary's, and the weapon channel's
- * bone 0 is the root of the upper chain alone. Written straight onto the hip it
- * tilts the pig entire, legs and all, as the aim sweeps; composed into the
- * spine it leans only the torso and still lets the head's −0.68 cancel the
- * stance's +0.58 yaw.
+ * The library builds the two halves apart: bones 1..8 on a hip turned by the
+ * weapon channel and standing where the primary's stands, then the legs on a hip
+ * turned by the primary, and THAT hip is the one drawn (`_d3d.dll`
+ * 0x10011ABA..0x10011C40, 0x10011C4E..0x10011DDE; anim/bone-point.md). So nothing
+ * of the legs' hip turns the torso. There is one hip here, the drawn one, so the
+ * spine takes the drawn hip's turn back out and puts the aim's in: in its own turn,
+ * and in where it stands off the hip (`ClipPose.waist`).
  */
-const SPINE = 1
+export const SPINE = 1
 
 /** One bone's turn on one frame of a clip. */
 function frameTurn(clip: ClipFrames, frame: number, bone: number): Quat {
@@ -136,26 +134,31 @@ export interface PoseRequest {
   phase: number
 }
 
+/** A pig posed, as the skeleton walks it and the renderer writes it. */
+export interface ClipPose {
+  /** Every bone's own turn, parent-relative: one array of 15. */
+  turns: Quat[]
+  /** What the SPINE's place off the hip is turned by before the hip turns it: from
+   * the drawn hip to the aim's. `NO_TURN` with nothing over. */
+  waist: Quat
+}
+
 /**
- * Every bone's own turn, parent-relative — the whole pose, in one array of 15.
- *
- * This is what the skeleton walks (lib/game/skeleton.ts) and what the renderer
- * writes onto its bones. Neither of them decides any of it.
+ * The whole pose of one moment: what the skeleton walks (lib/game/skeleton.ts) and
+ * what the renderer writes onto its bones. Neither of them decides any of it.
  */
-export function poseTurns(request: PoseRequest): Quat[] {
+export function clipPose(request: PoseRequest): ClipPose {
   const { clip, seconds, overlay, phase } = request
   const turns: Quat[] = []
   for (let bone = 0; bone < BONE_COUNT; bone++) {
     turns.push(clip ? turnAt(clip, bone, seconds) : NO_TURN)
   }
-  if (!overlay || overlay.frameCount <= 0) return turns
+  if (!overlay || overlay.frameCount <= 0) return { turns, waist: NO_TURN }
   // The overlay is held at a POINT of its clip, so its cursor is a fraction of
   // the whole rather than a time.
   const held = Math.max(0, Math.min(1, phase)) * ((overlay.frameCount - 1) / CLIP_FPS)
-  const hip = turnAt(overlay, 0, held)
-  for (const bone of OVERLAY_BONES) {
-    const over = turnAt(overlay, bone, held)
-    turns[bone] = bone === SPINE ? multiply(hip, over) : over
-  }
-  return turns
+  const waist = multiply(inverse(turns[0]), turnAt(overlay, 0, held))
+  for (const bone of OVERLAY_BONES) turns[bone] = turnAt(overlay, bone, held)
+  turns[SPINE] = multiply(waist, turns[SPINE])
+  return { turns, waist }
 }
