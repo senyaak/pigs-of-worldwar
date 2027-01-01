@@ -88,7 +88,7 @@ of it, is [camera.md](camera.md)'s. `audio/ears.ts`, `three/battle/soundWorld.ts
 
 ## The squeal, by what struck
 
-One of `P_SQUEA1` and `P_SQUEA2` on a coin, for a dead pig as for a living one.
+One of `P_SQUEA1` and `P_SQUEA2` on a coin. A bullet, a blade and a hull get it out of a corpse too; a droplet does not (0x477E37..0x477E4B). `[gap]` In the exe a blast gets it out of a corpse still lying (0x477CE2..0x477D87); here that corpse is thrown in silence.
 
 | what struck | volume | pitch |
 | ----------- | ------ | ----- |

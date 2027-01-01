@@ -316,7 +316,7 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
    * ashore or lifting off (0x46BE16, 0x46BF86): 25 FT_WATER (`water/splash.md`). */
   waded: { sound: 'FT_WATER', volume: 100, pitch: 100, place: Place.Point },
   /** A projectile meeting the water. `[gap]` A NAME pick, #1252. */
-  splash:{ sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.Point },
+  splash: { sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.Point },
   /** Putting the weapon AWAY (`holstered`, lib/game/events.ts): event 45's
    * stowing arm plays 98 S_UNHOLS at volume 60, pitch 100 (0x4746AC;
    * `anim/audio-events.md`, id 45), the draw's own sound at its own pitch. */
