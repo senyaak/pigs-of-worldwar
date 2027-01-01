@@ -57,7 +57,7 @@ export const isDart = (row: Projectile): boolean => DART_KINDS.includes(row.kind
 const DART_MATERIAL: Bounciness = { friction: 409 / FIXED, restitution: 409 / FIXED }
 
 /** What ended a dart: a round's end, the map's edge (`'air'`), or DRY GROUND,
- * which plays its own sound and has its own picture (`dartGrounded`). */
+ * which plays its own sound (`dartGrounded`). */
 export type DartEnd = ShotEnd | 'air' | 'ground'
 
 /** A dart's flight, beside its `Shot`: what the frame step keeps. */
@@ -135,8 +135,7 @@ function meetGround(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit
     // …dry ground ends it, a rising contact out of it included: state 6
     // (0x437BED..0x437BF5, 0x437C7B, 0x437F31). The first per-kind switch
     // does nothing for either dart (0x437F4B); the second plays 0x1C I_BULIT1
-    // at 100/100 on the spot (map 0x4381C4, 0x43806C..0x4380FC), and the
-    // destructor puts down effect 0x3F where it is (0x434D73)…
+    // at 100/100 on the spot (map 0x4381C4, 0x43806C..0x4380FC)…
     if (!query.isWater(shot.x, shot.z)) {
       emit({ kind: 'dartGrounded', at: { x: shot.x, y: shot.y, z: shot.z } })
       return 'ground'
@@ -179,9 +178,15 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
   if (met !== null) return met
   flight.frames++
   clampHeight(shot)
-  const gone = pastEdge(shot)
+  if (pastEdge(shot)) {
+    // Put back on its stored x and z, the last frame's end made whole, and over there
+    // (0x436110..0x43614C).
+    shot.x = Math.trunc(flight.from.x)
+    shot.z = Math.trunc(flight.from.z)
+    return 'air'
+  }
   flight.from = { x: shot.x, y: shot.y, z: shot.z }
-  return gone ? 'air' : null
+  return null
 }
 
 /**

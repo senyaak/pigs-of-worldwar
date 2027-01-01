@@ -260,7 +260,8 @@ export type BattleEvent =
    * nothing at all. `at` is its own centre made whole (lib/game/burstPoint.ts),
    * `projectile` its kind, `damage` its row's +0x0C in 128ths. Not said of one the
    * water put out or of a mine that beds in, which both leave the routine at its
-   * top. A scorch is what hangs off it (lib/game/scorch.ts). */
+   * top. What hangs off it is a round's puff (lib/game/roundPuff.ts) and a scorch
+   * (lib/game/scorch.ts). */
   | { kind: 'detonated'; at: Point; projectile: ProjectileKind; damage: number }
   /** A crate or a drum went up here (lib/game/crateBlast.ts): its noise, `E_1`, and an
    * oil drum's `BG_GAS` with it (0x46535F, 0x4653DC). Its blast, or a DRUM2's cloud, is
@@ -306,8 +307,7 @@ export type BattleEvent =
    * its own, heard as well (lib/game/bullets.ts, `land`). */
   | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean; body?: Struck }
   /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
-   * landscape handler's I_BULIT1 at 100/100 on the spot, and its destructor's
-   * effect 0x3F (lib/game/dart.ts). */
+   * landscape handler's I_BULIT1 at 100/100 on the spot (lib/game/dart.ts). */
   | { kind: 'dartGrounded'; at: Point }
   /** A FLAME (14 FLAME THROWER's, the pillbox's 46's) is over here, whatever
    * ended it but water: its destructor's one sound, and no effect (0x434E1E,

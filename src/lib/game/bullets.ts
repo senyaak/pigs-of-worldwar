@@ -1049,7 +1049,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         let ownSound = false
         if (flight) {
           // A DART flies the exe's frames, and its life never ends it. Dry
-          // ground ends it with a sound and a picture of its own, told by
+          // ground ends it with a sound of its own, told by
           // `dartGrounded` (lib/game/dart.ts); for the rest it is a hard end.
           const ended = flyDart(shot, flight, delta, dartWorld, emit)
           ownSound = ended?.end === 'ground'
