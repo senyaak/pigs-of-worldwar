@@ -12,13 +12,14 @@ import { GAME_DIR } from './launch'
 import { parseArchive } from '../src/lib/formats/mad'
 import { parseModel } from '../src/lib/formats/model'
 import type { Model } from '../src/lib/formats/model'
-import { modelRotationY, parsePog } from '../src/lib/formats/pog'
+import { parsePog } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { modelRepaint } from '../src/lib/formats/repaint'
 import { parseTim } from '../src/lib/formats/tim'
 import type { Tim } from '../src/lib/formats/tim'
 import { asDrawn } from '../src/lib/game/buildingSets'
 import { missionColoursFor } from '../src/lib/game/missionColours'
+import { recordTurn } from '../src/lib/game/recordTurn'
 import { MODEL_SCALE } from '../src/lib/game/scale'
 import { HEIGHT_SCALE } from '../src/lib/game/terrain'
 import type { DebugHooks } from '../src/renderer/src/input/pow'
@@ -66,7 +67,7 @@ const cross = (a: Vector, b: Vector): Vector => [
  * (x, -y, -z). A proper turn, so a face's front side stays the side its corners
  * wind counter-clockwise to. */
 const turnOf = (record: MapObject): ((at: Vector) => Vector) => {
-  const turn = modelRotationY(record.yaw)
+  const turn = recordTurn(record)
   const cos = Math.cos(turn)
   const sin = Math.sin(turn)
   return ([x, y, z]) => [x * cos + z * sin, -y, x * sin - z * cos]
@@ -93,6 +94,24 @@ function weights(corners: readonly (readonly [number, number])[], x: number, y: 
   return [1 - one - two, one, two]
 }
 
+/** How a corner of the record's model is lit, by the corner's index
+ * (three/objectLight.ts). */
+export function cornerLight(record: MapObject, model: Model): (corner: number) => Rgb {
+  const turn = turnOf(record)
+  const normals = lightNormals(model.normals, LitAs.Thing)
+  return (corner) => {
+    const [x, y, z] = turn([normals[corner * 3], normals[corner * 3 + 1], normals[corner * 3 + 2]])
+    // The library's z runs away from the eye.
+    return lightColour([x, y, -z])
+  }
+}
+
+/** Three corners' values at a point of their triangle, by its weights. */
+export function blend(of: readonly Vector[], w: Vector): Vector {
+  const axis = (k: 0 | 1 | 2): number => w[0] * of[0][k] + w[1] * of[1][k] + w[2] * of[2][k]
+  return [axis(0), axis(1), axis(2)]
+}
+
 /** One drawn triangle of a record. */
 export interface Face {
   record: MapObject
@@ -114,29 +133,22 @@ export interface Face {
 export function facesOf(record: MapObject): Face[] {
   const model = asDrawn(record.name, modelOf(record.name), TIMS)
   const toWorld = toWorldOf(record)
-  const turn = turnOf(record)
-  const normals = lightNormals(model.normals, LitAs.Thing)
+  const light = cornerLight(record, model)
   const faces: Face[] = []
   for (const group of model.groups) {
     const tim = TIMS[group.texture]
     for (let start = group.start; start < group.start + group.count; start += 3) {
-      const of = (from: Float32Array, k: number): Vector => {
-        const at = (start + k) * 3
-        return [from[at], from[at + 1], from[at + 2]]
-      }
       // Half a texel in: a UV byte names its texel's centre (objects/prop-texturing.md
       // § The UV, dll 0x10008862), so a texel's centre is at u + 0.5 here.
       const uv = [0, 1, 2].map((k): [number, number] => {
         const at = (start + k) * 2
         return [model.uvs[at] + 0.5, model.uvs[at + 1] + 0.5]
       })
-      const world = [0, 1, 2].map((k) => toWorld(of(model.positions, k)))
-      const light = (k: number): Rgb => {
-        const [x, y, z] = turn(of(normals, k))
-        // The library's z runs away from the eye.
-        return lightColour([x, y, -z])
-      }
-      const lights = [light(0), light(1), light(2)] as const
+      const world = [0, 1, 2].map((k) => {
+        const at = (start + k) * 3
+        return toWorld([model.positions[at], model.positions[at + 1], model.positions[at + 2]])
+      })
+      const lights = [light(start), light(start + 1), light(start + 2)] as const
       const n = cross(minus(world[1], world[0]), minus(world[2], world[0]))
       const length = Math.hypot(...n)
       if (length === 0) continue
@@ -156,11 +168,7 @@ export function facesOf(record: MapObject): Face[] {
         at(x, y) {
           const w = weights(uv, x + 0.5, y + 0.5)
           if (!w) return null
-          const blend = (of: readonly Vector[]): Vector => {
-            const axis = (k: 0 | 1 | 2): number => w[0] * of[0][k] + w[1] * of[1][k] + w[2] * of[2][k]
-            return [axis(0), axis(1), axis(2)]
-          }
-          return { world: blend(world), light: blend(lights) }
+          return { world: blend(world, w), light: blend(lights, w) }
         }
       })
     }
