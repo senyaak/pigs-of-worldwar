@@ -531,6 +531,8 @@ export function goUp(
  *   the gas group's no-push set (Init 0x489A00) — a heal moves no bodies.
  * - **Nothing breaks.** Only pigs are mended; the dummies and the scenery are
  *   left alone, and there is no `killed` to credit.
+ * - **A crate or a drum is only touched** (lib/game/sweptPickups.ts): one on its way down
+ *   loses its canopy (0x40A296, 0x4665B1).
  * - **A hidden pig gets NOTHING**: the decoy's contact handler excludes the
  *   status band 0x5C..0x61 whole (lib/game/hide.ts) — a bush does not
  *   convalesce, and the pig under it is out of the physics.
@@ -571,4 +573,7 @@ export function mend(at: Point, charge: Charge, world: BlastWorld, emit: Emit): 
     heal(pig, amount)
     emit({ kind: 'healed', at: body, amount, pig: pig.id })
   }
+  // Its sweep looks round corners, as a gas's does (0x489AAA..0x489AB3).
+  const sweep = { at, effect: charge.effect ?? HEAL_EFFECT_ID, radius, force: 0 }
+  if (world.pickups !== undefined) sweepPickups(sweep, charge.damage, world.pickups, () => false)
 }

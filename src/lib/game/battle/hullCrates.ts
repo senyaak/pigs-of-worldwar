@@ -19,9 +19,8 @@
 //
 // One still under its parachute is let down by the touch as by any body's, and there the
 // kit is not asked: the pig gets the hand-over and the crate is gone (0x4665B1..0x4666BE).
-//
-// `[gap]` The toss and the ring of a drum touched under its parachute
-// (0x466747..0x46677D) are not built.
+// A drum is tossed and rings there before it goes up (0x466747..0x46677D;
+// lib/game/drumToss.ts).
 //
 // A crate on the move that meets a hull is the same touch (0x4A8955): thrown
 // (lib/game/wokenCrates.ts) or coming down (lib/game/fallingCrates.ts).
@@ -37,6 +36,7 @@ export const vehicleMeetsPickup = (core: BattleCore, hull: Building['id'], id: O
   const { airDrops, game, indoors, scenery } = core
   const model = scenery.pickupModel(id)
   if (model === null) return false
+  core.tossDrum(id)
   scenery.touched(id)
   const descending = airDrops.touched(id)
   const acting = game.currentPig

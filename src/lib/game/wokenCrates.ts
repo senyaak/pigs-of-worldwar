@@ -72,6 +72,7 @@ import type { Rand } from './random'
 import { QUIET_MOVE, QUIET_STEPS, QUIET_TURN } from './restRule'
 import type { SweptPickup, SweptPickups } from './sweptPickups'
 import { THROWN_LIMIT, WATER_TYPES } from './terrain'
+import type { Velocity } from './tumble'
 import type { PieceShot, PigNear } from './wokenPieces'
 
 /** What every pickup's body is made of: mass 60 (0x3C pushed at 0x46438B,
@@ -164,6 +165,8 @@ export interface WokenCrates extends Pick<SweptPickups, 'swept' | 'push'> {
   drop(id: MapObject['id']): void
   /** Wake one where it lies, from rest (0x4A9720); one awake is left as it is. */
   wake(id: MapObject['id']): void
+  /** One awake goes this way from now, units a frame, whatever speed it had (0x4A9100). */
+  launch(id: MapObject['id'], velocity: Velocity): void
   /** Put the middle of one awake here, its motion left alone; false for any other. */
   shift(id: MapObject['id'], to: Vec): boolean
   /** One has come down under its canopy where it was to rest: over water it sinks, as
@@ -321,6 +324,11 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     },
     wake(id) {
       if (!live.some((one) => one.id === id)) wake(id, false)
+    },
+    launch(id, { vx, vy, vz }) {
+      const one = live.find((each) => each.id === id)
+      if (one === undefined) throw new Error(`the pickup ${id} is thrown and is not awake`)
+      one.body.velocity = { x: vx, y: vy, z: vz }
     },
     shift(id, to) {
       const one = live.find((each) => each.id === id)

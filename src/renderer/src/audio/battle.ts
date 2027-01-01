@@ -810,6 +810,9 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   /** A lit drum's spark: `Sound::Play(27 I_BUILD, 80, 95 + (rand & 15))` (0x46511B,
    * `objects/pickup-damage.md`), the roll the battle's own (`drumSparked`). */
   drumSpark: { sound: 'I_BUILD', volume: 80, pitch: 95, place: Place.Point },
+  /** …and one a pig or a vehicle touched under its parachute, tossed: `Sound::Play(29
+   * I_METAL, 40, 100)` (0x46677D). */
+  drumToss: { sound: 'I_METAL', volume: 40, pitch: 100, place: Place.Point },
   drumGas: { sound: 'BG_GAS', volume: 50, pitch: 105, jitter: 15, place: Place.Point },
   /**
    * 16 GUIDED MISSILE leaving the launcher. DECODED: its fire arm plays

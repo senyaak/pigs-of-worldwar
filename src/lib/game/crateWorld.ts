@@ -30,6 +30,8 @@ export interface CrateBattle extends Pick<WokenCrateWorld, 'ground' | 'isWater' 
   computer(pig: Pig): boolean
   /** It goes up where it is (lib/game/pickupBlow.ts). */
   blow(id: PickupBody['id']): void
+  /** This pig's touch has tossed it, a drum under its parachute (lib/game/drumToss.ts). */
+  tossed(id: PickupBody['id'], pig: Pig): boolean
 }
 
 /** The body of every pickup lying or coming down, `hung` under a canopy; one whose canopy
@@ -100,12 +102,15 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
     },
     woke(id) {
       const descent = descentOf(id)
+      const body = scenery.bodyOf(id)
       scenery.lift(id)
-      if (descent === undefined) return 0
+      if (descent === undefined || body === null) return 0
       // The blast's contact is a touch as any body's is, queued ahead of its push
       // (0x40A296; 0x4665B1).
       airDrops.touched(id)
       airDrops.taken(id)
+      // Where its fall had got to is where it now is, ahead of its first step too.
+      scenery.place(inTheAir(body, descent))
       return descent.drop.vy * FRAME_SECONDS
     },
     moved: (body) => scenery.place(body),
@@ -113,6 +118,7 @@ export function crateWorldOf(battle: CrateBattle): WokenCrateWorld {
     met(id, met) {
       const pig = battle.everyone().find((one) => one.id === met)
       if (pig === undefined) throw new Error(`crate ${id} met pig ${met}, who is in no squad`)
+      if (battle.tossed(id, pig)) return true
       // Its first touch since it was sent under a canopy hands it over whatever the kit
       // (0x4665B1, 0x466690); any other's descent is over already.
       const how = { descending: airDrops.touched(id), computer: battle.computer(pig) }

@@ -30,6 +30,22 @@
   crate is gone even if a full kit had no room for it, or had, and is told it had none
   ([../exe-fixes.md](../exe-fixes.md)).
 
+## A drum under its parachute
+
+`[exe]` `objects/vehicle-touch.md` § Under its parachute; `lib/game/drumToss.ts`,
+`unit/touchedUnderCanopy.spec.ts`. A drum comes down in a death match and when a map gives it
+a number ([../counted-crates.md](../counted-crates.md)).
+
+- **Its first touch by a pig or a vehicle tosses it** (0x466747..0x46677D): the canopy goes
+  with its puff and its thud, as at any touch, then it is sent off at 128 a frame, 45° up, a
+  random way, and rings, `I_METAL` at 40/100. The speed it came down at is gone.
+- **Then it is as on the ground**: a vehicle blows it up where they met (0x46691B), a pig
+  does nothing more to it (0x466913).
+- **A pig walking home takes a point off it too** (0x47752F), and a drum left under one is
+  lit ([../pickup-damage.md](../pickup-damage.md)).
+- **A blast's touch does not toss it** (0x46664E..0x466663): it loses the canopy, falls, and
+  takes the blast's points ([../thrown-crate.md](../thrown-crate.md)).
+
 ## The blast
 
 0x465200. It is nobody's, so nobody is credited with what it kills, and the hull is in
@@ -56,5 +72,6 @@ its reach like anything else; the pig inside is not.
 ## Open
 
 - `[gap]` A crate thrown at a hull that is itself in the air passes through it: #1345.
-- `[gap]` A drum touched under its parachute, by a pig or a vehicle, is tossed and rings
-  the first time (0x466747..0x46677D); here a pig does nothing to it and a vehicle blows it up.
+- `[gap]` A drum that runs into a pig walking home by its own step is sent off at 64 a
+  frame away from the pig instead of by its own toss (0x4A8B4C, 0x47751F,
+  `movement/walk-contacts.md`). Here every touch counts as the pig's: #1589.
