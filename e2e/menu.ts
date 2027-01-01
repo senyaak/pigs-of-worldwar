@@ -421,9 +421,8 @@ export async function saveArmy(page: Page, row: number): Promise<void> {
 export const TEST_TEAM = 'TEST'
 
 /**
- * Type a name and accept it, the way the remake lets a player do it — the
- * keyboard is `[deliberate]`, the original has only the grid, and the grid is
- * what `nameEntry.spec.ts` covers.
+ * Type a name on the keyboard and accept it. The grid is what
+ * `nameEntry.spec.ts` covers.
  */
 export async function nameTeam(page: Page, name: string): Promise<void> {
   await expect
@@ -442,19 +441,8 @@ export async function nameTeam(page: Page, name: string): Promise<void> {
     if (!hooks) throw new Error('the name screen is not up')
     for (const character of text) hooks.type(character)
   }, name)
-  // ENTER is the last of the three keys past the alphabet's end.
-  await page.evaluate(() => {
-    const pow = (window as unknown as {
-      pow?: { controller: { tap(a: string): void }; nameScreen?: { selected(): number } }
-    }).pow
-    if (!pow?.nameScreen) throw new Error('the name screen is not up')
-    // Walk into the keys' column and down to ENTER. A row is ten letters
-    // (frontend/name-entry.md § The shape), so the keys are the eleventh
-    // step right at most.
-    for (let i = 0; i < 11 && pow.nameScreen.selected() < 42; i++) pow.controller.tap('menuRight')
-    for (let i = 0; i < 3 && pow.nameScreen.selected() !== 44; i++) pow.controller.tap('menuDown')
-    pow.controller.tap('menuSelect')
-  })
+  // A typed letter leaves the cursor on OK (exe: 0x42E4E8..0x42E4F8).
+  await tap(page, 'menuSelect')
 }
 
 /**

@@ -15,7 +15,8 @@ import { SCAN_CODES } from './scanCodes'
 
 const latch = new KeyUpLatch()
 const down = new Set<ScanCode>()
-const counted = new Set<(code: ScanCode | undefined) => void>()
+type CountedKey = (code: ScanCode | undefined, event: KeyboardEvent) => void
+const counted = new Set<CountedKey>()
 const escapes = new Set<() => void>()
 
 window.addEventListener(
@@ -27,7 +28,7 @@ window.addEventListener(
     // not (0x47EB5D..0x47EB62, `lib/game/coldStart.ts`).
     if (event.code === 'Escape') for (const listener of escapes) listener()
     if (!latch.keyDown()) return
-    for (const listener of counted) listener(code)
+    for (const listener of counted) listener(code, event)
   },
   true
 )
@@ -48,8 +49,8 @@ window.addEventListener('blur', () => down.clear())
 export const keysDown = (): ReadonlySet<ScanCode> => down
 
 /** Hear every key press the latch counts, with its scan code (undefined for
- * a key DirectInput has none for); returns the unsubscribe. */
-export function onCountedKey(listener: (code: ScanCode | undefined) => void): () => void {
+ * a key DirectInput has none for) and its event; returns the unsubscribe. */
+export function onCountedKey(listener: CountedKey): () => void {
   counted.add(listener)
   return () => counted.delete(listener)
 }
