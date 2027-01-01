@@ -93,7 +93,7 @@ interface Rig {
   name: string
   /** One exe frame. */
   frame(): void
-  at(): (Point & { vx: number; vy: number; vz: number; sinking: boolean }) | null
+  at(): (Point & { vx: number; vy: number; vz: number; sinking: boolean; alpha: number }) | null
   live(): boolean
   blasted(sweep: Sweep): void
   events: BattleEvent[]
@@ -148,8 +148,9 @@ const intoThePond = (rig: Rig): Point => {
 /** Where it stands after each frame from the douse's on, below the touch,
  * and how many frames it lasted; checks it goes straight down and says it is
  * sinking all the while. */
-const sinkFrom = (rig: Rig, touched: Point): { depths: number[]; frames: number } => {
+const sinkFrom = (rig: Rig, touched: Point): { depths: number[]; alphas: number[]; frames: number } => {
   const depths: number[] = []
+  const alphas: number[] = []
   let frames = 0
   for (; frames < 600; frames++) {
     const now = rig.at()
@@ -159,9 +160,10 @@ const sinkFrom = (rig: Rig, touched: Point): { depths: number[]; frames: number 
     expect(now.x).toBe(touched.x)
     expect(now.z).toBe(touched.z)
     depths.push(now.y - touched.y)
+    alphas.push(now.alpha)
     rig.frame()
   }
-  return { depths, frames }
+  return { depths, alphas, frames }
 }
 
 /** A grenade's blast 256 to the −x side of `at`, level with it: well within
@@ -191,6 +193,9 @@ for (const { name, make } of RIGS) {
     // exe: 0x435FA8..0x435FE0 — 0x20 a frame, the douse's own frame first
     // (water-douse.md § Step by step, 0x4A8955 then 0x4A895A)…
     expect(sink.depths).toEqual(DEPTHS)
+    // exe: water-douse.md § Step by step, 0x45E1DD..0x45E1F7 — the count times
+    // five: 120 in the douse's own frame, five less a frame, 0 in the 25th (#1119).
+    expect(sink.alphas).toEqual(Array.from({ length: FRAMES }, (_, k) => 120 - 5 * k))
     // exe: 0x437D3B, 0x435FF0 — …for the 25 frames of the count, and the next
     // frame ends it.
     expect(sink.frames).toBe(FRAMES)

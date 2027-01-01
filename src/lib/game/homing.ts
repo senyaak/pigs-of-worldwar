@@ -72,6 +72,7 @@ import type { Pig } from './game'
 import { birthOffset, muzzleOffset } from './bullets'
 import type { Emit } from './events'
 import { ANGLE_UNITS, HOMING_SKILL, bearingOf, yawOfHeading } from './targeting'
+import { sinkAlpha } from './sinkFade'
 import { sinkFor, startSink } from './waterSink'
 import type { Sink } from './waterSink'
 
@@ -211,6 +212,8 @@ export interface HomingState {
     /** Water has put it out and it is going down: out of the world, so
      * nothing touches it (lib/game/waterSink.ts). */
     sinking: boolean
+    /** Its model's alpha, 0..255 (lib/game/sinkFade.ts). */
+    alpha: number
   } | null
 }
 
@@ -482,7 +485,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
             age: missile.age,
             timer: missile.timer,
             fuse: missile.fuse,
-            sinking: missile.sink !== null
+            sinking: missile.sink !== null,
+            alpha: sinkAlpha(missile.sink)
           }
         : null
     }),

@@ -49,6 +49,7 @@ const lying = (skill: number): LobShot => ({
   vy: 0,
   vz: 0,
   sinking: false,
+  alpha: 0xff,
   pose: { pitch: 0, yaw: 0 }
 })
 

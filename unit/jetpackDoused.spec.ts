@@ -19,7 +19,8 @@ import type { JetpackWorld, PackState } from '../src/lib/game/jetpack'
 import { MOTE_DEAD } from '../src/lib/game/motes'
 import type { Mote } from '../src/lib/game/motes'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
-import { SINK_FADE, SOLID_ALPHA, packLook } from '../src/lib/game/packLook'
+import { packLook } from '../src/lib/game/packLook'
+import { SINK_FADE, SOLID_ALPHA } from '../src/lib/game/sinkFade'
 import {
   EXHAUST_BEHIND,
   EXHAUST_BELOW,

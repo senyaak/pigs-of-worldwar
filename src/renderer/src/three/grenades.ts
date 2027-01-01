@@ -14,9 +14,11 @@ import type { LobShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { WEAPON_TABLE, weaponModelName } from '../../../lib/game/weapons'
 import { projectileModel } from '../../../lib/game/ammo'
+import { SOLID_ALPHA } from '../../../lib/game/sinkFade'
 import { isLobbed, isPlanted } from '../../../lib/game/grenade'
 import { createLobArt } from './lobArt'
 import { createLobMeshes } from './lobMeshes'
+import { createMeshFade } from './meshFade'
 import { NOSE_AXIS } from './noseAlong'
 import { seatLob } from './lobSeat'
 
@@ -113,8 +115,13 @@ export function createGrenadeArt(
     return art.take(held) ?? spawn?.(held) ?? null
   }
 
+  /** A sinking one goes out (three/meshFade.ts). */
+  const fade = createMeshFade()
   /** The mesh on the scene for each live lob (three/lobMeshes.ts). */
-  const meshes = createLobMeshes(root, flying, (mesh) => art.release(mesh))
+  const meshes = createLobMeshes(root, flying, (mesh) => {
+    fade.wear(mesh, SOLID_ALPHA)
+    art.release(mesh)
+  })
 
   return {
     draw(live, where) {
@@ -127,13 +134,14 @@ export function createGrenadeArt(
         const mesh = drawing[i]
         if (!mesh) continue
         mesh.visible = true
+        // A SINKING one fades as it goes down. Open water is a hole in the
+        // ground, so it is seen until it passes under the water grid
+        // (three/waterGrid.ts), which hides what lies deeper than it.
+        fade.wear(mesh, shot.alpha)
         const at = where(shot)
         // Its pose, its stand and its lift (three/lobSeat.ts).
         const lift = seatLob(mesh, shot, at)
         if (isPlanted(shot.skill)) standing.push({ base: mesh.position.y + lift })
-        // Nothing special for a SINKING one: open water is a hole in the ground,
-        // so it is seen going down until it passes under the water grid
-        // (three/waterGrid.ts), which hides what lies deeper than it.
       }
     },
     charges: () => standing,

@@ -82,6 +82,15 @@
   `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-douse.md § Step by
   step, 0x4A8955, 0x4A895A, 0x435FC5.
 
+- **A doused projectile fades out as it sinks.** Its model is drawn with an
+  alpha of five times the sink's count: 120 of 255 on the douse's own frame,
+  five less a frame, 0 on the 25th, and gone on the 26th. In flight it is 255.
+  The draw asks no kind, so a round, a lob, a missile and the jetpack's pack
+  all fade; the figure over a lob does not. `sinkAlpha` in
+  `lib/game/sinkFade.ts`, drawn by `three/meshFade.ts` on the sinking mesh's
+  own copies of its materials. `[exe]` weapons/fire/water-douse.md § Step by
+  step, 0x45E1D2, 0x45E1DD..0x45E1F7.
+
 - **What was over it goes down with it**, a figure or a "!" as it stood at the
   splash, for 24 frames or until the water grid covers it
   ([weapons/projectile-mark.md](weapons/projectile-mark.md)). `[exe]`

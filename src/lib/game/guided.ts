@@ -75,6 +75,7 @@ import { SKILL } from './skills'
 import { STILL_STICK } from './stick'
 import type { StickByte, StickBytes } from './stick'
 import { ANGLE_UNITS, yawOfHeading } from './targeting'
+import { sinkAlpha } from './sinkFade'
 import { sinkFor, startSink } from './waterSink'
 import type { Sink } from './waterSink'
 
@@ -273,6 +274,8 @@ export interface GuidedState {
     /** Water has put it out and it is going down: out of the world, so
      * nothing touches it (lib/game/waterSink.ts). */
     sinking: boolean
+    /** Its model's alpha, 0..255 (lib/game/sinkFade.ts). */
+    alpha: number
   } | null
 }
 
@@ -556,7 +559,8 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
             yaw: missile.yaw,
             timer: missile.timer,
             fuse: missile.fuse,
-            sinking: missile.sink !== null
+            sinking: missile.sink !== null,
+            alpha: sinkAlpha(missile.sink)
           }
         : null
     }),

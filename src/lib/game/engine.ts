@@ -112,6 +112,7 @@ import { dropletBodies } from './droplet'
 import type { Lobs } from './lobs'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
+import { sinkAlpha } from './sinkFade'
 import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
 import { createMines } from './mines'
@@ -2235,7 +2236,8 @@ export function createEngine(parts: EngineParts): Engine {
       // Its velocity's (vx, vz) is (cos, sin) of the yaw times a length its
       // pitch never makes nought (lib/game/guided.ts `aim`, `pitchBy`).
       heading: Math.atan2(Math.cos(yaw), Math.sin(yaw)),
-      sinking: one.sinking
+      sinking: one.sinking,
+      alpha: one.alpha
     }
   }
 
@@ -2265,7 +2267,8 @@ export function createEngine(parts: EngineParts): Engine {
     vx: one.vx,
     vy: one.vy,
     vz: one.vz,
-    sinking: one.sink !== null
+    sinking: one.sink !== null,
+    alpha: sinkAlpha(one.sink)
   })
 
   /** …and a lob's, with the pose its model wears now (lib/game/projectilePose.ts). */

@@ -34,7 +34,8 @@ const flight = (id: number, skill: number, sinking: boolean): FlightShot => ({
   vx: 0,
   vy: 0,
   vz: 0,
-  sinking
+  sinking,
+  alpha: sinking ? 120 : 0xff
 })
 
 const pack = (doused: boolean, sinking: number): PackState => ({
