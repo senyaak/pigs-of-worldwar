@@ -89,6 +89,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [menu-return-click.md](menu-return-click.md) — RETURN's `click3` after a select that came to something, screen by screen; the pad's select never clicks
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
 - [mission-colours.md](mission-colours.md) — each mission recolours its map's models and ground and the pigs: night and space dark blue, two maps brown, the rest a little lighter; which art takes it, and what pigs wear outside a battle
+- [model-light.md](model-light.md) — the one light on a battle's models: its warm and its cool shade, the props' shading upside down and patchy, the pig lit by one bone
 - [moment-sounds.md](moment-sounds.md) — the skill menu's moves, cancel and choice click on the right, a weapon drawn or put away sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound
 - [movement.md](movement.md) — a pig in the air, frame by frame; contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field

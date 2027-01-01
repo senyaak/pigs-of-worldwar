@@ -27,7 +27,7 @@ export function signBoardLooks(prop: MapProp, look: Look): Map<SignBoard['id'], 
   const geometry = readableBothWays(prop, prop.boards[0].group)
   for (const board of prop.boards) {
     const materials = [...look.materials]
-    materials[board.group] = textureMaterial(board.art, false)
+    materials[board.group] = textureMaterial(board.art, true)
     looks.set(board.id, { geometry, materials })
   }
   return looks

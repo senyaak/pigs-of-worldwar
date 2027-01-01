@@ -24,7 +24,7 @@ export type BodyArts = Readonly<Record<BodyModel, BodyArt>>
 /** One material painting the eyes or the mouth of one of the bodies. */
 interface FaceSlot {
   part: 'eyes' | 'gob'
-  material: THREE.MeshStandardMaterial
+  material: THREE.MeshBasicMaterial
 }
 
 export interface PigBodies {
@@ -49,7 +49,7 @@ const faceSlots = ({ model, textures }: BodyArt, materials: readonly THREE.Mater
     const name = (textures[group.texture]?.name ?? '').toLowerCase()
     const part = name.startsWith('eyes') ? 'eyes' : name.startsWith('gobs') ? 'gob' : null
     const material = materials[index]
-    if (!part || !(material instanceof THREE.MeshStandardMaterial)) return []
+    if (!part || !(material instanceof THREE.MeshBasicMaterial)) return []
     return [{ part, material }]
   })
 
