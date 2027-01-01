@@ -305,9 +305,20 @@
   up and goes on (0x42BFE9): [multi-player-setup.md](multi-player-setup.md).
 - `[exe]` **NETWORK opens NETWORK: CONNECT**, record 47 (action 1):
   [network-screens.md](network-screens.md).
-- `[gap]` **Record 16's own furniture** — the block the
-  draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
-  the slot springs (0x4242AD..0x42432F) — is unread: senyaak/pigs-disasm#643.
+- `[exe]` **Four plates at MULTI-PLAYER's left say who plays each slot**
+  (`frontend/multi-player-pieces.md`, proved tick by tick by
+  `frontend/multi-player-pieces.py`): `com_man` at x 8, y 114 + 78 a slot,
+  with a gamepad `pcpad` on it for PLAYER and a chip `pcchip` for CPU; an OFF
+  slot has none (0x41D099..0x41D282, 0x4242AD). The same plate squeezed to 40
+  pixels fills the strip to the screen's edge (0x41D256). The pictures turn
+  slowly, all together, 62 pixels wide to 53 and back twice in 58.5 ticks
+  (0x41D0AE, 0x424331); the plates do not. They come from the left without
+  waiting for the rack, a chip home on tick 6 and a gamepad on 7 (0x41B954). A
+  slot stepped to another picture goes out to −250, changes it there and is
+  home on tick 14; stepped back before it is out, it turns round where it is
+  (0x4242DB..0x42431A). The leave takes all four to −300, off the screen on
+  tick 3, the pictures no longer turning (0x42570A). The lit row plays no part.
+  `ui/slotPlates.ts`, `ui/multiPlayer.ts`.
 - `[exe]` **DONE opens MULTI-PLAYER SELECT LEVEL**, record 28: fetext 105
   over SURVIVAL-NOVICE, SURVIVAL-EXPERT, SURVIVAL-STRATEGY, DEATH MATCH,
   GENERATE and LEVEL SETUP, with a record of its own beside each item before
