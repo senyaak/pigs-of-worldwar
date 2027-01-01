@@ -116,7 +116,7 @@ test('R1: the turn opens on 0x37 for a human, 0x1C for the computer, one pass ea
     const { core, anim } = turnOf(acting, computer, () => 0x4000 / 0x8000)
     anim.setClip(acting, 27)
     const before = anim.wornBy(acting).revision
-    announceTurn(core)
+    announceTurn(core, true)
     // exe: 0x4727F8 — SetAnim starts the clip over from its first frame.
     expect(anim.wornBy(acting)).toMatchObject({
       index: computer ? 0x1c : 0x37,
@@ -131,7 +131,7 @@ test('R1: the turn opens on 0x37 for a human, 0x1C for the computer, one pass ea
 test('R1: through START OF TURN the opening clip plays its pass, then the picker', { tag: '@nodata' }, () => {
   const acting = pigAt(1)
   const { core, anim } = turnOf(acting, false, () => 0x4000 / 0x8000)
-  announceTurn(core)
+  announceTurn(core, true)
   const started = anim.wornBy(acting).revision
   // The card's frames: no stand stamped over it — the standing state lets an
   // idle clip run (0x46F3A6; 0x37 is one, 0x471FC0).

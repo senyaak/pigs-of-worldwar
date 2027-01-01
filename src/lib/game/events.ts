@@ -843,6 +843,10 @@ export type BattleEvent =
    * is inside a vehicle or a building — the two things `Pig::React(7)` tests
    * before it speaks (0x472512, 0x4724FE): a poisoned pig makes the `P_SICK`
    * noise instead, quieter inside (audio/pigNoise.ts).
+   *
+   * `opens` is whether the turn has that opening at all: not one the sergeant
+   * started with a hint or a goad (0x48FBC7; lib/game/battle/handover.ts,
+   * `startTurn`), which is never the computer's.
    */
   | {
       kind: 'turnBegan'
@@ -855,6 +859,7 @@ export type BattleEvent =
       origin: Pig['origin']
       poisoned: boolean
       sheltered: boolean
+      opens: boolean
     }
   /**
    * **A PIG PICKED in PIG SELECTION**, the SELECT PIG option's mode 5: the

@@ -117,7 +117,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sergeant-multiplayer.md](sergeant-multiplayer.md) — what he says in a game of more than one player: the hurry-up pool of files 13 and 14 between ten and six seconds left, and praise or commiseration in the acting side's own nation's file, 15 + its skin
 - [sergeant-promotion-hint.md](sergeant-promotion-hint.md) — what he says on the squad screen, once a launch, to a team with points and no career: file 22, with the light on the first pig and the music stopped; no help box is ever drawn
 - [sergeant-turn-end.md](sergeant-turn-end.md) — what he says as a turn ends: nothing with SPEECH off or while he still talks, else praise for a kill while ahead, file 03, or commiseration for a loss while behind, file 01
-- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad, file 04 when he leads and 02 when he trails
+- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad, file 04 when he leads and 02 when he trails; either takes the turn's opening away
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain; the targeting view's fade to black and lifted haze
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
