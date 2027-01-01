@@ -17,8 +17,8 @@
 // FLAT, `threshold/50` points (200·1/50 = 4, snapped to 508/128ths by a
 // divide-through-127 dance; 250·1/50 = 5, to 635/128ths), kind 4, with sound
 // 0x47 — 71, P_LAND1, at volume 90 — played ahead of it (`slammed`;
-// audio/battle.ts). Water tiles and a handful of object types are skipped at
-// the call sites. So: a qualifying contact costs four points on the ground and
+// audio/battle.ts). The landscape's site skips the water types and the object's
+// a handful of object types. So: a qualifying contact costs four points on the ground and
 // five on an object's top, a soft one nothing, and a chain of hard bounces is
 // charged per bounce.
 //
@@ -35,6 +35,7 @@ import { Cause, hurtPig, isDead } from './health'
 import { originY } from './body'
 import { answerLanding, answerPlain, answerWater } from './landing'
 import type { LocomotionState } from './locomotion'
+import { WATER_TYPES } from './terrain'
 import type { Emit } from './events'
 import type { Pig } from './game'
 
@@ -88,9 +89,12 @@ export const OBJECT_FALL_POINTS = 635 / 128
  * the object's gate and price (0x477713), and winded again (0x471325): `topImpact`,
  * `movement/landing.md` § A top and the ground in one frame.
  *
- * A flying contact on a wet tile makes no landing: the damage arm is passed by
- * there (0x47726c..0x477274) and the handler takes its water arm, whose noise
- * `answerWater` makes.
+ * The ground's own contact on a tile of a water type (`WATER_TYPES`) passes the
+ * damage arm by, and P_LAND1 with it (0x47726c..0x477274). The type alone is
+ * asked, so the dry half of a shore or a swamp costs nothing either
+ * (`water/see-through-dry.md`), while the ladder is climbed there as on land. An
+ * object's contact asks no tile (0x4776e5..0x477713). On a wet point there is no
+ * landing at all: the handler takes its water arm, whose noise `answerWater` makes.
  */
 export function chargeLanding(
   pig: Pig,
@@ -105,7 +109,7 @@ export function chargeLanding(
   if (landed !== null && !landed.flying) {
     answerPlain(pig, landed, emit)
   } else if (landed !== null) {
-    chargeFall(pig, landed, training, emit)
+    if (landed.onObject || !WATER_TYPES.has(landed.surface)) chargeFall(pig, landed, training, emit)
     answerLanding(pig, state, landed, emit)
   }
   if (top === null) return
