@@ -116,7 +116,8 @@ interface Rig {
   pass(): Call[]
   stand: Stand
   game: { handovers: number; currentPig: Pick<Pig, 'carrying' | 'holding'> }
-  menu: { open: boolean }
+  /** The menu: whether it is up, and whether its first cell holds a skill. */
+  menu: { open: boolean; filled: boolean }
   /** The pause as the app keeps it. */
   pause: { on: boolean }
   turn: { ours: boolean }
@@ -172,7 +173,7 @@ async function rig(
     selectPass: verb('selectPass')
   } as unknown as Battle)
   const game: Rig['game'] = { handovers: 0, currentPig: { carrying: [], holding: null } }
-  const menu = { open: false }
+  const menu = { open: false, filled: true }
   const pause = { on: false }
   const turn = { ours: true }
   const skills: SkillMenu = {
@@ -188,6 +189,7 @@ async function rig(
       menu.open = false
       calls.push(['menu', false])
     },
+    cursorMoves: () => menu.filled,
     move: verb('menuMove'),
     chosen: () => SKILL.RIFLE,
     selectable: () => true,
@@ -475,8 +477,7 @@ test.describe('R1 a button held through', () => {
   })
 
   test('the skill menu: a direction pressed is one step and one sound, held it is no more', { tag: '@nodata' }, async () => {
-    const { controller, pass, menu, game } = await rig()
-    give(game.currentPig.carrying, SKILL.RIFLE, 1)
+    const { controller, pass, menu } = await rig()
     menu.open = true
     pass()
     const moved = (calls: Call[]): Call[] => calls.filter(([name, what]) => name === 'menuMove' || what === 'menuMoved')
@@ -504,8 +505,12 @@ test.describe('R1 a button held through', () => {
   })
 
   test('…and with no skill in its first cell the menu has no cursor and no sound', { tag: '@nodata' }, async () => {
-    const { controller, pass, menu } = await rig()
+    const { controller, pass, menu, game } = await rig()
     menu.open = true
+    menu.filled = false
+    // The pig has gained a skill since the menu was built: its cells are asked
+    // and not the kit.
+    give(game.currentPig.carrying, SKILL.RIFLE, 1)
     pass()
     controller.press('turnRight')
     // exe: 0x493077..0x49308A — the page's first cell empty goes past all four
@@ -539,8 +544,7 @@ test.describe('R1 a button held through', () => {
 
   test('the skill menu: what is pressed with PAUSE neither acts nor sounds', { tag: '@nodata' }, async () => {
     for (const key of ['turnRight', 'fire', 'action'] as const) {
-      const { controller, pass, menu, game } = await rig()
-      give(game.currentPig.carrying, SKILL.RIFLE, 1)
+      const { controller, pass, menu } = await rig()
       menu.open = true
       pass()
       controller.press('pause')
