@@ -1,6 +1,5 @@
 // PHASE 002 (domain) — A HIT DURING THE FUSE OF A SKILL THAT KEEPS ITS OWN
-// CALLS IT OFF: a swing, 52 HEALING HANDS, 53 MEDIC and 56 SHOCKWAVE, each
-// pressed in a whole headless engine.
+// CALLS IT OFF: a swing and 51..56, each pressed in a whole headless engine.
 //
 // `Pig::Fire` raises the pending shot and its ten-frame fuse for every skill
 // pressed through it (0x469374, 0x46937B; `weapons/fire/
@@ -14,157 +13,29 @@
 
 import { expect, test } from '@playwright/test'
 
-import type { ClipFrames } from '../src/lib/game/clipPose'
-import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
-import type { Engine } from '../src/lib/game/engine'
-import { createBus } from '../src/lib/game/events'
-import type { BattleEvent } from '../src/lib/game/events'
-import { Game } from '../src/lib/game/game'
-import type { Pig } from '../src/lib/game/game'
+import { STEP_SECONDS } from '../src/lib/game/engine'
 import { hurtPig, maxHealthFor } from '../src/lib/game/health'
-import { amountOf, give } from '../src/lib/game/inventory'
-import { firesFromMenu } from '../src/lib/game/menuFired'
-import { FIRE_FUSE } from '../src/lib/game/shot'
+import { amountOf } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
-import { weaponOf } from '../src/lib/game/weapons'
-import type { Bone } from '../src/lib/formats/hir'
-import { terrain, terrainBlocks } from './fixture'
+import { FUSE_STEPS, HELD, skillScene as scene } from './skillScene'
 
 /** 4 SWORD, one of the five blades of `Pig::Fire`'s arm 0x469415, and not one
  * the kit already has without limit. */
 const SWORD = 4
-/** How many of the skill the pig holds before the press. */
-const HELD = 5
-
 /** The skills that count a fuse of their own (lib/game/strikes.ts,
- * lib/game/healing.ts, lib/game/firstAid.ts, lib/game/shockwave.ts). */
+ * lib/game/healing.ts, lib/game/gesture.ts). */
 const SKILLS = [
   { name: 'a swing', skill: SWORD },
+  { name: '51 SUICIDE', skill: SKILL.SUICIDE },
   { name: '52 HEALING HANDS', skill: SKILL.HEALING_HANDS },
   { name: '53 MEDIC', skill: SKILL.MEDIC },
+  { name: '54 PICK POCKET', skill: SKILL.PICK_POCKET },
+  { name: '55 HIDE', skill: SKILL.HIDE },
   { name: '56 SHOCKWAVE', skill: SKILL.SHOCKWAVE }
 ]
 
-const CLIP_FRAMES = 20
-const BONES = 15
-const CLIPS: ClipFrames[] = Array.from({ length: 100 }, () => ({
-  frameCount: CLIP_FRAMES,
-  rotations: new Float32Array(CLIP_FRAMES * BONES * 3)
-}))
-const SKELETON: Bone[] = Array.from({ length: BONES }, (_, bone) => ({
-  parentIndex: bone === 0 ? -1 : 0,
-  x: 0,
-  y: 0,
-  z: 0
-}))
-
-/** What only the skill going off announces: the swing's whoosh, the hands
- * landing or finding nobody, the kit, the burst. */
-const DEEDS: ReadonlySet<BattleEvent['kind']> = new Set([
-  'whoosh',
-  'struck',
-  'healBegan',
-  'healFailed',
-  'healed',
-  'blasted'
-])
-
-interface Scene {
-  game: Game
-  engine: Engine
-  pig: Pig
-  other: Pig
-  step: (count?: number) => void
-  /** Step until `done`, within a minute. */
-  until: (done: () => boolean, what: string) => void
-  /** The skill used, on one step: FIRE, or the menu's choice for the one the
-   * menu fires. */
-  use: () => void
-  /** Hurt a pig as a blow does: `hurtPig`, then `damaged`, on the battle's
-   * own bus. */
-  blow: (pig: Pig, amount: number) => void
-  /** The skill's attack clips put on since the press. */
-  clips: () => number
-  /** What the skill going off announced since the press. */
-  deeds: () => BattleEvent['kind'][]
-}
-
-/** The acting pig with `skill` drawn, and a pig of the other side out of reach
- * of everything it does. */
-const scene = (skill: number): Scene => {
-  const game = new Game({
-    players: [
-      { name: 'A', pigNames: ['acting'] },
-      { name: 'B', pigNames: ['other'] }
-    ],
-    spawns: [
-      { x: 0, z: 0, heading: 0 },
-      { x: 9000, z: 9000, heading: 0 }
-    ]
-  })
-  const [pig, other] = game.players.flatMap((player) => player.pigs)
-  const heard: BattleEvent[] = []
-  const bus = createBus()
-  bus.on((event) => heard.push(event))
-  const flat = (): number => 0
-  const engine = createEngine({
-    world: {
-      game,
-      blocks: terrainBlocks(flat),
-      terrainArt: [],
-      objects: [],
-      clips: CLIPS,
-      skeleton: SKELETON,
-      map: 'SPEC',
-      parachutes: false
-    },
-    bus,
-    onChanged: () => {},
-    query: terrain(flat)
-  })
-  const step = (count = 1): void => {
-    for (let k = 0; k < count; k++) engine.update(STEP_SECONDS)
-  }
-  const until = (done: () => boolean, what: string): void => {
-    for (let k = 0; !done(); k++) {
-      if (k >= 3600) throw new Error(`not in a minute: ${what}`)
-      step()
-    }
-  }
-  step()
-  game.cutTurnStart()
-  give(pig.carrying, skill, HELD)
-  pig.holding = skill
-  step()
-  until(() => engine.battle.view().mayAct, 'the skill is out')
-  heard.length = 0
-  return {
-    game,
-    engine,
-    pig,
-    other,
-    step,
-    until,
-    use: () => {
-      if (firesFromMenu(skill)) engine.battle.announce({ kind: 'chose', skill })
-      else engine.battle.setFiring(true, true)
-      step()
-      engine.battle.setFiring(false, false)
-    },
-    blow: (target, amount) => {
-      hurtPig(target, amount, false, engine.battle.announce)
-      engine.battle.announce({ kind: 'damaged', at: { ...target.position }, amount, pig: target.id, blow: true })
-    },
-    clips: () =>
-      heard.filter((one) => one.kind === 'clip' && one.pig === pig.id && one.index === weaponOf(skill).attackClip)
-        .length,
-    deeds: () => heard.map((one) => one.kind).filter((kind) => DEEDS.has(kind))
-  }
-}
-
-/** Engine steps of the fuse, and a second well past the fuse and the clip. */
-const FUSE_STEPS = Math.round(FIRE_FUSE / STEP_SECONDS)
-const WELL_PAST = FUSE_STEPS + Math.round(2 / STEP_SECONDS)
+/** A time well past the fuse and the longest clip, 52's 74 frames. */
+const WELL_PAST = FUSE_STEPS + Math.round(4 / STEP_SECONDS)
 
 for (const { name, skill } of SKILLS) {
   test(`R1 ${name} goes off when nothing hurts the pig`, { tag: '@nodata' }, () => {

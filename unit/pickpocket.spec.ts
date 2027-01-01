@@ -11,6 +11,7 @@ import { test, expect } from '@playwright/test'
 import { STEAL_SLOT_CAP, createPockets, stealTarget } from '../src/lib/game/pickpocket'
 import { UNLIMITED, amountOf, give } from '../src/lib/game/inventory'
 import { outfit } from '../src/lib/game/kits'
+import { FIRE_FUSE } from '../src/lib/game/shot'
 import { SKILL } from '../src/lib/game/skills'
 import { NO_BODY } from '../src/lib/game/body'
 import type { Pig } from '../src/lib/game/game'
@@ -39,12 +40,18 @@ const field = (
   roll = 0
 ): { pockets: ReturnType<typeof createPockets>; heard: BattleEvent[] } => {
   const heard: BattleEvent[] = []
-  // No clips to time: the verdict lands at the press, which is what a bare
-  // spec wants.
+  // No clips to time: the verdict lands at the end of the fuse, which is what a
+  // bare spec wants.
   const pockets = createPockets({ pigs: () => pigs, clips: [], random: () => roll }, (event) =>
     heard.push(event)
   )
   return { pockets, heard }
+}
+
+/** The press, and its fuse run out. */
+const steal = (pockets: ReturnType<typeof createPockets>, thief: Pig): void => {
+  pockets.begin(thief)
+  pockets.update(FIRE_FUSE)
 }
 
 test('the WHOLE slot crosses — and the victim does not react', { tag: '@nodata' }, () => {
@@ -55,7 +62,8 @@ test('the WHOLE slot crosses — and the victim does not react', { tag: '@nodata
   victim.carrying.push({ skill: SKILL.GRENADE, amount: 3 })
   const { pockets, heard } = field([thief, victim])
   expect(pockets.begin(thief)).toBe(true)
-  // The whole three, never one — and the charge went at the press.
+  pockets.update(FIRE_FUSE)
+  // The whole three, never one — and the charge went with them.
   expect(amountOf(thief.carrying, SKILL.GRENADE)).toBe(3)
   expect(amountOf(victim.carrying, SKILL.GRENADE)).toBe(0)
   expect(amountOf(thief.carrying, SKILL.PICK_POCKET)).toBe(1)
@@ -70,13 +78,13 @@ test('nobody in the cone, and a victim with empty pockets — the two refusals',
   const behind = pigAt(0, -300, 2)
   behind.carrying.push({ skill: SKILL.RIFLE, amount: 5 })
   const { pockets, heard } = field([thief, behind])
-  pockets.begin(thief)
+  steal(pockets, thief)
   expect(heard.find((one) => one.kind === 'stealFailed')).toMatchObject({ reason: 'reach' })
   expect(amountOf(behind.carrying, SKILL.RIFLE)).toBe(5)
   // …and a broke victim in front.
   const broke = pigAt(0, 400, 3)
   const second = field([thief, broke])
-  second.pockets.begin(thief)
+  steal(second.pockets, thief)
   expect(second.heard.find((one) => one.kind === 'stealFailed')).toMatchObject({
     reason: 'nothing'
   })
@@ -101,7 +109,7 @@ test('at FOURTEEN slots the loot vanishes — the victim still loses it', { tag:
   const victim = pigAt(0, 500, 2)
   victim.carrying.push({ skill: SKILL.BAZOOKA, amount: 2 })
   const { pockets, heard } = field([thief, victim])
-  pockets.begin(thief)
+  steal(pockets, thief)
   expect(amountOf(victim.carrying, SKILL.BAZOOKA)).toBe(0)
   expect(amountOf(thief.carrying, SKILL.BAZOOKA)).toBe(0)
   // The theft still HAPPENED — the event says so, the loot just never
@@ -120,7 +128,7 @@ test('#1076 R4: the slot is picked by its place in rising skill order', { tag: '
     victim.carrying = outfit(10)
     give(victim.carrying, SKILL.GRENADE, 3)
     const { pockets, heard } = field([thief, victim], (place + 0.5) / rising.length)
-    pockets.begin(thief)
+    steal(pockets, thief)
     // exe: 0x47C46A..0x47C48E lists the slots in order, 0x47C4F6..0x47C504 picks
     // the roll's place on that list.
     expect(heard.find((one) => one.kind === 'stole'), `place ${place}`).toMatchObject({ skill })
@@ -132,7 +140,7 @@ test('#1076 R1: a theft re-sorts both sides, the loot at its place in the thief�
   thief.carrying = [54, 11, 2].map((skill) => ({ skill, amount: UNLIMITED }))
   const victim = pigAt(0, 500, 2)
   victim.carrying = [SKILL.TNT, 57, SKILL.GRENADE].map((skill) => ({ skill, amount: 1 }))
-  field([thief, victim]).pockets.begin(thief)
+  steal(field([thief, victim]).pockets, thief)
   // exe: 0x47C652 the thief, 0x47C6A9 the victim with the stolen slot dropped.
   expect(thief.carrying.map((slot) => slot.skill)).toEqual([2, 11, SKILL.TNT, 54])
   expect(victim.carrying.map((slot) => slot.skill)).toEqual([SKILL.GRENADE, 57])
@@ -146,7 +154,7 @@ test('#1076 R2: a theft caps the thief at 99 even when the loot only stacks, or 
   ]
   const victim = pigAt(0, 500, 2)
   victim.carrying = [{ skill: SKILL.GRENADE, amount: 5 }]
-  field([stacker, victim]).pockets.begin(stacker)
+  steal(field([stacker, victim]).pockets, stacker)
   // exe: skills/slot-resort.md — a stacked loot goes to the same re-sort
   // (0x47C5FB to 0x47C650), which cuts 103 to 99 (0x469060..0x469067).
   expect(amountOf(stacker.carrying, SKILL.GRENADE)).toBe(99)
@@ -156,7 +164,7 @@ test('#1076 R2: a theft caps the thief at 99 even when the loot only stacks, or 
   full.carrying.push({ skill: SKILL.PICK_POCKET, amount: UNLIMITED })
   const other = pigAt(0, 500, 2)
   other.carrying = [{ skill: SKILL.BAZOOKA, amount: 2 }]
-  field([full, other]).pockets.begin(full)
+  steal(field([full, other]).pockets, full)
   // exe: …and so does one with no room (0x47C605 to 0x47C650).
   expect(full.carrying).toHaveLength(STEAL_SLOT_CAP)
   expect(amountOf(full.carrying, 30)).toBe(99)

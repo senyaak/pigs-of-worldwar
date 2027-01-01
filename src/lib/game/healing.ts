@@ -24,6 +24,7 @@ import { PHASE_UNITS, turnBetween } from './melee'
 import { SKILL } from './skills'
 import { weaponOf } from './weapons'
 import { FIRE_FUSE } from './shot'
+import { ON_THE_FRAME } from './frameClock'
 import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
@@ -161,8 +162,13 @@ export interface Heals {
   /** What the last search measured, or null before there has been one. */
   lastAttempt(): HealReport | null
   /** The healer was hurt, for any amount but none: hands still in their fuse
-   * are never laid on (`Attack.hurt`, lib/game/attack.ts). */
+   * are never laid on (`Attack.hurt`, lib/game/attack.ts). Once clip 78 is on,
+   * its event 65 comes all the same: the event asks for no flag. */
   hurt(): void
+  /** The healer was thrown: the flight's clip took the Heal clip's place
+   * (0x470CF5), and an event 65 still to come never does. Nothing is spent,
+   * the debit being the arm's. */
+  thrown(): void
   /** Forget a heal in progress — a new turn, or a warp. */
   reset(): void
 }
@@ -181,12 +187,6 @@ export interface Heals {
  * on 43 frames after the press.
  */
 export const HEAL_PHASE = 1815
-
-/** The fuse and the clip are counted in seconds a step at a time, and ten
- * 40 ms steps do not sum to 0.4 exactly in floating point: what is left
- * under this is the frame already run out, so the clip goes on at the tenth
- * step and not the eleventh. */
-const ON_THE_FRAME = 1e-9
 
 /** Where a laying-on has got to: the fuse burning, or the Heal clip on. */
 enum Stage {
@@ -312,6 +312,9 @@ export function createHealing(world: HealWorld, emit: Emit): Heals {
     lastAttempt: () => report,
     hurt() {
       if (pending?.stage === Stage.Fuse) pending = null
+    },
+    thrown() {
+      if (pending?.stage === Stage.Clip) pending = null
     },
     // A heal cut short — the clock, a warp — still goes through: the press
     // was answered, the rule the other gestures follow (lib/game/firstAid.ts).

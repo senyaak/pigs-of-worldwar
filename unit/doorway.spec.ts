@@ -51,6 +51,7 @@ import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { TerrainTile } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { quietPress } from './quietPress'
 import { quietWalk } from './quietWalk'
 
 const FRAME = 1 / 25
@@ -123,6 +124,7 @@ const inside = (
   bus.on((event) => heard.push(event))
   const core = {
     ...quietWalk(),
+    ...quietPress(),
     game,
     query,
     scenery: { obstacles, remaining: () => [] },

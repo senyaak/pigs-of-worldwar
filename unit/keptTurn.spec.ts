@@ -60,6 +60,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import { quietWalkHome, stepAshore } from './ashore'
 import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
+import { quietPress } from './quietPress'
 import { quietGate } from './quietGate'
 import { noEjects, quietWalk } from './quietWalk'
 
@@ -174,9 +175,10 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     shot: (who, acted) => bus.emit({ kind: 'shot', pig: who.id, skill: acted })
   }
   const attack = createAttack(parts)
-  const quiet = { running: () => false, hurt: () => {} }
+  const presses = quietPress()
   core = {
     ...quietGate(),
+    ...presses,
     game,
     query,
     bus,
@@ -187,19 +189,12 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     intent: { walk: 0, turn: 0, walkKeys: false, pairs: NO_PAIRS, aim: 0, sighting: false, firing: false, fired: false },
     stick: { now: [0, 0, 0, 0], last: [0, 0, 0, 0] },
     scenery: { obstacles: NO_OBSTACLES, remaining: () => [], holding: () => false, crateTurn: () => [], counting: () => false },
-    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {} },
+    anim: { setClip: () => {}, overlay: () => {}, animating: () => false, playOnce: () => {}, wornBy: () => ({ index: null }) },
     attack,
     sights: { angle: () => AIM_45, handed: () => 0 },
-    heals: quiet,
-    pockets: quiet,
-    hides: { ...quiet, decoys: () => [] },
-    sacrifice: quiet,
-    firstAid: quiet,
-    shockwave: quiet,
-    airStrike: quiet,
     homingAim: { open: () => false, putAway: () => {} },
     blastCamera: { open: () => false },
-    swings: { running: () => false, swinging: () => false, update: () => {}, hurt: () => {} },
+    swings: { ...presses.swings, swinging: () => false, update: () => {} },
     tumbles: { live: () => 0, has: () => false, aloft: () => false, flight: () => undefined },
     walkHome: quietWalkHome({ everyone: () => pigs, query, drowning, emit: bus.emit }),
     madRun: { holding: () => false, running: () => false },
