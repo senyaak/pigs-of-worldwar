@@ -120,6 +120,8 @@ export interface BattleState {
    * up in `handOver`, or, on a turn something comes down on, the frame
    * `arriving` falls. */
   wasDropping: boolean
+  /** The battle has started (lib/game/battle/opening.ts). */
+  opened: boolean
   /** START OF GAME waits for a still world before the first turn's card goes up:
    * the battle started with a generated level's pigs not landed yet
    * (lib/game/battle/openingWait.ts). */
@@ -234,8 +236,8 @@ export interface BattleState {
    * by itself (lib/game/battle/mineLay.ts). Null while it is down. */
   mineAgainFrom: BattleState['clock'] | null
   /** The look above the pig the camera mode the turn ended in left, 4096ths:
-   * mode 4's after a weapon put away by the clock running out or a RIFLE BURST's
-   * hit, else none (lib/game/battle/runOut.ts, lib/game/battle/hitCamera.ts,
+   * mode 4's after a weapon the turn's end put away or a RIFLE BURST's
+   * hit, else none (lib/game/battle/endTurnCamera.ts, lib/game/battle/hitCamera.ts,
    * lib/game/passCamera.ts). */
   leftLook: number
   /** The skill the menu has fired, 53 or 55, until this step's fire answers it
@@ -370,6 +372,13 @@ export interface BattleState {
    * 56 open their blast's camera from where the press view left it
    * (lib/game/blastCamera.ts). */
   pressCut: PressCut | null
+  /** The press was under way as the pig being played was last hurt, which calls it
+   * off before its blow is heard (lib/game/battle/endTurnCamera.ts). */
+  pressedAtHurt: boolean
+  /** The camera stays on the pig and off the spot a blow's wait is on: the end of this
+   * turn put a weapon away (lib/game/battle/endTurnCamera.ts), or what burst was the
+   * pack of a pilot who had let it go (lib/game/battle/listeners.ts). */
+  spotUnseen: boolean
   /** How many pauses have given the camera back this battle
    * (lib/game/battle/cameraBack.ts). */
   cameraReturns: number
@@ -411,6 +420,7 @@ export const createState = (
   askedOn: null,
   faulted: false,
   wasDropping: true,
+  opened: false,
   openingWaits: false,
   pregame: null,
   arriving: false,
@@ -470,6 +480,8 @@ export const createState = (
   riding: false,
   press: null,
   pressCut: null,
+  pressedAtHurt: false,
+  spotUnseen: false,
   cameraReturns: 0,
   homeTouches: new Map(),
   clock: 0,
