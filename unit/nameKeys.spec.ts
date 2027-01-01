@@ -13,8 +13,8 @@ import type { NameScreen, Naming } from '../src/renderer/src/ui/nameScreen'
 
 const page = globalThis as unknown as Record<'window' | 'document', unknown>
 const kept = { window: page.window, document: page.document }
-/** One window for the file: `input/keyboard.ts` listens to the one it is first
- * imported with, and no other unit spec imports it. */
+/** The file's own window: the screen binds its keys to it, and the keyboard is
+ * told to watch it (`watchKeyboard`), whichever spec loaded the modules first. */
 const host = Object.assign(new EventTarget(), { api: {} })
 
 const ENTER = 44
@@ -47,14 +47,18 @@ let screen: NameScreen
 /** Every action the controller was given. */
 const actions: Action[] = []
 let unhook = (): unknown => undefined
+let unwatch = (): void => {}
 
 test.beforeAll(async () => {
   page.window = host
   page.document = Object.assign(new EventTarget(), {
     getElementById: () => Object.assign(new EventTarget(), { width: 0, height: 0, getContext: () => null })
   })
+  const { watchKeyboard } = await import('../src/renderer/src/input/keyboard')
   const { controller } = await import('../src/renderer/src/input/controller')
   const { initNameScreen } = await import('../src/renderer/src/ui/nameScreen')
+  // As `main.ts` does, before the screen binds its own.
+  unwatch = watchKeyboard(host as unknown as Window)
   unhook = controller.onAction((action) => void actions.push(action))
   screen = initNameScreen({ onName: () => {}, onBack: () => {}, onEscape: () => {} })
   // exe: 0x47EB68..0x47EB6F — the session's first key-up arms the latch.
@@ -66,6 +70,7 @@ test.beforeEach(() => {
 test.afterEach(() => screen.leave())
 test.afterAll(() => {
   unhook()
+  unwatch()
   Object.assign(page, kept)
 })
 

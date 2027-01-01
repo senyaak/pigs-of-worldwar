@@ -19,31 +19,37 @@ type CountedKey = (code: ScanCode | undefined, event: KeyboardEvent) => void
 const counted = new Set<CountedKey>()
 const escapes = new Set<() => void>()
 
-window.addEventListener(
-  'keydown',
-  (event) => {
-    const code = SCAN_CODES.get(event.code)
-    if (code !== undefined) down.add(code)
-    // ESC raises the skip-the-rest flag BEFORE the latch is tested, armed or
-    // not (0x47EB5D..0x47EB62, `lib/game/coldStart.ts`).
-    if (event.code === 'Escape') for (const listener of escapes) listener()
-    if (!latch.keyDown()) return
-    for (const listener of counted) listener(code, event)
-  },
-  true
-)
-window.addEventListener(
-  'keyup',
-  (event) => {
-    const code = SCAN_CODES.get(event.code)
-    if (code !== undefined) down.delete(code)
-    latch.keyUp()
-  },
-  true
-)
+const keyDown = (event: KeyboardEvent): void => {
+  const code = SCAN_CODES.get(event.code)
+  if (code !== undefined) down.add(code)
+  // ESC raises the skip-the-rest flag BEFORE the latch is tested, armed or
+  // not (0x47EB5D..0x47EB62, `lib/game/coldStart.ts`).
+  if (event.code === 'Escape') for (const listener of escapes) listener()
+  if (!latch.keyDown()) return
+  for (const listener of counted) listener(code, event)
+}
+const keyUp = (event: KeyboardEvent): void => {
+  const code = SCAN_CODES.get(event.code)
+  if (code !== undefined) down.delete(code)
+  latch.keyUp()
+}
 // A window that loses focus never sees its keys come up: nothing is down
 // once it is away (the controller drops its own the same way).
-window.addEventListener('blur', () => down.clear())
+const away = (): void => down.clear()
+
+/** Look at every key `source` gets from here on. The app calls it once, with
+ * its window, before any screen binds keys of its own; returns the unwatch. */
+export function watchKeyboard(source: Window): () => void {
+  source.addEventListener('keydown', keyDown, true)
+  source.addEventListener('keyup', keyUp, true)
+  source.addEventListener('blur', away)
+  return () => {
+    source.removeEventListener('keydown', keyDown, true)
+    source.removeEventListener('keyup', keyUp, true)
+    source.removeEventListener('blur', away)
+    away()
+  }
+}
 
 /** The keys down now, by scan code. */
 export const keysDown = (): ReadonlySet<ScanCode> => down
