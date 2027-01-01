@@ -245,6 +245,17 @@
   cell, and its menu opens on SKIP TURN's (`skills/menu-cursor.md` § Where the
   cursor starts, 0x492AB2..0x492ACC). `src/renderer/src/ui/skillMenu.ts`;
   `unit/skillMenuCursor.spec.ts`, `unit/skillMenuCells.spec.ts`.
+- `[exe]` **A direction moves the skill menu's cursor one window a press**
+  (`skills/menu-cursor.md` § The four arms, 0x493077..0x4932DE), and it stops at
+  the grid's edges: it does not wrap, nor go on to the next row. It never stands
+  on an empty window by a press: down or right towards one goes to SKIP TURN
+  (0x4931AF, 0x4932D1), up or left to the last skill (0x493108..0x493141,
+  0x493232..0x49326B). Up or down goes before left or right when both are pressed
+  at once (0x4931BC), and SELECT in that step takes the window reached (0x4932E4).
+  On a menu of SKIP TURN alone they do nothing (0x493077..0x49308A). The clicks
+  are in [moment-sounds.md](moment-sounds.md). `cellTowards`,
+  `src/renderer/src/ui/skillMenuCells.ts`; `cursorSteps`, `lib/game/controls.ts`;
+  `unit/skillMenuCursor.spec.ts`, `unit/battlePad.spec.ts`.
 - `[exe]` **SKIP TURN stands in the bottom right window, cell 15, whatever the
   pig has** (`skills/menu.md` § The builder, 0x468F13..0x468F39): what the pig
   may choose from fills the windows in order from the top left, fifteen at most
@@ -282,6 +293,5 @@
 - `[gap]` **What the skill menu does not draw yet** (`skills/menu-draw.md`): a
   cell's count is the frontend's CHARS2 letters where the exe blits one 6×10
   digit of `smlfont.bmp`; a cell with none left is not half-toned with
-  `smlhalft.bmp`; a newly chosen skill's icon and the highlight do not fly to
-  the weapon slot as the menu slides away; and the cursor's moves are the
-  remake's, not 0x4930BF..0x4932DE's.
+  `smlhalft.bmp`; and a newly chosen skill's icon and the highlight do not fly to
+  the weapon slot as the menu slides away.

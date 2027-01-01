@@ -47,6 +47,7 @@ const shutMenu: SkillMenu = {
   toggle: () => false,
   refill: () => {},
   close: () => {},
+  cursorMoves: () => false,
   move: () => {},
   chosen: () => null,
   selectable: () => false,

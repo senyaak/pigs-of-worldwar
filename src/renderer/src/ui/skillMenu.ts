@@ -28,10 +28,9 @@ import type { Font } from './font'
 import { loadArchiveBmps, loadTims } from './sprites'
 import type { Sprite, SpriteSet } from './sprites'
 import { reportFailure } from '../failures/report'
-import { cellAlong, menuCells, openingCell } from './skillMenuCells'
+import { cellTowards, cursorMoves, menuCells, openingCell } from './skillMenuCells'
 import type { MenuCells } from './skillMenuCells'
 import {
-  COLUMNS,
   FRAME_ART,
   captionOf,
   captionPoint,
@@ -79,7 +78,10 @@ export interface SkillMenu {
    */
   refill(carrying: Slot[]): void
   close(): void
-  /** Move the cursor. */
+  /** Whether a direction does anything, and clicks: not on a menu of SKIP TURN
+   * alone, nor on a shut one (ui/skillMenuCells.ts, `cursorMoves`). */
+  cursorMoves(): boolean
+  /** Move the cursor as one press does: one step across or one down. */
   move(dx: number, dy: number): void
   /** The skill under the cursor, or null when the menu is down or the cell empty. */
   chosen(): number | null
@@ -160,10 +162,10 @@ export function createSkillMenu(): SkillMenu {
       up = false
     },
 
+    cursorMoves: () => up && cursorMoves(cells),
+
     move(dx, dy) {
-      if (!up) return
-      // A row is four cells (0x49300A, 0x459308..0x459334).
-      cursor = cellAlong(cells, cursor, dx + dy * COLUMNS)
+      if (up) cursor = cellTowards(cells, cursor, dx, dy)
     },
 
     chosen: () => (up ? (cells[cursor]?.skill ?? null) : null),

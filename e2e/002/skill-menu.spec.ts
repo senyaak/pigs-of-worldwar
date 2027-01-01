@@ -16,7 +16,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../app'
-import { debugState, hud, press, release, tap, warp } from '../controller'
+import { debugState, hud, press, release, tap, walkMenu, warp } from '../controller'
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
@@ -93,15 +93,15 @@ const seen = (page: Page): Promise<Seen> =>
     return { inside: column(left + 4), outside: column(left - 4), body: opaque / (body.length / 4), white, grey }
   })
 
-/** Walk the cursor from cell `from` to the cell of `skill`, one step right at
- * a time, and on to the dashboard's next picture; returns that cell. */
+/** Walk the cursor from cell `from` to the cell of `skill`, and on to the
+ * dashboard's next picture; returns that cell. */
 async function cursorTo(page: Page, from: number, skill: number): Promise<number> {
   const index = await page.evaluate((skill) => {
     const pow = (window as unknown as { pow: { debug: { carrying(): { skill: number }[] } } }).pow
     return pow.debug.carrying().findIndex((slot) => slot.skill === skill)
   }, skill)
-  expect(index, `skill ${skill} is carried, after cell ${from}`).toBeGreaterThan(from - 1)
-  for (let step = from; step < index; step++) await tap(page, 'turnRight')
+  expect(index, `skill ${skill} is carried`).toBeGreaterThanOrEqual(0)
+  await walkMenu(page, from, index)
   await advance(page, EXE_FRAME_MS)
   return index
 }
