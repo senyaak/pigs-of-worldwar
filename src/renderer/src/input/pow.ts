@@ -324,6 +324,9 @@ export interface DebugHooks {
   paintLean(live: boolean): void
   /** Take one record's hull off the picture, or put it back, until put back. */
   paintHull(id: number, live: boolean): void
+  /** Switch the patch that fades what hides the acting pig, for this battle
+   * (lib/game/patches.ts, `seeThrough`). */
+  seeThrough(on: boolean): void
   /** Take the acting pig off the picture, or put it back — until the next
    * frame, which draws it as the battle says (three/battle/watch.ts). */
   paintActing(live: boolean): void

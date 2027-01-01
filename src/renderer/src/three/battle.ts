@@ -430,7 +430,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   /** The canopy art a descent wears, and the record it lifts (three/airDrop). */
   const airDropArt = made.keep(createAirDropArt(props, assets.canopy))
   const chase = createChase(host.camera, query, (x, y, z) => {
-    // What the projectile camera swings around: the map's boxes, and the
+    // What the watching camera swings around with the patch `clearHeading` on
+    // (lib/game/patches.ts): the map's boxes, and the
     // ground itself where it stands above the line. `surface` rather than
     // `height` so the water's top does not read as a wall (lib/game/terrain.ts).
     if (obstacles.solid(x, y, z)) return true
@@ -804,14 +805,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     )
     // …and the animals, each as its draw shows it now (lib/game/animalFlock.ts).
     animalArt.draw(state.now.animals, (animal) => drawnAt(core, `animal:${animal.id}`, animal))
-    // **AND WHATEVER STANDS BETWEEN THE CAMERA AND THE PIG GOES SEE-THROUGH.**
-    // Play: "здание не просвечивает когда свинья внутри." Indoors the camera has
-    // nowhere to swing to — every heading is a wall (lib/game/sightline.ts) — so
-    // the wall fades instead. From the eye to the pig's own middle rather than its
-    // feet, or the floor it stands on counts as being in the way.
     // The eye in GAME space, wanted twice below: the sky is centred on it —
     // an infinite dome drawn at a size a depth buffer can hold (three/sky.ts) —
-    // and the see-through test measures from it. AFTER `show`, which is what
+    // and the see-through patch measures from it. AFTER `show`, which is what
     // moved the camera this frame.
     root.worldToLocal(state.eyeInGame.copy(host.camera.position))
     sky?.follow(state.eyeInGame)
@@ -824,6 +820,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // The weather rides the camera the same way, and takes its own drift off
     // how far the camera turned this frame — so it goes after `show` too.
     weather?.draw(delta)
+    // What hides the pig goes see-through, with the patch on (`battle/seeThrough.ts`).
     fadeBlockers(core)
     effectArt.draw(state.now.effects)
     colouredPuffArt.draw(state.now.effects)
