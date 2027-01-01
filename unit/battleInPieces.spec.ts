@@ -2,7 +2,8 @@
 // stopped between any two of them it leaves nothing behind (R3), and what goes on
 // between them changes no roll of the battle's. Pure three.js over a map built to
 // order; the page and its art are stand-ins, no Electron. What the page shows
-// meanwhile is e2e/002/battle-in-pieces.spec.ts.
+// meanwhile is e2e/002/battle-in-pieces.spec.ts. The whole scene being here with no
+// window, what it does NOT hold is asked here too: a mark over the pig on turn.
 
 import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
@@ -150,7 +151,8 @@ const build = async (
   host: SceneHost,
   made: Made,
   turn: () => Promise<void>,
-  bus: BattleBus = createBus()
+  bus: BattleBus = createBus(),
+  weather: BattleSceneParts['assets']['weather'] = { kind: 'snow', images: [skin('snow0')] }
 ): Promise<BattleScene> => {
   withPage()
   const { OWN_STEPS, buildBattle } = await import('../src/renderer/src/three/battle')
@@ -182,7 +184,7 @@ const build = async (
       canopy,
       faces: FACES,
       sky: { name: 'sunny', above: model(1), below: model(1), textures: [skin('sky')] },
-      weather: { kind: 'snow', images: [skin('snow0')] }
+      weather
     },
     detail: DISTANCES[DetailLevel.High],
     computer: () => false,
@@ -365,5 +367,37 @@ test('UNCHANGED the battle rolls as one built at one go, whatever goes on betwee
   expect(JSON.stringify(pieces.battle.view())).toBe(JSON.stringify(whole.battle.view()))
   // …and there was something rolled to tell of.
   expect(one.events.filter((event) => event.includes('"smoked"')).length).toBeGreaterThan(20)
+  made.release()
+})
+
+test('issue #1900 R1 nothing hangs over the pig on turn once it has landed', { tag: '@nodata' }, async () => {
+  const host = newHost()
+  const made = createMade()
+  // In fair weather: a flake hangs over a pig too.
+  const scene = await build(host, made, async () => {}, createBus(), null)
+  const step = (): void => {
+    for (const frame of host.onFrame) frame(FRAME_SECONDS)
+  }
+  for (let steps = 0; scene.dropping() && steps < 30 / FRAME_SECONDS; steps++) step()
+  expect(scene.dropping(), 'the drop never ended').toBe(false)
+  // …and two seconds on, past the card and with the last canopy gone.
+  for (let steps = 0; steps < 2 / FRAME_SECONDS; steps++) step()
+
+  const pig = scene.battle.view().loco
+  host.scene.updateMatrixWorld(true)
+  const over: string[] = []
+  let drawn = 0
+  host.scene.traverseVisible((one) => {
+    if (!(one instanceof THREE.Mesh || one instanceof THREE.Sprite)) return
+    drawn += 1
+    const at = one.getWorldPosition(new THREE.Vector3())
+    // World space is the game's with y and z negated.
+    const aside = Math.hypot(at.x - pig.x, -at.z - pig.z)
+    if (aside < 50 && at.y + pig.y > 100) over.push(`${one.name || one.type} ${one.geometry.type}`)
+  })
+  expect(drawn).toBeGreaterThan(5)
+  // exe: scanner/acting-pig-mark.md, 0x44E290..0x44E5E5 — no draw call of the
+  // battle's picture is a mark over the acting pig.
+  expect(over).toEqual([])
   made.release()
 })
