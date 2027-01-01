@@ -94,6 +94,16 @@
   — has five live stages. The two big ones go through `0x48bff0`, which is not a
   particle spawner at all: it hangs its own array of 20-byte records off
   `[child+0x70]`, stepped by `0x48a7e0` and drawn one sprite each by `0x489fa0`.
+- **A grenade's first cloud is an orange fire, each of its seventy records in a colour of
+  its own.** `[exe]` Row 0 has it as (16,0,0), which packs to 0x4000, the one colour a
+  cloud's records are not given as asked (`effects/cloud.md`, 0x48974E; `effects/rows.md`
+  § Row 0). Each takes two draws more, straight after the three of its aim: one thrown
+  away and its green, 0 to 14, beside a red of 15 and no blue (0x489839..0x489855). On the
+  canvas that is (93, 0..87, 0), dark red through orange to yellow-brown, on every blast
+  that reads row 0 and on every thing that comes apart. `[measured]` No other row throws
+  one: of the nineteen only row 6 carries the same cloud, switched off. A planted charge's
+  fuse is the same fire (below). `recordColour` in `lib/game/cloud.ts`;
+  `unit/cloudFlame.spec.ts`, and on the canvas `e2e/002/black-smoke.spec.ts`.
 - **A planted charge's fuse is a small standing flame.** `[exe]` Effect 0x1D:
   ten of the cloud's records, orange (red 15, green 0..14 rolled once each, blue
   nothing), one a frame taken back to the top of the charge and thrown up the
@@ -141,11 +151,11 @@
 - **A blast's fireball is specks.** `[exe]` Every cloud record is drawn at
   `cloudWidth`, the fuse's reading above: at 640x480 row 0's are 21 units across at birth
   and 11 at the end, against a pig of 320 (`library/notes.md`, § The SIZE unit;
-  `effects/cloud.md`, 0x489FA0), so seventy red records are no ball. A record is drawn
+  `effects/cloud.md`, 0x489FA0), so seventy orange records are no ball. A record is drawn
   as far from the blast as it has flown, world units with no scale
   ([space-and-scale.md](space-and-scale.md); `unit/cloudSprite.spec.ts`).
 - **A bazooka's blast is row 1: a black cloud and five jets of grey smoke, no
-  red.** `[exe]` Kind 10's destructor arm (0x433220, off the table at 0x435A6C)
+  orange.** `[exe]` Kind 10's destructor arm (0x433220, off the table at 0x435A6C)
   spawns effect 0x53 where the grenade's spawns 0x54, and 0x53 reads parameter row
   1 (`effects/rows.md`, § Row 1: the slot byte at 0x489680, the arm 0x488FAA). Row 1
   is a seventy-sprite near-black (3,2,0) cloud and a ten-particle grey burst on
@@ -212,7 +222,7 @@
   (11,7,15). A puff is drawn as far off the burst as it has flown, world units with
   no scale ([space-and-scale.md](space-and-scale.md); `unit/effectFlight.spec.ts`).
 - **TNT and the SUPER TNT go off as row 15: a dim cloud under three rising rings,
-  no red.** `[exe]` Rows 53 and 52 share the destructor arm 0x4340c6, which spawns
+  no orange.** `[exe]` Rows 53 and 52 share the destructor arm 0x4340c6, which spawns
   effect 0x59 where a grenade's spawns 0x54 (`weapons/mines.md`), and 0x59 is the
   one id that reads parameter row 15 (`effects/parameters.md`, the slot map at
   0x489680; `effects/rows.md`, § Row 15). On frame 1 a seventy-sprite (5,2,0)
@@ -221,8 +231,8 @@
   puffs shot straight up (up 90, out 0, gravity 32). On frame 3 two (13,13,6)
   puffs, on frame 4 four grey ones, and on frames 5 and 9 the second and third
   rings, the same but 300 and 600 up and shorter-lived (steps 12 and 15). So a
-  column of shockwaves climbs over the blast where a grenade throws a red
-  fireball. `TNT_EFFECT` in `lib/game/effects.ts` carries it, `unit/tntBurst.spec.ts`
+  column of shockwaves climbs over the blast where a grenade throws an
+  orange fireball. `TNT_EFFECT` in `lib/game/effects.ts` carries it, `unit/tntBurst.spec.ts`
   holds it to the row and `e2e/002/tnt-burst.spec.ts` reads the first ring on the
   canvas, from under it: over a ring there is nothing of it to see (below).
   What the charges do is unchanged: damage, reach and force are their rows'
@@ -291,7 +301,8 @@
   world's list (the constructor 0x4A7DB0), made in the order the stage tail runs
   its letters, whatever order the row's bytes stand in: A and B the clouds, D and E
   the jets, F, G and H the rings, I, J, K and L the bursts (0x48BC72..0x48BF1B). The
-  stream is rolled in that order: three draws a cloud's record (0x489890), seven a
+  stream is rolled in that order: three draws a cloud's record (0x489890), and two more
+  for a record of row 0's orange cloud (above), seven a
   jet (`effects/smoke-jets.md`), none a ring, three a burst's puff — its bearing, its
   climb, and a `% 10 − 5` nothing drawn reads (0x48C3BD, 0x48CAFE). One that has
   ended leaves the list right after its own update, inside the walk
@@ -299,10 +310,7 @@
   updates (0x48BF05..0x48BF17), effect 0x03 one (0x48A5BB). `launch` in
   `lib/game/effects.ts`,
   the walk in `lib/game/effectList.ts`; `unit/effectWalk.spec.ts`. There are at most
-  fifty at once ([effect-pool.md](effect-pool.md)). Not built: a
-  record of row 0's red cloud, whose (16,0,0) packs to 0x4000, takes two draws more
-  and a green of its own, 0 to 14, off the second (`effects/cloud.md`,
-  0x489839..0x489855).
+  fifty at once ([effect-pool.md](effect-pool.md)).
 - **What an effect throws on its first frame is first drawn as it was made, and
   moves from the frame after.** `[exe]` The world's walk saves the next object
   before each update (0x4A896B), so a child is stepped the step it is born only

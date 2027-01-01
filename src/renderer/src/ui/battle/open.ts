@@ -26,6 +26,7 @@ import { cellsOf } from '../../../../lib/game/mapCells'
 import { CrtRand } from '../../../../lib/game/generated/crtRand'
 import { fieldGenerated } from '../../../../lib/game/generated/fielding'
 import type { GeneratedLevel } from '../../../../lib/game/generated/launch'
+import { missionOf } from '../../../../lib/game/generated/mission'
 import { dropStream } from '../../../../lib/game/generated/pigDrop'
 import { pigsPerSide } from '../../../../lib/game/multiPlayerFielding'
 import { battleSetup } from '../../../../lib/game/battleSetup'
@@ -275,22 +276,20 @@ const open = async (
   const query = buildQuery(terrainResult.blocks, terrainResult.textures)
   state.query = query
   const records = objectsResult.ok ? objectsResult.objects : []
-  // A generated level drops its pigs on the made ground (0x4A68D0 → 0x453980,
-  // lib/game/generated/fielding.ts), from the clock's stream on one machine
-  // and the generator's in a network game (`dropStream`, 0x45398A..0x4539A2).
+  // A generated level drops its pigs, and then its crates, on the made ground
+  // (0x4A68D0 → 0x453980, lib/game/generated/fielding.ts), from the clock's
+  // stream on one machine and the generator's in a network game (`dropStream`,
+  // 0x45398A..0x4539A2).
   const { objects: placed, squads, stores } =
     generated === null
       ? { ...fieldMap(records, teams, wearing, own, players, roll, finalNames(name, textResult.strings), sides, SHIPPED_PATCHES, own?.enemy ?? null), stores: undefined }
-      : {
-          objects: fielded(records, players),
-          ...fieldGenerated(
-            cellsOf(query),
-            fielded(records, players),
-            sides,
-            generated.parameters.mirrored,
-            dropStream(networkGame, Math.floor(performance.now()), new CrtRand(generator ?? 0))
-          )
-        }
+      : fieldGenerated(
+          cellsOf(query),
+          fielded(records, players),
+          sides,
+          { mirrored: generated.parameters.mirrored, pickUps: generated.pickUps },
+          dropStream(networkGame, Math.floor(performance.now()), new CrtRand(generator ?? 0))
+        )
   // …and its bushes and trees as the Detail Level has them, over the records
   // this game really has, which is when the exe's loader swaps them
   // (lib/game/treeSwap.ts). A draw apiece out of a stream of the LOAD's own:
@@ -337,8 +336,10 @@ const open = async (
   // …and all three models of each: which one a pig is drawn in is the camera's
   // distance, frame by frame (three/battle/bodies.ts).
   // The pigs' own art, skins to weapons, is drawn in the map's colours
-  // (0x486066); the map's art takes them where it is read (main/assets.ts).
-  const colours = missionColoursFor(name)
+  // (0x486066); the map's art takes them where it is read (main/assets.ts,
+  // main/generatedLevel.ts). They and the mood are one record's.
+  const mission = missionOf(name, generated)
+  const colours = missionColoursFor(mission)
   const dressed = await loadSoldiers(pigs, colours)
   if (!dressed.ok) throw new Error(dressed.error)
   const { soldiers, skeleton } = dressed
@@ -374,13 +375,13 @@ const open = async (
   // …and the sky the map stands under, which the exe picks by MAP out of its
   // mission records (lib/game/sky.ts). Failing it costs the dome and nothing
   // else, so it is reported and stepped over like the props.
-  const skyResult = await staged(LoadStage.Sky, window.api.loadSky(skyArchiveFor(name)))
+  const skyResult = await staged(LoadStage.Sky, window.api.loadSky(skyArchiveFor(mission)))
   if (!skyResult.ok) reportFailure(`opening ${name} without a sky`, skyResult.error)
 
   // …and what falls out of it, on the two moods that draw any: the ten cold
   // maps snow and the five ominous ones rain (lib/game/sky.ts). Ordinary TIM
   // archives, so no loader of their own.
-  const falling = weatherFor(name)
+  const falling = weatherFor(mission)
   const weatherResult = falling
     ? await window.api.loadTims(`Language/Tims/${falling}.mtd`)
     : null
@@ -508,7 +509,8 @@ const open = async (
   // announces, sound listens, the scene listens and draws. Built here rather
   // than inside any of them, because the moment one builds another they stop
   // being separable — which is what `npm run boundaries` checks.
-  state.sound?.dispose()
+  if (state.sound !== null) state.sound.dispose()
+  freeSound(core)
   const bus = createBus()
   // The training ground says so, because its end of mission is the sergeant's
   // rather than the closing track.
@@ -591,6 +593,7 @@ const open = async (
     computer: (side) => (setUp.length > 0 ? isComputers(setUp[side]) : side > 0),
     onGameChanged: () => updateTileText(core),
     map: name,
+    mission,
     drop,
     onCollected: (one) => collected(core, one),
     bus,
@@ -675,10 +678,24 @@ export const putAway = (core: UiCore): void => {
   clear(core)
 }
 
-/** The view left with no battle in it. */
+/** The music the last battle left behind it, let go with the rest of its sound
+ * (lib/game/frontMusic.ts, `endsBattleMusic`). */
+export const freeSound = ({ state }: UiCore): void => {
+  if (state.soundLeft !== null) state.soundLeft.dispose()
+  state.soundLeft = null
+}
+
+/** The view left with no battle in it, and quiet but for the music
+ * (audio/battleSound.ts, `left`). */
 const clear = (core: UiCore): void => {
   const { hud, speech, state } = core
   unlink(core)
+  if (state.sound !== null) {
+    freeSound(core)
+    state.sound.left()
+    state.soundLeft = state.sound
+    state.sound = null
+  }
   state.scene?.dispose()
   state.scene = null
   state.game = null

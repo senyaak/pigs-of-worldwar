@@ -15,10 +15,13 @@ import path from 'node:path'
 import { MessageChannel } from 'node:worker_threads'
 
 import { FIELD_COUNT, POG_RECORD_SIZE } from '../src/lib/formats/pog'
+import { groundRepaint, modelRepaint } from '../src/lib/formats/repaint'
+import { parseTim } from '../src/lib/formats/tim'
 import { SPAWNED_MODELS } from '../src/lib/game/ammo'
 import { parseGen } from '../src/lib/game/generated/genFile'
 import type { GenSettings } from '../src/lib/game/generated/genFile'
 import { GROUND_SET_MAPS, GroundSet, levelFromCode } from '../src/lib/game/generated/levelCode'
+import { missionColoursFor } from '../src/lib/game/missionColours'
 import { loadGeneratedLevel } from '../src/main/generatedLevel'
 import type { GeneratedLevelRequest, LoadedGeneratedLevel } from '../src/main/generatedLevel'
 import { JOBS } from '../src/main/worker/jobs'
@@ -170,6 +173,20 @@ test('a code\'s level comes across the same, each time it is asked', { tag: '@no
     }
   } finally {
     worker.close()
+  }
+})
+
+test('its ground and its models take the colours of the record its sky picks', { tag: '@nodata' }, async () => {
+  // exe: 0x41A4E0..0x41A54E — the mission record; 0x48540A, dll 0x1000FD7A — both handed it.
+  for (const [code, sky, record] of [['ABCDEFGHIJK', 0, 'ROAD'], ['MUDLEVELCDX', 1, 'SNIPER'], ['ZZZZZZZZZZZ', 2, 'BAY']] as const) {
+    const request = requestOf(code)
+    expect(request.parameters.sky).toBe(sky)
+    const colours = missionColoursFor(record)
+    const { terrain, objects } = await loadGeneratedLevel(maps, request)
+    const tim = timBytes(0)
+    expect(terrain.textures[0].rgba, code).toEqual(parseTim(tim, groundRepaint(colours)).rgba)
+    const skin = objects.props[0].textures.find(({ name }) => name.toUpperCase().startsWith('TANK'))
+    expect(skin?.rgba, code).toEqual(parseTim(timBytes(100), modelRepaint(colours)).rgba)
   }
 })
 

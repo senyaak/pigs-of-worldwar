@@ -228,6 +228,7 @@ test.describe('the third bomb', () => {
       height: () => 0,
       surface: () => 0,
       aloft: () => aloft,
+      lastMove: () => (aloft ? 24 ** 2 + 36 ** 2 : 0),
       motion: () => (aloft ? { vx: 600, vy: -900, vz: 0 } : { vx: 0, vy: 0, vz: 0 }),
       walkingHome: () => false,
       inside: () => false,

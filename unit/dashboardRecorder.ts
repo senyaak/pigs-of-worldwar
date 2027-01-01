@@ -72,6 +72,7 @@ const archive = async (path: string): Promise<unknown> => {
 }
 
 const api = {
+  loadLanguageImages: async (_folder: string, held: string[]): Promise<unknown> => ({ ok: true, images: held.map(picture) }),
   loadTims: archive,
   loadArchiveBmps: archive,
   loadFont: async (name: string) => ({

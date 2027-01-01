@@ -22,10 +22,7 @@
 // Game space (Y-down), under the battle's converted root.
 
 import { cloudChannel, cloudWidth } from '../../../lib/game/cloud'
-import type { Blob, Cloud, CloudRecords } from '../../../lib/game/cloud'
-
-/** A record's authored colour, five bits a channel. */
-export type CloudColour = Cloud['colour']
+import type { Blob, CloudColour, CloudRecords } from '../../../lib/game/cloud'
 
 /** What one record comes to on screen. */
 export interface CloudSprite {

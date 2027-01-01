@@ -39,9 +39,9 @@ test("a fireball sprite is the exe width, its size figure over the screen's heig
       // focal length, the screen's height (0x44E0FE), in world units. Row 0's [+0x7e]
       // is 4 on both clouds (effects/rows.md).
       expect(cloud.size).toBe(4)
-      for (const blob of cloud.blobs) {
+      for (const [n, blob] of cloud.blobs.entries()) {
         for (const height of [480, 600, 768]) {
-          const { width } = cloudSprite(cloud, blob, cloud.colour, height)
+          const { width } = cloudSprite(cloud, blob, cloud.colours[n], height)
           expect(width).toBeCloseTo(((200 - cloud.age) * 4 * 12.5) / height, 9)
         }
       }
@@ -62,14 +62,14 @@ test("a fireball's record is drawn where it has flown, not half as far", { tag: 
   for (let frame = 0; frame < 20; frame++) effect.step(random)
   let flown = 0
   for (const cloud of effect.clouds) {
-    for (const blob of cloud.blobs) {
+    for (const [n, blob] of cloud.blobs.entries()) {
       // exe: effects/cloud.md — every record starts on the effect's own packed
       // position (0x489740, `[edi+0xa8]`), its velocity is added on each step
       // (0x48A7E0), and the draw hands the record's x, y and z to the sort list as
       // they are (0x489FA0): world units, with no scale between. The exe's pig is
       // this one, 320 at half size in both worlds (docs/facts/space-and-scale.md,
       // 0x45de90, 0x45e443), so the remake draws the record where it stands.
-      const shown = cloudSprite(cloud, blob, cloud.colour, 480)
+      const shown = cloudSprite(cloud, blob, cloud.colours[n], 480)
       expect([shown.x, shown.y, shown.z]).toEqual([blob.x, blob.y, blob.z])
       flown = Math.max(flown, Math.hypot(blob.x - AT.x, blob.y - AT.y, blob.z - AT.z))
     }
@@ -126,32 +126,34 @@ test('R2 (#1558): a record is added to the picture whole, however dark its colou
   for (let frame = 0; frame < 2; frame++) effect.step(random)
   const [, black] = effect.clouds
   // exe: effects/cloud.md, 0x48A03E..0x48A086 — `c × 400 >> 6`: 4 → 25, 3 → 18.
-  expect(cloudSprite(black, black.blobs[0], black.colour, 480).colour.map((c) => Math.round(c * 255))).toEqual([25, 18, 0])
+  expect(cloudSprite(black, black.blobs[0], black.colours[0], 480).colour.map((c) => Math.round(c * 255))).toEqual([25, 18, 0])
 })
 
 test('R3 (#1558): a cloud is drawn whole to its last step and is gone at age 100', { tag: '@nodata' }, () => {
   const random = seeded()
   const effect = loneEffect(BLAST_EFFECT, AT)
-  const reds: number[] = []
+  const ages: number[] = []
   for (let frame = 0; frame < 30; frame++) {
     effect.step(random)
-    const red = effect.clouds.find((one) => one.colour[0] === 16)
-    if (red === undefined) continue
-    reds.push(red.age)
+    const fire = effect.clouds.find(({ colours }) => colours[0][0] === 15)
+    if (fire === undefined) continue
+    ages.push(fire.age)
     // exe: effects/cloud.md, 0x489FB5 — the one test on the age is against 100, and
-    // the colour takes nothing off for it: (16,0,0) is 100 of red at every age. What
+    // the colour takes nothing off for it: a record's 15 of red is 93 at every age
+    // (`c × 400 >> 6`, 0x48A04A) and its green what it rolled (0x489855). What
     // is laid out is a place, a width and a colour, and nothing that thins them.
-    const { x, y, z } = red.blobs[0]
-    expect(cloudSprite(red, red.blobs[0], red.colour, 480)).toEqual({
+    const { x, y, z } = fire.blobs[0]
+    const [, green] = fire.colours[0]
+    expect(cloudSprite(fire, fire.blobs[0], fire.colours[0], 480)).toEqual({
       x,
       y,
       z,
-      width: ((200 - red.age) * 4 * 12.5) / 480,
-      colour: [100 / 255, 0, 0]
+      width: ((200 - fire.age) * 4 * 12.5) / 480,
+      colour: [93 / 255, Math.floor((green * 400) / 64) / 255, 0]
     })
   }
   // exe: effects/cloud.md, 0x48C118 — five a step, so 95 is the last one drawn.
-  expect(reds.at(-1)).toBe(95)
+  expect(ages.at(-1)).toBe(95)
   // The hoof's puff steps by twenty (exe: effects/hoof-puff.md, 0x48946F): whole at
   // 80, and no square at all a step later.
   expect(sandSquares(4).map(byteOf)).toEqual(Array.from({ length: 20 }, () => [43, 31, 0]))

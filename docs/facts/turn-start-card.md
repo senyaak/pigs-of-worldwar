@@ -17,9 +17,8 @@ turn brings its pig once the card is over is in [turns.md](turns.md).
   key, or ends at once if the time-out is already past. A pig's own line and the
   training instructor's do not hold it (0x43BB75, 0x43BB67,
   `speech/sarge-builder.md`), nor does anything with SPEECH off, when he has no
-  line. `lib/game/battle/turnStart.ts`; `unit/turnStartCard.spec.ts`. `[exe]`
-  `[gap]` Ours still starts his line about a made crate with SPEECH off,
-  unheard, and the card waits it out (senyaak/pigs-of-worldwar#1743).
+  line ([speech-off.md](speech-off.md)). `lib/game/battle/turnStart.ts`;
+  `unit/turnStartCard.spec.ts`. `[exe]`
 
 - **His line is up from the moment it is asked for until the one last asked for
   is over**: the exe has one current line, cut by the next one (0x43BAAD,

@@ -14,7 +14,7 @@ import { standIdle } from './dress'
 import { flyOn } from './flight'
 import { handOver } from './handover'
 import { nationAfterTurn } from './sargeMultiplayer'
-import { sargeUp } from './sargeVoice'
+import { sargeMute, sargeUp } from './sargeVoice'
 import { clockRunsOn } from './turnEnd'
 
 /**
@@ -83,7 +83,7 @@ export const beginSarge = (core: BattleCore): boolean => {
  * call of the builder. */
 const earned = (core: BattleCore): NationRemark | null => {
   const { game, computerTurn, state } = core
-  if (!state.speechOn || sargeUp(state)) return null
+  if (sargeMute(state)) return null
   const value = standing(core)
   if (game.playerCount > 1) return nationAfterTurn(core, value)
   if (computerTurn()) return null

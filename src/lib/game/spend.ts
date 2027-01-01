@@ -77,10 +77,9 @@ export const endsTurn = (skill: number | null): boolean =>
  *
  * **The MINES have their own arm and it is not this one**: their records'
  * wait is nil, and the fire routine's tail forces it to the same 400
- * hundredths from the SECOND mine of a turn on (`[game+0x534]`, the mines
- * laid this turn, 0x4942E6..0x494359; `turns/mine-four-seconds.md`). The
- * battle does that beside the `hurryFor` call (lib/game/battle/firing.ts,
- * `minesLaid`).
+ * hundredths from the SECOND mine of a turn on, and on any laid with four
+ * seconds or less left (0x4942E6..0x494359; `turns/mine-four-seconds.md`):
+ * lib/game/battle/mineLay.ts.
  */
 export const hurryFor = (skill: number | null): number =>
   skill === 37 || skill === 38 ? PLANTED_SECONDS : 0

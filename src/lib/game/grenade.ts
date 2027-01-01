@@ -473,7 +473,7 @@ const LOBS: Record<number, Lob> = {
    *
    * It goes off as effect **0x53**, not the grenades' 0x54: kind 10's destructor
    * arm (0x433220, off the table at 0x435A6C) pushes it, and it reads parameter
-   * row 1 — a near-black cloud and five jets of grey smoke, no red fireball
+   * row 1 — a near-black cloud and five jets of grey smoke, no orange fireball
    * (`effects/rows.md`, § Row 1; lib/game/effects.ts, `BAZOOKA_EFFECT`).
    */
   29: { id: 398, kind: 10, speed: 500, fuse: 0, arming: 0, damage: 5120, blast: 2048, force: 3900, friction: 409 / FIXED, restitution: 409 / FIXED, contact: true, handDetonate: false, effect: 0x53 },

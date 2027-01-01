@@ -43,10 +43,15 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 
 - `[exe]` **A blast throws every pickup its sphere touches that has no canopy
   over it** and whose centre one of the two sight lines reaches: the gate reads
-  `[obj+0x89]` (0x40A2C8), the wake is 0x40A309. One still under its canopy stays
-  as it is; one whose canopy is gone is thrown out of its fall, with the puff and
+  `[obj+0x89]` (0x40A2C8), the wake is 0x40A309. One still under its canopy is not
+  thrown; one whose canopy is gone is thrown out of its fall, with the puff and
   the thud if that is its first touch. The gate has a
   defect of its own ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` **One under its canopy loses it**, a frame after the blast, with the puff and the
+  thud, and falls the rest of the way under plain gravity: the contact is queued ahead of
+  the gate (0x40A296) and is a touch like any (0x4665B1..0x466649). **A gas and a heal do
+  the same**, round a corner too, their sweep asking no sight line (0x40A12B, 0x489AAA). A
+  drum's goes as a crate's. `unit/touchedUnderCanopy.spec.ts`.
 - `[exe]` **The push is the blast's force at that distance over 60**, the
   pickup's mass (0x46438B): along the bearing across, and twice as much up
   whatever the bearing (0x40A500). It is added to the speed the crate has
@@ -166,7 +171,4 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 - `[gap]` Another body that is awake is passed through: a loose piece, a second
   crate or a vehicle in the air (#1345), a projectile (#929).
 - `[gap]` A pig under a canopy is passed over (#1586).
-- `[gap]` A blast that touches a crate under its canopy cuts the canopy, as any
-  touch does (0x4665B1..0x4665CE, `objects/vehicle-touch.md`). Here it does not:
-  #1631.
 - `[gap]` What stood on it when it was woken is not told (0x4A9800): #939.

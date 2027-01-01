@@ -151,15 +151,17 @@ test('#720 R1: a grenade ridden to its burst leaves the view standing where it w
     },
     15_000
   )
+  let reach = 100
   for (let frame = 0; frame < 12; frame++) {
     const eye = await lensAt(page)
     expect(await viewOf(page)).toBe('blast')
     // exe: 0x4A1452..0x4A145F — the marker dropped on its first pass and nobody
     // thrown, nothing is written: where the ride's last frame stood, but for the
-    // bang's shake, up to 100 an axis and two less a frame (0x4A0520, 0x49FEA0).
-    const shake = 100 - 2 * frame + 1
+    // bang's shake: up to 100 an axis, two less a frame (0x4A0520, 0x49FEA0), and
+    // each goes on from the last (weapons/fire/shake-by-view.md, 0x4A1330).
+    reach += 100 - 2 * frame
     const off = Math.max(Math.abs(eye.x - ridden.x), Math.abs(eye.y - ridden.y), Math.abs(eye.z - ridden.z))
-    expect(off, `frame ${frame}`).toBeLessThan(shake)
+    expect(off, `frame ${frame}`).toBeLessThan(reach)
     await advance(page, EXE_FRAME_MS)
   }
   await page.screenshot({ path: test.info().outputPath('grenade-over.png') })

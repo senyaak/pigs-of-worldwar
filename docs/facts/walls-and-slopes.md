@@ -57,13 +57,10 @@
   field 5 in the exe: it comes down turning on from it, 0x40 a frame (0x464C16), and
   lies as it was turned at its first touch. Here it comes down at field 5: #1690.
   `movement/turned-bodies.md` § The other classes.
-- `[gap]` A promotion point never lies still at that turn in the exe. One that
-  stands on the ground from the start spins from its first update by a count of its
-  own that starts at 0, less a quarter, whatever its record says (0x46456C,
-  0x464EBC..0x464EEC). One held back (EMPLACE's 29 and 30, BAY's 32) comes down
-  turning as any such pickup does, and goes over to the count, with a jump, after its
-  first touch (0x466318, 0x4665D6). Here every one stands still: #1654.
-  `movement/turned-bodies.md` § The other classes.
+- `[exe]` A promotion point never lies still at that turn: from its first step on the map
+  it spins by a count of its own, whatever its record says. One held back (EMPLACE's 29
+  and 30, BAY's 32) goes over to the count, with a jump, after its first touch
+  (0x466318, 0x4665D6): [medal.md](medal.md).
 - `[exe]` **A pig held against a free-standing object goes ROUND it, however
   small.** A step that hits an object gets the step-up and then the sidestep,
   and nothing else: `Pig::TryMove`, dispatch 0x478e78, sidestep
