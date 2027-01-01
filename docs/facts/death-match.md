@@ -47,7 +47,8 @@ itself, +2 a kill and −1 a loss, and the page the battle ends on are in
   ([field-conditions.md](field-conditions.md)).
 - `[exe]` **The point is its side's**: every player's marker in file order,
   sides 2 and 3 folded onto 0 and 1 in a game of two (0x4A5F4F..0x4A604D;
-  `objects/multi-player-fielding.md`). Up to ten draws find one not taken; with
+  `objects/multi-player-fielding.md`), or on a generated level its pigs' drop
+  spots ([generated-level.md](generated-level.md)). Up to ten draws find one not taken; with
   no other pig's box on it, the pig stands there facing the marker's own yaw,
   else 0x180 off the first other free point, or off point 0. A point is taken
   until its pig is down (0x4995F0, 0x46784B; `damage/respawn.md` § The spawn

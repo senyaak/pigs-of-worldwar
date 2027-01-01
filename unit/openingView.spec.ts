@@ -11,7 +11,7 @@ import { expect, test } from '@playwright/test'
 import * as THREE from 'three'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { createEngine } from '../src/lib/game/engine'
+import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { PigSpawn } from '../src/lib/game/game'
@@ -30,8 +30,8 @@ const FLAT = (): number => 0
 /** Two sides of one pig on flat ground under the card, pig 0 to act, and the
  * scene's camera flying over them. The flight looks at pig `looked` first: at 0
  * as the list has it, at 1 with pig 0 stood where the path begins. */
-const field = (looked: 0 | 1, drops: readonly [boolean, boolean] = [false, false]) => {
-  const at = (x: number, falls: boolean): PigSpawn => ({ x, z: looked === 1 && x > 0 ? 500 : 6000, heading: 0, ...(falls ? { drop: DropLift.Built } : {}) })
+const field = (looked: 0 | 1, drops: readonly [boolean, boolean] = [false, false], lift = DropLift.Built) => {
+  const at = (x: number, falls: boolean): PigSpawn => ({ x, z: looked === 1 && x > 0 ? 500 : 6000, heading: 0, ...(falls ? { drop: lift } : {}) })
   const players = [
     { name: 'A', pigNames: ['a'] },
     { name: 'B', pigNames: ['b'] }
@@ -67,12 +67,12 @@ const field = (looked: 0 | 1, drops: readonly [boolean, boolean] = [false, false
       const along = camera.getWorldDirection(new THREE.Vector3())
       return { x: along.x, y: along.y, z: -along.z }
     },
-    /** This many pictures of the flight, a step each. */
-    fly(pictures: number): void {
+    /** This many pictures of the flight, `delta` seconds each: one of the exe's frames. */
+    fly(pictures: number, delta = FRAME_SECONDS): void {
       for (let at = 0; at < pictures; at++) {
-        engine.update(FRAME_SECONDS)
+        engine.update(delta)
         state.now = engine.snapshot()
-        survey(core, FRAME_SECONDS)
+        survey(core, delta)
       }
     },
     /** PLAY THIS LEVEL, and whether the opening has its picture. */
@@ -148,6 +148,17 @@ test('with the opening pig on its canopy and looked at, the still picture stands
   }
   expect(on.state.now.pigs.some((pig) => pig.underCanopy)).toBe(false)
   expect(pictures).toBeGreaterThan(50)
+})
+
+test('a FIRE ahead of the first step on a generated level: its canopies are up, though none is drawn, and it glides the same', { tag: '@nodata' }, () => {
+  const on = field(1, [true, true], DropLift.Placed)
+  // A picture with no step of the battle in it: nobody has landed.
+  on.fly(1, STEP_SECONDS / 4)
+  // exe: parachute/generated-drop.md § What it holds up — 0x49695C..0x4969CD finds
+  // the canopy by the pig's own flag, seen or not.
+  expect(on.play()).toBe(true)
+  expect(on.state.opening?.glide?.pig).toBe(on.pigs[0].id)
+  expect(on.state.lastView).toBe('face')
 })
 
 test('with canopies up and another pig looked at, it glides from the map\'s middle to the front of the opening pig', { tag: '@nodata' }, () => {

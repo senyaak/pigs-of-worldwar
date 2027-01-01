@@ -4,7 +4,9 @@
 //
 // - `Map::Load` keeps every player's marker on its side's team as it reads the
 //   map: its x, y and z words and its yaw word, in file order, folded onto
-//   sides 0 and 1 in a game of two (0x4A5F4F..0x4A604D).
+//   sides 0 and 1 in a game of two (0x4A5F4F..0x4A604D). A generated level has
+//   no markers: its sides keep their pigs' drop spots
+//   (lib/game/generated/fielding.ts).
 // - The picker 0x4995F0 draws a point of the pig's own side, prefers one no
 //   other pig is standing on, and marks it taken until the pig drops in
 //   (0x467820 frees it, 0x46784B).
@@ -20,7 +22,7 @@ import type { Rand } from './random'
 import { isPlayerSpawn, isSpawnMarker } from './spawns'
 import { along } from './targetView'
 
-/** A point as the team keeps it: the marker's own words, exe units —
+/** A point as the team keeps it: a marker's own words, exe units —
  * `[team+0x1A+i*8]` x, `+0x1C` y (the model's origin, up-positive),
  * `+0x1E` z, `+0x20` the yaw in 4096ths (0x4A5F53, 0x4A5FDE..0x4A6021). */
 export interface RespawnPoint {

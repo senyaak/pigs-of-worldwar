@@ -6,13 +6,14 @@
 // 0x4A6322 → 0x4A680A → 0x4A68D0, which adds to every team as many pigs as
 // 0x450AB0 says (`pigsPerSide`), side after side, and then hands the whole list
 // to 0x453980 (0x4A69A8), the drop (`pigDrop.ts`). Its x, y and z are the body's
-// at the tile's centre, the ground plus the box's half-height, "left in the
-// parachute state at ground height" (0x453ECE..0x453ED7): no lift, so here each
-// pig stands where it was dropped — what the parachute state does with it there
-// is the note's open question (§ What is still open). Its facing is a turn of
-// `rand % 0xFFF` from the yaw the pig was made with (0x453EDA..0x453EF0); that
-// yaw is unread (`objects/gen-objects.md` § Open), and on one machine the turn
-// comes off the clock, so the facing is the turn alone.
+// at the tile's centre, the ground plus the box's half-height (0x453ECE..0x453ED7).
+//
+// `parachute/generated-drop.md`: the pig stands there under a canopy and the
+// first step lands it (`DropLift.Placed`). It is made with yaw 0 (0x4A6946), and
+// the random turn drawn for it is thrown away: `Pig::Turn` leaves a pig under a
+// canopy alone (0x46AF38..0x46AF41). So every pig faces the map's +x. The turn is
+// the yaw of the spawn point its side keeps (0x453F53..0x453F58), where a pig of
+// a death match comes back.
 //
 // Pure: the made ground's cells, its large objects, the sides and a stream in,
 // the squads out.
@@ -21,20 +22,26 @@ import type { MapObject } from '../../formats/pog'
 import type { Game } from '../game'
 import type { MapCells } from '../mapCells'
 import { NO_FALLBACK } from '../fallbackSpot'
+import { DropLift } from '../parachute'
 import { pigsPerSide } from '../multiPlayerFielding'
 import { setUpSquad } from '../muster'
 import type { MultiPlayerSides, Squad } from '../muster'
+import type { RespawnStore } from '../respawnPoints'
+import { headingOfYaw } from '../targeting'
 import type { CrtRand } from './crtRand'
 import { dropPigs } from './pigDrop'
 import type { PigDrop } from './pigDrop'
 
-/** A turn of the exe's angle: 0x1000 to the circle. */
-const TURN = 0x1000
+/** The yaw every pig is made with (0x4A6946). */
+const MADE_YAW = 0
 
 export interface GeneratedFielding {
   squads: Squad[]
   /** The drop, its busy grid as the crates get it (0x453F93..0x453F9B). */
   drop: PigDrop
+  /** Each side's spawn points, its own pigs' spots in the list's order
+   * (0x453F1C..0x453F64). */
+  stores: RespawnStore[]
 }
 
 /** The sides on the generated level, as many pigs each as FIELD CONDITIONS'
@@ -58,14 +65,22 @@ export function fieldGenerated(
         return {
           x: pig.x,
           z: pig.z,
-          heading: (-pig.turn / TURN) * Math.PI * 2,
+          heading: headingOfYaw(MADE_YAW),
           pigClass: mine.pigs[slot].rank,
           listed,
           fallback: NO_FALLBACK,
+          drop: DropLift.Placed,
           startsInside: false
         }
       })
     )
   )
-  return { squads, drop }
+  const stores = setUp.sides.map((_, side) => {
+    const spots = drop.pigs.slice(side * each, (side + 1) * each)
+    return {
+      points: spots.map(({ x, standing, z, turn }) => ({ x, y: standing, z, yaw: turn })),
+      taken: spots.map(() => false)
+    }
+  })
+  return { squads, drop, stores }
 }

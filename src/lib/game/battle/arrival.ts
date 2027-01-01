@@ -91,7 +91,7 @@ export const arrivalsFall = (core: BattleCore, delta: number): void => {
  * sergeant's up. The count starts again after a line as after a movement: 0x415420
  * puts it back to nought when it answers, and only then is he asked after (0x491192).
  */
-const stillEnough = (core: BattleCore, delta: number): boolean => {
+export const stillEnough = (core: BattleCore, delta: number): boolean => {
   const { state } = core
   if (awakeCount(core) > 0) {
     state.arrivalStill = 0

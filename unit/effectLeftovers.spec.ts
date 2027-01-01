@@ -16,6 +16,9 @@ import type { HurtPuff } from '../src/lib/game/hurtPuff'
 import { FLASH_MOTE } from '../src/lib/game/litDrum'
 import { liveMotes } from '../src/lib/game/particleSlots'
 
+/** exe: weapons/round-arms.md — 17 MEDIC DART's kind, whose end is effect 0x3F. */
+const MEDIC_DART_KIND = 36
+
 /** High over the map, out of reach of the particles' floor (0x48A75A). */
 const HERE = { x: 0, y: -100_000, z: 0 }
 const THERE = { x: 500, y: -100_000, z: 0 }
@@ -84,7 +87,7 @@ test('#807 R3: over a particle that is out the cloud plays, and then stands unse
   expect(field.all()).toEqual([cloud])
   expect(field.busy()).toBe(false)
   // …until the pool takes its slot, as the oldest (0x487541).
-  for (let n = 0; n < 50; n++) field.dart(HERE)
+  for (let n = 0; n < 50; n++) field.roundOver(MEDIC_DART_KIND, HERE)
   expect(field.all()).not.toContain(cloud)
 })
 
