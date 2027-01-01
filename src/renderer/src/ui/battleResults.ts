@@ -10,13 +10,14 @@
 // heading in the battle's big letters and the rest in its small ones
 // (ui/debriefLetters.ts).
 //
-// What is not drawn here, each with the issue that owns it:
+// After a network battle neither page offers ESCAPE: the skirmish table stands
+// on `multipl2`, whose right-hand key box is empty, and the death match page
+// has `overlay` over its `[ESCAPE] RETRY`. ESC still closes the page, as SPACE
+// does (`frontend/network-results-esc.md`).
 //
-// - the Ace pig each side has on the drum at the lower right (R4 of
-//   senyaak/pigs-of-worldwar#639, the 3D overlay 0x4808C0): its own issue;
-// - the network game's backdrop `multipl2.bmp` and the death match's
-//   `overlay.bmp` over its ESCAPE word: there is no network game yet
-//   (senyaak/pigs-of-worldwar#718).
+// What is not drawn here: the Ace pig each side has on the drum at the lower
+// right (R4 of senyaak/pigs-of-worldwar#639, the 3D overlay 0x4808C0), its own
+// issue.
 
 import { SCREEN } from './barScreen'
 import { byId } from './dom'
@@ -63,9 +64,14 @@ const ROW_TEXTS = [196, 197, 198, 199, 200]
 const WINS_TEXT = 201
 const SPECIAL_AWARD_TEXT = 202
 
-/** The backdrops (0x483D2B, 0x484F94), off the network. */
+/** The backdrops (0x483D2B, 0x484F94): the skirmish table's on one machine and
+ * after a network battle, and the death match's, one for both. */
 const SKIRMISH_ART = 'multipl1'
+const NETWORK_SKIRMISH_ART = 'multipl2'
 const DEATH_MATCH_ART = 'deathm1'
+/** What a network game pastes over the death match's `[ESCAPE] RETRY`
+ * (0x484FCC..0x485014). */
+const OVERLAY_ART = 'overlay'
 /** The pill the wrapper loads (0x482B06..0x482B18). */
 const PILL_ARCHIVE = 'Language/Tims/debrief/DBPILL.MTD'
 const PILL = 'dbpill'
@@ -92,7 +98,9 @@ const LAYOUT = {
     score: { x: 450 },
     rows: { top: 137, pitch: 30 },
     // The box (0x48515C, 0x485184).
-    box: { x: 316, team: 322, wins: 352 }
+    box: { x: 316, team: 322, wins: 352 },
+    // `overlay` (0x484FBD..0x484FFA).
+    overlay: { x: 457, y: 441 }
   },
   // The painted key bar's two halves, for the mouse: `[SPACE] CONTINUE` on
   // the left, `[ESCAPE] RETRY` on the right (the art).
@@ -110,8 +118,9 @@ export interface ResultsScreen {
   load(): Promise<void>
   enter(): void
   leave(): void
-  /** The page to show next, over these results. */
-  show(page: ResultsPage, results: BattleResults): void
+  /** The page to show next, over these results; `network` after a network
+   * battle, whether or not its game is still held (`[0x51ABC8]`). */
+  show(page: ResultsPage, results: BattleResults, network: boolean): void
   /** Draw the page now. */
   paint(): void
   /** What the page says, or null before one is shown. */
@@ -137,15 +146,17 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
   let visible = false
   let drawn: ResultsDrawn | null = null
   let state: PageState = openPage()
+  /** Whether the battle was a network game's. */
+  let network = false
 
   const gameText = (index: number): string => strings[index] ?? ''
 
-  /** The page closed: where its key leads. One machine, so no network. */
+  /** The page closed: where its key leads. */
   const close = (next: PageState): void => {
     state = next
     if (state.open) return
     visible = false
-    handlers.onExit(pageExit(state.key, false))
+    handlers.onExit(pageExit(state.key, network))
   }
 
   // SPACE and ESC by their key codes (0x47ED88): through the controller, so a
@@ -188,7 +199,7 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
     if (!art || !letters) return
     const { big, small } = letters
     const { skirmish } = LAYOUT
-    context.drawImage(art.get(SKIRMISH_ART).image, 0, 0)
+    context.drawImage(art.get(network ? NETWORK_SKIRMISH_ART : SKIRMISH_ART).image, 0, 0)
     write(context, big, gameText(BATTLE_RESULTS_TEXT), LAYOUT.heading.x, LAYOUT.heading.y)
     const columnX = (side: number): number => skirmish.column.x + skirmish.column.pitch * side
     if (table.winner !== null) {
@@ -230,6 +241,7 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
     const { big, small } = letters
     const { deathMatch } = LAYOUT
     context.drawImage(art.get(DEATH_MATCH_ART).image, 0, 0)
+    if (network) context.drawImage(art.get(OVERLAY_ART).image, deathMatch.overlay.x, deathMatch.overlay.y)
     write(context, big, gameText(BATTLE_RESULTS_TEXT), LAYOUT.heading.x, LAYOUT.heading.y)
     page.rows.forEach((row, side) => {
       const y = deathMatch.rows.top + deathMatch.rows.pitch * side
@@ -281,7 +293,7 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
       if (loaded) return
       try {
         const [sprites, pillSet, pair, text] = await Promise.all([
-          loadDebriefSprites([SKIRMISH_ART, DEATH_MATCH_ART]),
+          loadDebriefSprites([SKIRMISH_ART, NETWORK_SKIRMISH_ART, DEATH_MATCH_ART, OVERLAY_ART]),
           loadTims(PILL_ARCHIVE),
           loadDebriefLetters(),
           window.api.loadGameText('gtext')
@@ -309,8 +321,9 @@ export function initBattleResults(handlers: { onExit: (exit: PageExit) => void }
       visible = false
       run(false)
     },
-    show(page, shown) {
+    show(page, shown, afterNetwork) {
       results = shown
+      network = afterNetwork
       state = openPage()
       drawn =
         page === ResultsPage.Skirmish

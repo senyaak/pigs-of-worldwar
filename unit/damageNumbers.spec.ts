@@ -1,6 +1,8 @@
 // PHASE 002 (domain) — THE NUMBER OVER A HURT PIG (#807 R2): effect 0x35 as an entry of
 // the battle's list. How it moves, how long it is up, what it rolls and what waits for
-// it. Pure, no Electron. That the pool keeps it: unit/effectLimit.spec.ts.
+// it; its colour and what it says, and the hearts of a heal's (#1710). Pure, no Electron.
+// That the pool keeps it: unit/effectLimit.spec.ts. How its digits lie on the screen:
+// unit/numberDigits.spec.ts.
 //
 // Read in the exe: Init's arm 0x488E4F, the update's 0x48B92D, the particle setters
 // 0x4870F5 (type 0x23) and 0x486CF3 (type 5); `effects/pool.md` for the slot.
@@ -8,9 +10,13 @@
 import { expect, test } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { createDamageNumbers } from '../src/lib/game/damage'
-import type { DamageNumbers } from '../src/lib/game/damage'
+import type { DamageNumbers, NumberStyle } from '../src/lib/game/damage'
 import { createEffectField } from '../src/lib/game/effectField'
 import type { EffectField } from '../src/lib/game/effectField'
+import { moteWidth } from '../src/lib/game/motes'
+import type { Mote } from '../src/lib/game/motes'
+import { particleChannel } from '../src/lib/game/particleDraw'
+import { liveMotes } from '../src/lib/game/particleSlots'
 
 const AT = { x: 100, y: -500, z: 200 }
 
@@ -101,4 +107,103 @@ test('#807: nothing is shown for no points at all', { tag: '@nodata' }, () => {
   const { numbers, field } = rig()
   numbers.show(AT, 0)
   expect(field.all()).toEqual([])
+})
+
+test('#1710 R1: the hearts rise one after another, 100 over the number and up to 50 off it, and are out in twenty frames', { tag: '@nodata' }, () => {
+  const hearts = (field: EffectField): Mote[] =>
+    field.all().flatMap(({ number }) => (number === null ? [] : liveMotes(number.slots).filter(({ kind }) => kind.type === 5)))
+  // exe: 0x48B95D..0x48B980 — `rand() % 100 − 50` on x and on z. The roll is the same for
+  // both here, and the number's own shake too, so the number is where it was, less the
+  // shake (0x48A6D6), and the heart is laid by it before either moves.
+  const born = (roll: number): { off: number; over: number } => {
+    const { numbers, frame, field } = rig(roll)
+    numbers.show(AT, 25, 'heal')
+    for (let n = 1; n < 6; n++) frame()
+    expect(hearts(field), 'before the sixth frame').toEqual([])
+    const [before] = numbers.all()
+    frame()
+    const [heart] = hearts(field)
+    // Its own first pass is over: shaken by −3..+2 (0x486CF3), 5 up (0x48B995) and its
+    // gravity's 1 more.
+    const shake = Math.floor((Math.floor(roll * 1024) * 3) / 512) - 3
+    expect(heart.x - before.x).toBe(heart.z - before.z)
+    return { off: heart.x - before.x - shake, over: before.y - heart.y - shake - 6 }
+  }
+  expect(born(0)).toEqual({ off: -50, over: 100 })
+  expect(born(0.5)).toEqual({ off: 0, over: 100 })
+  expect(born(1023 / 1024)).toEqual({ off: 49, over: 100 })
+
+  const { numbers, frame, field } = rig()
+  numbers.show(AT, 25, 'heal')
+  for (let n = 1; n <= 6; n++) frame()
+  const [first] = hearts(field)
+  const from = first.y
+  const life = [{ up: 0, age: first.age, width: moteWidth(first, 480) }]
+  for (let n = 1; n <= 18; n++) {
+    frame()
+    life.push({ up: from - first.y, age: first.age, width: moteWidth(first, 480) })
+  }
+  // exe: 0x48A747 — gravity −1, so 6 up on its first frame, 7 on its second and so on; 0x486CF3
+  // — age step 5. 0x489CCB..0x489D16 — 2·age/10 × 6000 over the screen's 480.
+  life.forEach((one, n) => {
+    expect(one.up, `after ${n} more`).toBe(6 * n + (n * (n + 1)) / 2)
+    expect(one.age).toBe(5 * (n + 1))
+    expect(one.width).toBe(Math.floor((5 * (n + 1)) / 5) * 12.5)
+  })
+  // Four were laid by now, and the first is gone on its twentieth pass (0x48A783).
+  expect(hearts(field)).toHaveLength(4)
+  frame()
+  expect(hearts(field)).not.toContain(first)
+  // …and the last, of the sixtieth frame, on the seventy-ninth.
+  for (let n = 26; n < 79; n++) frame()
+  expect(hearts(field)).toHaveLength(1)
+  frame()
+  expect(hearts(field)).toEqual([])
+  expect(numbers.all()).toHaveLength(1)
+})
+
+test('#1710 R1: a heart is dark, then red, and fades; the red it has over a byte is lost', { tag: '@nodata' }, () => {
+  // exe: 0x489CD7..0x489D90 — 25·(31·(100 − age) >> 4) >> 4 of red, kept in a byte: 287 is
+  // 31, 271 is 15 and 256 is 0. The rest goes into the alpha.
+  const red = (age: number): number => particleChannel(25, 0x1f, age)
+  expect([5, 10, 15].map(red)).toEqual([31, 15, 0])
+  expect([20, 40, 60, 80, 95].map(red)).toEqual([242, 181, 120, 59, 14])
+  // …and 5 of blue, which never gets there.
+  expect([5, 20, 50, 95].map((age) => particleChannel(5, 0x1f, age))).toEqual([57, 48, 30, 2])
+})
+
+test('#1710 R2: a hit\'s number is in the colour of the hurt pig\'s skin, what is no pig\'s in the first, a heal\'s in red', { tag: '@nodata' }, () => {
+  const colourOf = (style?: NumberStyle, skin?: number): readonly number[] => {
+    const { numbers, field } = rig()
+    numbers.show(AT, 25, style, skin)
+    const [{ number }] = field.all()
+    if (number === null) throw new Error('no number is up')
+    return number.slots[0].kind.colour
+  }
+  // exe: 0x487C33..0x487C73 — the record of 0x4CF1E0, each channel over 8.
+  expect([0, 1, 2, 3, 4, 5, 6].map((skin) => colourOf('damage', skin))).toEqual([
+    [8, 30, 8],
+    [8, 30, 30],
+    [8, 8, 30],
+    [31, 31, 31],
+    [30, 8, 8],
+    [30, 30, 8],
+    [31, 4, 31]
+  ])
+  // exe: 0x48DA59, 0x43F75D, 0x49A2A5 — a skin of 0 for the dummy, a building, a vehicle.
+  expect(colourOf()).toEqual([8, 30, 8])
+  // exe: 0x487C19 — 0x6405, whoever the pig is.
+  expect(colourOf('heal', 3)).toEqual([25, 0, 5])
+})
+
+test('#1710 R2: a number is the whole points, and a hit of less than one has none', { tag: '@nodata' }, () => {
+  const said = (value: number, style?: NumberStyle): number[] => {
+    const { numbers } = rig()
+    numbers.show(AT, value, style)
+    return numbers.all().map((one) => one.value)
+  }
+  // exe: 0x467B4B, 0x467B68 — over 127 of 128ths, and then shifted by seven.
+  expect([0.99, 1, 29.9].map((value) => said(value))).toEqual([[], [1], [29]])
+  // exe: 0x46806E, 0x46807A — a heal of anything at all.
+  expect([0, 0.5, 7.5].map((value) => said(value, 'heal'))).toEqual([[], [0], [7]])
 })

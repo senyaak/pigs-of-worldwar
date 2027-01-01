@@ -14,7 +14,7 @@ import type { DisplayMode } from '../src/lib/game/launchSettings'
 import { DISPLAY_MODES, FRONT_END_MODE } from '../src/lib/game/launchSettings'
 import { newPause } from '../src/lib/game/pauseMenu'
 import { SKILL } from '../src/lib/game/skills'
-import type { FloatingNumber, PigPlate } from '../src/renderer/src/contracts/overlay'
+import type { PigPlate } from '../src/renderer/src/contracts/overlay'
 import type { Hud, HudState } from '../src/renderer/src/ui/hud'
 import { SightsOverlay } from '../src/renderer/src/ui/hud/sights'
 import { dashboardAt, standInForTheBrowser } from './dashboardRecorder'
@@ -63,13 +63,6 @@ const pig = (x: number, y: number, depth: number): PigPlate => ({
   poisoned: false,
   frozen: false,
   swimming: false
-})
-const number = ({ width, height }: DisplayMode, style: FloatingNumber['style']): FloatingNumber => ({
-  x: width / 2,
-  y: height / 2,
-  value: 25,
-  age: 0,
-  style
 })
 
 const PIECES: Piece[] = [
@@ -238,15 +231,6 @@ const PIECES: Piece[] = [
     show: ({ width, height }) => ({
       pigs: [pig(width - 60, height - 60, 4000), pig(width - 60, height - 110, 4001)]
     })
-  },
-  {
-    // exe: 0x489DAF..0x489E50 — a digit's size is worked out in pixels from the
-    // depth, with neither W nor H in it.
-    name: 'the damage and the heal over a pig',
-    art: /^(BIG|iconhart)$/,
-    up: ['BIG', 'iconhart'],
-    moved: middle,
-    show: (mode) => ({ numbers: [number(mode, 'damage'), number(mode, 'heal')] })
   }
 ]
 

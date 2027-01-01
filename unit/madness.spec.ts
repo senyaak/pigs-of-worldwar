@@ -14,6 +14,7 @@ import { test, expect } from '@playwright/test'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { tireEveryone } from '../src/lib/game/battle/exertion'
+import { STEP_SECONDS } from '../src/lib/game/engine'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { NO_BODY } from '../src/lib/game/body'
@@ -250,6 +251,48 @@ test.describe('the run', () => {
     expect(heard.some((one) => one.kind === 'madShriek')).toBe(false)
     expect(aloft, 'the hop hands it to the flight').toEqual([pig])
     expect(run.running(pig)).toBe(false)
+  })
+
+  /** Steps the run in the engine's own steps, two or three to an exe frame, until the
+   * hop is in the air or `steps` are up. */
+  const untilAloft = ({ run, acting, loco, aloft }: Field, steps: number): void => {
+    for (let at = 0; at < steps && aloft.length === 0; at++) run.update(STEP_SECONDS, { acting, loco, stepped: () => {} })
+  }
+
+  test('#1726: a hop leaves behind its step, and the arm asks nothing more of it on the way', { tag: '@nodata' }, () => {
+    const rolls = [roll(0x20, 0x40), roll(1, 16), roll(0, 16)]
+    let at = 0
+    const one = field(() => rolls[at++ % rolls.length])
+    const pig = pigAt(0, 0)
+    one.pigs.push(pig)
+    one.madness.afflict(pig)
+    one.madness.release(one.pigs)
+    untilAloft(one, 10)
+    expect(one.aloft).toEqual([pig])
+    // exe: 0x46B6B9, 0x46C199 — stepped and launched in the one frame: on the next it
+    // is in state 5, which the arm leaves alone (0x46D251..0x46D2B7).
+    expect(one.heard.filter(({ kind }) => kind === 'madFart')).toHaveLength(1)
+    expect(at).toBe(rolls.length)
+  })
+
+  test('#1726: a hop asked for on the last mad frame still leaves the ground', { tag: '@nodata' }, () => {
+    /** Two frames, then the 25 a hurt leaves, of which the last ends it: three rolls
+     * in each, the fart the third. */
+    const LAST_FART = (2 + SOBER_FRAMES - 1) * 3
+    let at = 0
+    const one = field(() => (++at === LAST_FART ? roll(0, 16) : CALM()))
+    const pig = pigAt(0, 0)
+    one.pigs.push(pig)
+    one.madness.afflict(pig)
+    one.madness.release(one.pigs)
+    untilAloft(one, 5)
+    expect(at, 'two frames').toBe(6)
+    one.madness.hurt(pig.id, 1)
+    untilAloft(one, 70)
+    expect(one.madness.mad(pig)).toBe(false)
+    expect(one.heard.filter(({ kind }) => kind === 'madFart')).toHaveLength(1)
+    // exe: 0x46D53A, 0x46C199 — it was off the ground before the timer ran out.
+    expect(one.aloft).toEqual([pig])
   })
 
   test('R4: no turn starts while any pig is mad — the hold lasts to the last one', { tag: '@nodata' }, () => {

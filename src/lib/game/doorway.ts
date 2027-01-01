@@ -223,6 +223,7 @@ export const hangHeading = (mount: Building): Pig['heading'] => Math.PI / 2 - mo
 export const offItsFeet = (state: LocomotionState): void => {
   state.airborne = null
   state.windUp = 0
+  state.jumpBehind = null
   state.getUp = 0
   state.impact = null
   state.topImpact = null

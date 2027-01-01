@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import type { MapObject } from '../src/lib/formats/pog'
+import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { ActionPress } from '../src/lib/game/battle/actionKey'
 import { NO_BODY } from '../src/lib/game/body'
 import type { ClipFrames } from '../src/lib/game/clipPose'
@@ -155,9 +156,10 @@ test('R1 a jump off the run has no wind-up: no grunt, and nothing to pay', { tag
   const { engine, pig, step, heaves } = scene()
   engine.battle.setIntent(1, 0, true)
   for (let k = 0; k < 10; k++) step()
-  const ran = pig.exertion
   engine.battle.jump()
-  step()
+  // exe: 0x46B6B9, 0x46C199 — the frame's own step first, 40 ms of it (0x48F02B)
+  for (let left = FRAME_SECONDS; left > 0; left -= STEP_SECONDS) step()
+  const ran = pig.exertion
   // exe: 0x46C220..0x46C22F — a step forward goes straight to `StartFalling`
   expect(engine.anim.wornBy(pig).index).toBe(ANIM.JUMP_MIDDLE)
   engine.battle.setIntent(0, 0, false)

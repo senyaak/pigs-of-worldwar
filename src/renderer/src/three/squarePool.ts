@@ -5,12 +5,15 @@
 // Game space (Y-down), under the battle's converted root.
 
 import * as THREE from 'three'
+import { squareAtPoint } from '../../../lib/game/librarySquare'
+import type { SquareLaw } from '../../../lib/game/librarySquare'
 import type { TimImage } from '../api'
 import type { FiledSquare, SquareList } from './squareList'
 import { squareMap, squareMaterial, tintSquare } from './squareMaterial'
 
-/** One square: its centre, game space, its width, world units, its colour, 0..1 a channel,
- * and its place in the frame's filing (`filedAt`). */
+/** One square: its point, game space, its width, world units, its colour, 0..1 a channel,
+ * its place in the frame's filing (`filedAt`), and what a view makes of it, where that is not
+ * an effect's square about its point. */
 export interface Square {
   x: number
   y: number
@@ -18,6 +21,7 @@ export interface Square {
   width: number
   colour: readonly [number, number, number]
   place: number
+  law?: SquareLaw
 }
 
 /** What every art made of squares is made with: the battle's root, and the list its squares
@@ -55,7 +59,7 @@ export function createSquarePool({ root, squares: list }: SquareParts, art: TimI
     while (filed.length <= i) {
       const sprite = new THREE.Sprite(squareMaterial(map))
       root.add(sprite)
-      filed.push({ sprite, place: 0 })
+      filed.push({ sprite, place: 0, law: squareAtPoint })
     }
     return filed[i]
   }
@@ -67,9 +71,10 @@ export function createSquarePool({ root, squares: list }: SquareParts, art: TimI
 
   return {
     draw(squares) {
-      squares.forEach(({ x, y, z, width, colour, place }, i) => {
+      squares.forEach(({ x, y, z, width, colour, place, law = squareAtPoint }, i) => {
         const one = squareAt(i)
         one.place = place
+        one.law = law
         one.sprite.visible = true
         one.sprite.position.set(x, y, z)
         one.sprite.scale.setScalar(width)

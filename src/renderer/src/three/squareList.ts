@@ -1,7 +1,8 @@
 // THE SQUARES' PART OF THE SORT LIST: every sprite of an effect, laid for one view the way
 // the library lays it: a whole and even number of pixels a side, at one depth, drawn in the
 // library's order and hiding what it hides there (lib/game/librarySquare.ts has the law and
-// its addresses; `effects/particle-sprite.md` in the disasm repo).
+// its addresses; `effects/particle-sprite.md` in the disasm repo). A damage number's digits
+// are in the same list by a law of their own (lib/game/numberDigits.ts).
 //
 // A sprite's own position and scale stay what its owner put there, its centre and its width
 // in the world. What a view makes of them goes into its world matrix alone, just before that
@@ -10,7 +11,7 @@
 
 import * as THREE from 'three'
 import type { DisplayMode } from '../../../lib/game/launchSettings'
-import { squareBucket, squareDepth, squareSide } from '../../../lib/game/librarySquare'
+import type { SquareLaw, SquarePlace } from '../../../lib/game/librarySquare'
 import { squareOrder } from './addedOrder'
 import { layScreenSquare } from './screenSquare'
 
@@ -18,11 +19,12 @@ import { layScreenSquare } from './screenSquare'
  * no near cut on them (`effects/particle-sprite.md` § What hides it). */
 const PAST_NEAR = 1.01
 
-/** One sprite and its place in the frame's filing: the effects as the list has them, each
- * one's own in its order (0x489C40). */
+/** One sprite, its place in the frame's filing: the effects as the list has them, each
+ * one's own in its order (0x489C40), and what a view makes of it. */
 export interface FiledSquare {
   sprite: THREE.Sprite
   place: number
+  law: SquareLaw
 }
 
 export interface SquareList {
@@ -34,10 +36,7 @@ export interface SquareList {
   lay(camera: THREE.Camera, cut: boolean): void
 }
 
-interface Laid extends FiledSquare {
-  bucket: number
-  depth: number
-}
+interface Laid extends SquarePlace, Pick<FiledSquare, 'sprite' | 'place'> {}
 
 export function createSquareList(picture: () => DisplayMode): SquareList {
   const sources = new Set<() => readonly FiledSquare[]>()
@@ -56,10 +55,10 @@ export function createSquareList(picture: () => DisplayMode): SquareList {
       const nearest = (lens[14] / (lens[10] - 1)) * PAST_NEAR
       const filed: Laid[] = []
       for (const squares of sources) {
-        for (const { sprite, place } of squares()) {
+        for (const { sprite, place, law } of squares()) {
           if (!sprite.visible) continue
           const depth = -at.setFromMatrixPosition(sprite.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z
-          filed.push({ sprite, place, depth, bucket: squareBucket(depth) })
+          filed.push({ sprite, place, ...law(sprite.scale.x, height, depth) })
         }
       }
       filed.sort((a, b) => b.bucket - a.bucket || b.place - a.place)
@@ -67,11 +66,11 @@ export function createSquareList(picture: () => DisplayMode): SquareList {
         one.sprite.renderOrder = squareOrder(one.bucket, i)
         one.sprite.material.depthWrite = cut
         at.setFromMatrixPosition(one.sprite.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
-        const side = squareSide(one.sprite.scale.x, height, one.depth)
+        const { side, right, down } = one
         // The depth as the card has it, so that two squares on one value of the
         // exe's buffer come to one number there, and the later one passes. Nothing of it: no area, and so no pixel.
         if (side === 0) one.sprite.matrixWorld.scale(scale.setScalar(0))
-        else layScreenSquare(one.sprite, camera, picture(), at, side, Math.fround(Math.max(squareDepth(one.depth), nearest)))
+        else layScreenSquare(one.sprite, camera, picture(), at, side, Math.fround(Math.max(one.stand, nearest)), right, down)
       })
     }
   }
