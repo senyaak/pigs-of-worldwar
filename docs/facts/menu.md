@@ -305,9 +305,20 @@
   up and goes on (0x42BFE9): [multi-player-setup.md](multi-player-setup.md).
 - `[exe]` **NETWORK opens NETWORK: CONNECT**, record 47 (action 1):
   [network-screens.md](network-screens.md).
-- `[gap]` **Record 16's own furniture** — the block the
-  draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
-  the slot springs (0x4242AD..0x42432F) — is unread: senyaak/pigs-disasm#643.
+- `[exe]` **Four plates at MULTI-PLAYER's left say who plays each slot**
+  (`frontend/multi-player-pieces.md`, proved tick by tick by
+  `frontend/multi-player-pieces.py`): `com_man` at x 8, y 114 + 78 a slot,
+  with a gamepad `pcpad` on it for PLAYER and a chip `pcchip` for CPU; an OFF
+  slot has none (0x41D099..0x41D282, 0x4242AD). The same plate squeezed to 40
+  pixels fills the strip to the screen's edge (0x41D256). The pictures turn
+  slowly, all together, 62 pixels wide to 53 and back twice in 58.5 ticks
+  (0x41D0AE, 0x424331); the plates do not. They come from the left without
+  waiting for the rack, a chip home on tick 6 and a gamepad on 7 (0x41B954). A
+  slot stepped to another picture goes out to −250, changes it there and is
+  home on tick 14; stepped back before it is out, it turns round where it is
+  (0x4242DB..0x42431A). The leave takes all four to −300, off the screen on
+  tick 3, the pictures no longer turning (0x42570A). The lit row plays no part.
+  `ui/slotPlates.ts`, `ui/multiPlayer.ts`.
 - `[exe]` **DONE opens MULTI-PLAYER SELECT LEVEL**, record 28: fetext 105
   over SURVIVAL-NOVICE, SURVIVAL-EXPERT, SURVIVAL-STRATEGY, DEATH MATCH,
   GENERATE and LEVEL SETUP, with a record of its own beside each item before
@@ -396,6 +407,40 @@
   (0x47ED2B → 0x47ED5F). ESC is a navigation, so the screen left runs its
   leave first (0x42DE40): the main menu climbs out on ESC as it does on a
   choice. `ui/confirmBox.ts`, wired in `main.ts`.
+- `[exe]` **Going forward lights the first row, going back keeps the row.**
+  A navigation puts the record it opens on its item 0 (0x42DD97): NEW GAME's
+  bar on ONE PLAYER, the first bar of the MAIN MENU and of OPTIONS, START
+  MISSION on the squad. ESC to the main menu is a navigation. The back routine
+  leaves the row (0x42DC54..0x42DC59), and so does NO, which is the same
+  routine, and the name entry closing over the squad (0x42DC47..0x42DC4C). On
+  the squad come back to from another screen, only the lit pig's column has its
+  dial on that pig, the other's on its first slot (0x41B391..0x41B3A3,
+  0x427EB6..0x427F6D); after a rename both stay (0x41B28C..0x41B2D2)
+  (`frontend/confirm-box.md`, `frontend/squad-without-army.md`). `ui/way.ts`;
+  spec `unit/litRow.spec.ts`.
+- `[exe]` **The squad can be opened with no army made since the launch**: LOAD
+  GAME, ESC, BACKSPACE on the main menu, and NO on REALLY QUIT?
+  ([menu-back-keys.md](menu-back-keys.md)). It comes up with START MISSION lit,
+  the row a launch builds it on (0x42F2AB..0x42F2B0). It has no team name, 0
+  points, a headstone in each of the eight slots (but for the first `[gap]`
+  below) and BOOT CAMP as the next mission, on the board with a slot lit as well (0x428968..0x42896E); SELECT on a slot only
+  clicks (0x42BC97..0x42BCA6), and START MISSION asks PLAY TRAINING MISSION?
+  (`frontend/squad-without-army.md`). `lib/game/noArmy.ts`; specs
+  `unit/litRow.spec.ts`, `e2e/001/squad-without-army.spec.ts`.
+  - `[gap]` Until SELECT TEAM or CREDITS has been opened since the launch, a
+    slot or two of it, by the language (the fourth on the left in English), has
+    neither headstone nor portrait in the exe, only a badge beside an empty
+    place: a start-up error's text is taken for a pig, in German one with a
+    name (0x41D2D7..0x41D2E5, 0x41D3A2..0x41D3DF). After either all eight have
+    their headstones (0x427E0F..0x427E2D, 0x424B46..0x424B56); here they always
+    have.
+  - `[gap]` SAVE ARMY from there writes the slot as it is (0x42C399), and LOAD
+    GAME refuses it unless SELECT TEAM or CREDITS was opened first (0x42D36A);
+    here it writes nothing. What the launch does with no pigs is not
+    read; here both answers open the training ground.
+  - `[gap]` The exe's front end has one army for all its screens, so after
+    SELECT TEAM or MULTI-PLAYER this squad shows theirs (0x42BC42, 0x42CF8D);
+    here those keep their own.
 - `[exe]` **YES and NO on PLAY TRAINING MISSION? both LAUNCH; neither goes
   back to the squad.** START MISSION asks record 39 only while the campaign
   stands at position 0 (0x42C10E). YES is action 1 to record 22, the launch,
@@ -531,8 +576,11 @@
   every menu: a click anywhere is SELECT, back to OPTIONS. The exe has no
   pointer; this is the remake's.
 - `[exe]` **CONTROLS goes to CONTROLLER SETUP**, record 41, kind 15
-  (`frontend/controller-setup.md`). One poster, `pckey000..006`, at
-  (156 + scaleX(x), 25): it arrives 200 to the right, UNROLLS a frame a tick
+  (`frontend/controller-setup.md`). One poster at (156 + scaleX(x), 25), its
+  seven frames `pckey000..004`, then `pckey006`, then `pckey005`: the loader
+  stores the last two swapped (0x4236F5, 0x4236FA), so it rests on `pckey005`,
+  the board facing the player with its cells under the words
+  (`ui/controllerPoster.ts`). It arrives 200 to the right, UNROLLS a frame a tick
   with `Indu013` on frame 0, slides home once past frame 2 (gain 2, damping
   11, cap 20) and shows its words on frame 6 (0x425114); it leaves the other
   way, the words gone at once, out to 500 and rolled back up past 400 with
@@ -557,9 +605,10 @@
   battle's and the menus'** (0x485CDE, 0x485CFE, 0x42E2FD;
   [input.md](input.md)). The bindings ride the army's save
   ([saves.md](saves.md)).
-- `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1
-  and 2 stand on different frames the poster rolls to 3 and back to 6
-  (0x425139..0x425189), and what sets them is unread, senyaak/pigs-disasm#595.
+- `[exe]` **Nothing pressed on CONTROLLER SETUP moves the poster**: the
+  update's second walk, half up to frame 3 and back, never runs in the shipped
+  game (`frontend/controller-setup.md`, 0x425189). It unrolls once on the way
+  in, stands, and rolls up once on the way out.
 - `[play]` **CONTROLLER SETUP's pointer**, under the rule above that the mouse
   works every menu: hovering a row walks the light to it, a click on the lit
   row is SELECT, the wheel is UP and DOWN — the pointer's only way to the six

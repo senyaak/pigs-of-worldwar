@@ -235,7 +235,7 @@ test.describe('R2 CUSTOM starts a level from CUSTOM LEVEL OPTIONS\' rows', () =>
     }))
     const sides = newSides([SlotState.Player, SlotState.Player, SlotState.Cpu], teams, seeded(1))
     const flat: MapCells = { flags: () => 1, height: () => 1000 }
-    const { squads, drop } = fieldGenerated(flat, [], { sides, pigs: FIRST_FIELD_STATES[FieldRow.Pigs] }, false, new CrtRand(7))
+    const { squads, drop } = fieldGenerated(flat, [], { sides, pigs: FIRST_FIELD_STATES[FieldRow.Pigs] }, { mirrored: false, pickUps: 1 }, new CrtRand(7))
     // exe: 0x4A68D0 — as many pigs a side as 0x450AB0 says, side after side.
     const each = pigsPerSide(3, FIRST_FIELD_STATES[FieldRow.Pigs])
     expect(squads.map((squad) => squad.spawns.length)).toEqual([each, each, each])

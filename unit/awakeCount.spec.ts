@@ -154,6 +154,7 @@ const world = (
         landed: () => {},
         sank: () => {},
         blow: () => {},
+        spin: () => {},
         rand: () => 0
       },
       emit
@@ -169,6 +170,7 @@ const world = (
         still: (pig: Pig) => tumbles.drop(pig),
         roll: () => 0,
         seatedAt: () => null,
+        acting: () => false,
         sideOf: () => 0,
         poisoned: () => false,
         sweep: () => {},

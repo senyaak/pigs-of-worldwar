@@ -7,7 +7,7 @@ import type { AimDial } from '../../../lib/game/aimDial'
 import type { Game, Pig } from '../../../lib/game/game'
 import type { Focus, SelectRow } from '../../../lib/game/levelSelect'
 import type { FieldStates } from '../../../lib/game/fieldConditions'
-import type { SetUpSide } from '../../../lib/game/multiPlayerSetup'
+import type { PigSlot, SetUpPig, SetUpSide } from '../../../lib/game/multiPlayerSetup'
 import type { GuidedState } from '../../../lib/game/guided'
 import type { JetpackState } from '../../../lib/game/jetpack'
 import type { PregameItem } from '../../../lib/game/pregameCard'
@@ -139,8 +139,8 @@ export interface DebugHooks {
   smoke(): number
   /** …and how many sprites its fireball has (three/effects.ts). */
   fire(): number
-  /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
-   * colour and age (three/effects.ts). */
+  /** Each of those sprites as last drawn: WORLD space, with the colour it wears, five
+   * bits a channel, and its cloud's age (three/effects.ts). */
   fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** Show those sprites as last laid out, or hide them, and nothing else
    * (three/effects.ts). */
@@ -799,11 +799,11 @@ declare global {
         close(): void
       }
       /** BATTLE RESULTS after a battle that is not the campaign, put up
-       * directly over `results` (ui/battleResults.ts): `paint` draws it at
-       * once, `drawn` is what it says, `exits` the ways it was left since it
+       * directly over `results` (ui/battleResults.ts), as after a battle on
+       * one machine unless `network`: `paint` draws it at once, `drawn` is what it says, `exits` the ways it was left since it
        * was opened, `close` goes to the menu. */
       results?: {
-        open(page: ResultsPage, results: BattleResults): Promise<void>
+        open(page: ResultsPage, results: BattleResults, network?: boolean): Promise<void>
         paint(): void
         drawn(): ResultsDrawn | null
         exits(): PageExit[]
@@ -895,12 +895,15 @@ declare global {
        * are the record's the cursor is in, the six items or the level list;
        * `rows` is both. `fields` is FIELD CONDITIONS' rows' states
        * (lib/game/fieldConditions.ts). `open` puts it up for a game of that
-       * many sides. */
+       * many sides; `stop` as the campaign's stop opens it, over the campaign
+       * in play with the pigs of the slots `lost` gone and, slot by slot, of
+       * `classes` (lib/game/campaignStop.ts). */
       levelSelect?: BarScreenView & {
         focus(): Focus
         rows(): { items: SelectRow[]; list: SelectRow[] }
         fields(): FieldStates
         open(sides: Game['playerCount']): void
+        stop(lost: PigSlot[], classes?: SetUpPig['rank'][]): void
       }
       /** A MULTI-PLAYER side's PLAYER screen (ui/sideScreen.ts): `selected` is
        * 0..3 an action, then the five pigs; `board` the lit pig's lines;

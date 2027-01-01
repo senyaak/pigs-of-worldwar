@@ -30,6 +30,7 @@ import { spendMagazine } from './magazine'
 import type { Pig } from './game'
 import type { Bullets } from './bullets'
 import type { Lobs } from './lobs'
+import { isMine } from './mines'
 import type { Strikes } from './strikes'
 import type { Heals } from './healing'
 import type { Sights } from './sights'
@@ -140,6 +141,10 @@ export interface AttackParts {
    * for both (0x46949C, 0x469444) — or, for 33 MEDICINE BALL, a sniff and no
    * line (0x4694F4). Which of the two is lib/game/pressVoice.ts's. */
   bark: (skill: Pig['holding']) => void
+  /** Whether a mine going down leaves the next one in the hand: the first of a turn
+   * (lib/game/battle/state.ts, `minesLaid`). Absent in a spec that lays one and
+   * counts none, whose hand is emptied. */
+  keepsMine?: () => boolean
   /**
    * The skill ACTED — the exe's `Pig::Shoot` (0x479F60), whose head may let
    * the turn clock go (lib/game/clockHold.ts): told for a laid mine or charge
@@ -577,8 +582,11 @@ export function createAttack(parts: AttackParts): Attack {
           // the rounds are out (0x46e3ee); play's rule is that a planted charge
           // does it whether the slot ran down or not, which on the training ground
           // is the only way it ever could.
+          //
+          // …but for the first MINE of a turn, which leaves the hand as it is
+          // (0x47B374 → 0x47B3A0; what follows is lib/game/battle/mineLay.ts).
           spend(acting.carrying, holding ?? -1)
-          acting.holding = null
+          if (!isMine(holding) || parts.keepsMine?.() !== true) acting.holding = null
         }
         // …and the pig is its own again only when the clip has run out.
         if (laying.untilDone <= 0) laying = null

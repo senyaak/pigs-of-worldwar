@@ -138,9 +138,11 @@ const fallen = (
       mounts: () => [],
       airship: () => null,
       metVehicle: () => false,
+      tossed: () => false,
       loose: () => [],
       computer: () => false,
       blow: () => {},
+      medals: () => ({ spin: () => {} }),
       rand
     }),
     (event) => heard.push(event)

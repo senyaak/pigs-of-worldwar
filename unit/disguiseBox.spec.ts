@@ -9,22 +9,18 @@
 
 import { expect, test } from '@playwright/test'
 
-import type { MapObject } from '../src/lib/formats/pog'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { burst } from '../src/lib/game/blast'
 import { createBullets } from '../src/lib/game/bullets'
-import type { BattleEvent } from '../src/lib/game/events'
-import { Game } from '../src/lib/game/game'
-import type { Pig } from '../src/lib/game/game'
 import { DROPLET, blastReach } from '../src/lib/game/grenade'
-import { createHide } from '../src/lib/game/hide'
-import type { Decoy, Hides } from '../src/lib/game/hide'
+import type { Decoy } from '../src/lib/game/hide'
 import { createLobs } from '../src/lib/game/lobs'
 import { createMines } from '../src/lib/game/mines'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { NO_POSE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
+import { ALONG_X, ALONG_Z, AT, from, hiddenAs } from './disguiseScene'
 import { terrain } from './fixture'
 import { NO_SHELLS } from './mineWorld'
 
@@ -33,37 +29,6 @@ const ROCKET = 15
 /** A GRENADE's blast: thirty points over 1024. */
 const RADIUS = 1024
 const GRENADE = { damage: 30 * DAMAGE_UNIT, reach: blastReach(RADIUS) }
-/** Facing the world's +z, and its +x. */
-const ALONG_Z = 0
-const ALONG_X = Math.PI / 2
-/** The middle of a cell of the map's grid: a grenade's blast reaches past none of the
- * nine its sweep looks in. */
-const AT: Point = { x: 1024, y: 0, z: 1024 }
-const from = (x: number, up: number, z: number): Point => ({ x: AT.x + x, y: AT.y - up, z: AT.z + z })
-
-interface Scene {
-  pig: Pig
-  hides: Hides
-  heard: BattleEvent[]
-}
-
-/** A pig standing at `AT`, hidden as `model`. */
-const hiddenAs = (model: Decoy['model'], heading: number): Scene => {
-  const game = new Game({
-    players: [{ name: 'A', pigNames: ['SCOUT'] }],
-    spawns: [{ ...AT, heading, pigClass: 0 }]
-  })
-  const [pig] = game.players[0].pigs
-  const heard: BattleEvent[] = []
-  const prop = { name: model, id: 1, type: 0, ...AT, yaw: 0 } as unknown as MapObject
-  const hides = createHide(
-    { pigs: () => [pig], objects: [prop], pickups: () => [], clips: [], claimId: () => 2, pose: NO_POSE, random: () => 0, training: false },
-    (event) => heard.push(event)
-  )
-  expect(hides.concealNow(pig)).toBe(true)
-  expect(hides.decoys()[0].model).toBe(model)
-  return { pig, hides, heard }
-}
 
 /** What a grenade going off at `at` takes off the disguise, in points: 0 for not caught. */
 const blastAt = (model: Decoy['model'], at: Point, heading = ALONG_Z): number => {

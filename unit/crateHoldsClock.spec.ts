@@ -34,6 +34,7 @@ import type { Pig } from '../src/lib/game/game'
 import { createScenery } from '../src/lib/game/scenery'
 import type { Scenery } from '../src/lib/game/scenery'
 import { terrain, terrainBlocks } from './fixture'
+import { quietCamera } from './quietPress'
 
 /** A spawn marker of the player's side carrying one command (the layout
  * 0x4A7130 builds from; unit/moveObjective.spec.ts). */
@@ -109,7 +110,8 @@ const bench = (objects: MapObject[]): Bench => {
     scenery,
     everyone: () => [pig],
     walkHome: { struck: () => {}, hurt: () => {} },
-    training: false
+    training: false,
+    ...quietCamera()
   } as unknown as BattleCore
   listen(core)
   return { core, game, pig, scenery, heard, tick: () => void runClock(core, STEP_SECONDS, clockHeld(core)) }

@@ -174,6 +174,7 @@ async function squadWith(rank: number): Promise<{
   const { controller } = await import('../src/renderer/src/input/controller')
   const { initPlayerScreen } = await import('../src/renderer/src/ui/playerScreen')
   const { loadFrontend } = await import('../src/renderer/src/ui/barScreen')
+  const { Way } = await import('../src/renderer/src/ui/way')
   // The frontend's one bank, writing down what it is told instead of playing:
   // no channel is taken, whatever else the worker's specs have sounding.
   const { bank, told } = tellingBank()
@@ -209,7 +210,7 @@ async function squadWith(rank: number): Promise<{
   })
   await screen.load()
   screen.show(save.squad, save.name, save.tokens)
-  screen.enter()
+  screen.enter(Way.Forward)
 
   let now = performance.now()
   const tick = (): Shown => {

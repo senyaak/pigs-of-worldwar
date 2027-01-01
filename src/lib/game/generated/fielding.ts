@@ -1,5 +1,6 @@
 // Who a generated level fields, and where: every side that was set up, its
-// pigs dropped on free tiles of the made ground.
+// pigs dropped on free tiles of the made ground, and the crates on the tiles
+// the pigs left free.
 //
 // `[exe]` `parachute/drop-heights.md` (the row 0x4A696D) and
 // `objects/gen-objects.md` § The pigs: on map id 0x35 and up the loader takes
@@ -15,8 +16,11 @@
 // the yaw of the spawn point its side keeps (0x453F53..0x453F58), where a pig of
 // a death match comes back.
 //
+// The crates come last, on the drop's busy grid and the same stream (0x453F8A..
+// 0x453F9B, `crates.ts`), so they move no pig.
+//
 // Pure: the made ground's cells, its large objects, the sides and a stream in,
-// the squads out.
+// the squads and every object on the ground out.
 
 import type { MapObject } from '../../formats/pog'
 import type { Game } from '../game'
@@ -29,6 +33,7 @@ import type { MultiPlayerSides, Squad } from '../muster'
 import type { RespawnStore } from '../respawnPoints'
 import { headingOfYaw } from '../targeting'
 import type { CrtRand } from './crtRand'
+import { crateRecords, placeCrates } from './crates'
 import { dropPigs } from './pigDrop'
 import type { PigDrop } from './pigDrop'
 
@@ -37,25 +42,29 @@ const MADE_YAW = 0
 
 export interface GeneratedFielding {
   squads: Squad[]
-  /** The drop, its busy grid as the crates get it (0x453F93..0x453F9B). */
   drop: PigDrop
+  /** The large objects and, after them, the crates. */
+  objects: MapObject[]
   /** Each side's spawn points, its own pigs' spots in the list's order
    * (0x453F1C..0x453F64). */
   stores: RespawnStore[]
 }
 
 /** The sides on the generated level, as many pigs each as FIELD CONDITIONS'
- * PIGS row gives: `mirrored` is the level's `[0x52075C]`. */
+ * PIGS row gives, and `pickUps` × 5 crates: `mirrored` is the level's
+ * `[0x52075C]`, `pickUps` its `[0x52076C]`. */
 export function fieldGenerated(
   cells: MapCells,
   objects: readonly MapObject[],
   setUp: MultiPlayerSides,
-  mirrored: boolean,
+  { mirrored, pickUps }: { mirrored: boolean; pickUps: number },
   rand: CrtRand
 ): GeneratedFielding {
   const each = pigsPerSide(setUp.sides.length as Game['playerCount'], setUp.pigs)
   const sides = setUp.sides.flatMap((_, side) => Array.from({ length: each }, () => side))
   const drop = dropPigs(cells, objects, sides, { mirrored, teams: setUp.sides.length }, rand)
+  const lastId = objects.reduce((most, { id }) => Math.max(most, id), 0)
+  const crates = crateRecords(placeCrates(cells, drop.busy, pickUps, rand), lastId + 1)
   const squads = setUp.sides.map((mine, side) =>
     setUpSquad(
       mine,
@@ -82,5 +91,5 @@ export function fieldGenerated(
       taken: spots.map(() => false)
     }
   })
-  return { squads, drop, stores }
+  return { squads, drop, objects: [...objects, ...crates], stores }
 }

@@ -37,10 +37,10 @@
   the weather, the sky, the front end's art and the debrief's token are loaded
   with no record. The rules and the computer read none of it: a ground texel's
   bit 15 and its being 0 are the same before and after.
-- `[exe]` **A map with no record of its own takes the first one of its mood**
-  (0x41A517..0x41A533). Every generated level has one mood here, so ROAD's
-  slight green, until its SKY row counts
-  ([generated-level.md](generated-level.md) § Not built yet).
+- `[exe]` **A generated level takes the first record of the mood its SKY row
+  asks for** (0x41A4E0..0x41A54E): SUNNY ROAD's slight green, SUNSET SNIPER's
+  slight red, NIGHT BAY's dark blue, GLOOMY TRENCH's, lighter
+  ([generated-level.md](generated-level.md) § The sky).
 - `[deliberate]` The proving ground is the remake's own map and takes the
   record its sky gives it, the same ROAD's, for every piece on it, whichever
   map the piece is from.

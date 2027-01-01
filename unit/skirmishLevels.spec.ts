@@ -62,6 +62,30 @@ test('R4 which levels a list offers depends on how many sides play', { tag: '@no
   }
 })
 
+test('#1396 R1 with no side one level of each list is offered, and the cursor stays on it', { tag: '@nodata' }, () => {
+  const open = (list: LevelList): (string | null)[] =>
+    LEVELS[list].filter((_, row) => offered(list, row, 0)).map((row) => row.map)
+  // exe: the column for a count of 0 is the path's own ninth to twelfth bytes
+  // (0x4283C8..0x4283D5, 0x429B19..0x429B1F), not 0 in a path over 8 long;
+  // `python frontend/skirmish-levels.py`, "rows lit with a team count of 0".
+  expect(open(LevelList.Novice)).toEqual(['CREEPY2'])
+  expect(open(LevelList.Expert)).toEqual(['ICEFLOW'])
+  expect(open(LevelList.DeathMatch)).toEqual(['ICEFLOW'])
+  expect(open(LevelList.Strategy)).toEqual(['LECPROD'])
+  for (const [list, lit] of [
+    [LevelList.Novice, 5],
+    [LevelList.Expert, 0],
+    [LevelList.DeathMatch, 0],
+    [LevelList.Strategy, 1]
+  ] as const) {
+    // exe: 0x4283D7..0x428412 — the cursor goes in onto it, and up and down
+    // walk round the list back to it.
+    expect(enterList(list, 0, 0)).toBe(lit)
+    expect(stepLevel(list, lit, 1, 0)).toBe(lit)
+    expect(stepLevel(list, lit, -1, 0)).toBe(lit)
+  }
+})
+
 test('R4 up and down jump the rows that are not offered, the way they were going', { tag: '@nodata' }, () => {
   // exe: 0x4283E0..0x4283EF — the row steps by the move just made until its
   // column is not 0, `(step + row + 20) mod 10`.

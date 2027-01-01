@@ -6,8 +6,9 @@
 // (`weapons/hidden-pig-hit.md`, `weapons/espionage.md` § What reaches a hidden pig at
 // all). The disguises themselves are lib/game/hide.ts's.
 //
-// `[gap]` A grenade still flies through a disguise, and a shell and a missile still go off
-// at the pig's own box (#1838).
+// A lob on its fuse comes off it, and a contact round and a missile go off on it, neither
+// taking anything from it by the touch (`weapons/fire/walk-into-lob.md` § The lob against
+// a decoy): lib/game/bodyTouch.ts, `disguisesTouched`.
 //
 // Pure, game space, Y-down.
 

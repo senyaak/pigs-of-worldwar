@@ -27,6 +27,8 @@ const spentBy = (skill: number): boolean => {
     weaponUses: 0,
     spent: false,
     minesLaid: 0,
+    mineLay: null,
+    mineAgainFrom: null,
     chargeWait: false,
     airCalled: false,
     ...standing()

@@ -33,10 +33,13 @@ import type { Scenery } from './scenery'
 import { createAirDrops } from './airDrop'
 import type { AirDrops } from './airDrop'
 import { wreckAmbient } from './ambientWreck'
-import { crateWorldOf } from './crateWorld'
+import { crateWorldOf, medalWorldOf } from './crateWorld'
 import { meetFallingCrates } from './fallingCrates'
+import type { FlightGround } from './hullFlight'
+import { createMedalSpins } from './medalSpins'
 import { createPickupDamage } from './pickupDamage'
 import { BlowCause, blowPickup } from './pickupBlow'
+import { tossDrum } from './drumToss'
 import { propBoxAt } from './propBody'
 import { createWokenCrates } from './wokenCrates'
 import type { WokenCrates } from './wokenCrates'
@@ -92,6 +95,7 @@ import type { Jetpack } from './jetpack'
 import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming, homingBody } from './homing'
+import { createLastMoves } from './lastMoves'
 import { createLaunchHolds } from './launchHold'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
@@ -112,7 +116,7 @@ import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
 import { createMines } from './mines'
 import type { Mines } from './mines'
-import { blowCrate } from './crateBlast'
+import { blowCrate, isDrum } from './crateBlast'
 import { PIG_HEADING_OFFSET } from './skeleton'
 import { createGas } from './gas'
 import { createPoison } from './poison'
@@ -220,6 +224,10 @@ export interface BattleWorld {
   /** Which map this is — the training ground hands out its crates on its own
    * terms (lib/game/pickups.ts). */
   map: string
+  /** The map whose mission record the battle has, when it is not its own: a
+   * generated level's (lib/game/generated/mission.ts). Its mood and no more; the
+   * map's id, its rules and its ground are `map`'s. */
+  mission?: string
   /**
    * Whether a squad has a canopy to come down under.
    *
@@ -484,6 +492,7 @@ export function createEngine(parts: EngineParts): Engine {
 
   const query = parts.query ?? buildQuery(world.blocks, world.terrainArt)
   const training = isTrainingGround(world.map)
+  const mission = world.mission ?? world.map
 
   /** What each pig is playing, how far into it, and whether a committed clip
    * has run out. */
@@ -499,7 +508,7 @@ export function createEngine(parts: EngineParts): Engine {
   const bones = createBonePose({ skeleton: world.skeleton, clips: world.clips, anim })
   const pose: Pose = parts.pose ?? bones
   /** The rings a blow throws, and the numbers that float off it. */
-  const effects = createEffectField(random, nightFor(world.map))
+  const effects = createEffectField(random, nightFor(mission))
   /** …and what hangs on each projectile (lib/game/projectileEffects.ts). */
   const hangs = createProjectileEffects(effects, random)
   const numbers = createDamageNumbers(effects)
@@ -531,7 +540,7 @@ export function createEngine(parts: EngineParts): Engine {
       // the engine is still assembling.
       killed: ({ pig, gibbed, crushed, noShore }) => {
         const one = pigOf(pig)
-        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore))
+        if (one) corpses.claim(one, dispatchedAtOnce(gibbed === true, crushed === true, noShore), noShore !== undefined)
         // …and it is off the list of the mount it dies in and inside nothing, its
         // body where that mount last seated it (0x467D54..0x467D7E), the overkill's
         // arm aside, which jumps past (0x467CB1..0x467D10) and no pig inside meets.
@@ -719,7 +728,7 @@ export function createEngine(parts: EngineParts): Engine {
     random,
     bus.emit,
     // Asked only from inside a battle frame, so the battle is there by then.
-    () => battle.sargeSpeaking(),
+    () => battle.sargeMute(),
     // The proving ground's own rule for a taken crate goes before a death match's.
     game.scoreGame === null || isProvingGround(world.map)
       ? null
@@ -739,7 +748,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the heave, event 22 on the throw, the standing jump, the blade, the
    * heavy weapon's draw and more: a grunt, the fatigue, and on a cold map a
    * breath (lib/game/heave.ts). */
-  const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map), roll }, bus.emit)
+  const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(mission), roll }, bus.emit)
   /** …and event 25 on the run cycle and four clips more: a winded pig pants,
    * its pitch rolled off the battle's stream (lib/game/panting.ts). */
   const panting = createPanting({ pigs, anim, clips: world.clips, roll }, bus.emit)
@@ -753,7 +762,7 @@ export function createEngine(parts: EngineParts): Engine {
       anim,
       clips: world.clips,
       pose,
-      cold: idleColdFor(world.map),
+      cold: idleColdFor(mission),
       roll,
       ground: (x, z) => query.height(x, z),
       watchingDying: () => corpses.watching() !== null,
@@ -764,7 +773,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the doorway's clip 7: its snort, its heave and its coin-flip fart,
    * one row a frame (lib/game/doorRows.ts). */
   const doorRows = createDoorRows(
-    { pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map), random },
+    { pigs, anim, clips: world.clips, pose, cold: idleColdFor(mission), random },
     bus.emit
   )
   /** …and the draw clip's event 45, the weapon out of the holster
@@ -777,6 +786,14 @@ export function createEngine(parts: EngineParts): Engine {
     { groundOf: (id) => scenery.restingY(id), at: (id) => scenery.at(id) },
     bus.emit
   )
+  // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
+  const crateGround: FlightGround = {
+    height: setDownGround(cellsOf(query)),
+    normal: (x, z) => query.normal(x, z),
+    tileType: (x, z) => query.tileType(x, z)
+  }
+  /** The promotion points, turning and bobbing (lib/game/medalSpins.ts). */
+  const medals = createMedalSpins(medalWorldOf({ scenery, airDrops, ground: crateGround }))
   /** …and every pickup a blast throws or a downed airship lets fall, with no
    * canopy: the engine's for the same reason, the waits holding on it
    * (lib/game/wokenCrates.ts). What it runs into is built further down and only
@@ -784,12 +801,8 @@ export function createEngine(parts: EngineParts): Engine {
   const crateWorld = crateWorldOf({
     scenery,
     airDrops,
-    // The heightfield's box test samples the exe's own whole ground (0x40E7FD).
-    ground: {
-      height: setDownGround(cellsOf(query)),
-      normal: (x, z) => query.normal(x, z),
-      tileType: (x, z) => query.tileType(x, z)
-    },
+    medals: () => medals,
+    ground: crateGround,
     isWater: (x, z) => query.isWater(x, z),
     // The battle is built below, and nothing wakes before its first step.
     pigs: () => battle.pigsNearPieces(),
@@ -800,6 +813,7 @@ export function createEngine(parts: EngineParts): Engine {
     loose: () => woken.drawn(),
     computer: (pig) => played(pig),
     blow: (id) => blow(id),
+    tossed: (id, pig) => tossed(id, walkHome.walking(pig)),
     rand: exeRand(random)
   })
   const wokenCrates = createWokenCrates(crateWorld, bus.emit)
@@ -833,7 +847,14 @@ export function createEngine(parts: EngineParts): Engine {
         const falling = new Set(airDrops.live().map((one) => one.id))
         return scenery.lying().flatMap(({ id }) => (falling.has(id) ? [] : [id]))
       },
-      touched: scenery.touched,
+      touched(id) {
+        scenery.touched(id)
+        if (!parachuting(id)) return
+        const model = scenery.pickupModel(id)
+        // A drum may catch and shake on its way down, which is a body awake's.
+        if (model !== null && isDrum(model)) wokenCrates.wake(id)
+        else airDrops.touched(id)
+      },
       sinking: (id) => wokenCrates.live().some((one) => one.id === id && one.sinking > 0),
       waiting: (id) => scenery.heldAt(id) !== null,
       shift(id, to) {
@@ -855,6 +876,24 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
+  const parachuting = (id: MapObject['id']): boolean => airDrops.live().some((one) => one.id === id && one.parachuting)
+  /** A pig or a vehicle has touched this pickup: whether it was a drum under its parachute,
+   * which is now tossed (lib/game/drumToss.ts). `home` is a pig's walking home. */
+  const tossed = (id: MapObject['id'], home: boolean): boolean =>
+    tossDrum(
+      id,
+      home,
+      {
+        model: scenery.pickupModel,
+        parachuting,
+        touched: scenery.touched,
+        hit: pickupDamage.hit,
+        wokenCrates: () => wokenCrates,
+        bodyOf: crateWorld.bodyOf,
+        rand: exeRand(random)
+      },
+      bus.emit
+    )
 
   /**
    * The training ground's dummies — the other thing a blow can land on, and the
@@ -1053,6 +1092,7 @@ export function createEngine(parts: EngineParts): Engine {
       still: (pig) => battle.still(pig),
       roll: random,
       seatedAt: (pig) => indoors.seatedAt(pig),
+      acting: (pig) => pig === game.currentPig,
       sideOf,
       // The poison is built below, and only asked once a body's dying starts —
       // the same late binding as `still`.
@@ -1278,7 +1318,7 @@ export function createEngine(parts: EngineParts): Engine {
   const cowerBox = createCowerBox()
   /** …and the canister's stream itself (lib/game/gas.ts). */
   const gas = createGas(
-    { pigs, buildings, training, poison, freeze, madness, behind: (shot) => hangs.behind(shot) },
+    { pigs, buildings, training, poison, freeze, madness, pickups, behind: (shot) => hangs.behind(shot) },
     bus.emit
   )
   // An attack clears the gas's marks (0x46965E), whichever of these says it began, and
@@ -1344,7 +1384,8 @@ export function createEngine(parts: EngineParts): Engine {
     pigs,
     height: (x, z) => query.height(x, z),
     surface: (x, z) => query.surface(x, z),
-    aloft: (pig) => battle.aloft(pig),
+    aloft: (pig) => inPhysics(pig),
+    lastMove: (pig) => lastMoves.of(pig),
     motion: (pig) => battle.motion(pig),
     walkingHome: (pig) => walkHome.walking(pig),
     inside: (pig) => indoors.inside(pig) !== null,
@@ -1495,7 +1536,7 @@ export function createEngine(parts: EngineParts): Engine {
     {
       ceiling: query.peak,
       training,
-      cold: idleColdFor(world.map),
+      cold: idleColdFor(mission),
       networkGame: parts.networkGame ?? false,
       fish: objects.filter((object) => isFishRecord(object.name)).map((object) => ({
         ...restingPlaceOf(object),
@@ -1528,6 +1569,11 @@ export function createEngine(parts: EngineParts): Engine {
     (pig === game.currentPig ? battle.aloft(pig) : tumbles.aloft(pig)) ||
     jetpack.holds(pig) ||
     dropIn.live().some((one) => one.pig === pig)
+  /** …and its body stepped by the physics, which a jetpack's rider is out of
+   * (0x47C877). */
+  const inPhysics = (pig: Pig): boolean => offTheGround(pig) && !jetpack.rides(pig)
+  /** How far each moved in its last step there (lib/game/lastMoves.ts). */
+  const lastMoves = createLastMoves({ pigs, awake: inPhysics })
   /** Whether this pig's body is out of the physics: nothing coming down meets it. */
   const bodiless = (pig: Pig): boolean =>
     pig.gone ||
@@ -1560,11 +1606,17 @@ export function createEngine(parts: EngineParts): Engine {
       out: bodiless,
       inTheAir: offTheGround,
       pickups: () => scenery.remaining(),
+      drumsDown: () =>
+        crateWorld.sweepable().filter(({ id }) => {
+          const model = scenery.pickupModel(id)
+          return model !== null && isDrum(model) && descending(id) !== null
+        }),
       descending,
       projectiles: () => [...filed(), ...missiles(), ...tripped()],
       decoys: () => hides.decoys()
     }),
     passed(pig, id) {
+      if (tossed(id, walkHome.walking(pig))) return
       // The crate's first touch since it was sent is handed over whatever the pig
       // carries (0x4665B1, 0x466690); one touched before is as one on the ground.
       const how = { descending: airDrops.touched(id), computer: played(pig) }
@@ -1946,6 +1998,7 @@ export function createEngine(parts: EngineParts): Engine {
     airDrops,
     wokenCrates,
     blowPickup: blow,
+    tossDrum: (id) => void tossed(id, false),
     pickupDamage,
     dropIn,
     respawns,
@@ -1964,7 +2017,7 @@ export function createEngine(parts: EngineParts): Engine {
     random,
     leaveLines: seeded(leaveSeedFor(parts.seed)),
     network: parts.network ?? ONE_MACHINE,
-    idleCold: idleColdFor(world.map),
+    idleCold: idleColdFor(mission),
     afflicted,
     computer: parts.computer,
     brain: parts.brain,
@@ -2073,6 +2126,8 @@ export function createEngine(parts: EngineParts): Engine {
     // (lib/game/wokenCrates.ts).
     ambient.update(STEP_SECONDS)
     wokenCrates.update(STEP_SECONDS)
+    // …and every promotion point turns and bobs (lib/game/medalSpins.ts).
+    medals.update(STEP_SECONDS)
     // …and what a blast took off each and the fuses of the drums alight, once the bodies
     // have moved (lib/game/pickupDamage.ts).
     pickupDamage.update(STEP_SECONDS)
@@ -2132,6 +2187,8 @@ export function createEngine(parts: EngineParts): Engine {
     // own update's, in every mode: one that reaches 0 is switched on and starts
     // down under its canopy (0x464B85..0x464BA4, lib/game/crateCountdown.ts).
     scenery.countDown(STEP_SECONDS)
+    // …and how far every pig off the ground has come in it.
+    lastMoves.update(STEP_SECONDS)
     // …and last, this step's blasts reach the pack and the missiles, every
     // projectile's frame taken: they go off in their next one.
     flightSweeps.deliver()
@@ -2351,7 +2408,7 @@ export function createEngine(parts: EngineParts): Engine {
           pitch: one.lean.pitch,
           roll: one.lean.roll
         })),
-        turning: turning.drawn(),
+        turning: [...turning.drawn(), ...medals.drawn()],
         loose: [...woken.drawn(), ...wokenCrates.drawn()],
         effects: [...effects.all()],
         groundMarks: groundMarks.all(),

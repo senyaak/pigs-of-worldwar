@@ -133,13 +133,13 @@ const PIECES: Piece[] = [
     // exe: skills/menu-draw.md, 0x4592E0..0x459323 and 0x459670..0x4596D9 — off
     // the right edge and the half height.
     name: 'the skill menu',
-    art: /^(wepn\d+|rifle|bazooka|select|SMALL|CHARS2)$/,
-    up: ['wepn01', 'wepn20', 'rifle', 'bazooka', 'select', 'SMALL', 'CHARS2'],
+    art: /^(wepn\d+|rifle|bazooka|select|SMALL|smlfont|smlhalft)$/,
+    up: ['wepn01', 'wepn20', 'rifle', 'bazooka', 'select', 'SMALL', 'smlfont', 'smlhalft'],
     moved: rightMiddle,
     open: (hud) =>
       void hud.skills.toggle([
         { skill: SKILL.RIFLE, amount: 5 },
-        { skill: SKILL.BAZOOKA, amount: 2 }
+        { skill: SKILL.BAZOOKA, amount: 0 }
       ])
   },
   {

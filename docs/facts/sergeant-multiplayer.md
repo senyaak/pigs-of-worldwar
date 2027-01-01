@@ -45,7 +45,7 @@ file is one higher (`lib/game/sergeant.ts`, `sargeFile`). The rules are
   over the routine. A turn that opened with it has no remark at its end:
   the praise raises the end-of-turn byte `[game+0x538]` (0x4982D2), which
   the handover lowers (0x48F759). `lib/game/battle/handover.ts`,
-  `announceTurn`. `[exe]`
+  `startTurn`. `[exe]`
 
 - **At the end of a turn, praise or commiseration** (0x4984AA), while another
   side still has a pig on the map — a pig whose death is still playing
