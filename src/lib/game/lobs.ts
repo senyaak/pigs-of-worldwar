@@ -35,6 +35,7 @@ import {
 } from './grenade'
 import { WaterArm, contactSpeed, waterArm } from './waterContact'
 import { sinkFor } from './waterSink'
+import { originY } from './body'
 import { bodied, lobBody, pigBox, pigTouching, touchesPig } from './bodyTouch'
 import type { Canopies, HurtCrates } from './bodyTouch'
 import { boxesMet, contactOn, middleBefore } from './boxesMet'
@@ -1305,7 +1306,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       shot.id = named++
       shot.owner = pig.id
       flying.push(shot)
-      if (!isMine(skill)) {
+      if (isMine(skill)) {
+        // 35's and 36's arm plays a sound as it lays one, at the pig (0x47B2F6).
+        emit({ kind: 'mineLaid', at: { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z } })
+      } else {
         chain.park(pig.id, shot)
       }
       world.hangs?.made(shot)

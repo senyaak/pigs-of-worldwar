@@ -1,6 +1,5 @@
 // What the SCENE hears on the battle's bus.
 
-import { HEAL_EFFECT_ID } from '../../../../lib/game/blast'
 import { handling } from '../../../../lib/game/events'
 import type { BattleBus } from '../../../../lib/game/events'
 import type { Collected } from '../../../../lib/game/scenery'
@@ -84,13 +83,6 @@ export const listen = (scene: SceneListeners): void => {
       // building it is still listed in breaks (lib/game/revival.ts). The boots
       // stay down.
       stoodUp: ({ pig }) => squad.raise(pig),
-      // A BANG SHAKES THE LENS, and this is the exe's own reaction to an
-      // explosion — the only one it has (three/chase.ts, `SHAKE_REACH`).
-      // …and the MEDICINE BALL's 0x60 does not: a heal is not a bang — its
-      // effect carries no force at all (lib/game/blast.ts, `mend`).
-      blasted: ({ at, effect }) => {
-        if (effect !== HEAL_EFFECT_ID) chase.shake(at)
-      },
       // A BLOW LANDED: the pig's face is set on the spot (lib/game/face/hit.ts).
       hit: ({ pig, by }) => faces.hit(pig, by),
       crateSent: ({ id }) => airDropArt.open(id),

@@ -16,7 +16,7 @@ import { battleSteps } from './battleSteps'
 import { SILENT } from './bank'
 import type { Bank } from './bank'
 import { Pool } from './channels'
-import { asideOf, ducked, placedAt } from './placing'
+import { asideOf, ducked, falloff, placedAt } from './placing'
 import type { Aside } from './placing'
 import type { Voice } from './voice'
 import type { Point } from '../../../lib/game/pose'
@@ -62,6 +62,9 @@ const flat = (place: Place): boolean =>
 /** On one of the positional channels 0..11, which the pause mutes rather than
  * cuts (0x43A61F). */
 const positional = (place: Place): boolean => POOL[place] !== Pool.Ring
+
+/** The two sounds that shake the camera, 12 and 13 of the bank. */
+const BANGS: ReadonlySet<Ask['sound']> = new Set(['E_1', 'E_1000P'])
 
 /** One sound asked for, every roll already made, on the exe's scales. */
 export interface Ask {
@@ -201,8 +204,8 @@ export function createEars(
       const kept = ducked(ask.volume, parts.speaking())
       let volume = kept
       let pan = ask.pan ?? 0
+      const at = flat(ask.place) ? null : aside(from)
       if (!flat(ask.place)) {
-        const at = aside(from)
         if (at === null) {
           console.warn(`${ask.sound} was played from nowhere and is not heard`)
           return NOT_SOUNDING
@@ -237,6 +240,12 @@ export function createEars(
         if (rides(ask.place) && from !== null && isThing(from)) {
           free(from)
           held.push(from)
+        }
+        // …and one of the two bangs shakes the camera by half the falloff there,
+        // at least 1: how loud it was asked for, and how far off it is, past the
+        // falloff's own end too, make no difference (0x43ADDD..0x43AE06).
+        if (at !== null && world !== null && BANGS.has(ask.sound)) {
+          world.shake(Math.max(1, Math.trunc(falloff(at.distance) / 2)))
         }
       }
       return {

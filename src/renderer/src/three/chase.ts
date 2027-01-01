@@ -365,22 +365,16 @@ const THROW_CEILING = 1024
  */
 
 /**
- * **THE SHAKE, and it is the exe's own** (0x4A0520 + 0x49FEA0, called from the
- * blast at 0x43AE06): the amplitude falls QUADRATICALLY with the distance from
- * the camera to the bang and is nothing at all past `SHAKE_REACH`, and every
- * frame jitters all three axes by up to ±amplitude and takes `SHAKE_DECAY` off
- * it. `amp = (10000 − min(d²/26844, 10000)) / 100`, then `Shake(max(amp/2, 1),
- * 2)` — and `Shake` doubles what it is handed, so the amplitude really is that
- * 0..100.
+ * **THE SHAKE, and it is the exe's own** (0x4A0520 + 0x49FEA0): every frame
+ * jitters all three axes by up to ±amplitude and takes `SHAKE_DECAY` off it. It
+ * is a bang's SOUND that asks for it, its one caller (0x43AE06), and by how much
+ * is the sound's to say (audio/ears.ts).
  *
  * The decay is two a frame at the exe's own thirtieth, written as a rate so it
  * does not change with ours. The jitter is drawn with `Math.random`, which is
  * allowed HERE and nowhere the rules can see it: a camera is not part of the
  * battle and lockstep never has to agree about one (CLAUDE.md).
  */
-export const SHAKE_REACH = 16384
-const SHAKE_FALL = 26844
-const SHAKE_TOP = 10000
 const SHAKE_DECAY = 2 / FRAME_SECONDS
 
 /** Where a pig is being drawn, and which way it faces. Not the pig itself: the
@@ -668,11 +662,9 @@ export interface Chase {
     look: { x: number; y: number; z: number },
     delta: number | null
   ): void
-  /**
-   * A BLAST went off at `at` (game space): shake the lens. The exe's own
-   * reaction to an explosion and the only one it has (`SHAKE_REACH`).
-   */
-  shake(at: { x: number; y: number; z: number }): void
+  /** Shake the lens by twice `amount` units, whatever it was shaking by before:
+   * 0x4A0520 doubles what it is handed and writes it over what stood there. */
+  shake(amount: number): void
   /**
    * **PURSUE a thrown thing: line up behind the way the throwing pig faces, then
    * ride round.** The exe's mode 0x0D, which is what asking for 0x0B gets you.
@@ -815,7 +807,7 @@ export function createChase(
    * `[cam+0x64]`, which every view with a look point keeps and the ride begins
    * from. The scope and the barrel cam have none and leave it. */
   let lookedAt: Spot = { x: 0, y: 0, z: 0 }
-  /** How hard the lens is still shaking, world units (`SHAKE_REACH`). */
+  /** How hard the lens is still shaking, world units (`SHAKE_DECAY`). */
   let shaking = 0
   /** Where the barrel cam has the camera and its look, while it has it
    * (lib/game/barrelCam.ts); null under every other view, so the next barrel
@@ -1317,21 +1309,8 @@ export function createChase(
       if (now.onCut) return 'cut'
       return subject.fallen ? 'backOff' : 'rest'
     },
-    /**
-     * A BANG at `at` (game space): shake the lens by what the exe would
-     * (`SHAKE_REACH`). The loudest one wins — a second blast inside the first
-     * one's ring does not add to it, which is the exe's own write rather than
-     * an accumulation.
-     */
-    shake(at) {
-      const d = Math.hypot(
-        camera.position.x - at.x,
-        camera.position.y + at.y,
-        camera.position.z + at.z
-      )
-      const fall = Math.min((d * d) / SHAKE_FALL, SHAKE_TOP)
-      const amp = (SHAKE_TOP - fall) / 100
-      if (amp > shaking) shaking = amp
+    shake(amount) {
+      shaking = 2 * amount
     },
     hold(flung, driving, delta) {
       if (flung) wait = CHASE_DELAY

@@ -72,7 +72,7 @@ const standOne = (page: Page): Promise<number> =>
  * Watched in the page every frame from the press view on: the last lens of the
  * press view, every view seen after it, and the lens at rest in the blast view
  * while the thrown pig is up — its drawn node `risen` or more from the height
- * it stood at. The burst shakes the lens first (`SHAKE_REACH`,
+ * it stood at. The burst shakes the lens first (`shake`,
  * three/chase.ts), so rest is two frames running with the lens in one place. A
  * view that is neither, or a pig down again before that, ends it at once.
  */

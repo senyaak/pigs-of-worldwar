@@ -666,7 +666,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     state
   }
   // From here on a sound has somewhere to be (three/battle/soundWorld.ts).
-  sounds.attend(soundWorld(core))
+  sounds.attend(soundWorld(core, network !== null))
 
   const onFrame = (delta: number): void => {
     // The mission's clock does not start until the mission is on screen — but
