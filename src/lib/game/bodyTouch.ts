@@ -130,8 +130,7 @@ export const touchesPig = (body: ProjectileBody, pig: Pig, disguises?: Disguises
  * The pig a round's `body` touches, or null — whatever the round, once it is
  * in a state that bursts on a touch: its own collider against the pig's box
  * (`pigBox`), or a hidden pig's disguise's where the caller has `disguises`
- * (lib/game/disguise.ts; the shells and the missiles have none yet, #1838), by the
- * pair test of its shape (lib/game/projectileBody.ts, `meetsBox`).
+ * (lib/game/disguise.ts), by the pair test of its shape (lib/game/projectileBody.ts, `meetsBox`).
  * `pigs` are the ones with a body to touch (`bodied`): whose the round
  * is, nothing asks.
  *
@@ -141,6 +140,24 @@ export const touchesPig = (body: ProjectileBody, pig: Pig, disguises?: Disguises
 export function pigTouching(body: ProjectileBody, pigs: readonly Pig[], disguises?: Disguises): Pig | null {
   return pigs.find((pig) => touchesPig(body, pig, disguises)) ?? null
 }
+
+/**
+ * The boxes of the DISGUISES a round's `body` touches: each a prop at rest, which takes
+ * nothing from a lob, a contact round or a missile (0x4382EB..0x43832D, 0x48EE3B) and
+ * does not move (0x413192..0x4131EF; `weapons/fire/walk-into-lob.md` § The lob against a
+ * decoy). The pig under one is out of the physics, and is no body itself (0x47D3B6).
+ */
+export const disguisesTouched = (
+  body: ProjectileBody,
+  pigs: readonly Pig[],
+  disguises: Disguises | undefined
+): Oriented[] =>
+  disguises === undefined
+    ? []
+    : pigs
+        .filter((pig) => pig.hidden)
+        .map((pig) => disguises.box(pig))
+        .filter((box) => meetsBox(body, box))
 
 /** A crate a round touches: its record, and its box where it now is. */
 export interface CrateMet {
@@ -215,6 +232,9 @@ export interface Bodies {
   /** Who of the pigs has no body: see `bodied`. */
   buildings?: Pick<Wrecks, 'sheltered'>
   holds?: Held
+  /** A hidden pig is met as its disguise (lib/game/disguise.ts). Optional: a bare spec
+   * has none. */
+  disguises?: Disguises
   /** The canopy a met pig is under, and loses to the touch. Optional: a bare
    * spec drops nobody. */
   canopies?: Canopies
@@ -222,8 +242,8 @@ export interface Bodies {
 
 /**
  * Whether a round's own `body`, its middle come there `from` since the test
- * before, in the frame `way`, meets a BODY — a box (a building, a vehicle, a prop), a crate or a pig
- * (`pigTouching`) — and the other side's half of it.
+ * before, in the frame `way`, meets a BODY — a box (a building, a vehicle, a prop), a crate or a pig, a hidden
+ * one by its disguise's box (`pigTouching`) — and the other side's half of it.
  *
  * The other side takes nothing from the touch itself: a standing pig, a
  * vehicle, a building, a prop at rest and a crate on the ground answer a
@@ -242,8 +262,10 @@ export function bodyMet(body: ProjectileBody, from: Point, bodies: Bodies, way?:
     bodies.crates.touched(crate.id)
     return true
   }
-  const pigs = bodied(bodies.pigs(), bodies.buildings, bodies.holds).filter((pig) => !later(pigBoxOn(pig.position)))
-  const pig = pigTouching(body, pigs)
+  const pigs = bodied(bodies.pigs(), bodies.buildings, bodies.holds).filter(
+    (pig) => !later(boxMet(pig, bodies.disguises))
+  )
+  const pig = pigTouching(body, pigs, bodies.disguises)
   if (pig === null) return false
   bodies.canopies?.touched(pig)
   return true
