@@ -3,7 +3,7 @@
 // (ui/battleResults.ts, ui/resultsRoad.ts). `frontend/network-results-esc.md`
 // in the disasm repo.
 //
-// No window: the key comes in at the page's own listener, the pad where the
+// No window: a key is the controller's action, the pad comes in where the
 // browser gives one, and the session is the game's own over a stand-in for the
 // main process's network. What the two pages draw then is
 // `e2e/001/battle-results.spec.ts`.
@@ -122,6 +122,7 @@ async function leave(page: PageName, machine: Machine, press: Press, lost = fals
   const { leaveResults } = await import('../src/renderer/src/ui/resultsRoad')
   const { createNetSession } = await import('../src/renderer/src/ui/network/session')
   const { bindings } = await import('../src/renderer/src/input/bindings')
+  const { controller } = await import('../src/renderer/src/input/controller')
   const { probePad } = await import('../src/renderer/src/input/pad')
   Object.assign(bindings, defaultBindings())
   probePad()
@@ -158,10 +159,7 @@ async function leave(page: PageName, machine: Machine, press: Press, lost = fals
   expect(landings, 'the page is up').toEqual([])
 
   if (press === Press.PadAction) held = [4] // JOY BUTTON 5, its default
-  else {
-    const code = press === Press.Space ? 'Space' : 'Escape'
-    window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, repeat: false }))
-  }
+  else controller.tap(press === Press.Space ? 'menuSelect' : 'menuEscape')
   // …and a frame, in which the page polls the controls.
   frame?.(performance.now() + 1000)
   screen.leave()
