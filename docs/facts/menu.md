@@ -535,8 +535,11 @@
   every menu: a click anywhere is SELECT, back to OPTIONS. The exe has no
   pointer; this is the remake's.
 - `[exe]` **CONTROLS goes to CONTROLLER SETUP**, record 41, kind 15
-  (`frontend/controller-setup.md`). One poster, `pckey000..006`, at
-  (156 + scaleX(x), 25): it arrives 200 to the right, UNROLLS a frame a tick
+  (`frontend/controller-setup.md`). One poster at (156 + scaleX(x), 25), its
+  seven frames `pckey000..004`, then `pckey006`, then `pckey005`: the loader
+  stores the last two swapped (0x4236F5, 0x4236FA), so it rests on `pckey005`,
+  the board facing the player with its cells under the words
+  (`ui/controllerPoster.ts`). It arrives 200 to the right, UNROLLS a frame a tick
   with `Indu013` on frame 0, slides home once past frame 2 (gain 2, damping
   11, cap 20) and shows its words on frame 6 (0x425114); it leaves the other
   way, the words gone at once, out to 500 and rolled back up past 400 with
@@ -561,9 +564,10 @@
   battle's and the menus'** (0x485CDE, 0x485CFE, 0x42E2FD;
   [input.md](input.md)). The bindings ride the army's save
   ([saves.md](saves.md)).
-- `[gap]` **CONTROLLER SETUP's roll to frame 3** is not built: when widgets 1
-  and 2 stand on different frames the poster rolls to 3 and back to 6
-  (0x425139..0x425189), and what sets them is unread, senyaak/pigs-disasm#595.
+- `[exe]` **Nothing pressed on CONTROLLER SETUP moves the poster**: the
+  update's second walk, half up to frame 3 and back, never runs in the shipped
+  game (`frontend/controller-setup.md`, 0x425189). It unrolls once on the way
+  in, stands, and rolls up once on the way out.
 - `[play]` **CONTROLLER SETUP's pointer**, under the rule above that the mouse
   works every menu: hovering a row walks the light to it, a click on the lit
   row is SELECT, the wheel is UP and DOWN — the pointer's only way to the six
