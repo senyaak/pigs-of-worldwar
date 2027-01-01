@@ -1,8 +1,10 @@
 // The skill menu's gate read off the battle, and the open menu's own beat: what
-// shuts it with no key of the player's (lib/game/menuGate.ts has the rules).
+// builds it anew and what shuts it with no key of the player's
+// (lib/game/menuGate.ts has the rules).
 
 import { wholeHundredths } from '../battleClock'
 import { isDead } from '../health'
+import { choosableIn } from '../indoors'
 import { MENU_REBUILD, MenuShut, mayHaveMenu, rebuildDue } from '../menuGate'
 import { drawAgain } from './actionKey'
 import type { BattleCore } from './core'
@@ -35,6 +37,15 @@ export const tellMenu = (state: BattleState, up: boolean): void => {
   state.skillMenu = up
 }
 
+/** The open menu built anew on what its pig may choose from now, for every
+ * screen that shows it (ui/battle/menu.ts). */
+const rebuild = (core: BattleCore): void => {
+  const { currentPig: pig } = core.game
+  const inside = core.indoors.inside(pig)
+  const aboard = inside === null ? 0 : core.indoors.occupants(inside.id)
+  core.emit({ kind: 'menuRebuilt', offered: choosableIn(pig.carrying, inside, aboard) })
+}
+
 /** Shut by the battle: the screen's menu goes with the event (ui/battle/open.ts). */
 const shut = (core: BattleCore, by: MenuShut): void => {
   core.state.skillMenu = false
@@ -47,8 +58,10 @@ const shut = (core: BattleCore, by: MenuShut): void => {
  * - **The turn ended under it** — a blow on the acting pig, the clock run out:
  *   `Game::EndTurn` shuts it at once and leaves the skill put away
  *   (0x494466, 0x494482..0x4944A2).
- * - Otherwise the builder's gate, every fifty hundredths: a no shuts it and
- *   draws the old skill again (0x493574). The next build is counted from fifty
+ * - Otherwise the builder, every fifty hundredths: the cells are written from
+ *   the pig's kit as it is now (0x491725), and its gate's no shuts the menu and
+ *   draws the old skill again (0x493574), the cells written all the same
+ *   (`skills/menu.md` § The builder). The next build is counted from fifty
  *   after the last was due, not from this step (0x491713..0x491716).
  */
 export const menuBeat = (core: BattleCore): void => {
@@ -60,6 +73,7 @@ export const menuBeat = (core: BattleCore): void => {
   }
   if (!rebuildDue(wholeHundredths(state.clock), state.menuBuilt)) return
   state.menuBuilt += MENU_REBUILD
+  rebuild(core)
   if (pigMayHaveMenu(core)) return
   shut(core, MenuShut.Gate)
   drawAgain(core)
