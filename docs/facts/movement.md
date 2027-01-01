@@ -151,6 +151,10 @@
   landing has only the ladder's thud. On an object's top the gate is **250**
   and the price five points, 635/128: the object hit calls the same arm with
   0xfa (0x47770b, 0x477713), so it charges only from a whole 251.
+  **The ground of a water or swamp tile, type 4 or 11, never charges**, wet or
+  dry, and plays no P_LAND1: the type alone is asked (0x47726c..0x477274,
+  `water/see-through-dry.md`). On a dry point the ladder runs as on land, and
+  an object's top over such a tile charges as any top (0x4776e5..0x477713).
 - `[exe]` **A pig a blast throws spins about its own axis**
   (`movement/flight-spin.md`, `lib/game/spin.ts`). `[play]`: "Летящая свинья
   вроде ещё крутится вокруг своей оси." The blast's sweep gives the pig a spin

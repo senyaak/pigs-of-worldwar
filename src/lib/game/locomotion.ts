@@ -1341,10 +1341,10 @@ function touchDown(
   state.spin = halveSpin(state.spin)
   // THE CONTACT, recorded for whoever owns the pig. Every non-water ground
   // contact makes one, the bounce arm's included: the exe charges a hard bounce
-  // per contact (lib/game/falling.ts). Water made none above, which is the
-  // exe's own skip: the fall-damage arm is passed by on a water tile
-  // (0x47726c..0x477274), and the water arm returns before the ladder
-  // (0x470d8a..0x470fc7) — what it does instead is `waterArm`.
+  // per contact (lib/game/falling.ts). Wet water made none above: the exe's
+  // water arm returns before the ladder (0x470d8a..0x470fc7) — what it does
+  // instead is `waterArm`. A dry point of a water type does make one, and
+  // `surface` is what spares it the fall damage (0x47726c..0x477274).
   state.impact = {
     speed: arrival,
     flying,
