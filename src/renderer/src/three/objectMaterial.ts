@@ -6,7 +6,7 @@
 // - The normal is turned by the model's place in the world, whatever its scale:
 //   its length is settled before it gets here (three/lightNormals.ts).
 // - A skinned model's are all turned by ONE bone, `lightBone` (three/pig.ts).
-// - The scene's own lights do not reach it, so neither does the map or the mood.
+// - It reads no light of the scene, so neither the map nor the mood reaches it.
 // - Fog is laid on after, as on everything else.
 
 import * as THREE from 'three'
