@@ -79,7 +79,7 @@ test('#1428 WHEN the splash cuts the draw short THEN the launcher stays level in
   one.engine.battle.setIntent(-1, 0, false)
   one.until(() => !swimming(one), 'it backs out')
   one.step()
-  // exe: 0x46BE63, the step ashore asks for a change of nothing.
+  // exe: 0x46BE3E → 0x46BFCF, the step ashore asks for a change of nothing.
   expect(view(one).aimAngle).toBe(FLOOR)
 })
 

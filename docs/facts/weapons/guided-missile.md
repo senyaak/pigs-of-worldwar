@@ -14,9 +14,15 @@ it (`three/battle/watch.ts`).
   the draw ends, 28 steps or 1.12 s on: the draw writes 0 (0x469137 → 0x4691A5), and its
   end asks for a change of nothing (0x46E7EE), which the 45° floor answers. An aim key
   held during the draw moves nothing (0x46A803). A splash that cuts the draw short lifts
-  nothing (0x4702B1..0x470313); the first step ashore does (0x46BE63).
+  nothing (0x4702B1..0x470313); the first step onto dry ground does
+  (0x46BE3E → 0x46BFCF).
   `ai/guided-missile-aim.md` § The aim 16 actually holds; `drawBegins` and `drawEnds` in
   `lib/game/sights.ts`, `unit/missileDraw.spec.ts`.
+- `[gap]` **A launcher whose draw the splash cut short, on a pig that climbs onto
+  something with the water still under it**, stays level in the exe until the aim is
+  moved (0x46BFCF refused at 0x46A803 and 0x467A88; `water/splash.md` § Out of it),
+  and a missile fired before that leaves level. Ours is at 45° as soon as the pig may
+  act.
 - `[exe]` **It leaves** from beside the hand, at the x and y of the rocket's row, 1 of
   0x4D0EE0 (`weapons/missiles.md`, 0x47CF68 → 0x47A076), its muzzle effect standing at
   the whole row, the barrel's end (0x47A0DC, 0x47A128,
