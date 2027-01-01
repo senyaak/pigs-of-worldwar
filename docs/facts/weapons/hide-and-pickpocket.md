@@ -47,3 +47,15 @@
   box, which stands on the hidden pig's floor; the pig itself, on the same
   spot, is taken first ([homing-missile.md](homing-missile.md),
   `weapons/espionage.md` § Where the decoy stands). `[exe]`
+- `[exe]` **What a blast or a round meets is the disguise's own box**, where it stands
+  and turned as it is, and never the pig's 160 × 320 × 160 (0x47D3B6, 0x406A3C,
+  0x4381F0..0x43854C). It is the box its kind is built with (`objects/breakable-box.md`,
+  0x48D2CB): a crate is 192 wide, 192 tall and 256 long, its length along the way the pig
+  faced when that is along the world's x or z; a round 193 over the ground passes over it.
+  A `TREEG` is 704 tall, a `CACTUS` 128 across, thinner than the pig. A blast is caught a
+  square past that box, and its falloff runs to the box's middle over its own corner
+  radius, the share taken uncut (0x48EB2E, 0x48CC40..0x48CC4F): a grenade 1024 from a
+  `TREEG`'s middle takes 17 off it, where a pig would lose 13. `lib/game/disguise.ts`,
+  `lib/game/decoyBox.ts`; `unit/disguiseBox.spec.ts`.
+  `[gap]` A grenade flies through the disguise, and a shell or a missile goes off at the
+  pig's own box ([#1838](https://github.com/senyaak/pigs-of-worldwar/issues/1838)).

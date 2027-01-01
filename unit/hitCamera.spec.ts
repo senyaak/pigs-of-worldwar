@@ -233,10 +233,11 @@ test.describe('R2.3 several hits of one press', () => {
 test.describe('R2 what is no hit of a pig', () => {
   test("a hidden pig's decoy takes the round, and nobody the camera", { tag: '@nodata' }, () => {
     const one = shotBattle({ others: [AHEAD, { x: 9000, z: -9000 }] })
-    one.others[0].hidden = true
+    expect(one.engine.hides.concealNow(one.others[0])).toBe(true)
     letGo(one, PISTOL, LEVEL)
     // exe: weapons/hidden-pig-hit.md, 0x43832D — the pig's own hit is not reached
     expect(views(one)).toEqual([`turn ${PISTOL}`, 'still'])
+    expect(one.others[0].hidden, 'the round met the decoy and broke it').toBe(false)
   })
 
   test("a 15 ROCKET's touch: mode 2 on nobody, as at any burst of it", { tag: '@nodata' }, () => {

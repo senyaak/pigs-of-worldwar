@@ -33,8 +33,8 @@
   its thirty points at the core: 13 off a pig, 15 a dummy, 16 a tent (`TENT_S`), 16.8 a
   wall, 17 a `TANK`, 18 a `CARRY`, 20 a `PILLBOX`, 21 a `BIG_GUN`; a crate or a drum by
   its own size too ([pickup-damage.md](../pickup-damage.md)). `unit/blastBodySize.spec.ts`.
-  `[gap]` A disguised pig's decoy is still measured as the pig
-  ([#1289](https://github.com/senyaak/pigs-of-worldwar/issues/1289)).
+  A disguised pig is caught and measured by its disguise's box
+  ([hide-and-pickpocket.md](hide-and-pickpocket.md)).
   `[gap]` A `TANK` and an `AM_TANK` are measured by their kind's box, not their
   record's: a grenade falls off over 956 on a placed `TANK` where the exe has 931
   ([#1870](https://github.com/senyaak/pigs-of-worldwar/issues/1870)).
