@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test'
 import { FIELD_COUNT, objectFromFields } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import type { BattleCore } from '../src/lib/game/battle/core'
-import { announceTurn } from '../src/lib/game/battle/handover'
+import { startTurn } from '../src/lib/game/battle/handover'
 import { hintField } from '../src/lib/game/battle/hintField'
 import { createState } from '../src/lib/game/battle/state'
 import { NO_BODY } from '../src/lib/game/body'
@@ -149,9 +149,9 @@ test('the top of our turn says file 11, once a battle, then file 12', { tag: '@n
   const { core, heard } = bench([carrier(MARKER, 8, 'GR_ME'), propoint(30)], () => 0.5)
   // exe: turns/sarge-turn-start.md, 0x4980E2 — the medal our marker still
   // owes; 0x498114 — the PROPOINT on the ground, the next turn.
-  announceTurn(core)
-  announceTurn(core)
-  announceTurn(core)
+  startTurn(core)
+  startTurn(core)
+  startTurn(core)
   expect(hints(heard)).toEqual([SARGE_LYING_ABOUT, SARGE_PROMOTION])
   // exe: 0x4980DC — the line rolled from 1..8.
   expect(heard.filter((event) => event.kind === 'sergeant').map((event) => ('line' in event ? event.line : 0))).toEqual([5, 5])
@@ -162,7 +162,7 @@ test('a pig inside, a spent command or a collected medal hint at nothing', { tag
   const shut = bench([carrier(MARKER, 8, 'GR_ME')], () => 0.5)
   shut.inside.add(shut.ours)
   expect(hintField(shut.core).medalCommand).toBe(false)
-  announceTurn(shut.core)
+  startTurn(shut.core)
   expect(hints(shut.heard)).toEqual([])
   // …and a map object carrying opcode 2 needs no pig: it is on the map.
   expect(hintField(bench([carrier(6, 2, 'BIG_GUN')], () => 0.5).core).medalCommand).toBe(true)
@@ -189,12 +189,12 @@ test('the gate is the computer side down to its LAST pig on the map', { tag: '@n
   expect(hintField(last.core).point).toBe(true)
   // exe: 0x498043 — two still on the map: nothing yet.
   const two = bench([propoint(30)], () => 0.5, 2)
-  announceTurn(two.core)
+  startTurn(two.core)
   expect(hints(two.heard)).toEqual([])
   // exe: 0x498009 — never over the computer's own turn.
   const theirs = bench([propoint(30)], () => 0.5)
   ;(theirs.core as { computerTurn: () => boolean }).computerTurn = () => true
-  announceTurn(theirs.core)
+  startTurn(theirs.core)
   expect(hints(theirs.heard)).toEqual([])
 })
 
@@ -211,16 +211,16 @@ test('with SPEECH off or a line of his still playing, no hint and no latch', { t
   }
   const { core, heard } = bench([carrier(MARKER, 8, 'GR_ME')], roll)
   core.state.speechOn = false
-  announceTurn(core)
+  startTurn(core)
   core.state.speechOn = true
   core.state.sargeSpeaking = true
-  announceTurn(core)
+  startTurn(core)
   expect(hints(heard)).toEqual([])
   expect(draws).toBe(0)
   expect(core.state.sargeHints).toEqual({ lyingAbout: false, promotion: false })
   // …so the hint owed is said its first time on the turn he is quiet at.
   core.state.sargeSpeaking = false
-  announceTurn(core)
+  startTurn(core)
   expect(hints(heard)).toEqual([SARGE_LYING_ABOUT])
   expect(core.state.sargeHints.lyingAbout).toBe(true)
 })

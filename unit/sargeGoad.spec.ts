@@ -6,13 +6,13 @@
 // health and the computer's first side is down to two pigs or fewer with one
 // gone, file 02 when the player trails with three of its own gone, one turn in
 // four. Every gate is tried here one short, exact and one over, through
-// `announceTurn`, the moment itself. The hints that come first are
+// `startTurn`, the moment itself. The hints that come first are
 // unit/sargeHints.spec.ts.
 
 import { test, expect } from '@playwright/test'
 
 import type { BattleCore } from '../src/lib/game/battle/core'
-import { announceTurn } from '../src/lib/game/battle/handover'
+import { startTurn } from '../src/lib/game/battle/handover'
 import { createState } from '../src/lib/game/battle/state'
 import { NO_BODY } from '../src/lib/game/body'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -128,7 +128,7 @@ const bench = (setup: Setup): Bench => {
 /** What one turn's start says, and the draws it took. */
 const turn = (setup: Setup): { said: string[]; draws: number } => {
   const battle = bench(setup)
-  announceTurn(battle.core)
+  startTurn(battle.core)
   return { said: battle.said(), draws: battle.draws() }
 }
 
@@ -161,11 +161,11 @@ test('R1: a side of two that has lost nobody is no ground for file 04', { tag: '
   const enemy = battle.core.game.players[1].pigs
   // Two on the map, one gone…
   enemy.splice(3, 2)
-  announceTurn(battle.core)
+  startTurn(battle.core)
   expect(battle.said()).toEqual([`${GOAD_LEADING}01.wav`])
   // …and two on the map, none gone.
   enemy.splice(2, 1)
-  announceTurn(battle.core)
+  startTurn(battle.core)
   expect(battle.said().length).toBe(1)
   expect(battle.draws()).toBe(1)
 })
@@ -234,10 +234,10 @@ test('one turn in four, and each file\'s eight lines in turn', { tag: '@nodata' 
   // exe: 0x4981D1..0x4981F2 and 0x498246..0x49825A — a byte for each file,
   // stepped after the line and back to 1 past eight.
   const battle = bench({ ours: { gone: 3, health: 101 }, others: [{ gone: 3, health: 100 }] })
-  for (let i = 0; i < 9; i++) announceTurn(battle.core)
+  for (let i = 0; i < 9; i++) startTurn(battle.core)
   battle.sides[0][0].health -= 2
-  announceTurn(battle.core)
-  announceTurn(battle.core)
+  startTurn(battle.core)
+  startTurn(battle.core)
   expect(battle.said()).toEqual([
     ...[1, 2, 3, 4, 5, 6, 7, 8, 1].map((line) => `${GOAD_LEADING}0${line}.wav`),
     `${GOAD_TRAILING}01.wav`,

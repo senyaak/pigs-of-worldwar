@@ -54,7 +54,8 @@ object is finished.
   arrival's at 0x4A7C82 (`script/move-to-objective.md`). What is made or
   taken is made or taken all the same. `lib/game/scenery.ts` (`make`,
   `takeBack`), on the scene's poll `sargeSpeaking`; `unit/scriptDrop.spec.ts`,
-  `unit/medalTally.spec.ts`. `[exe]`
+  `unit/medalTally.spec.ts`. With SPEECH off it is the same
+  ([speech-off.md](speech-off.md)). `[exe]`
 
 - **So two crates made in one step have one line between them**: the first
   line is up as its builder returns (0x43BCC5, 0x43BAEF). The poll comes once a
