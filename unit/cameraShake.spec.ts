@@ -5,7 +5,7 @@
 
 import { test, expect } from '@playwright/test'
 
-import { SHAKE_REACH, createCameraShake, shakeStrength } from '../src/lib/game/cameraShake'
+import { createCameraShake, shakeStrength } from '../src/lib/game/cameraShake'
 import type { CameraShake, Throw } from '../src/lib/game/cameraShake'
 import { exeRand, seeded } from '../src/lib/game/random'
 
@@ -75,17 +75,26 @@ test('#1624: between two steps a throw is drawn partway', { tag: '@nodata' }, ()
   expect(shake.leaving().x).toBe(99)
 })
 
-test('#1624 UNCHANGED: how hard each blast shakes', { tag: '@nodata' }, () => {
+test('#1624: how hard each blast shakes, never under 2 however far', { tag: '@nodata' }, () => {
   // exe: 0x43ADB4..0x43ADDA, 0x43ADF1..0x43AE06, 0x4A052D — the square of the
   // distance over 26844, off 10000, over 100; half of it, whole, doubled.
   expect(shakeStrength(0)).toBe(100)
   expect(shakeStrength(3000)).toBe(96)
   expect(shakeStrength(8192)).toBe(74)
-  expect(shakeStrength(SHAKE_REACH)).toBe(0)
-  // A weaker one on top changes nothing.
-  const shake = createCameraShake(() => 99)
-  shake.bang(0)
-  shake.bang(8192)
-  shake.pass(1)
-  expect(shake.pass(1).x).toBe(99)
+  // exe: 0x43ADF9..0x43ADFE — the half is raised to at least 1, whatever the distance.
+  expect(shakeStrength(16384)).toBe(2)
+  expect(shakeStrength(100000)).toBe(2)
+})
+
+test('#1624: a new blast is written over the shake there is, a stronger one too', { tag: '@nodata' }, () => {
+  const second = (distance: number): number[] => {
+    const shake = createCameraShake(() => 99)
+    shake.bang(0)
+    shake.bang(distance)
+    return throwsOf(shake, 1, 4).map(({ x }) => x)
+  }
+  // exe: weapons/fire/shake-and-tremor.md, 0x4A0529..0x4A0534 — no comparison.
+  expect(second(8192)).toEqual([0, 99 % 74, 99 % 72, 99 % 70])
+  // …so one out of all reach ends it: one throw below 2, and no more.
+  expect(second(50000)).toEqual([0, 99 % 2, 0, 0])
 })

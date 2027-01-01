@@ -33,7 +33,9 @@
 //   mode 1 turns down after it (0x4A11E0, 0x435FC5);
 // - 57's cargo arm, letting its pig go, hands the camera the PIG in mode 0x0A
 //   (0x49B1B6..0x49B1C5, `objects/airship.md`) — the rig the jetpack's pilot
-//   is watched from (lib/game/jetCamera.ts).
+//   is watched from (lib/game/jetCamera.ts), but asked for with a cut, which
+//   that mode never ends: the camera is bolted to the pig (three/chase.ts,
+//   `jetCut`).
 //
 // Nothing in the turn's wait moves the camera before the strike is over
 // (`objects/airship-camera.md` § When it hands back), so it lasts until the

@@ -16,9 +16,11 @@
 // the throw, so the picture slides with it and the subject does not stay centred.
 //
 // **It rolls off a stream of its own**, handed in, and never the battle's. The exe
-// has the one stream for everything (`rand`, 0x4AE3E0), and for that very reason
-// shakes nothing in its network game (0x4A0520). Here a camera is a screen's: a
+// has the one stream for everything (`rand`, 0x4AE3E0). Here a camera is a screen's: a
 // battle with no window has none, and two screens draw at their own rates.
+//
+// **A network battle shakes nothing** (0x4A0520..0x4A0527): its scene hands no blast
+// here (three/battle/listeners.ts).
 //
 // **A picture falls between two steps**, so what is drawn is a throw partway: it
 // grows over the step after it, as everything that moves in steps is drawn
@@ -28,10 +30,10 @@
 
 import type { Rand } from './random'
 
-/** How far a blast shakes a camera at all. */
-export const SHAKE_REACH = 16384
 const SHAKE_FALL = 26844
 const SHAKE_TOP = 10000
+/** What the half handed over is raised to, however far the blast (0x43ADF9..0x43ADFE). */
+const SHAKE_LEAST = 1
 /** What the strength loses a step (0x43AE03, 0x4A0002..0x4A0018). */
 export const SHAKE_STEP = 2
 
@@ -46,17 +48,18 @@ const NOWHERE: Readonly<Throw> = { x: 0, y: 0, z: 0 }
 
 /**
  * How hard a blast `distance` from the camera shakes it (0x43ADA5..0x43AE06,
- * 0x4A0520): 100 beside it, falling with the square of the distance to nothing at
- * `SHAKE_REACH`. Whole and even: half of it is handed over, cut to a whole number,
- * and the setter doubles that.
+ * 0x4A0520): 100 beside it, falling with the square of the distance, and never under 2,
+ * at any distance. Whole and even: half of it is handed over, cut to a whole number and
+ * at least `SHAKE_LEAST`, and the setter doubles that.
  */
 export const shakeStrength = (distance: number): number => {
   const fall = Math.min((distance * distance) / SHAKE_FALL, SHAKE_TOP)
-  return 2 * Math.trunc((SHAKE_TOP - fall) / 200)
+  return 2 * Math.max(SHAKE_LEAST, Math.trunc((SHAKE_TOP - fall) / 200))
 }
 
 export interface CameraShake {
-  /** A blast went off `distance` from the camera. The loudest one wins. */
+  /** A blast went off `distance` from the camera. Its strength is written over
+   * whatever is left of the one before, a stronger one included (0x4A0529..0x4A0534). */
   bang(distance: number): void
   /** `frames` of the exe's go by, which may be a part of one. Answers what the view
    * takes into its own place: the throws that are whole by now. */
@@ -92,7 +95,7 @@ export function createCameraShake(rand: Rand): CameraShake {
 
   return {
     bang(distance) {
-      strength = Math.max(strength, shakeStrength(distance))
+      strength = shakeStrength(distance)
     },
     pass(frames) {
       const taken: Throw = { ...NOWHERE }

@@ -205,6 +205,24 @@ test.describe('R2 a view whose place is written anew is back the step after', ()
     expect(off(one.stands(), stood)).toBeLessThan(1e-6)
   })
 
+  test('the pig an airship let go, mode 0x0A asked for with a cut (exe: 0x49B1C5, 0x4A0C1F..0x4A0C4F)', { tag: '@nodata' }, () => {
+    const one = rig()
+    const view: View = (chase, delta) => chase.follow(PIG, -160, 0, delta, 'jetCut')
+    view(one.chase, null)
+    for (let step = 0; step < 100; step++) view(one.chase, FRAME_SECONDS)
+    const stood = one.stands()
+    one.bang()
+    let furthest = 0
+    for (let step = 0; step < SHAKEN + 1; step++) {
+      view(one.chase, FRAME_SECONDS)
+      furthest = Math.max(furthest, off(one.stands(), stood))
+    }
+    expect(furthest, 'it is shaken').toBeGreaterThan(50)
+    // No further than one throw, however many there were, and back after the last.
+    expect(furthest).toBeLessThan(Math.sqrt(3) * 100)
+    expect(off(one.stands(), stood)).toBeLessThan(1e-6)
+  })
+
   test('the scope: at the hand over the ground, its height a third of the way back a step (exe: 0x4A304E..0x4A3092)', { tag: '@nodata' }, () => {
     const eye = { x: 50, y: -300, z: 20 }
     const one = shaken((chase, delta) => chase.follow(PIG, -160, 0, delta, 'scope', 0, 0, eye), 5)

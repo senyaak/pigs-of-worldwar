@@ -466,6 +466,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     airDropArt,
     onCollected,
     faces,
+    networkGame: network !== null,
     remainsArt: () => remainsArt
   })
 

@@ -375,11 +375,13 @@ const THROW_CEILING = 1024
  *
  * - the views that glide come back from where it put them: `follow` but for the
  *   scope, `press`, `charge`, `ride`, `pursue`, `barrel`, and `visit` as it backs off
- *   from a dying pig;
+ *   from a dying pig. The jetpack's view and the crate's only as long as they are
+ *   asked for without a cut: neither handler ends one, so after it they are back at
+ *   once (`weapons/fire/shake-by-view.md`);
  * - the ones that stand still are left there: `watch`, `seat`, `rest`, `stand`, and
  *   `blast` until the pig followed is far enough off to be glided after;
  * - the ones whose place is written anew are back at once: `visit` on a living pig,
- *   and the `scope` over the ground. The scope's height comes back a third a step
+ *   `follow` on the pig an airship let go (`jetCut`), and the `scope` over the ground. The scope's height comes back a third a step
  *   (0x4A3072), and `target` is between the two (`LEVEL_BACK`).
  */
 /** The targeting view comes back over the ground by this much of the way a step, and
@@ -387,6 +389,9 @@ const THROW_CEILING = 1024
 const LEVEL_BACK = 0.333
 /** …and so does the scope in height (the double at 0x4BD6C8, 0x4A3072). */
 const SCOPE_BACK = 0.333
+/** The share of its gap a step that mode 0x0A's look point comes on by behind a pig,
+ * its place taken whole or not (the float at 0x4BD688, 0x4A0ABD..0x4A0B44). */
+const TRAIL_BACK = 0.333
 
 /** Where a pig is being drawn, and which way it faces. Not the pig itself: the
  * rig frames what is on SCREEN (three/tween.ts). */
@@ -437,6 +442,11 @@ export type View =
   /** Far back, high and round to one side, looking ahead of him: a pig on a
    * JETPACK — the exe's mode 0x0A (lib/game/jetCamera.ts). */
   | 'jet'
+  /** …and the same mode 0x0A asked for with a cut, on the pig 57's airship let go
+   * (0x49B1C5). Its handler never ends a cut, so the camera takes its place whole at
+   * every step, for as long as the view lasts (0x4A0C1F..0x4A0C4F, 0x4A4611;
+   * `frontend/pause-snap-modes.md` § Mode 0x0A). */
+  | 'jetCut'
   /** …and the same mode 0x0A on 34 HOMING MISSILE: the fire arm hands the
    * camera the missile (0x49EC20 at 0x47AFE6), whose own yaw it turns by and
    * whose own position it looks ahead of (lib/game/jetCamera.ts). */
@@ -515,22 +525,34 @@ const HAND_ROW_VIEWS: ReadonlySet<View> = new Set(Object.values(HAND_VIEW))
  * `scope` is in here for completeness and is never read: that view is first
  * person and leaves `want` before any of this (it is bolted to the hand).
  */
-const RIG: Record<
-  View,
-  {
-    close: number
-    lift: number | null
-    pitch?: number
-    ahead?: number
-    raise?: number
-    turn?: number
-    /** How far above the subject's point the gaze rests; `GAZE` when absent,
-     * which is the remake's own for a pig. */
-    gaze?: number
-    look: number
-    floor: boolean
-  }
-> = {
+interface Rig {
+  close: number
+  lift: number | null
+  pitch?: number
+  ahead?: number
+  raise?: number
+  turn?: number
+  /** How far above the subject's point the gaze rests; `GAZE` when absent,
+   * which is the remake's own for a pig. */
+  gaze?: number
+  look: number
+  floor: boolean
+}
+
+/** Mode 0x0A on a pig, all four of its row's and its handler's numbers: 5000 from the
+ * look point at 45° above level, 45° round, and the look point 1024 ahead of the pig
+ * (lib/game/jetCamera.ts). The common tail still holds it off the ground. */
+const JET_RIG: Rig = {
+  close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
+  lift: null,
+  pitch: JET_PITCH,
+  ahead: JET_AHEAD,
+  turn: JET_TURN,
+  look: NO_LOOK,
+  floor: true
+}
+
+const RIG: Record<View, Rig> = {
   chase: { close: 1, lift: LIFT, look: NO_LOOK, floor: true },
   face: { close: -1, lift: FACE_LIFT, look: NO_LOOK, floor: true },
   melee: { close: MELEE_CLOSE, lift: LIFT, turn: MELEE_TURN, look: NO_LOOK, floor: true },
@@ -561,33 +583,13 @@ const RIG: Record<
   // about the world origin at a fixed height and only LOOKS at a pig
   // (lib/game/mapView.ts, three/battle.ts).
   map: { close: 0, lift: 0, look: NO_LOOK, floor: false },
-  // Mode 0x0A, all four of its row's and its handler's numbers: 5000 from the
-  // look point at 45° above level, 45° round, and the look point 1024 ahead
-  // of the pig (lib/game/jetCamera.ts). The common tail still holds it off the
-  // ground.
-  jet: {
-    close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
-    lift: null,
-    pitch: JET_PITCH,
-    ahead: JET_AHEAD,
-    turn: JET_TURN,
-    look: NO_LOOK,
-    floor: true
-  },
+  jet: JET_RIG,
+  jetCut: JET_RIG,
   // …and mode 0x0A on the HOMING MISSILE: the same row and handler, the look
   // point 1024 ahead of the missile's own position with nothing added above
   // it (0x4A44B6..0x4A4514) — the pig's `GAZE` is the remake's own, and a
   // missile has no body to frame.
-  rideJet: {
-    close: (JET_RANGE * Math.cos(JET_PITCH)) / BACK,
-    lift: null,
-    pitch: JET_PITCH,
-    ahead: JET_AHEAD,
-    turn: JET_TURN,
-    gaze: 0,
-    look: NO_LOOK,
-    floor: true
-  },
+  rideJet: { ...JET_RIG, gaze: 0 },
   // Mode 4 on the GUIDED MISSILE, whichever row the turn left (0x47ABF3,
   // lib/game/handRow.ts): the same rig as the pig's own `lob`, on the missile.
   rideBlade: handRig(HandRow.Blade),
@@ -813,6 +815,7 @@ enum Kept {
   Barrel = 'barrel',
   Visit = 'visit',
   Rest = 'rest',
+  Trail = 'trail',
   /** How far the shake has thrown it off a place it is given each picture. */
   Given = 'given',
   /** …and off one that the engine moves with it. */
@@ -886,6 +889,9 @@ export function createChase(
    * at (`rest`). Null under every other view, but not under the pause's flight,
    * which moves the screen's camera and not this rig. */
   let resting: THREE.Quaternion | null = null
+  /** Where the look point is that the camera is bolted to in `jetCut`, game space: it
+   * comes on after the pig. Null under every other view. */
+  let trail: { x: number; y: number; z: number } | null = null
   /** The follow views' and the press view's look above the subject, the exe's
    * `[cam+0x6C]` in 4096ths (lib/game/handLook.ts). The other views build no
    * look of their own and leave it at none. */
@@ -897,6 +903,7 @@ export function createChase(
     if (view !== Kept.Barrel) barrelled = null
     if (view !== Kept.Visit) visiting = null
     if (view !== Kept.Rest) resting = null
+    if (view !== Kept.Trail) trail = null
     if (view !== Kept.Given) thrown = null
     if (view !== Kept.Engine) untold = { x: 0, y: 0, z: 0 }
   }
@@ -1119,8 +1126,37 @@ export function createChase(
     return { position, target }
   }
 
+  /** Mode 0x0A asked for with a cut: the rig put whole on its place at every step,
+   * round a look point that comes on toward 1024 ahead of the pig. It begins at the pig
+   * itself, and the mode's own first step is the cut's (0x49FD12..0x49FDC7). */
+  const bolted = (stance: Stance, nodeY: number, delta: number | null): void => {
+    take(Kept.Trail)
+    // Whatever it was thrown by is not in the place that is written anew.
+    pass(delta)
+    const ahead = { x: Math.sin(stance.heading) * JET_AHEAD, z: Math.cos(stance.heading) * JET_AHEAD }
+    const held = delta === null ? null : trail
+    const from = held ?? { x: stance.x, y: nodeY, z: stance.z }
+    const share = 1 - (1 - TRAIL_BACK) ** (held === null ? 1 : (delta ?? 0) / FRAME_SECONDS)
+    trail = {
+      x: from.x + (stance.x + ahead.x - from.x) * share,
+      y: from.y + (nodeY - from.y) * share,
+      z: from.z + (stance.z + ahead.z - from.z) * share
+    }
+    const behind = { ...stance, x: trail.x - ahead.x, z: trail.z - ahead.z }
+    const { position, target } = want(behind, trail.y, 0, 'jetCut', 0, 0, null, true)
+    lookToward(NO_LOOK, delta, true)
+    lookedAt = spotOf(target)
+    at.copy(position)
+    snapped = true
+    draw(() => aimWithLook(target), Anew.All)
+  }
+
   return {
     follow(stance, nodeY, rise, delta, view, aim = 0, yaw = 0, eye = null) {
+      if (view === 'jetCut') {
+        bolted(stance, nodeY, delta)
+        return
+      }
       const scoped = view === 'scope'
       take(scoped ? Kept.Given : null)
       const cut = delta === null || !snapped
