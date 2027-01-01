@@ -32,6 +32,7 @@ import { AIM_UNITS } from './aim'
 import { fromExeSpeed } from './ballistics'
 import { originY } from './body'
 import { bodied, lobBody, mineTouching, pigTouching } from './bodyTouch'
+import type { Disguises } from './disguise'
 import type { HurtCrates } from './bodyTouch'
 import { boxesMet, middleBefore } from './boxesMet'
 import { lobOf } from './grenade'
@@ -113,10 +114,9 @@ export const tossVelocity = (bearing: number): Velocity =>
 export interface ScorchWorld {
   /** The training ground, where a PIG cannot be killed (lib/game/health.ts). */
   training: boolean
-  /** A hidden pig's DECOY takes the touch in its place (lib/game/hide.ts
-   * `absorb`); `by` is the droplet's owner. Optional the way
-   * `BlastWorld.soak` is: a bare spec has no disguises. */
-  soak?: (pig: Pig, amount: number, by: Pig['id'] | undefined) => void
+  /** A hidden pig's DECOY takes the touch in its place (lib/game/disguise.ts).
+   * Optional the way `BlastWorld.disguises` is: a bare spec has none. */
+  disguises?: Disguises
   /** Whether this pig is in the AIR — the exe's state 5 (lib/game/battle.ts
    * `aloft`). Optional: a bare spec has nobody in the air. */
   aloft?: (pig: Pig) => boolean
@@ -166,8 +166,8 @@ export function scorch(
     if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by, gibbed: true })
   }
   const points = row.damage / DAMAGE_UNIT
-  if (pig.hidden && world.soak) {
-    world.soak(pig, points, by)
+  if (pig.hidden && world.disguises !== undefined) {
+    world.disguises.absorb(pig, points, by)
     return
   }
   const down = isDead(pig)
@@ -253,7 +253,7 @@ export function dropletMeets(
       return true
     }
   }
-  const pig = pigTouching(body, bodied(world.pigs(), world.buildings, world.holds))
+  const pig = pigTouching(body, bodied(world.pigs(), world.buildings, world.holds), world.disguises)
   if (pig !== null) {
     // The bearing is taken from the droplet's own place (0x44E8E0 at 0x477F7E).
     scorch(pig, { x: shot.x, y: shot.y, z: shot.z }, row, world, emit, shot.owner)

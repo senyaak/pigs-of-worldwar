@@ -178,9 +178,6 @@ stands is [scenery-damage.md](scenery-damage.md).
   (`filedBox` in `lib/game/propBox.ts`).
 - Its model is drawn at the body's centre and turn, between the last two frames
   (`pose` in `three/props.ts`).
-- `[gap]` The fade of what stands between the camera and the pig
-  (`three/battle/seeThrough.ts`) still tests the box the piece was placed with:
-  #1342.
 
 Specs: `unit/nudge.spec.ts` (what stands on it), `unit/pieceContacts.spec.ts` (what
 knocks it loose, and pigs and vehicles), `unit/wokenBattle.spec.ts` (a whole

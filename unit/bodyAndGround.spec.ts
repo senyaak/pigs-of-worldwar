@@ -23,6 +23,7 @@ import { createBullets } from '../src/lib/game/bullets'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
+import { pigBoxOn } from '../src/lib/game/pigBox'
 import type { Target } from '../src/lib/game/targets'
 import { createBattleAudio } from '../src/renderer/src/audio/battleAudio'
 import { terrain } from './fixture'
@@ -71,7 +72,7 @@ const pigAt = (x: number, hidden: boolean): Pig =>
   }) as unknown as Pig
 
 const dummy = (): Target =>
-  ({ id: THING, x: 180, y: -160, z: 0, health: 0x7fff, structure: false, metal: false, bog: false, bodiless: false, bladed: true, box: null }) as unknown as Target
+  ({ id: THING, x: 180, y: -160, z: 0, health: 0x7fff, printsHit: false, metal: false, bog: false, bodiless: false, bladed: true, box: null }) as unknown as Target
 
 interface Outcome {
   /** What the thing standing there lost, in points: null for not hurt. */
@@ -116,7 +117,7 @@ function shoot({ skill, thing, step, wet = false, up = 30, short = 5, aim = -600
       crates: crates.contact,
       mines: { tread: () => (trod++, true) },
       // Points already: a decoy takes the row whole (lib/game/hide.ts).
-      soak: (_pig, amount) => void lost.push(amount),
+      disguises: { box: () => pigBoxOn({ x: 180, y: 0, z: 0 }), absorb: (_pig, amount) => void lost.push(amount) },
       ...(thing === 'building' && { buildings: { hurt: take } }),
       ...(thing === 'vehicle' && { hulls: { shot: () => void lost.push(TOLD) } }),
       pose: { boneToWorld: () => born },

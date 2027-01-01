@@ -19,8 +19,14 @@
 // departures for the line's draw (lib/game/battle/departure.ts); the brain for
 // its re-think with nobody to target (lib/game/grunt.ts); a breaking building's
 // finish for the dead on its list (lib/game/wreck.ts).
+//
+// Two of them fix no defect: `seeThrough` and `clearHeading` are moves of the
+// remake's own that play asked for and the exe has nothing like. Written already,
+// they are kept the same way, switched off (docs/facts/camera.md, docs/wishes.md).
+// The scene reads them (renderer/src/three/battle/state.ts, three/chase.ts).
 
-/** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md. */
+/** Which patches are on. Every field is one patch of docs/facts/exe-fixes.md, the
+ * last two aside (docs/facts/camera.md). */
 export interface Patches {
   /**
    * **The computer walks** (lib/game/walkPatch.ts): the path search's bounds
@@ -114,6 +120,18 @@ export interface Patches {
    * back on its feet.
    */
   readonly deadPutOut: boolean
+  /**
+   * **What stands between the camera and the acting pig turns see-through**
+   * (lib/game/seeThrough.ts, renderer/src/three/battle/seeThrough.ts), where the
+   * exe draws it whole and it hides the pig.
+   */
+  readonly seeThrough: boolean
+  /**
+   * **The camera that watches what a blow left swings round to a clear line**
+   * (lib/game/sightline.ts, renderer/src/three/chase.ts `ride`), where the exe's
+   * keeps its heading behind a wall.
+   */
+  readonly clearHeading: boolean
 }
 
 /** The shipped game: every patch off, the exe as it is. */
@@ -131,5 +149,7 @@ export const SHIPPED_PATCHES: Patches = {
   flushSlot: false,
   departureDraw: false,
   rethinkTarget: false,
-  deadPutOut: false
+  deadPutOut: false,
+  seeThrough: false,
+  clearHeading: false
 }

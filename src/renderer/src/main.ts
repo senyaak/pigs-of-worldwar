@@ -33,6 +33,7 @@ import type { BattleResults } from '../../lib/game/battleResults'
 import { PageExit } from '../../lib/game/resultsKeys'
 import { initLoadingPig } from './ui/loadingPig'
 import type { CrossingRequest } from './ui/loadingPig'
+import { createMissionRoad } from './ui/missionRoad'
 import { loadSprites } from './ui/sprites'
 import { initTeamScreen } from './ui/teamScreen'
 import { initNameScreen } from './ui/nameScreen'
@@ -69,7 +70,7 @@ import { followFocus } from './audio/focus'
 import { GAME_SOUNDS } from './audio/battleSound'
 import { Refusal } from '../../lib/failures'
 import { fall, newSquad, rollSquad, SQUAD_SIZE } from '../../lib/game/roster'
-import { fieldedAt, mapAt, mapId, showsDebrief } from '../../lib/game/missions'
+import { fieldedAt, mapAt, showsDebrief } from '../../lib/game/missions'
 import { paperAfterWin, paperFor } from '../../lib/game/newspaper'
 import { filmsAfterWin } from '../../lib/game/films'
 import type { Film } from '../../lib/game/filmNames'
@@ -129,9 +130,7 @@ import { CrossingBranch } from '../../lib/game/loadingPig/crossing'
 import {
   ALL_PRESENT,
   BACK_TO_FRONTEND_PICTURE,
-  BeforeMission,
   afterBattle,
-  beforeMission,
   dimAfterBattle,
   oddSide,
   pickSkin,
@@ -584,47 +583,45 @@ const launch = (): void => {
   if (save) campaign.launchEnemy(enemyOf(save), Math.random)
 }
 
+/** The grunt before a one-player mission is the player's own (0x47FD08). */
+const skinBeforeMission = (save: SaveGame): number => pickSkin(rand(), skinOf(save.nation), ALL_PRESENT)
+
 /**
  * Open the campaign's next mission — through the ORIGINAL's own chain
- * (`pigmap/notes.md`): the world map, the zoom and the region with its flags
- * (position 1 on), then the briefing page, which is the loading screen, and
- * the mission on a key. The training ground (position 0) skips the map and
- * briefs on its own page, the exe's own gate on map id 10.
+ * (`pigmap/notes.md`): the load screen, the world map, the zoom and the region
+ * with its flags (position 1 on), then the briefing page, which is the loading
+ * screen, and the mission on a key. Which of them a road takes is
+ * ui/missionRoad.ts's.
  */
-function startMission(): void {
+const missionRoad = createMissionRoad({
+  crossDimmed: (save) =>
+    cross(
+      { branch: CrossingBranch.Over, copy: screenCopy(), picture: null, skin: skinBeforeMission(save), colours: FRONT_END_COLOURS, dim: true },
+      false
+    ),
+  crossToWorldMap: async (save) => {
+    // The screen as it stands now, not as the map's art comes in.
+    const copy = screenCopy()
+    const skin = skinBeforeMission(save)
+    const picture = await pigMap.worldMap(save.position, save.enemies, save.nation)
+    await cross({ branch: CrossingBranch.Picture, copy, picture, skin, colours: FRONT_END_COLOURS, dim: false }, false)
+  },
+  worldMap: (save) => {
+    show('pigmap')
+    void pigMap.show(save.position, save.enemies, save.nation)
+  },
+  briefing: () => toBriefing()
+})
+
+/** The campaign's next mission, on the road `take` picks. */
+function toMission(take: (save: SaveGame) => void): void {
   const save = campaign.current()
   campaignBattle = true
   skirmishBattle = false
-  if (!save) {
-    toBriefing()
-    return
-  }
-  // The load screen first (0x47E06B, 0x47E8AC..0x47E8CA): the training
-  // ground's screen dims and the grunt runs in over it; any other mission
-  // has the grunt walk away into the world map.
-  const copy = screenCopy()
-  const skin = pickSkin(rand(), skinOf(save.nation), ALL_PRESENT)
-  const before = beforeMission(1, mapId(mapAt(save.position) ?? ''))
-  if (before === BeforeMission.Dimmed) {
-    void cross({ branch: CrossingBranch.Over, copy, picture: null, skin, colours: FRONT_END_COLOURS, dim: true }, false).then(() =>
-      toBriefing()
-    )
-    return
-  }
-  if (before === BeforeMission.None) {
-    toBriefing()
-    return
-  }
-  void pigMap
-    .worldMap(save.position, save.enemies, save.nation)
-    .then((picture) =>
-      cross({ branch: CrossingBranch.Picture, copy, picture, skin, colours: FRONT_END_COLOURS, dim: false }, false)
-    )
-    .then(() => {
-      show('pigmap')
-      void pigMap.show(save.position, save.enemies, save.nation)
-    })
+  if (save) take(save)
+  else toBriefing()
 }
+const startMission = (): void => toMission((save) => void missionRoad.fromFrontend(save))
 
 /**
  * The frontend's exit to the next mission — START MISSION, either answer of
@@ -847,7 +844,7 @@ const debrief = initDebrief({
   onContinue: () => settleMission(),
   onRetry: () => {
     campaign.discardMission()
-    startMission()
+    toMission(missionRoad.retry)
   },
   onEditSquad: () => {
     campaign.acceptMission()
