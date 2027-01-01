@@ -85,6 +85,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [loose-scenery.md](loose-scenery.md) — a breakable knocked loose: how it falls, turns and lands, that only the boots come back to rest, what wears it out, its box and its model
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, the squad on its careers' markers, solidity
+- [medal.md](medal.md) — a promotion point turns and bobs 75 without stopping: the cycle, its box with it, when its count stands, one thrown that lands while it should be up
 - [menu-back-keys.md](menu-back-keys.md) — BACKSPACE goes back to where the player came from, ESC to the main menu or the question whether to quit
 - [menu-return-click.md](menu-return-click.md) — RETURN's `click3` after a select that came to something, screen by screen; the pad's select never clicks
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names

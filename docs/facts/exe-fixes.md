@@ -1485,6 +1485,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/pickup-bounds.md`; #813. Built as the exe has it: `hold` in
   `lib/game/wokenCrates.ts`, pinned by `unit/thrownCrate.spec.ts`
   ([thrown-crate.md](thrown-crate.md)). A patch would write +12288. None is written.
+- **A promotion point that lands while it should be up sinks into the ground.** Its bob
+  adds to the height it finds (0x464D82, 0x464DEB), and nothing but the bob writes its
+  count. So one a blast has thrown that comes down between its rise and its fall lies on
+  the ground, then sinks the 75 it still owes and goes on between there and the ground;
+  one a death match lifts back to its spot at that time does the same. The end of its cycle puts up only a centre under the ground
+  (0x464E72..0x464EB9), and this one's is still some 115 over it. Source:
+  `objects/pickup-height.md` § The medal's count is the arm's alone; #1654. Built as the exe has it:
+  `lib/game/medalSpins.ts`, pinned by `unit/medalSpins.spec.ts` ([medal.md](medal.md)). A
+  patch would start the count again when it lands. None is written.
 - **A drum that burns out under its canopy leaves the canopy hanging.** In a death match a
   drum driven into, sunk or thrown off the map while it burned comes back with the rest of
   its fuse ([death-match.md](death-match.md) § The pickups). That is 40 frames at most and
