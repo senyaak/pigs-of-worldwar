@@ -180,7 +180,15 @@
   zeroed, 0x49F872; `frontend/pause-camera.md`), with nothing left of the look
   above it that is told below (0x49F78C..0x49F790, 0x4A4D5E). It
   belongs to the turn-end pass (0x49780B..0x497821): a pig that drowns while the
-  turn runs never gets it (0x46F60D). `damage/dying-camera.md`,
+  turn runs never gets it (0x46F60D). One that is not on turn is not cut
+  to and holds nothing: unless the follow camera, mode 2, is up (the known gaps
+  of the blast view, below), the view stays where it was; the clock runs and the
+  controls stay the played pig's, its bang included, and only the turn's end
+  waits for the body (0x46FA64). So too one drowned with no shore in reach
+  (0x468AD4). `unwatched` in `lib/game/corpses.ts`; spec
+  `unit/drownedCamera.spec.ts`. The played pig's own drowning ends its turn, and
+  the remake still watches the body there (senyaak/pigs-of-worldwar#1614).
+  `damage/dying-camera.md`,
   `damage/dying-body.md` § The camera on a dying pig. Code:
   `lib/game/passCamera.ts`, `lib/game/cameraProbe.ts`,
   `lib/game/battle/hurtWatch.ts` (`visited`), `lib/game/battle/cameraBack.ts`,

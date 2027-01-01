@@ -179,7 +179,7 @@ const handDummy = (at: Point): Target => ({
   fixed: false,
   atRest: true,
   healBack: null,
-  structure: false,
+  printsHit: true,
   metal: false,
   bog: false,
   bodiless: false,
