@@ -17,7 +17,6 @@ import {
   BLAST_EFFECT,
   BOMBLET_EFFECT,
   BREAK_EFFECT,
-  DART_EFFECT,
   FIRE_RAIN_SHELL_EFFECT,
   FISH_SPLASH_EFFECT,
   LANDING_DUST_EFFECT,
@@ -62,6 +61,7 @@ import { CHIMNEY_ROOM } from './chimneySmoke'
 import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
+import { roundPuffOf } from './roundPuff'
 import { NUMBER_ROOM, beginNumber } from './damage'
 import type { NumberStyle } from './damage'
 import { DARK_MOTES } from './darkPuff'
@@ -78,6 +78,7 @@ import { MUZZLE_ROOM, muzzleDirection, muzzleSpot } from './muzzleFlash'
 import type { Muzzle, MuzzleId } from './muzzleFlash'
 import { STREAMER_SLOTS, streamerCount } from './streamers'
 import { MARKER_RINGS, RING_PUFFS } from './targetMarker'
+import type { ProjectileKind } from './waterContact'
 
 export interface EffectField {
   /** Something took a hand-to-hand hit here (game space, Y-down). */
@@ -126,9 +127,10 @@ export interface EffectField {
    * rings and a white cloud. Pass the WATER LINE, not where the thing is — the
    * engine's own arm snaps its y to the surface. */
   splash(at: Point): void
-  /** …and a DART finished here: effect 0x3F, row 17, one small pale-green
-   * ring (lib/game/effects.ts). */
-  dart(at: Point): void
+  /** …and a PROJECTILE of this kind ended here, not in the water: a gun's round or a
+   * dart leaves its puff, effect 0x3F or 0x40, and anything else nothing
+   * (lib/game/roundPuff.ts). */
+  roundOver(projectile: ProjectileKind, at: Point): void
   /** …and a body BURNED in the swamp here: effect 0x03, three to seven grey
    * streamers thrown out of it (lib/game/streamers.ts). Their launches are
    * rolled now, off the battle's stream, as the exe rolls them in the death's
@@ -282,7 +284,10 @@ export function createEffectField(random: Random = Math.random, night = false): 
       if (reached && born !== null) advanceEffect(born, random, make)
     },
     splash: (at) => void begin(SPLASH_EFFECT, at),
-    dart: (at) => void begin(DART_EFFECT, at),
+    roundOver(projectile, at) {
+      const puff = roundPuffOf(projectile)
+      if (puff !== null) begin(puff, at)
+    },
     streamers(at) {
       const thrower = begin(STREAMERS_EFFECT, at)
       if (thrower === null || thrower.slot === null) return

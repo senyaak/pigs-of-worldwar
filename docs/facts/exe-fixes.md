@@ -744,6 +744,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `ringLight` and `buildRing` in `three/ringMesh.ts`, pinned by `unit/ringMesh.spec.ts` and
   `e2e/002/ring-side.spec.ts` ([effects.md](effects.md)). A patch would draw both sides. No
   patch is written.
+- **A round's puff opens past what it hit.** The step carries a gun's round or a dart its
+  whole frame, 299 long, before its contact is answered, and nothing puts a point back
+  to where it touched (`movement/sweep-point-mover.md` § How the fine walk steps it). Its
+  destructor then reads that place (0x432862..0x4328A8). So the ring stands up to 299
+  further on: behind the pig it hit, or under the ground. Source:
+  `weapons/fire/blast-push-projectile.md` § When it runs; #1017. Built as the exe has it:
+  `leftAt` in `lib/game/roundFlight.ts`, pinned by `unit/roundPuff.spec.ts`
+  ([effects.md](effects.md)). A patch would put it where the round touched. No patch is
+  written.
 - **A young ring's colour wraps past 255.** A ring's colour is divided by its age, so its
   first frames ask for thousands, and the library packs the three figures with no mask and
   no clamp (`_d3d.dll` 0x10003E9D..0x10003EB6): the low byte of each is drawn and the rest
