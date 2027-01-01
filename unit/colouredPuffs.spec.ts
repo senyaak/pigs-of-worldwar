@@ -207,7 +207,7 @@ test('R3 the disguise\'s gesture farts green at its strain', { tag: '@nodata' },
     (event) => heard.push(event)
   )
   hides.begin(pig)
-  for (let i = 0; i < 60; i++) hides.update(1 / CLIP_FPS, pig)
+  for (let i = 0; i < 70; i++) hides.update(1 / CLIP_FPS)
   // exe: effects/coloured-puffs.md — event 43 on clip 81, before the pig hides.
   expect(heard.map((one) => one.kind)).toEqual(['clip', 'puffed', 'strained', 'hid'])
   expect(puffsOf(heard, PuffId.Fart)).toHaveLength(1)

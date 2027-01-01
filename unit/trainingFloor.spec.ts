@@ -37,6 +37,7 @@ import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { UNTURNED } from '../src/lib/game/projectileBody'
 import { terrain } from './fixture'
+import { quietPress } from './quietPress'
 import { noEjects } from './quietWalk'
 
 const FULL_HEALTH = 90
@@ -71,11 +72,7 @@ const field = (): { acting: Pig; other: Pig; emit: Emit; state: BattleState } =>
     bus,
     walkHome: { struck: () => {}, hurt: () => {} },
     // A hit calls off whatever is in its fuse: nothing is, here.
-    attack: { hurt: () => {} },
-    swings: { hurt: () => {} },
-    heals: { hurt: () => {} },
-    firstAid: { hurt: () => {} },
-    shockwave: { hurt: () => {} },
+    ...quietPress(),
     // The real tally the battle's core carries (lib/game/battle/core.ts):
     // the listener credits every hurt and kill to it.
     scoreboard: createScoreboard(),

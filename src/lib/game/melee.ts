@@ -223,6 +223,8 @@ export interface SwingState {
   clip: number
   /** Seconds still to wait before the clip starts. */
   waiting: number
+  /** Whether it has: the wait out and no line holding the swing. */
+  started: boolean
   /** Seconds into the clip, once it has. */
   elapsed: number
   /** How long the clip runs, at whatever rate the renderer plays it. */
@@ -258,6 +260,7 @@ export function beginSwing(skill: number | null, duration: number): SwingState |
     skill,
     clip: weapon.clip,
     waiting: SWING_DELAY,
+    started: false,
     elapsed: 0,
     duration,
     resolved: 0,
@@ -269,17 +272,26 @@ export function beginSwing(skill: number | null, duration: number): SwingState |
  * Advance one frame. Mutates `state` and returns what the frame crossed, in
  * order — the scene plays the clip, makes the noises and resolves the blade,
  * and nothing else about a swing lives outside this file.
+ *
+ * `speaking` is the pig saying a line: the wind-up runs out under it and the
+ * clip waits for its end, however long (0x46DBD6, `speech/line-handle.md`).
  */
-export function advanceSwing(state: SwingState, delta: number): SwingEvent[] {
+export function advanceSwing(state: SwingState, delta: number, speaking = false): SwingEvent[] {
   const events: SwingEvent[] = []
   if (state.spent) return events
-  if (state.waiting > 0) {
+  if (!state.started) {
     state.waiting -= delta
     if (state.waiting > SLACK) return events
+    if (speaking) {
+      // The fuse sits at nought (0x46DBB9).
+      state.waiting = 0
+      return events
+    }
     // The wind-up is out: the clip goes on THIS frame, with the leftover
-    // already counted into it.
+    // already counted into it — what ran out under a line is none of it.
     events.push('start')
-    state.elapsed = -state.waiting
+    state.started = true
+    state.elapsed = Math.min(delta, -state.waiting)
     state.waiting = 0
   } else {
     state.elapsed += delta

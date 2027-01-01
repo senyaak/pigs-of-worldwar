@@ -901,7 +901,10 @@ export function createBattle(parts: BattleParts): Battle {
     },
     pauseOpened: core.hiddenBarrel.show,
     pauseClosed: () => giveCameraBack(core),
-    setSpeaking: attack.setSpeaking,
+    setSpeaking(saying) {
+      attack.setSpeaking(saying)
+      swings.setSpeaking(saying)
+    },
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
     },
@@ -964,8 +967,8 @@ export function createBattle(parts: BattleParts): Battle {
     warp(x, z, heading) {
       swings.reset()
       heals.reset()
-      pockets.reset(game.currentPig)
-      hides.reset(game.currentPig)
+      pockets.reset()
+      hides.reset()
     sacrifice.reset()
       firstAid.reset()
       shockwave.reset()

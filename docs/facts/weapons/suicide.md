@@ -1,7 +1,8 @@
 # SUICIDE
 
 - `[exe]` **A SUICIDE (51) is seen before it lands.** The pig plays its "Hari
-  Kiri" clip 81 through, and the fifty points land at its END: the skill's arm
+  Kiri" clip 81 through, ten frames after the press (0x46937B, 0x46DBC3), its
+  one charge spent as the clip goes on, and the fifty points land at its END: the skill's arm
   runs when the attack sequence runs out, after one pass of the clip, through
   the end-of-sequence path 0x473600 into the fire routine 0x479F60
   (`weapons/fire/press-camera.md` § How long it lasts, `weapons/suicide.md`).

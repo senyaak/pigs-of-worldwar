@@ -27,13 +27,13 @@
 // keep list), and nothing counts a pig's uses of a turn
 // (lib/game/battle/firing.ts).
 
-import { UNLIMITED, amountOf, resort, spend } from './inventory'
+import { createGesture } from './gesture'
+import type { Gesture } from './gesture'
+import { UNLIMITED, resort } from './inventory'
 import type { Slot } from './inventory'
 import { HEAL_ARC, HEAL_RANGE } from './healing'
-import { PHASE_UNITS, turnBetween } from './melee'
+import { turnBetween } from './melee'
 import { SKILL } from './skills'
-import { weaponOf } from './weapons'
-import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Random } from './random'
 import type { Pig } from './game'
@@ -80,27 +80,11 @@ export interface PocketWorld {
   random: Random
 }
 
-export interface Pockets {
-  /** The press: the charge goes, the tiptoe clip starts, and the verdict
-   * waits for its end. False only while one is already running. */
-  begin(pig: Pig): boolean
-  /** Whether the clip is still holding the pig. */
-  running(): boolean
-  /** One frame; `actor` is the thief. */
-  update(delta: number, actor: Pig): void
-  /** A turn ending or a warp mid-gesture: the verdict lands now — the
-   * charge went at the press and the beat must not eat it. */
-  reset(actor: Pig): void
-}
+/** The press, the ten-frame fuse, the tiptoe clip, which the charge is spent on
+ * whatever comes of it, and the verdict at its end (lib/game/gesture.ts). */
+export type Pockets = Gesture
 
 export function createPockets(world: PocketWorld, emit: Emit): Pockets {
-  /** Seconds left of the Pick pocket clip. */
-  let playing = 0
-  /** Who owes a verdict — the thief, held from the press to the clip's end. */
-  let owing: Pig | null = null
-  /** Seconds until the clip's whistle keyframe — 0 once fired or none due. */
-  let whistleIn = 0
-
   /** The steal itself — the whole slot, the loose filter, the two refusals. */
   const resolve = (thief: Pig): void => {
     // The clip's end is the skill's shot — the end of the sequence calls
@@ -155,49 +139,14 @@ export function createPockets(world: PocketWorld, emit: Emit): Pockets {
     if (thief.carrying.length < STEAL_SLOT_CAP) thief.carrying.push({ skill: slot.skill, amount: slot.amount, gained: true })
   }
 
-  return {
-    begin(pig) {
-      if (playing > 0) return false
-      // The charge goes at the press — the generic spend, no refund on a
-      // whiff (the exe's own bookkeeping; the heal is the exempt one).
-      spend(pig.carrying, SKILL.PICK_POCKET)
-      const clip = weaponOf(SKILL.PICK_POCKET).attackClip
-      emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
-      playing = clipSeconds(world.clips[clip])
-      // The innocent whistle is the clip's own sound keyframe, not the
-      // press's: it rides the clip to phase 640 the way a footfall would.
-      whistleIn = (playing * WHISTLE_PHASE) / PHASE_UNITS
-      owing = pig
-      // A bare spec's world has no clips to time: the verdict lands now.
-      if (playing <= 0) {
-        owing = null
-        resolve(pig)
-      }
-      return true
+  return createGesture(
+    {
+      skill: SKILL.PICK_POCKET,
+      clips: world.clips,
+      // The innocent whistle is the clip's own sound keyframe, not the press's.
+      key: { phase: WHISTLE_PHASE, run: (pig) => emit({ kind: 'whistled', pig: pig.id }) },
+      act: resolve
     },
-    running: () => playing > 0,
-    update(delta, actor) {
-      if (playing <= 0) return
-      if (whistleIn > 0) {
-        whistleIn -= delta
-        if (whistleIn <= 0) {
-          whistleIn = 0
-          emit({ kind: 'whistled', pig: actor.id })
-        }
-      }
-      playing -= delta
-      if (playing > 0) return
-      playing = 0
-      owing = null
-      resolve(actor)
-      // The last charge puts the skill away, the way the last bayonet does.
-      if (amountOf(actor.carrying, SKILL.PICK_POCKET) === 0) actor.holding = null
-    },
-    reset(actor) {
-      if (owing !== null) resolve(owing ?? actor)
-      owing = null
-      playing = 0
-      whistleIn = 0
-    }
-  }
+    emit
+  )
 }
