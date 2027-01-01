@@ -50,7 +50,8 @@
 // however many of its clouds a pig stands in.
 //
 // The read end to end is `weapons/gas.md` in the disasm repo (2026-08-27).
-// Pigs only: whether a dummy answers a 0x5E is unread, and a dummy takes no
+// Pigs, and the pickups, which a cloud only touches (lib/game/sweptPickups.ts): whether a
+// dummy answers a 0x5E is unread, and a dummy takes no
 // turns to be poisoned on.
 //
 // Pure, game space (Y-down), like the rest of lib/game.
@@ -70,6 +71,8 @@ import type { Madness } from './madness'
 import type { Point } from './pose'
 import { SKILL } from './skills'
 import { bodied } from './bodyTouch'
+import { sweepPickups } from './sweptPickups'
+import type { SweptPickups } from './sweptPickups'
 import type { Wrecks } from './wreck'
 
 /** The frame of the flight the valve opens on (0x4365ba's compare). */
@@ -118,6 +121,9 @@ export interface GasWorld {
    * (lib/game/projectileEffects.ts). Optional the way `buildings` is: a bare
    * spec keeps no list, and its canister is the last thing in it. */
   behind?: (shot: Lobbed) => boolean
+  /** The pickups a cloud's sweep touches (lib/game/sweptPickups.ts). Optional the way
+   * `buildings` is. */
+  pickups?: SweptPickups
 }
 
 export interface Gas {
@@ -234,6 +240,11 @@ export function createGas(world: GasWorld, emit: Emit): Gas {
       // poison's after its clip): the madness's 250 is not cut by the touch's
       // own fifteen (lib/game/madness.ts).
       status.afflict(pig)
+    }
+    // …and the crates and the drums, told of it as of any blast, round a corner too: one
+    // on its way down loses its canopy (0x40A296, 0x4665B1).
+    if (world.pickups !== undefined) {
+      sweepPickups({ at, effect: cloud, radius: row.blast, force: row.force }, row.damage, world.pickups, () => false)
     }
   }
 

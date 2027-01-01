@@ -19,9 +19,9 @@ const CRATE: SweptPickup = {
   hung: false
 }
 
-const listen = (hung = false): { pickups: SweptPickups; pushes: Velocity[]; struck: HurtfulBlast[] } => {
+const listen = (hung = false): { pickups: SweptPickups; pushes: Velocity[]; struck: (HurtfulBlast | null)[] } => {
   const pushes: Velocity[] = []
-  const struck: HurtfulBlast[] = []
+  const struck: (HurtfulBlast | null)[] = []
   return {
     pickups: { swept: () => [{ ...CRATE, hung }], push: (_id, by) => pushes.push(by), struck: (_id, blast) => struck.push(blast) },
     pushes,
@@ -74,19 +74,21 @@ test('a gas and a heal neither wake a crate nor push it; a blast of no force sti
   expect(Math.hypot(pushes[0].vx, pushes[0].vy, pushes[0].vz)).toBe(0)
 })
 
-test('#754 R4: an explosion is told to what it reaches, under a canopy too, and a gas or a heal never', { tag: '@nodata' }, () => {
+test('#754 R4, #1631: what any blast reaches is told of it, under a canopy too, and hurt by an explosion alone', { tag: '@nodata' }, () => {
   for (const hung of [false, true]) {
     const { pickups, pushes, struck } = listen(hung)
-    // exe: 0x4667A0..0x4667B9 — ids 0x41..0x63 but 0x5C..0x61.
+    // exe: 0x40A296 — queued ahead of the flags; 0x4667A0..0x4667B9 — ids 0x41..0x63 but
+    // 0x5C..0x61 hurt.
     for (const effect of [0x42, 0x57, 0x59, 0x62]) sweepPickups({ ...burst, effect }, DAMAGE, pickups, open)
     for (const effect of [0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61]) sweepPickups({ ...burst, effect }, DAMAGE, pickups, open)
-    expect(struck).toEqual(Array.from({ length: 4 }, () => ({ at: burst.at, radius: 1024, damage: DAMAGE })))
+    const hurt = Array.from({ length: 4 }, () => ({ at: burst.at, radius: 1024, damage: DAMAGE }))
+    expect(struck).toEqual([...hurt, ...Array.from({ length: 6 }, () => null)])
     // exe: 0x40A2BD — the push half alone asks for no canopy; 0x5C and 0x61 push.
     expect(pushes).toHaveLength(hung ? 0 : 6)
     // …and out of reach, or out of sight, it hears nothing.
     sweepPickups({ ...burst, at: { x: -1200, y: -96, z: 0 } }, DAMAGE, pickups, open)
     sweepPickups(burst, DAMAGE, pickups, () => true)
-    expect(struck).toHaveLength(4)
+    expect(struck).toHaveLength(10)
   }
 })
 

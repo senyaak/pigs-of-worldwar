@@ -17,7 +17,8 @@ itself, [vehicles/hull-and-crates.md](vehicles/hull-and-crates.md) § The blast)
   crate and one to a drum. A rocket's or a shell's own touch takes nothing, its burst does.
 - `[exe]` **A blast takes what is left of it at that distance** (0x4667A0..0x4667E0), by
   the pickup's own size and in 128ths, not in whole points (0x48CBA0, 0x48CC49). A gas or
-  a heal takes nothing: the ids 0x5C..0x61 are out. One under its canopy is hurt too.
+  a heal takes nothing: the ids 0x5C..0x61 are out. One under its canopy is hurt too, and
+  loses the canopy to either ([thrown-crate.md](thrown-crate.md) § Who is thrown).
 - `[exe]` **A blast's damage arrives a frame after it** (0x4A8955,
   `effects/child-first-update.md`), so a row of crates goes up one after another, 40 ms a
   crate.
