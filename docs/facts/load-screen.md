@@ -19,7 +19,8 @@ overlay 0x4808C0 (`frontend/display-overlay.md`). The timing is in
   quitting and shows none, and a battle opened from the remake's own doors
   (`pow.open`, the proving ground) has no front end behind it and is not
   crossed. `lastScreen` in `ui/battle/lastScreen.ts` keeps the last frame,
-  taken before the battle's view is freed.
+  taken before the battle's view is freed: the 3D view with the dashboard on
+  it (0x480327..0x480385).
 - `[exe]` **Before a one-player mission started from the front end**, over the
   screen it leaves: the picture branch over the world map (0x47E06B, 0x47E8CA);
   before the training ground (map 10) the dim first (0x4820E0 at 0x47E065,

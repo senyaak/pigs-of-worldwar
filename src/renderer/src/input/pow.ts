@@ -760,6 +760,9 @@ declare global {
           speech: boolean
         } | null
         pause(wanted?: boolean): boolean
+        /** The last battle put away as it last stood: what the load screen
+         * after it lies over (ui/battle/lastScreen.ts). */
+        lastScreen(): HTMLCanvasElement | null
       }
       /** The BRIEFING — whether the load is in and a key would start the
        * mission, and what its canvas was given since the page went up: the

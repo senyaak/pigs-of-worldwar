@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test'
 import { GAME_DIR } from '../launch'
 import { expect, test } from '../app'
 import { cutTurnBeat, landed, beginTurn, hud, tap } from '../controller'
-import { passLoadingPig } from '../loadingPig'
+import { CROSSING_MS, passLoadingPig } from '../loadingPig'
 import { choose, nudge, raiseCampaign, selection } from '../menu'
 import { loadGameText } from '../../src/main/assets'
 import { parsePog } from '../../src/lib/formats/pog'
@@ -180,6 +180,9 @@ test('the last mission as it is played: IZZY, then five uniforms, and RETRY meet
   await tap(page, 'fire')
   await tap(page, 'turnLeft')
   await tap(page, 'fire')
+  // Asked on every frame: the look-around is 585 ms.
+  await page.waitForFunction(() => window.pow?.loadingPig?.phase() === 'lookHere', undefined, { timeout: CROSSING_MS })
+  await page.screenshot({ path: 'test-results/final-load-screen.png' })
   await passLoadingPig(page)
   await expect(page.locator('#debrief')).toBeVisible()
   const crossed = await lastCrossed(page)
