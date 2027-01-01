@@ -56,15 +56,16 @@ test('the squad arrives with eight named pigs, all GRUNTs', async ({ app }) => {
   const { page } = app
   await toPlayerScreen(page)
 
-  // TOMMY'S TROTTERS' own nine, of which a squad takes eight — fetext 167
-  // onwards (lib/game/teams.ts).
+  // Eight of TOMMY'S TROTTERS' own nine, no two alike, as the roller drew them
+  // (exe: 0x42BC42, 0x482520; lib/game/nameRoll.ts) - fetext 167 onwards.
   // exe: record 12's two actions are fetext 50 START MISSION and 51 SAVE TEAM
   // (`frontend/player-screen.md` § The actions' words), and nothing else:
   // no MISSION SELECT row (#703).
-  await expect.poll(() => labels(page, 'playerScreen')).toEqual([
-    'NOBBY', 'GINGER', 'DEN', 'MONTY', 'BASIL', 'PONSONBY', 'PERCY', 'SMITH',
-    'START MISSION', 'SAVE TEAM'
-  ])
+  await expect.poll(async () => (await labels(page, 'playerScreen')).slice(8)).toEqual(['START MISSION', 'SAVE TEAM'])
+  const squad = (await labels(page, 'playerScreen')).slice(0, 8)
+  expect(new Set(squad).size).toBe(8)
+  const TROTTERS = ['NOBBY', 'GINGER', 'DEN', 'MONTY', 'BASIL', 'PONSONBY', 'PERCY', 'SMITH', 'JONES']
+  for (const name of squad) expect(TROTTERS).toContain(name)
 
   // Everyone starts a GRUNT — the manual says so and the tree agrees, class 0
   // being the only one with four ways out.
@@ -85,6 +86,8 @@ test('the squad arrives with eight named pigs, all GRUNTs', async ({ app }) => {
       return seen.size
     })
   await expect.poll(distinctColors, { message: 'the painted player screen' }).toBeGreaterThan(50)
+  await squadStands(page)
+  await page.screenshot({ path: 'test-results/rolled-squad.png' })
 
   // ESC off the squad asks REALLY QUIT?, and ESC on that is the MAIN MENU
   // (`leaveSquad`). It used to hand over to the NAME screen, which came up

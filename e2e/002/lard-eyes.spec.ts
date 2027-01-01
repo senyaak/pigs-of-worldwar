@@ -1,7 +1,7 @@
 // PHASE 002 (app) — A LARD PIG RESTS IN ITS OWN EYES.
 //
 // Each Team Lard pig's identity and nation come off the name row it was rolled
-// (src/lib/game/lardRoll.ts), and its resting eyes off the table over the two
+// (src/lib/game/nameRoll.ts), and its resting eyes off the table over the two
 // (`anim/faces.md` § A Lard pig's R, in the disasm repo, 0x472860..0x472922).
 // The table and the roll are pinned in unit/; here the eyes are read off the
 // pigs' own materials (`pow.debug.faces`) in a battle against Team Lard.

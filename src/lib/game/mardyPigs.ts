@@ -12,7 +12,7 @@
 // - **Otherwise `Team::Create(6)`** (0x42B2C4 → 0x482660) remakes the team:
 //   the name fetext 226, TEAM LARD (0x482668..0x4826A2); the nation 6
 //   (0x4826A6); eight pigs made anew, each a Grunt with no record, rolled out
-//   of Team Lard's twenty rows (0x4826B2..0x4826CF, lib/game/lardRoll.ts);
+//   of Team Lard's twenty rows (0x4826B2..0x4826CF, lib/game/nameRoll.ts);
 //   the campaign back to boot camp, no points, no career chosen, no drafts
 //   (0x4826D3..0x4826F2); and the whole campaign's enemies drawn again
 //   (0x4826F6), which with nation 6 take all six nations
@@ -25,8 +25,8 @@
 // Pure: a campaign or the sides, the words and a roll in; the same out.
 
 import { drawEnemies } from './enemies'
-import { LARD_NAME_TEXT, rollLardOver } from './lardRoll'
-import type { NameRow } from './lardRoll'
+import { LARD_NAME_TEXT, rollTeam } from './nameRoll'
+import type { NameRow } from './nameRoll'
 import { LARD } from './nations'
 import type { Random } from './random'
 import { newGame } from './save'
@@ -70,14 +70,15 @@ export const isMardyPigs = (team: SaveGame['name'], mardy: SaveGame['name']): bo
  * back as it was, the same object.
  *
  * The squad's eight are rolled over the identities the old team's slots held
- * (lib/game/lardRoll.ts, `rollLardOver`), then the enemies, the routine's own
+ * (lib/game/nameRoll.ts, `rollTeam`), then the enemies, the routine's own
  * order (0x4826BD, 0x4826F6). What the remake keeps beside the exe's record —
  * the training ground's flag — is the old team's and goes with it, as on any
  * new team (`newGame`).
  */
 export function mardyCampaign(save: SaveGame, words: LardWords, random: Random, now: SaveGame['savedAt']): SaveGame {
   if (!isMardyPigs(save.name, words.mardy) || save.nation === LARD) return save
-  const squad: Pig[] = rollLardOver(
+  const squad: Pig[] = rollTeam(
+    LARD,
     save.squad.map((pig) => pig.identity),
     random
   ).map((row) => ({
@@ -107,7 +108,8 @@ export function mardyCampaign(save: SaveGame, words: LardWords, random: Random, 
 export function mardySide(sides: readonly SetUpSide[], at: SideNumber, words: LardWords, random: Random): SetUpSide[] {
   const side = sides[at]
   if (!isMardyPigs(side.name, words.mardy) || side.nation === LARD) return [...sides]
-  const pigs: SetUpPig[] = rollLardOver(
+  const pigs: SetUpPig[] = rollTeam(
+    LARD,
     side.pigs.map((pig) => pig.identity),
     random
   ).map((row) => ({ name: words.nameOf(row), identity: row.identity, face: row.face, origin: row.nation, rank: GRUNT }))

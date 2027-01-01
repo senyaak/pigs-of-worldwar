@@ -4,6 +4,7 @@
 // count 0x450B00, whose marks unit/editSquad.spec.ts R3 has).
 
 import { test, expect } from '@playwright/test'
+import { seeded } from '../src/lib/game/random'
 
 import { CAMPAIGN, CAMPAIGN_LENGTH, MAP_NAMES, fieldedAt } from '../src/lib/game/missions'
 import { FIRST_LAP, SECOND_LAP, type LapByte } from '../src/lib/game/missionStep'
@@ -73,7 +74,7 @@ test('#887 R2 six maps have a story of their own on every win counting under fiv
 function pageAfter(position: number, dead: readonly number[], award: number, squad = pigs(), lap: LapByte = FIRST_LAP): PaperPage {
   const before = { ...newGame('T', 0, squad, 'now'), position, lap, tokens: 60 }
   for (const slot of dead) fall(before.squad, slot)
-  return paperAfterWin(before, finishMission(before, before.squad, before.tokens + award, 'now'))
+  return paperAfterWin(before, finishMission(before, before.squad, before.tokens + award, 'now', seeded(1)))
 }
 const pigs = (): Pig[] => newSquad(Array.from({ length: SQUAD_SIZE }, (_, slot) => `P${slot}`), [], 0)
 

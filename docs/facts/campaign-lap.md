@@ -90,8 +90,6 @@ the step picks are [films.md](films.md); the save's fields are
 
 ## Not built here
 
-- The drafts a Team Lard army takes on the lap, their rows and origins, are
-  senyaak/pigs-of-worldwar#1382's.
 - The squad screen's picture of the team's nation for nation 6 is
   senyaak/pigs-of-worldwar#1364's.
 

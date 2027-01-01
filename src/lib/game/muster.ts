@@ -13,8 +13,8 @@ import { finalArmy } from './finalArmy'
 import type { FinalNames } from './finalArmy'
 import { Game } from './game'
 import type { PigSpawn } from './game'
-import { rollLard } from './lardRoll'
-import { LARD } from './nations'
+import { BLANK_RECORD, rollTeam, rowsOf } from './nameRoll'
+import type { NameRow } from './nameRoll'
 import { DEFAULT_SEED, seeded } from './random'
 import type { Random } from './random'
 import type { Pig as RosterPig } from './roster'
@@ -55,27 +55,18 @@ export interface Squad {
    * turns into a skin. The MAP does not decide it: the player's is the one
    * chosen at SELECT TEAM and the enemy's is the campaign's own schedule. */
   nation: number
-  /** Each pig's VOICE, 1..9 — its place in the NATION'S OWN NAME LIST, which
-   * is the exe's name-table identity (`[slot+2]`, 0x48263f): a name always
-   * sounds the same, whoever is fielding it. A drafted pig, whose name is no
-   * row of the table, falls back on its slot. `speech/pigs.md`. */
+  /** Each pig's VOICE, 1..9 — its name row's identity (`[slot+2]`, 0x48263f)
+   * and one: a name always sounds the same, whoever is fielding it.
+   * `speech/pigs.md`. */
   pigVoices: number[]
   /** The nation each pig's name comes from: the side's own, but for Team
-   * Lard's, off its name rows (lib/game/lardRoll.ts), and FINAL's ACEs. */
+   * Lard's, off its name rows (lib/game/nameRoll.ts), and FINAL's ACEs. */
   pigOrigins: number[]
   /** The nation each pig WEARS: the side's own, but for FINAL's ACEs
    * (lib/game/finalArmy.ts). */
   pigNations: number[]
   spawns: PigSpawn[]
 }
-
-/** Where this name sits in its nation's nine — the identity, 1-based; the
- * slot's own number when the name is nobody's (a DRAFT). */
-const voicesFor = (names: readonly string[], team: Team | undefined): number[] =>
-  names.map((name, slot) => {
-    const row = team ? team.pigNames.findIndex((one) => one === name) : -1
-    return ((row >= 0 ? row : slot) % 9) + 1
-  })
 
 /**
  * The campaign's own side, fielded from the SAVE rather than from `fetext`:
@@ -220,9 +211,11 @@ const builtAt = (at: SpawnPoint, drop: DropLift | undefined): number | undefined
  * `players` is how many the game is for: it decides who drops in as the level
  * opens (`opening`).
  *
- * `random` rolls a Team Lard side's name rows, as the launch does
- * (0x41A423, lib/game/lardRoll.ts), and draws a MULTI-PLAYER game's markers
- * (0x4A63AF..0x4A6407).
+ * `enemy` is the computer side's eight as the launch rolled them (0x41A423,
+ * lib/game/nameRoll.ts), its slots 0, 1, … in order. A battle no launch came
+ * before, the console's, hands null, and they are rolled here off `random`.
+ *
+ * `random` also draws a MULTI-PLAYER game's markers (0x4A63AF..0x4A6407).
  *
  * `final` is the last mission's names, on that map alone: its computer side is
  * written over with them (lib/game/finalArmy.ts).
@@ -239,7 +232,8 @@ export function mapSquads(
   random: Random = seeded(DEFAULT_SEED),
   final: FinalNames | null = null,
   setUp: MultiPlayerSides | null = null,
-  patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES
+  patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES,
+  enemy: readonly NameRow[] | null = null
 ): Squad[] {
   if (setUp !== null && setUp.sides.length > 0) return setUpSquads(objects, setUp, players, random)
   const sides = battleSides(objects, SIDES_FIELDED)
@@ -262,9 +256,7 @@ export function mapSquads(
   }
   return sides.map((side, index) => {
     // Which NATION fields this side is handed in, campaign side first — the
-    // map only says where the pigs stand. A nation past the six playable ones
-    // (Team Lard, the last mission) has no `fetext` block, so the names fall
-    // back on the side's own order.
+    // map only says where the pigs stand.
     const nation = nations[index] ?? index
     if (index === 0 && own && own.pigs.length > 0) {
       // How many go out is the roster's count against the map's markers,
@@ -301,12 +293,17 @@ export function mapSquads(
         spawns: pigs.map((at, slot) => standing(at, roster[slot].pigClass, pigs[onto[slot]]))
       }
     }
-    const team = teams[nation] ?? teams[index] ?? teams[0]
-    const pigs = side.slice(0, team.pigNames.length)
-    const names = team.pigNames.slice(0, pigs.length)
-    const lard = nation === LARD ? rollLard(random) : null
-    const voices = lard ? lard.map((row) => row.identity + 1) : voicesFor(names, team)
-    const rolled = names.map((name, slot) => ({ name, voice: voices[slot], origin: lard?.[slot].nation ?? nation, nation }))
+    const team = teams[nation]
+    if (team === undefined) throw new Error(`the install names no team for nation ${nation}`)
+    // Side 0 with no roster is the console's alone, and the remake's own: the
+    // first of the nation's names, in order. Any other is the computer's, whose
+    // pigs take their name, voice and origin off one row (0x482604..0x48264C).
+    const rows = index === 0 ? rowsOf(nation) : (enemy ?? rollTeam(nation, BLANK_RECORD, random))
+    const pigs = side.slice(0, rows.length)
+    const rolled = pigs.map((_, slot) => {
+      const row = rows[slot]
+      return { name: team.pigNames[row.name], voice: row.identity + 1, origin: row.nation, nation }
+    })
     const slots = final && !side.some((at) => at.player) ? finalArmy(rolled, nations[0] ?? 0, final) : rolled
     return {
       name: team.name,
@@ -400,10 +397,11 @@ export function fieldMap(
   random?: Random,
   final: FinalNames | null = null,
   setUp: MultiPlayerSides | null = null,
-  patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES
+  patches: Pick<Patches, 'careerRanks'> = SHIPPED_PATCHES,
+  enemy: readonly NameRow[] | null = null
 ): { objects: MapObject[]; squads: Squad[] } {
   const placed = fielded(objects, players)
-  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random, final, setUp, patches) }
+  return { objects: placed, squads: mapSquads(placed, teams, nations, own, players, random, final, setUp, patches, enemy) }
 }
 
 export interface MusterParts {
