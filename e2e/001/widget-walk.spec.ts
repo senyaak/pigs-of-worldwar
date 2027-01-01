@@ -32,9 +32,10 @@ test('#1612 R1 the needle is painted a frame a tick from the first row to the la
   )
   const picture = async (): Promise<string> => (await readRegion(page, 'menu-screen', DIAL)).join(' ')
   const shown = [await picture()]
+  // The tap ends on the next drawn frame, which is the sweep's first tick.
   await tap(page, 'menuUp')
   for (let tick = 1; tick <= 13; tick++) {
-    await advance(page, TICK)
+    if (tick > 1) await advance(page, TICK)
     shown.push(await picture())
     if (tick === 5) await page.locator('#menu-screen').screenshot({ path: test.info().outputPath('needle-on-its-way.png') })
   }
