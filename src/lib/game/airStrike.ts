@@ -61,6 +61,9 @@ export interface AirStrike {
   running(): boolean
   /** Count the clip down, and send the airship at its end. */
   update(delta: number): void
+  /** The pig was hurt, for any amount but none: its clip's end sends nothing
+   * (0x467BDB, as lib/game/gesture.ts has it). */
+  hurt(): void
   /** A new turn, or a warp. A call cut short still sends its airship: the
    * press was answered, the rule the other gestures follow. */
   reset(): void
@@ -113,6 +116,9 @@ export function createAirStrike(world: AirStrikeWorld, emit: Emit): AirStrike {
       pending.left -= delta
       if (pending.left > 0) return
       finish()
+    },
+    hurt() {
+      pending = null
     },
     reset: finish
   }

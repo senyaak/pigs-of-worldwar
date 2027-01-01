@@ -128,6 +128,9 @@ test.beforeAll(() => {
   }
 })
 
+/** The British army's nine names (fetext 167 on). */
+const TROTTERS = ['NOBBY', 'GINGER', 'DEN', 'MONTY', 'BASIL', 'PONSONBY', 'PERCY', 'SMITH', 'JONES']
+
 test('New Game: squads on the map, turns rotate, the scene draws', async ({ app }) => {
   // The longest test in the phase: a whole battle, TWO map swaps, and a turn
   // the MACHINE plays out at its own pace — its card, its walk to shoot, the
@@ -151,9 +154,12 @@ test('New Game: squads on the map, turns rotate, the scene draws', async ({ app 
   // (lib/game/muster.ts, `OwnSquad`). This spec predates there being a save to
   // take one from and expected the NATION's name here. The enemy below is what
   // keeps both halves pinned.
+  // Who the first pig is, the roller drew (lib/game/nameRoll.ts).
   await expect
     .poll(() => hud(page))
-    .toMatchObject({ turn: 1, side: TEST_TEAM, pig: 'NOBBY', health: 50 })
+    .toMatchObject({ turn: 1, side: TEST_TEAM, health: 50 })
+  const first = (await hud(page)).pig
+  expect(TROTTERS).toContain(first)
 
   // The battle canvas draws something that is not background.
   const foregroundPixels = async (): Promise<number> =>
@@ -195,7 +201,7 @@ test('New Game: squads on the map, turns rotate, the scene draws', async ({ app 
   await skipTurn(page)
   await expect
     .poll(() => hud(page))
-    .toMatchObject({ turn: 2, side: TEST_TEAM, pig: 'NOBBY', health: 50 })
+    .toMatchObject({ turn: 2, side: TEST_TEAM, pig: first, health: 50 })
   expect(await secondsLeft()).toBeGreaterThan(40)
 
   // Two sides rotate the way two sides do вЂ” on a map that HAS two.
@@ -217,12 +223,13 @@ test('New Game: squads on the map, turns rotate, the scene draws', async ({ app 
   // …on its SECOND pig, which is not a typo. `Team::NextPig` on an empty
   // cursor returns the pig AFTER the first living one, and only the side that
   // OPENS the game has its cursor seeded — so the side that comes second
-  // starts one along (docs/todo.md, the 2026-09-06 batch). This line said
-  // BASTILLE, the first French name in `fetext`, and was left behind by that
-  // ruling.
+  // starts one along (docs/todo.md, the 2026-09-06 batch). Its name is off
+  // the roll, so it is read off the side.
   await expect
     .poll(() => hud(page))
-    .toMatchObject({ turn: 1, side: 'GARLIC GRUNTS', pig: 'LE CONT' })
+    .toMatchObject({ turn: 1, side: 'GARLIC GRUNTS' })
+  const second = await page.evaluate(() => window.pow!.debug!.squads()[1].pigs[1].name)
+  expect((await hud(page)).pig).toBe(second)
   // …and the MACHINE plays them: the GRUNT brain takes its rifle out, closes
   // on the nearest pig and shoots — or passes when it cannot — and either
   // road ends the turn on its own (lib/game/grunt.ts). Nothing is pressed
@@ -261,7 +268,7 @@ test('New Game: squads on the map, turns rotate, the scene draws', async ({ app 
   await landed(page)
   await expect
     .poll(() => hud(page))
-    .toMatchObject({ turn: 1, side: TEST_TEAM, pig: 'NOBBY', health: 50 })
+    .toMatchObject({ turn: 1, side: TEST_TEAM, pig: first, health: 50 })
 
 
   expect(app.errors()).toEqual([])

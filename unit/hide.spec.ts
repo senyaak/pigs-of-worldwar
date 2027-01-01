@@ -26,7 +26,9 @@ import { DROPLET, blastReach, lobOf } from '../src/lib/game/grenade'
 import { DAMAGE_UNIT } from '../src/lib/game/projectile'
 import { createFreeze } from '../src/lib/game/freeze'
 import { ObstacleField } from '../src/lib/game/obstacles'
+import { pigBoxOn } from '../src/lib/game/pigBox'
 import { UNLIMITED } from '../src/lib/game/inventory'
+import { FIRE_FUSE } from '../src/lib/game/shot'
 import { SKILL } from '../src/lib/game/skills'
 import { NO_BODY } from '../src/lib/game/body'
 import { NO_POSE } from '../src/lib/game/pose'
@@ -57,9 +59,9 @@ const pigAt = (x: number, z: number, id = 1): Pig =>
 const prop = (name: string, x: number, z: number): MapObject =>
   ({ name, id: 1, type: 0, x, y: 0, z, yaw: 0 }) as unknown as MapObject
 
-/** A scout hidden beside `near` (nothing: the crate), and what is heard. */
-const hiddenBy = (near: string | null): { scout: Pig; hides: Hides; heard: BattleEvent[] } => {
-  const scout = pigAt(0, 0)
+/** A scout hidden at `z` beside `near` (nothing: the crate), and what is heard. */
+const hiddenBy = (near: string | null, z = 0): { scout: Pig; hides: Hides; heard: BattleEvent[] } => {
+  const scout = pigAt(0, z)
   const heard: BattleEvent[] = []
   const objects = near === null ? [] : [prop(near, 10, 0)]
   const hides = createHide(
@@ -67,6 +69,7 @@ const hiddenBy = (near: string | null): { scout: Pig; hides: Hides; heard: Battl
     (event) => heard.push(event)
   )
   hides.begin(scout)
+  hides.update(FIRE_FUSE)
   return { scout, hides, heard }
 }
 
@@ -87,12 +90,13 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
   const scout = pigAt(100, 200)
   scout.carrying.push({ skill: SKILL.HIDE, amount: UNLIMITED })
   const heard: BattleEvent[] = []
-  // No clips to time: the disguise lands at the press, which is what a bare
-  // spec wants.
+  // No clips to time: the disguise lands at the end of the fuse, which is what
+  // a bare spec wants.
   const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 150, 200)], pickups: () => [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, (event) =>
     heard.push(event)
   )
   expect(hides.begin(scout)).toBe(true)
+  hides.update(FIRE_FUSE)
   expect(scout.hidden).toBe(true)
   expect(hides.decoys()).toHaveLength(1)
   expect(hides.decoys()[0]).toMatchObject({ pig: scout.id, model: 'BUSH1', x: 100, z: 200, yaw: 1.2 })
@@ -100,6 +104,7 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
   // exe: 0x47D0BB..0x47D0C3 — `Pig::SetHidden(1)` on a hidden pig does nothing:
   // the use goes off, and the disguise stays the one it was.
   expect(hides.begin(scout)).toBe(true)
+  hides.update(FIRE_FUSE)
   expect(hides.decoys()).toHaveLength(1)
   expect(heard.filter((one) => one.kind === 'hid')).toHaveLength(1)
   hides.reveal(scout.id)
@@ -199,8 +204,7 @@ test.describe('#683 a hit on the decoy', () => {
 /** A gun at the origin firing `skill` down +z at a scout hidden 512 away, the
  * round's decoy wired the way the engine wires it (lib/game/engine.ts). */
 function rangeOnHidden(skill: number): { scout: Pig; hides: Hides; heard: BattleEvent[]; soaked: number[]; frozen: () => boolean } {
-  const { scout, hides, heard } = hiddenBy('BUSH1')
-  scout.position = { x: 0, y: 0, z: 512 }
+  const { scout, hides, heard } = hiddenBy('BUSH1', 512)
   const freeze = createFreeze((event) => heard.push(event), () => 0, false)
   const shooter = pigAt(0, 0, 99)
   shooter.heading = 0
@@ -219,9 +223,12 @@ function rangeOnHidden(skill: number): { scout: Pig; hides: Hides; heard: Battle
       // 0.5 rolls a jitter of zero: every pellet flies the sights' line.
       random: () => 0.5,
       freeze,
-      soak: (pig, amount, by) => {
-        soaked.push(amount)
-        hides.absorb(pig, amount, by)
+      disguises: {
+        box: hides.box,
+        absorb: (pig, amount, by) => {
+          soaked.push(amount)
+          hides.absorb(pig, amount, by)
+        }
       }
     },
     (event) => heard.push(event)
@@ -275,7 +282,7 @@ test.describe('#683 a round on a hidden pig', () => {
         mines: { tread: () => false },
         pose: { boneToWorld: () => ({ x: 0, y: -160, z: 0 }) },
         random: () => 0.5,
-        soak: (_pig, amount) => void amounts.push(amount)
+        disguises: { box: () => pigBoxOn(scout.position), absorb: (_pig, amount) => void amounts.push(amount) }
       },
       () => {}
     )
@@ -294,7 +301,7 @@ test('#683 a blast on a hidden pig: the decoy takes the share, and the pig only 
   burst(
     { x: 0, y: 0, z: 0 },
     { damage: 30 * DAMAGE_UNIT, reach: blastReach(1024) },
-    { pigs: () => [scout], targets: [], present: () => true, training: false, fling: (pig) => void flung.push(pig), soak: (pig, amount, by) => hides.absorb(pig, amount, by) },
+    { pigs: () => [scout], targets: [], present: () => true, training: false, fling: (pig) => void flung.push(pig), disguises: hides },
     (event) => heard.push(event)
   )
   // exe: weapons/fire/phantom-sweep.md, 0x406A3F — the pig's body is not a
@@ -314,7 +321,7 @@ test('#683 a fire-rain droplet on a hidden pig: the decoy takes its 25, the pig 
   const row = lobOf(DROPLET)
   if (row === null) throw new Error('the droplet has no row')
   const tossed: Pig[] = []
-  scorch(scout, { x: 0, y: 0, z: 100 }, row, { training: false, toss: (pig) => void tossed.push(pig), soak: (pig, amount, by) => hides.absorb(pig, amount, by) }, (event) => heard.push(event), undefined)
+  scorch(scout, { x: 0, y: 0, z: 100 }, row, { training: false, toss: (pig) => void tossed.push(pig), disguises: hides }, (event) => heard.push(event), undefined)
   // exe: weapons/hidden-pig-hit.md § The rounds, one by one — a droplet's 25
   // on the 20-point decoy: broken, a puff, 5 points to the pig; the droplet's
   // own arm in `Pig::OnHit` (0x477DAD), its smoke and toss, is not reached.
@@ -329,6 +336,8 @@ test('the cover lasts one round: the pig\'s own turn starting drops it', { tag: 
   const scout = pigAt(0, 0)
   const hides = createHide({ pigs: () => [scout], objects: [], pickups: () => [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, () => {})
   hides.begin(scout)
+  hides.update(FIRE_FUSE)
+  expect(scout.hidden).toBe(true)
   hides.turnStarted(scout)
   expect(scout.hidden).toBe(false)
   expect(hides.decoys()).toHaveLength(0)

@@ -110,11 +110,14 @@ export const pressBegins = (skill: Pig['holding']): PressView | null => {
 /**
  * One frame of it. The view comes down when its hold has run out — except a
  * `still` one, which stays up with nothing left on its clock until the turn
- * is handed on (the caller clears it then).
+ * is handed on (the caller clears it then). It comes down on the step AFTER the
+ * hold's last: the game leaves mode 11 in the step after the one the clip ended in
+ * (0x46E718, then 0x4951D2), and 54's shot, which lets the turn clock go, comes with
+ * that end, so the clock may still run out under the view for a step
+ * (`turns/run-out-camera.md`).
  */
 export const pressTicks = (view: PressView | null, delta: number): PressView | null => {
   if (view === null) return null
-  const left = Math.max(0, view.left - delta)
-  if (left > 0 || view.after === PressAfter.Still) return { ...view, left }
-  return null
+  if (view.left <= 0 && view.after !== PressAfter.Still) return null
+  return { ...view, left: Math.max(0, view.left - delta) }
 }

@@ -272,11 +272,11 @@ for (const [name, skill] of FIRED) {
     expect(remarked, 'steps of the remark').toBeGreaterThan(0)
   })
 
-  // A run-out in each of the two. 53's wait begins later than 55's: ten frames
-  // of fuse, then the heal's number rising for a second.
+  // A run-out in each of the two. Both have ten frames of fuse and 53's wait is
+  // longer than 55's, the heal's number rising for a second.
   for (const [where, seconds] of [
     ['the gesture', 1],
-    ['the wait after it', skill === SKILL.MEDIC ? 3.8 : 2.4]
+    ['the wait after it', skill === SKILL.MEDIC ? 3.8 : 2.8]
   ] as const) {
     test(`R2 WHEN the clock runs out in ${where} of ${name} THEN it bounces once and changes nothing else`, { tag: '@nodata' }, async () => {
       const long = scene()
@@ -346,6 +346,19 @@ test('R0 WHEN any other skill is chosen THEN it is only taken in hand', { tag: '
     expect(one.engine.battle.view().walkAway).toBeNull()
     expect(JSON.stringify(one.pig.carrying), `what is left of ${skill}`).toBe(slots)
   }
+})
+
+test('#1446 R2 WHEN SKIP TURN is chosen from its cell and fired THEN the turn is over', { tag: '@nodata' }, async () => {
+  const one = scene()
+  await one.choose(SKILL.SKIP_TURN)
+  one.until('SKIP TURN is out', () => one.engine.battle.view().readying <= 0 && one.engine.battle.view().holding === SKILL.SKIP_TURN)
+  one.engine.battle.setFiring(true, true)
+  one.step()
+  one.engine.battle.setFiring(false, false)
+  // exe: 0x468F13 — cell 15 is {65, -1, 2}, a state SELECT takes (0x493333).
+  toTheHandover(one)
+  expect(one.game.timeLeft, 'not by the clock').toBeGreaterThan(0)
+  expect(bounces(one)).toBe(0)
 })
 
 test('a crate the map drops still holds the clock through them', { tag: '@nodata' }, async () => {

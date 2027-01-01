@@ -15,6 +15,7 @@ import type { DetailDistances } from '../../../lib/game/detailLevel'
 import { createEngine, STEP_SECONDS } from '../../../lib/game/engine'
 import type { BattleBus } from '../../../lib/game/events'
 import type { Game, Pig } from '../../../lib/game/game'
+import type { RespawnStore } from '../../../lib/game/respawnPoints'
 import type { Blip, Eye } from '../../../lib/game/scanner'
 import type { Collected } from '../../../lib/game/scenery'
 import { missionColoursFor } from '../../../lib/game/missionColours'
@@ -278,6 +279,8 @@ export interface BattleSceneParts {
   network: LeavePort | null
   /** Whether it opens on the PREGAME CARD (lib/game/pregameCard.ts). */
   pregame: boolean
+  /** A generated level's spawn points (lib/game/engine.ts, `EngineParts`). */
+  respawnStores: RespawnStore[] | undefined
   /** Everything the scene is made of, as it is made: what lets go of it all,
    * whole or half built. `BattleScene.dispose` is its `release`. */
   made: Made
@@ -340,6 +343,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     steps: stepping,
     network,
     pregame,
+    respawnStores,
     made,
     turn
   } = parts
@@ -506,6 +510,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // network object a departure reads (lib/game/battle/departure.ts).
     networkGame: network !== null,
     pregame,
+    respawnStores,
     network: network === null ? ONE_MACHINE : network
   })
   const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, numbers, airDrops, dropIn } =
@@ -711,7 +716,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     }
     const steps = stepping.run(delta, {
       // **THE LINE COMES BEFORE THE SHOT**, so the rules are told whether the
-      // pig is still talking before they step (play's rule, lib/game/shot.ts).
+      // pig is still talking before they step (0x46DBD6, lib/game/shot.ts).
       // …and the SERGEANT's line the same way: the beat between the wait at the
       // turn's end and the handover lasts exactly as long as he does
       // (lib/game/sergeant.ts). …and the SPEECH switch: off, the turn-start

@@ -20,6 +20,9 @@ import { seeded } from '../src/lib/game/random'
 import type { Random } from '../src/lib/game/random'
 import { trailOf } from '../src/lib/game/trailMap'
 
+/** exe: weapons/round-arms.md — 17 MEDIC DART's kind, whose end is effect 0x3F. */
+const MEDIC_DART_KIND = 36
+
 /** High over the map, out of reach of the particles' floor (0x48A75A). */
 const at = (x: number): Point => ({ x, y: -100_000, z: 0 })
 
@@ -29,7 +32,7 @@ const places = (field: EffectField): number[] => field.all().map((one) => one.at
 /** A dart's finish, id 0x3F: a parent that lives a hundred updates and builds one ring on
  * its first (`effects/rows.md`, § Row 17). */
 const darts = (field: EffectField, from: number, n: number): void => {
-  for (let i = 0; i < n; i++) field.dart(at(from + i))
+  for (let i = 0; i < n; i++) field.roundOver(MEDIC_DART_KIND, at(from + i))
 }
 
 const numbers = (field: EffectField, n: number): void => {
@@ -105,7 +108,7 @@ test('#807 R2: with fifty kept nothing is made, and nothing of it is rolled', { 
   const field = createEffectField(random)
   numbers(field, 50)
   const before = rolls()
-  field.dart(at(0))
+  field.roundOver(MEDIC_DART_KIND, at(0))
   field.streamers(at(0))
   field.streamer(at(0))
   field.marker(at(0))
@@ -124,12 +127,12 @@ test('#807 R2: with fifty kept nothing is made, and nothing of it is rolled', { 
 
 test('#807 R1: a turn is not held by an effect that went for want of a slot', { tag: '@nodata' }, () => {
   const field = createEffectField(seeded(1))
-  field.dart(at(0))
+  field.landingDust(at(0))
   expect(field.busy()).toBe(true)
   numbers(field, 49)
   expect(field.busy()).toBe(true)
   field.marker(at(5))
-  // The marker took the dart's slot, and no wait counts a marker. The remake's own wait:
+  // The marker took the dust's slot, and no wait counts a marker. The remake's own wait:
   // what the exe's counts is #1189.
   expect(places(field)).not.toContain(0)
   expect(field.busy()).toBe(false)

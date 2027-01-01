@@ -52,6 +52,7 @@ import { climbingIn, outOfPhysics } from './battle/bodies'
 import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
+import { raiseOpeningWait } from './battle/openingWait'
 import { pregameBeat, takePregamePass } from './battle/pregame'
 import { worldBeat } from './battle/worldBeat'
 import { raiseStepCount } from './sidestep'
@@ -726,6 +727,8 @@ export function createBattle(parts: BattleParts): Battle {
     state
   } = core
   listen(core)
+  // `StartGame` on the battle's first step, or again as the card closes.
+  if (state.pregame === null) raiseOpeningWait(core)
 
   /**
    * ONE FRAME, in order. Every phase is a module of its own under `battle/`;
@@ -901,7 +904,10 @@ export function createBattle(parts: BattleParts): Battle {
     },
     pauseOpened: core.hiddenBarrel.show,
     pauseClosed: () => giveCameraBack(core),
-    setSpeaking: attack.setSpeaking,
+    setSpeaking(saying) {
+      attack.setSpeaking(saying)
+      swings.setSpeaking(saying)
+    },
     setSargeSpeaking(saying) {
       state.sargeSpeaking = saying
     },
@@ -964,8 +970,8 @@ export function createBattle(parts: BattleParts): Battle {
     warp(x, z, heading) {
       swings.reset()
       heals.reset()
-      pockets.reset(game.currentPig)
-      hides.reset(game.currentPig)
+      pockets.reset()
+      hides.reset()
     sacrifice.reset()
       firstAid.reset()
       shockwave.reset()

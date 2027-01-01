@@ -32,6 +32,8 @@ import type { FrameWay } from './frameWay'
 import { orientedOf } from './obstacles'
 import type { Obstacle, Obstruction } from './obstacles'
 import type { Lob, Lobbed } from './grenade'
+import { boxMet } from './disguise'
+import type { Disguises } from './disguise'
 import type { Pig } from './game'
 import { chargeCentre, stillsOnTouch } from './laidCharge'
 import type { Held } from './launchHold'
@@ -121,20 +123,23 @@ export interface Canopies {
 }
 
 /** Whether a round's `body` touches this pig: `pigTouching` for one of them. */
-export const touchesPig = (body: ProjectileBody, pig: Pig): boolean => !pig.gone && meetsBox(body, pigBox(pig))
+export const touchesPig = (body: ProjectileBody, pig: Pig, disguises?: Disguises): boolean =>
+  !pig.gone && meetsBox(body, boxMet(pig, disguises))
 
 /**
  * The pig a round's `body` touches, or null — whatever the round, once it is
  * in a state that bursts on a touch: its own collider against the pig's box
- * (`pigBox`), by the pair test of its shape (lib/game/projectileBody.ts,
- * `meetsBox`). `pigs` are the ones with a body to touch (`bodied`): whose the round
+ * (`pigBox`), or a hidden pig's disguise's where the caller has `disguises`
+ * (lib/game/disguise.ts; the shells and the missiles have none yet, #1838), by the
+ * pair test of its shape (lib/game/projectileBody.ts, `meetsBox`).
+ * `pigs` are the ones with a body to touch (`bodied`): whose the round
  * is, nothing asks.
  *
  * A pig that is `gone` has left only its boots and is no body; a dead one is a
  * corpse still in the world (lib/game/corpses.ts) and is touched like any pig.
  */
-export function pigTouching(body: ProjectileBody, pigs: readonly Pig[]): Pig | null {
-  return pigs.find((pig) => touchesPig(body, pig)) ?? null
+export function pigTouching(body: ProjectileBody, pigs: readonly Pig[], disguises?: Disguises): Pig | null {
+  return pigs.find((pig) => touchesPig(body, pig, disguises)) ?? null
 }
 
 /** A crate a round touches: its record, and its box where it now is. */

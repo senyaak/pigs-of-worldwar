@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import type { Bone, Model, Texture } from '../api'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { bodyExtent } from '../../../lib/game/body'
+import { LitAs } from './lightNormals'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 
 export interface Pig {
@@ -45,7 +46,7 @@ export const skinnedBody = (
 
 function buildGeometry(model: Model, textures: Texture[]): THREE.BufferGeometry {
   const cornerCount = model.positions.length / 3
-  const geometry = buildModelGeometry(model, textures)
+  const geometry = buildModelGeometry(model, textures, LitAs.Body)
 
   // Rigid PS1-style skinning: every corner follows exactly one bone.
   const skinIndices = new Uint16Array(cornerCount * 4)
@@ -56,6 +57,10 @@ function buildGeometry(model: Model, textures: Texture[]): THREE.BufferGeometry 
   }
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndices, 4))
   geometry.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeights, 4))
+  // The whole body is lit by one bone's turn, the one its first normal names
+  // (`_d3d.dll` 0x100114E9..0x100114FF): a raised arm keeps the body's shade.
+  const lightBones = new Float32Array(cornerCount).fill(model.lightBone)
+  geometry.setAttribute('lightBone', new THREE.BufferAttribute(lightBones, 1))
   return geometry
 }
 

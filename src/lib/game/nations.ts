@@ -39,7 +39,7 @@ export const skinOf = (nation: number): number => SKIN_OF[nation] ?? LARD
  *
  * **Team Lard's `TL` ships no files at all** and the exe never selects it:
  * its pigs carry an ORIGIN nation of their own (the 20-row table at
- * 0x4D33A0, lib/game/lardRoll.ts) and speak that. So the last row here is
+ * 0x4D33A0, lib/game/nameRoll.ts) and speak that. So the last row here is
  * never asked for by a pig.
  *
  * The install is not consistent about CASE — `Pig01` ships `01fr…`/`01ge…`
