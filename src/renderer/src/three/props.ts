@@ -124,7 +124,7 @@ export interface MapProps {
    *
    * Play: "здание не просвечивает когда свинья внутри." WHICH records are in the
    * way is the engine's answer (lib/game/seeThrough.ts); this is the art half.
-   * Once a frame.
+   * Once a frame, while the patch `seeThrough` is on (lib/game/patches.ts).
    */
   fade(ids: readonly number[]): void
   /** How many are faded right now — what a spec can ask, since transparency is

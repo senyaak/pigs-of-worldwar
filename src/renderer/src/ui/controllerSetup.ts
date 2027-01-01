@@ -1,8 +1,9 @@
 // CONTROLLER SETUP — record 41, kind 15, the screen OPTIONS' CONTROLS bar
 // goes to (`frontend/controller-setup.md`, `frontend/options-family.md`).
 //
-// **One poster and the words.** `pckey000..006`, 410×480, blitted once at
-// (156 + scaleX(x), 25) on the frame widget 0 stands on (0x41DF17). It
+// **One poster and the words.** The `pckey` pictures, 410×480, in the order
+// `ui/controllerPoster.ts` holds, blitted once at (156 + scaleX(x), 25) on
+// the frame widget 0 stands on (0x41DF17). It
 // arrives ROLLED UP, 200 to the right: the update unrolls it 0 → 6 a frame a
 // tick with `Indu013` on frame 0, and once past frame 2 springs the x home
 // (gain 2, damping 11, cap 20); the words show on frame 6 (0x425114). It
@@ -44,6 +45,7 @@ import { MENU_BINDINGS } from '../input/actions'
 import { readButtons } from '../input/pad'
 import { SCAN_CODES } from '../input/scanCodes'
 import { SCREEN, feText, loadFrontend } from './barScreen'
+import { POSTER, UNROLLED } from './controllerPoster'
 import { byId } from './dom'
 import type { Font } from './font'
 import { widget } from './frames'
@@ -61,9 +63,6 @@ import { titleFont } from './titlePrinter'
 const scaleX = (x: number): number => Math.trunc((x * 640) / 1024)
 const scaleY = (y: number): number => Math.trunc((y * 480) / 820)
 
-/** The poster's seven frames, rolled up (0) to unrolled (6). */
-const POSTER = ['pckey000', 'pckey001', 'pckey002', 'pckey003', 'pckey004', 'pckey005', 'pckey006']
-const UNROLLED = POSTER.length - 1
 /** Past this frame the x springs home (0x42518E). */
 const SLIDES_PAST = 2
 
