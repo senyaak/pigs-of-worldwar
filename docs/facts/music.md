@@ -1,10 +1,10 @@
-# Music: the CD, the end of a battle, and the front end's Track02
+# Music: the CD, the opening and the end of a battle, and the front end's Track02
 
 The music is CD audio: the exe plays a range of tracks through MCI, and the
 Steam install's `winmm.dll` reads the disc from `MUSIC/TrackNN.ogg`. Which
 clip a battle plays on a computer's turn is in
 [pig-voices.md](pig-voices.md) § A human's turn opens on its pig's line; this
-file holds the disc itself, the end of a battle and the front end's piece.
+file holds the disc itself, a battle's opening and its end and the front end's piece.
 
 ## The disc plays one track a cue
 
@@ -56,14 +56,44 @@ file holds the disc itself, the end of a battle and the front end's piece.
 - `[exe]` **A death match ended on its target score is code 1, and silent**
   (0x4966EA..0x49672C; [death-match.md](death-match.md)).
 
-## A generated level's card: silence, then a sting
+## After the battle: the music plays on over its own pages
 
-- `[exe]` **Nothing plays under the card, and PLAY THIS LEVEL plays one of the
-  four stings, Track27 to Track30, at 70.** The card opens on the empty range
-  2..2, which stops what was playing (0x496C58); the sting is `rand() & 3 + 24`
-  (0x496C25). `turns/pregame-card.md`; [generated-level.md](generated-level.md)
-  § The pregame card. Code: `pregameClosed` in
-  `src/renderer/src/audio/battleSound.ts`; `unit/pregameCard.spec.ts`.
+- `[exe]` **Leaving a battle stops its effects and its lines, and not its
+  music.** The battle loop's exit releases the twenty-four channels (0x43C430 at
+  0x47E466) and deletes every line (0x43C5A0 at 0x47E471), and asks nothing of
+  the disc. So Track31, or a turn's sting still ringing, goes on over the load
+  screen after the battle (0x47E588). `anim/ambience.md`, `anim/pause-sound.md`
+  § Left by ABORT.
+- `[exe]` **What ends it is the next play or the sound manager's end.** In the
+  campaign the debrief's Track02 cuts it (0x43C605 in the play at 0x48491F).
+  After a skirmish it plays on under the results page, and stops as the page is
+  left: the manager is freed (0x47E6DA; 0x439A25..0x439A33) before the films,
+  the front end and a RETRY's new battle. `anim/cd-music.md` § Every play.
+- `[exe]` **An ABORT leaves silence**: the pause has paused the disc and nothing
+  lets it go on (0x492289..0x4922DE).
+- Code: `left` and `dispose` in `src/renderer/src/audio/battleSound.ts`,
+  `endsBattleMusic` in `src/lib/game/frontMusic.ts`, asked by `show` in
+  `src/renderer/src/main.ts`; `unit/battleLeft.spec.ts`.
+
+## The opening of a battle: one event sting
+
+- `[exe]` **Every battle off the training ground opens on one of the four event
+  stings, Track27 to Track30, rolled, at 70, once a battle.** It starts with the
+  battle's first step, while the squads come down, in a network battle too
+  (0x496C0F..0x496C25, run at 0x48FCFF). `turns/pregame-card.md` § PLAY THIS
+  LEVEL; `speech/pigs.md` § The MUSIC. A computer's turn that comes before it has
+  rung out cuts it with its own sting, as every play does (0x43C605).
+- `[exe]` **The training ground plays none**: the instructor's first line is said
+  instead (0x496BC2..0x496BF7; [tutorial.md](tutorial.md)).
+- `[exe]` **A RETRY opens on a sting again**, rolled anew: it builds the battle
+  from the start, and the once is the battle's (0x48EFD2).
+- `[exe]` **A generated level is silent under its card, and the sting waits for
+  PLAY THIS LEVEL.** The card opens on the empty range 2..2, which stops what was
+  playing (0x496C58); closing it runs the same opening (0x490B2D).
+  [generated-level.md](generated-level.md) § The pregame card.
+- Code: `src/lib/game/battle/opening.ts` says it (`battleOpened`),
+  `src/renderer/src/audio/battleSound.ts` plays it; `unit/openingMusic.spec.ts`,
+  `unit/pregameCard.spec.ts`.
 
 ## Track02 on the menus and the debrief
 

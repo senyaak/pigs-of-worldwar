@@ -39,7 +39,7 @@ const death = (field: EffectField): void => {
 /** The second cloud of the death just died, the near-black one, on its second frame. */
 const secondCloud = (field: EffectField): Effect => {
   frames(field, 2)
-  const found = field.all().find(({ clouds }) => clouds.some(({ colour }) => colour.join() === '4,3,0'))
+  const found = field.all().find(({ clouds }) => clouds.some(({ colours }) => colours[0].join() === '4,3,0'))
   if (found === undefined) throw new Error('the death threw no second cloud')
   return found
 }

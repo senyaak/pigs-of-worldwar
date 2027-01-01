@@ -257,7 +257,7 @@ const RESULTS: BattleResults = {
 async function resultsLines(kind: 'Skirmish' | 'DeathMatch', results: BattleResults): Promise<Line[]> {
   const { ResultsPage, initBattleResults } = await import('../src/renderer/src/ui/battleResults')
   const screen = initBattleResults({ onExit: () => {} })
-  screen.show(ResultsPage[kind], results)
+  screen.show(ResultsPage[kind], results, false)
   await screen.load()
   glyphs = []
   screen.paint()

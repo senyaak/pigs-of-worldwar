@@ -63,12 +63,11 @@ export function context(): AudioContext | null {
  */
 let focusGain: GainNode | null = null
 let effectsGain: GainNode | null = null
-let speechGain: GainNode | null = null
 let musicGain: GainNode | null = null
 
 interface Buses {
   effects: GainNode
-  /** The SPEECH switch, under every spoken line. */
+  /** Under every spoken line: the focus gain itself. */
   speech: GainNode
   music: GainNode
 }
@@ -76,26 +75,24 @@ interface Buses {
 function mixer(): Buses | null {
   const ctx = context()
   if (!ctx) return null
-  if (!focusGain || !effectsGain || !speechGain || !musicGain) {
+  if (!focusGain || !effectsGain || !musicGain) {
     focusGain = ctx.createGain()
     focusGain.connect(ctx.destination)
     quietWhenAway(focusGain)
     effectsGain = ctx.createGain()
     effectsGain.connect(ctx.destination)
     quietWhenAway(effectsGain)
-    speechGain = ctx.createGain()
-    speechGain.connect(focusGain)
     musicGain = ctx.createGain()
     musicGain.connect(ctx.destination)
   }
-  return { effects: effectsGain, speech: speechGain, music: musicGain }
+  return { effects: effectsGain, speech: focusGain, music: musicGain }
 }
 
 /** Where a sound EFFECT goes, its volume already through `effectLevel`. Null
  * only when there is no audio at all. */
 export const effectsOut = (): AudioNode | null => mixer()?.effects ?? null
 /** Where a pig's SPOKEN line goes, its level already through `speechLevel`:
- * the SPEECH switch and the focus, and no gain of the master's (see above). */
+ * the focus, and no gain of the master's (see above). */
 export const speechOut = (): AudioNode | null => mixer()?.speech ?? null
 /**
  * Where ONE line tied to nothing goes — the sergeant's, the instructor's: a gain
@@ -199,9 +196,10 @@ export function setMusicVolume(percent: number, master: EngineLevels['master'] =
 
 /**
  * SPEECH is a switch and not a slider, which is what the exe makes it: one
- * byte, written rather than flipped. Turning it off also CUTS the line being
- * spoken (0x4923EB), and that half is the speech domain's — this only stops
- * the next one being heard.
+ * byte, written rather than flipped. It stops nothing being said: whoever
+ * starts a line asks it first (0x43B856, 0x43B539, 0x43AF9B), and a line already
+ * up is heard to its end, as on VOLUME CONTROL (0x42B5B0). The pause's SPEECH
+ * cuts that one itself (0x4923EB; ui/battle/pause.ts).
  */
 let speechSwitch = true
 
@@ -213,8 +211,6 @@ export const speechIsOn = (): boolean => speechSwitch
 export function setSpeechOn(on: boolean): void {
   speechSwitch = on
   engine.speech = on
-  const level = mixer()
-  if (level) level.speech.gain.value = on ? 1 : 0
 }
 
 /**

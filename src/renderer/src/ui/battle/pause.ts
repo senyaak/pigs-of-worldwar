@@ -92,7 +92,9 @@ export const pauseVerb = (core: UiCore, verb: PauseVerb): void => {
   // previews the NEW level, which is the whole point of the exe's volume-step
   // pitch (audio/menuClick.ts).
   const outcome = pressOnEngine(state.pause, verb)
-  if (outcome.sound) playMenuClick(PAUSE_PITCH[outcome.sound])
+  // CONTINUE and ABORT click once, as the pause goes: after the unmute
+  // (0x4921B5) and in the abort's own arm (0x4922A7).
+  if (outcome.sound && !outcome.resume && !outcome.abort) playMenuClick(PAUSE_PITCH[outcome.sound])
   // Turning SPEECH off cuts the line in the air, rather than waiting for it
   // to finish quietly (0x4923EB): the instructor's, and a pig's
   // (0x43C270([mgr+0x148]) at 0x492406, audio/pigLines.ts).

@@ -27,6 +27,8 @@ import { PIG_HALF } from './pigBox'
 import type { Pickup } from './pickups'
 import { pickupModelOf } from './pickupModel'
 import type { MapObject } from '../formats/pog'
+import { filedBox } from './propBox'
+import type { PickupBody } from './wokenCrates'
 
 export interface CanopyBodiesWorld {
   /** The map's records as fielded, for what each box is. */
@@ -44,6 +46,8 @@ export interface CanopyBodiesWorld {
   /** How far off its resting place one still coming down is, Y-down; null for
    * one at rest (lib/game/airDrop.ts). */
   descending(id: Pickup['id']): number | null
+  /** The drums on their way down, each where it has got to. */
+  drumsDown(): readonly PickupBody[]
   /** Every projectile in the physics, flying or lying. */
   projectiles(): readonly FiledProjectile[]
   /** The disguises standing (lib/game/hide.ts). */
@@ -51,8 +55,8 @@ export interface CanopyBodiesWorld {
 }
 
 /** Whether a pig with its canopy up lands on this pickup: a weapon crate, met
- * with a full kit (0x4775EF..0x477606), and nothing else (`Pickup` holds no
- * drum). */
+ * with a full kit (0x4775EF..0x477606), and nothing else. A drum at rest is among the
+ * map's boxes, and one coming down refuses it, as a body that moves. */
 const heldUp = (pig: Pig, pickup: Pickup): boolean =>
   pickup.kind === 'crate' && pickup.skill !== null && pig.carrying.length >= MAX_SLOTS
 
@@ -84,6 +88,10 @@ export function createCanopyBodies(world: CanopyBodiesWorld): (pig: Pig, x: numb
         moving: lift !== null,
         held: heldUp(pig, pickup)
       }
+    }),
+    ...world.drumsDown().map(({ id, at, half }): CanopyBody => {
+      const box = { ...filedBox(at, half), id, sloped: false }
+      return { kind: CanopyBodyKind.Pickup, id, box, moving: true, held: false }
     }),
     ...world
       .decoys()

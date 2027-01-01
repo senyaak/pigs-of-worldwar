@@ -25,7 +25,7 @@ import type { ResultsDrawn } from '../../src/renderer/src/ui/battleResults'
 /** The page's debug surface, as far as this spec reaches into it (input/pow.ts). */
 type Pow = {
   results?: {
-    open(page: string, results: BattleResults): Promise<void>
+    open(page: string, results: BattleResults, network?: boolean): Promise<void>
     paint(): void
     drawn(): ResultsDrawn | null
     exits(): number[]
@@ -72,10 +72,10 @@ const side = (name: string, nation: number, pig: Partial<BattleResults['sides'][
   pigs: [{ name: `${name} PIG`, kills: 0, friends: 0, bestTurn: 0, dealt: 0, ...pig }]
 })
 
-async function open(page: Page, kind: string, results: BattleResults): Promise<Uint8Array> {
+async function open(page: Page, kind: string, results: BattleResults, network = false): Promise<Uint8Array> {
   await page.evaluate(
-    ({ kind, results }) => (window as unknown as { pow: Pow }).pow.results?.open(kind, results),
-    { kind, results }
+    ({ kind, results, network }) => (window as unknown as { pow: Pow }).pow.results?.open(kind, results, network),
+    { kind, results, network }
   )
   await expect(page.locator('#results')).toBeVisible()
   await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.paint())
@@ -90,6 +90,24 @@ async function openBoth(page: Page, kind: string, results: BattleResults): Promi
   const drawn = await open(page, kind, results)
   return { drawn, blank }
 }
+
+/** How many pixels of `box` are as bright as a word's letters. */
+function bright(drawn: Uint8Array, box: Box): number {
+  let count = 0
+  for (let y = box.y; y < box.y + box.height; y++) {
+    for (let x = box.x; x < box.x + box.width; x++) {
+      const at = (y * WIDTH + x) * 4
+      if (drawn[at] + drawn[at + 1] + drawn[at + 2] > 450) count++
+    }
+  }
+  return count
+}
+
+// The painted key bar: `[SPACE] CONTINUE` in its left box and `[ESCAPE] RETRY`
+// in its right one, where `overlay`, 158 × 23, lies at (457, 441)
+// (0x484FBD..0x484FFA).
+const spaceBox: Box = { x: 30, y: 441, width: 158, height: 23 }
+const escapeBox: Box = { x: 457, y: 441, width: 158, height: 23 }
 
 // exe: 0x4842C9..0x48452E — a side's column centred on 313 + 76·i; the pill
 // 61 × 15 at (284 + 76·i, 95) (0x48434C); the rows at 121..241.
@@ -203,3 +221,33 @@ test('the death match page shows no winner after an abort; SPACE goes to the lev
   await expect(page.locator('#levelselect')).toBeVisible({ timeout: 30_000 })
   expect(app.errors()).toEqual([])
 })
+
+for (const { kind, shot, source } of [
+  // exe: 0x483D2B..0x483D41 — `multipl2` for `multipl1` with the network flag.
+  { kind: 'skirmish', shot: 'network-skirmish', source: 'R2: the survival page stands on `multipl2`' },
+  // exe: 0x484FBD..0x484FFA — `overlay` over the death match's own backdrop.
+  { kind: 'deathMatch', shot: 'network-death-match', source: 'R3: `overlay` lies over the death match page' }
+]) {
+  test(`${source} after a network battle, and RETRY is gone`, async ({ app }) => {
+    const { page } = app
+    const results: BattleResults = {
+      sides: [side('REDS', 0, { kills: 2 }, 4), side('BLUES', 3, { dealt: 20 }, 6)],
+      outcome: 1
+    }
+    const alone = await open(page, kind, results)
+    await page.locator('#results-screen').screenshot({ path: test.info().outputPath(`${shot}-one-machine.png`) })
+    const network = await open(page, kind, results, true)
+    await page.locator('#results-screen').screenshot({ path: test.info().outputPath(`${shot}.png`) })
+
+    // UNCHANGED: on one machine the bar offers both keys.
+    expect(bright(alone, spaceBox), '[SPACE] CONTINUE on one machine').toBeGreaterThan(300)
+    expect(bright(alone, escapeBox), '[ESCAPE] RETRY on one machine').toBeGreaterThan(300)
+    expect(bright(network, spaceBox), '[SPACE] CONTINUE after a network battle').toBeGreaterThan(300)
+    expect(bright(network, escapeBox), 'an empty box after a network battle').toBe(0)
+    // …and the box is all that differs.
+    const whole = ink(network, alone, { x: 0, y: 0, width: WIDTH, height: 480 })
+    expect(whole).toBeGreaterThan(300)
+    expect(ink(network, alone, { ...escapeBox, x: escapeBox.x - 1, width: escapeBox.width + 1 }), 'the change is in the box').toBe(whole)
+    await page.evaluate(() => (window as unknown as { pow: Pow }).pow.results?.close())
+  })
+}

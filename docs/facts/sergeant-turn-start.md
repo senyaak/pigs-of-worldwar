@@ -6,6 +6,26 @@ two hints, then the goad. Read whole in `turns/sarge-turn-start.md`. The
 section numbers are the builder's argument; the file is one higher
 (`lib/game/sergeant.ts`, `sargeFile`).
 
+- **He speaks at the handover, before the turn's own opening**, and over whatever
+  is coming down for the turn. The battle's first turn has no remark: START OF
+  GAME goes to its card by itself (0x490CF9..0x490DF5). `startTurn` in
+  `lib/game/battle/handover.ts`; `unit/sargeOpening.spec.ts`. `[exe]`
+
+- **His hint or his goad takes the turn's opening away**: the acting pig plays no
+  opening clip and says no opening line (0x48FBC7 jumps 0x48FC02), and its line's
+  rotation stays where it was. The card, the clock's tick and the rest of the turn
+  are as on any other. `opens` on the `turnBegan` event;
+  `unit/sargeOpening.spec.ts`. `[exe]`
+
+- **Not on a turn that opens on a drop.** The card and the opening come as the drop
+  ends, once he is silent, whether he spoke or not (0x49118A..0x4911F8,
+  0x491234). `arrivalBeat`; `unit/sargeOpening.spec.ts`. `[exe]`
+
+- **Nor in a game of more than one player**: there the opening plays under his
+  praise, a computer's sting too (0x4982D2, 0x4982D9), an oversight listed in
+  [exe-fixes.md](exe-fixes.md). Only a human pig's spoken line is not heard: no
+  pig speaks over him ([pig-voices.md](pig-voices.md)). `[exe]`
+
 - **Nothing of it on the training ground, over the computer's turn, or in a
   game of more than one player.** The arm leaves on `[game+0x329]` (0x497F96),
   wants the acting side to be kind 0, the human at this machine (0x498009;
@@ -38,7 +58,7 @@ section numbers are the builder's argument; the file is one higher
   `unit/sargeHints.spec.ts`. `[exe]`
 
 - **A hint said is the turn's one remark**: the goad is not looked at
-  (0x498166). `lib/game/battle/handover.ts`, `announceTurn`. `[exe]`
+  (0x498166). `lib/game/battle/handover.ts`, `hintOrGoad`. `[exe]`
 
 - **Not a word of the arm with SPEECH off, or while he is still talking.**
   Two gates leave the whole arm before anything is looked at or rolled: the
@@ -48,7 +68,7 @@ section numbers are the builder's argument; the file is one higher
   (`0x43BB10() == 3`, 0x497FDC). Neither hint nor its latch, nor the goad: a
   hint owed waits for a turn he is quiet at. The renderer hands both to the
   rules once a frame (`setSpeechOn`, `setSargeSpeaking`);
-  `lib/game/battle/handover.ts`, `announceTurn`; `unit/sargeHints.spec.ts`.
+  `lib/game/battle/handover.ts`, `remarkTakesOpening`; `unit/sargeHints.spec.ts`.
   `[exe]`
 
 - **Nor for a side with no pig on the map** (0x497FBD): the whole arm leaves

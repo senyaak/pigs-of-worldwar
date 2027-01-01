@@ -10,7 +10,7 @@
 import { test, expect } from '@playwright/test'
 
 import type { BattleCore } from '../src/lib/game/battle/core'
-import { announceTurn } from '../src/lib/game/battle/handover'
+import { startTurn } from '../src/lib/game/battle/handover'
 import { listen } from '../src/lib/game/battle/listeners'
 import { turnEndPass } from '../src/lib/game/battle/hurtWatch'
 import { beginSarge } from '../src/lib/game/battle/sargeBeat'
@@ -319,14 +319,14 @@ test('a game of two players praises by nation at the top of a turn, and no goad'
   // its silence in a game of two, are unit/sargeGoad.spec.ts.
   const behind = bench(2, () => 0)
   behind.ours.health = 10
-  announceTurn(behind.core)
+  startTurn(behind.core)
   expect(said(behind.heard)).toEqual([])
 
   // Ahead: British praise, file 15, line 1 — and that turn ends in silence,
   // `[game+0x538]` raised (0x4982D2, gate 0x498325).
   const ahead = bench(2, () => 0)
   for (const pig of ahead.theirs) pig.health = 10
-  announceTurn(ahead.core)
+  startTurn(ahead.core)
   expect(said(ahead.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
   ahead.core.state.tally.found.foes = 1
   expect(beginSarge(ahead.core)).toBe(false)
@@ -501,12 +501,12 @@ test('in a death match the side ahead on score is praised, however its health st
   // is 1 (0x498779..0x498783) though our health is the less.
   const ahead = bench(2, () => 0, { target: 5 }, [4, 2])
   ahead.ours.health = 10
-  announceTurn(ahead.core)
+  startTurn(ahead.core)
   expect(said(ahead.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
   // …and behind on score the more health praises nothing.
   const behind = bench(2, () => 0, { target: 5 }, [0, 2])
   for (const pig of behind.theirs) pig.health = 10
-  announceTurn(behind.core)
+  startTurn(behind.core)
   expect(said(behind.heard)).toEqual([])
 })
 
@@ -532,6 +532,6 @@ test('a pig waiting off the field adds nothing to its side\'s health', { tag: '@
   one.core.game.players[0].pigs[1].health = 30
   one.theirs[0].health = 10
   one.theirs[1].health = 100
-  announceTurn(one.core)
+  startTurn(one.core)
   expect(said(one.heard)).toEqual(['Speech/Sku1/Sarge/SGEN1501.wav'])
 })

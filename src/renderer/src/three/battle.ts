@@ -33,7 +33,7 @@ import type {
   Texture,
   TimImage
 } from '../api'
-import type { FloatingNumber, MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
+import type { MarkLetters, PigPlate, PlatesFade } from '../contracts/overlay'
 import type { SceneSound } from '../contracts/sound'
 import type { Made } from '../pieces/made'
 import type { SoundFlags } from '../../../lib/game/network/frameRecord'
@@ -57,7 +57,8 @@ import { soundWorld } from './battle/soundWorld'
 import { createSceneState } from './battle/state'
 import { survey } from './battle/survey'
 import { createChase } from './chase'
-import { projectDamage } from './damageNumbers'
+import { createNumberArt } from './damageNumbers'
+import type { NumberImages } from './damageNumbers'
 import { createDecoyArt } from './decoyArt'
 import { createMountArt } from './mountArt'
 import { createAnimalArt } from './animalArt'
@@ -134,6 +135,8 @@ export interface BattleAssets {
    * chimney's smoke (three/chimneySmokeArt.ts), the gas (three/effects.ts) and the
    * coloured puffs (three/colouredPuffArt.ts) wear. Null is fine the same way. */
   ptp1: TimImage | null
+  /** …and the digits and the heart of the damage numbers (three/damageNumbers.ts). */
+  numbers: NumberImages
   /** `cross` out of `FLAGTIMS.MAD`, the X the targeting view has for each pig
    * (lib/game/targetCross.ts). Null is fine: that view plays without them. */
   cross: TimImage | null
@@ -196,9 +199,6 @@ export interface BattleScene {
    * halves — the squads out of the game and the crates out of the map's art,
    * which is the only place that knows one has been taken. */
   blips(): Blip[]
-  /** The damage numbers floating over the battle, projected into a view this
-   * big — the dashboard draws them in the game's own letters. */
-  numbers(width: number, height: number): FloatingNumber[]
   /** How full the power gauge is, 0..1 — or null when nothing is charging,
    * which is what the dashboard hides it on. */
   charging(): number | null
@@ -242,6 +242,8 @@ export interface BattleSceneParts {
   /** Which map this is — the training ground hands out its crates on its own
    * terms (lib/game/pickups.ts). */
   map: string
+  /** The map whose mission record it is played under (lib/game/generated/mission.ts). */
+  mission: string
   /** Whether the squads come down under canopies, as a level opens. False
    * stands them on their markers at once — a spec that is not about the
    * drop starts from the ground (`pow.open`). */
@@ -332,6 +334,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     computer,
     onGameChanged,
     map,
+    mission,
     drop,
     onCollected,
     bus,
@@ -354,9 +357,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const sky = assets.sky ? made.keep(buildSky({ root, sky: assets.sky })) : null
   // The mood's fog is a table, not an asset: it is set whether the dome
   // loaded or not, as the exe's `afSetFog` is once every battle (three/fog.ts).
-  const fog = made.keep(buildFog({ scene: host.scene, fog: skyFogFor(map) }))
+  const fog = made.keep(buildFog({ scene: host.scene, fog: skyFogFor(mission) }))
   // …and what the weapons are drawn in, which are read as they are first held.
-  const colours = missionColoursFor(map)
+  const colours = missionColoursFor(mission)
   /** Where the targeting view's sky fade stands, and the time toward its next
    * step (three/skyFade.ts). */
   const skyFade = createSkyFadeClock()
@@ -444,6 +447,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const targetMarkerArt = made.keep(createTargetMarkerArt(effectParts, assets.ptp1))
   /** …and the smoke of a chimney (three/chimneySmokeArt.ts). */
   const chimneySmokeArt = made.keep(createChimneySmokeArt(effectParts, assets.ptp1))
+  /** …and the damage numbers with a heal's hearts (three/damageNumbers.ts). */
+  const numberArt = made.keep(createNumberArt(effectParts, assets.numbers))
 
   /**
    * The SCENE's subscription: everything the engine announces that has to be
@@ -466,6 +471,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     airDropArt,
     onCollected,
     faces,
+    networkGame: network !== null,
     remainsArt: () => remainsArt
   })
 
@@ -492,6 +498,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
       clips: assets.clips,
       skeleton: assets.skeleton,
       map,
+      mission,
       // A map with no canopy art stands its squad on the markers instead: a pig
       // hanging from nothing is worse than one that starts where it was going
       // to end up (three/dropIn.ts).
@@ -512,8 +519,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     respawnStores,
     network: network === null ? ONE_MACHINE : network
   })
-  const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, numbers, airDrops, dropIn } =
-    engine
+  const { battle, scenery, obstacles, anim, swings, heals, shots, grenades, mines, effects, airDrops, dropIn } = engine
   link.field = obstacles
 
   await turn()
@@ -638,6 +644,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     dropletFlameArt,
     targetMarkerArt,
     chimneySmokeArt,
+    numberArt,
     airDrops,
     dropIn,
     weapons,
@@ -702,6 +709,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // Where this screen's camera stands, for the view that goes on from it when
     // the turn ends under it (lib/game/blastCamera.ts, `setLens`).
     battle.setLens(chase.lens())
+    // …and how far a blast has thrown it off a place the engine keeps.
+    battle.jolt(chase.jolted())
     // The GAME, in whole steps — the order of events and everything running
     // with it, the engine's own business from end to end. A step that is about
     // to run leaves behind where the pig stood, which is what the picture is
@@ -834,6 +843,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     packSmokeArt.draw(state.now.effects)
     targetMarkerArt.draw(state.now.effects)
     chimneySmokeArt.draw(state.now.effects)
+    numberArt.draw(state.now.effects)
     airDropArt.draw(state.now.crates, (one) => drawnAt(core, `crate:${one.id}`, { x: 0, y: one.y, z: 0 }).y)
     // …and the shadow under everything that casts one, where it now stands
     // (three/battle/shadows.ts).
@@ -853,7 +863,6 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     dropping: () => state.now.dropping,
     plates: (width, height) => plates(core, width, height),
     platesFade: () => platesFade(core),
-    numbers: (width, height) => projectDamage(state.now.numbers, host.camera, root, width, height),
     eye: () => eye(core),
     blips: () => blips(core),
     charging: battle.charging,

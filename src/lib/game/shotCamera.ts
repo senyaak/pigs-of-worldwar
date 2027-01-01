@@ -117,6 +117,8 @@ export interface ShotCamera {
   handOver(): void
   /** Once a step, last: a subject that is over hands the camera on. */
   update(field: ShotField): void
+  /** Whether a shot has the camera, a missile among them. */
+  holds(): boolean
   /** What the camera is on; null when no shot has it, and for a missile. */
   view(): ShotView | null
   /** Something else takes the camera: a pig hit, a crate, the next turn. */
@@ -239,6 +241,7 @@ export function createShotCamera(world: ShotCameraWorld): ShotCamera {
           return
       }
     },
+    holds: () => on !== null,
     view() {
       if (on === null) return null
       switch (on.of) {

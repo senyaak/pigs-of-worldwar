@@ -214,10 +214,11 @@ for (const [name, walk, launch, flown] of [
     updateLocomotion(pig, FLAT, { walk, turn: 0, jump: true }, STEP_SECONDS)
     for (let i = 0; pig.airborne === null && i < 120; i++) step(pig)
     expect(pig.airborne, 'it is off the ground').not.toBeNull()
-    let exe: Flight = { at: { x: 0, y: 0, z: 0 }, v: { x: 0, y: launch, z: 0 } }
+    const from = pig.z
+    let exe: Flight = { at: { x: 0, y: 0, z: from }, v: { x: 0, y: launch, z: 0 } }
     for (let i = 1; i <= STEPS_IN_FIVE; i++) {
       step(pig)
-      if (i * STEP_SECONDS <= flown * FRAME_SECONDS) expect(pig.z, `step ${i}`).toBe(0)
+      if (i * STEP_SECONDS <= flown * FRAME_SECONDS) expect(pig.z, `step ${i}`).toBe(from)
     }
     for (let frame = 1; frame <= 5; frame++) {
       exe = exeFrame(exe)
@@ -228,22 +229,28 @@ for (const [name, walk, launch, flown] of [
   })
 }
 
-/** A jump asked for under `walk` by a pig facing `heading`, flown until it is off the
- * ground: the crouch waited out with `held` down. */
+/** What the frame a jump is asked on moves a grunt: its step, 64 and 32 cut by its
+ * grant of 13 sixteenths (exe: 0x46AD0D, 0x46AA1A). */
+const stepOf = (walk: number): number => (walk > 0 ? 52 : walk < 0 ? 26 : 0)
+
+/** A jump asked for at nought under `walk` by a pig facing `heading`, waited for until it
+ * is off the ground: the step and the crouch with `held` down. */
 const launched = (heading: number, walk: number, held = STILL, turn = 0): LocomotionState => {
   const pig = createLocomotion(FLAT, 0, 0, heading)
   updateLocomotion(pig, FLAT, { walk, turn, jump: true }, STEP_SECONDS)
   for (let i = 0; pig.airborne === null && i < 120; i++) updateLocomotion(pig, FLAT, held, STEP_SECONDS)
   expect(pig.airborne, 'it is off the ground').not.toBeNull()
-  expect(Math.hypot(pig.x, pig.z), 'where it stood').toBe(0)
+  expect(Math.hypot(pig.x, pig.z), 'a step from where it was asked').toBeCloseTo(stepOf(walk), 6)
   return pig
 }
 
-/** How far on it is, and which way (0 along +z, a quarter turn along +x), when it is down. */
-const landed = (pig: LocomotionState): { carry: number; bearing: number } => {
+/** How far from `from` it is, and which way (0 along +z, a quarter turn along +x), when it
+ * is down. */
+const landed = (pig: LocomotionState, from = { x: pig.x, z: pig.z }): { carry: number; bearing: number } => {
   for (let i = 0; pig.airborne !== null && i < 240; i++) step(pig)
   expect(pig.airborne, 'it comes down').toBeNull()
-  return { carry: Math.hypot(pig.x, pig.z), bearing: Math.atan2(pig.x, pig.z) }
+  const along = { x: pig.x - from.x, z: pig.z - from.z }
+  return { carry: Math.hypot(along.x, along.z), bearing: Math.atan2(along.x, along.z) }
 }
 
 test('R1 #1716: a jump while backing away is pushed backwards', { tag: '@nodata' }, () => {
@@ -251,8 +258,10 @@ test('R1 #1716: a jump while backing away is pushed backwards', { tag: '@nodata'
   // circle, and the push of 48 goes along it. Backing is 26 a frame, so 48 and half of
   // it, 61 up (0x46C1E7..0x46C1F8); it crouches (0x46C220), so the count is a standing
   // jump's: three frames flown, and the push moves it in the fourth.
+  // And it has taken its step of 26 before it crouched (0x46B6B9).
   const pig = launched(0, -1)
-  let exe: Flight = { at: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 61, z: 0 } }
+  const from = { x: pig.x, z: pig.z }
+  let exe: Flight = { at: { x: 0, y: 0, z: -26 }, v: { x: 0, y: 61, z: 0 } }
   for (let frame = 1; frame <= 10; frame++) {
     exe = exeFrame(exe)
     if (frame === 3) exe.v.z -= 48
@@ -264,8 +273,8 @@ test('R1 #1716: a jump while backing away is pushed backwards', { tag: '@nodata'
   }
   // Down where the frame it goes under in ends (0x4167E8, 0x416896).
   while (exe.at.y > 0) exe = exeFrame(exe)
-  expect(Math.abs(exe.at.z + 401)).toBeLessThan(0.5)
-  expect(landed(pig).carry).toBeCloseTo(-exe.at.z, 6)
+  expect(Math.abs(exe.at.z + 26 + 401)).toBeLessThan(0.5)
+  expect(landed(pig, from).carry).toBeCloseTo(-26 - exe.at.z, 6)
 })
 
 test('R1 #1716: what decides is the step the jump is asked on, not what is held after', { tag: '@nodata' }, () => {

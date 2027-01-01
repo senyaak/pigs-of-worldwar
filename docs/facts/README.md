@@ -94,7 +94,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [moment-sounds.md](moment-sounds.md) — the skill menu's moves, cancel and choice click on the right, a weapon drawn or put away sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound
 - [movement.md](movement.md) — a pig in the air, frame by frame; contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
-- [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
+- [music.md](music.md) — the CD plays one track a cue at its level; an event sting at 70 as a battle opens; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [name-roll.md](name-roll.md) — who a team's pigs are: the roller over a nation's nine rows or Team Lard's twenty, for a new squad, a draft and the enemy
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [network-battle.md](network-battle.md) — a network battle: the start's wait for every machine, the others' turns played here, the waits on a slow link, a player who leaves, the chat line
@@ -118,10 +118,11 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sergeant-multiplayer.md](sergeant-multiplayer.md) — what he says in a game of more than one player: the hurry-up pool of files 13 and 14 between ten and six seconds left, and praise or commiseration in the acting side's own nation's file, 15 + its skin
 - [sergeant-promotion-hint.md](sergeant-promotion-hint.md) — what he says on the squad screen, once a launch, to a team with points and no career: file 22, with the light on the first pig and the music stopped; no help box is ever drawn
 - [sergeant-turn-end.md](sergeant-turn-end.md) — what he says as a turn ends: nothing with SPEECH off or while he still talks, else praise for a kill while ahead, file 03, or commiseration for a loss while behind, file 01
-- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad, file 04 when he leads and 02 when he trails
+- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad, file 04 when he leads and 02 when he trails; either takes the turn's opening away
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain; the targeting view's fade to black and lifted haze
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
+- [speech-off.md](speech-off.md) — with SPEECH off no spoken line is made and none of the sergeant's rolled for; the instructor's words stay on the bar; VOICES leaves the line in the air
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [strength-strip.md](strength-strip.md) — the bar's tall strip of each side's health at a round's first turn and a death match's comeback, its shrink to the losses, the death match's score lines, the bar cut at every turn
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte

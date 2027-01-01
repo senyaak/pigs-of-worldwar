@@ -13,7 +13,7 @@
 // the same as the pigs and the props.
 
 import type { Effect } from '../../../lib/game/effects'
-import type { Cloud } from '../../../lib/game/cloud'
+import type { Cloud, CloudColour } from '../../../lib/game/cloud'
 import type { Mote } from '../../../lib/game/motes'
 import { liveMotes } from '../../../lib/game/particleSlots'
 import type { Streamer } from '../../../lib/game/streamers'
@@ -31,10 +31,10 @@ import type { SquareParts } from './squarePool'
 type Spot = { x: number; y: number; z: number }
 
 /** One of a fireball's sprites as the last draw left it: where its node stands,
- * game space under the battle's root, and the cloud it belongs to. */
+ * game space under the battle's root, the colour it wears and its cloud's age. */
 export interface DrawnBlob {
   at: Spot
-  colour: Cloud['colour']
+  colour: CloudColour
   age: Cloud['age']
 }
 
@@ -175,7 +175,7 @@ export function createEffectArt(parts: SquareParts, ptp1: TimImage | null): Effe
         shapeRing(band, one)
       })
       for (let rest = rings.length; rest < bands.length; rest++) bands[rest].mesh.visible = false
-      blobs.draw(live, ({ clouds }) => clouds.map((cloud) => ({ records: cloud, colourOf: () => cloud.colour })))
+      blobs.draw(live, ({ clouds }) => clouds)
       puffs.draw(live, ({ smoke }) => smoke)
       jets.draw(live, (one) => motesOf(one.jets))
       streamers.draw(live, (one) => motesOf(one.streamers))

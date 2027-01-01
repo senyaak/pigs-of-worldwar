@@ -1,6 +1,6 @@
-// PHASE 002 (app) — A BLAST'S NEAR-BLACK CLOUD IS LIGHT, NOT SMOKE.
+// PHASE 002 (app) — A BLAST'S FIRE IS ORANGE, AND ITS NEAR-BLACK CLOUD IS LIGHT, NOT SMOKE.
 //
-// Row 0 is two clouds of seventy, dark red on frame 1 and near-black on frame 2,
+// Row 0 is two clouds of seventy, orange on frame 1 and near-black on frame 2,
 // both twenty steps long (lib/game/effects.ts, `ROW_ZERO`; effects/rows.md). The exe
 // adds every record of either to the picture (effects/cloud.md, 0x489FF5), so the
 // near-black one lightens it a little and darkens nothing: the dark smoke play asked
@@ -15,9 +15,9 @@
 // without it, the blast's other effects off both: a record in front of a grey puff cuts
 // it, as the exe's does (effects/particle-sprite.md § What a square hides). So the two
 // differ by the fireball and nothing else. The pixels read are those under each fireball
-// sprite's centre (`pow.debug.fireball`, the nodes as drawn). A red sprite's pixel has RED added; a
-// black one's that stands alone is the picture plus the exe's own near-black byte,
-// (25,18,0), on the cloud's last frame as on its first; and no pixel is darker for it.
+// sprite's centre (`pow.debug.fireball`, the nodes as drawn). An orange sprite's that stands
+// alone is the picture plus that sprite's own red and green (#1649); a black one's that does
+// is the picture plus the exe's own near-black byte, (25,18,0), on the cloud's last frame as on its first; and no pixel is darker for it.
 
 import { existsSync } from 'node:fs'
 
@@ -27,7 +27,9 @@ import { throwArmed } from '../armedGrenade'
 import { beginTurn, press, release, weaponOut } from '../controller'
 import { advance, advanceUntil } from '../heldClock'
 import { openBattle } from '../load'
+import { picture } from '../picture'
 import { noWeather } from '../puffLight'
+import { cloudChannel } from '../../src/lib/game/cloud'
 import { fromExeFrames } from '../../src/lib/game/ballistics'
 
 type Page = import('@playwright/test').Page
@@ -36,14 +38,15 @@ const GRENADE = 19
 
 /** One frozen frame of the blast. */
 interface Frame {
-  /** The red cloud's age and the black one's, −1 for one not up: the age over 5 is
-   * how often it has been stepped (lib/game/cloud.ts, `CLOUD_STEP`), the red from the
+  /** The orange cloud's age and the black one's, −1 for one not up: the age over 5 is
+   * how often it has been stepped (lib/game/cloud.ts, `CLOUD_STEP`), the orange from the
    * frame after its first (exe: effects/child-first-update.md, 0x4A896B). */
-  redAge: number
+  fireAge: number
   blackAge: number
-  /** Red sprites whose centre is in the picture, and how many of them added red. */
-  redShown: number
-  red: number
+  /** Orange sprites whose centre is in the picture, and how many of them are the picture
+   * plus their own red and a green of their own. */
+  fireShown: number
+  orange: number
   /** …black ones, and how many of them are the picture plus the near-black byte. */
   blackShown: number
   atByte: number
@@ -55,9 +58,14 @@ interface Frame {
   whole: number | null
 }
 
-/** A red sprite's pixel: red gained this much over the bare draw, and more than the
- * other two channels gained. Row 0's red is `cloudChannel(16)` = 100 of 255, added. */
+/** What each of a colour's 32 steps is drawn as, `c × 400 >> 6` (exe: effects/cloud.md,
+ * 0x48A04A..0x48A086). */
+const BYTES = Array.from({ length: 32 }, (_, c) => cloudChannel(c))
+/** An orange sprite's pixel can be told where its red gained this much of its 93 before the
+ * channel was full, and its green was not full at all. */
 const RED_GAIN = 20
+/** Orange sprites that must stand alone at their own colour on the cloud's best frame. */
+const ORANGE_FLOOR = 5
 /** What a black sprite adds is the exe's byte: row 0's black (4,3,0) through the
  * cloud draw's `c × 400 >> 6` is (25,18,0), handed to the card as it is and added
  * ONE : ONE (exe: effects/cloud.md, the draw 0x489FA0, the colour packed at
@@ -79,6 +87,9 @@ const OVER: [number, number, number] = [0, 200, 60]
 /** exe: effects/cloud.md, 0x48C118, 0x489FB5 — the age steps by 5 and the draw stops
  * at 100, so this is the last one drawn. */
 const LAST_AGE = 95
+
+/** The orange cloud's age the picture is kept at: thrown apart, and not yet down. */
+const PLAY_AGE = 30
 
 const give = (page: Page, skill: number): Promise<boolean> =>
   page.evaluate((s) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(s), skill)
@@ -123,30 +134,30 @@ const viewOfTheBlast = (page: Page): Promise<View | null> =>
  * gone. */
 const lookAtTheBlast = (page: Page, view: View): Promise<Frame | null> =>
   page.evaluate(
-    ({ eye, at, redGain, black, rounding, over, lastAge }) => {
+    ({ eye, at, bytes, redGain, black, rounding, over, lastAge }) => {
       const { pow } = window
       if (!pow || !pow.debug) throw new Error('no battle scene is up')
       const { debug } = pow
       const sprites = debug.fireball()
       if (sprites.length === 0) return null
       type Spot = { x: number; y: number; z: number }
-      // exe: effects/rows.md, row 0 — the red cloud is (16,0,0), the black (4,3,0).
-      const isRed = (colour: number[]): boolean => colour[0] === 16
-      const ageOf = (red: boolean): number => {
-        const one = sprites.find((sprite) => isRed(sprite.colour) === red)
+      // exe: effects/rows.md, row 0 — the black cloud is (4,3,0), and no orange is as dark.
+      const isFire = (colour: number[]): boolean => colour[0] !== 4
+      const ageOf = (fire: boolean): number => {
+        const one = sprites.find((sprite) => isFire(sprite.colour) === fire)
         return one ? one.age : -1
       }
       const { view, projection, width, height } = debug.lensFrom(eye, at)
       const through = (m: number[], v: number[]): number[] =>
         [0, 1, 2, 3].map((row) => m[row] * v[0] + m[row + 4] * v[1] + m[row + 8] * v[2] + m[row + 12] * v[3])
-      const shown: { red: boolean; pixel: [number, number] }[] = []
+      const shown: { colour: number[]; pixel: [number, number] }[] = []
       for (const sprite of sprites) {
         const clip = through(projection, through(view, [sprite.x, sprite.y, sprite.z, 1]))
         if (clip[3] <= 0) continue
         const x = Math.floor(((clip[0] / clip[3] + 1) / 2) * width)
         const y = Math.floor(((1 - clip[1] / clip[3]) / 2) * height)
         if (x < 0 || y < 0 || x >= width || y >= height) continue
-        shown.push({ red: isRed(sprite.colour), pixel: [x, y] })
+        shown.push({ colour: sprite.colour, pixel: [x, y] })
       }
       const spots = shown.map((one) => one.pixel)
       // …nor the grenade's own trail and count, nor a hurt pig's smoke.
@@ -162,6 +173,16 @@ const lookAtTheBlast = (page: Page, view: View): Promise<Frame | null> =>
       // One the byte took to white is not at it.
       const isAtByte = (with_: number[], without: number[]): boolean =>
         with_.every((c, k) => Math.abs(c - without[k] - black[k]) <= rounding)
+      // …and an orange one is at its own, with some green in it: pure red is none.
+      const isAtOwn = (colour: number[], with_: number[], without: number[]): boolean => {
+        const sum = without.map((c, k) => c + bytes[colour[k]])
+        return (
+          colour[1] > 0 &&
+          sum[1] < 255 &&
+          with_[0] - without[0] >= redGain &&
+          with_.every((c, k) => Math.abs(c - Math.min(255, sum[k])) <= rounding)
+        )
+      }
       // What a look is aimed at is at the middle of its picture.
       const middle: [number, number][] = [[Math.floor(width / 2), Math.floor(height / 2)]]
       const alone = (one: Spot): boolean => {
@@ -173,15 +194,15 @@ const lookAtTheBlast = (page: Page, view: View): Promise<Frame | null> =>
         return isAtByte(seen, under)
       }
       const whole =
-        ageOf(false) === lastAge ? sprites.filter((one) => !isRed(one.colour)).filter(alone).length : null
+        ageOf(false) === lastAge ? sprites.filter((one) => !isFire(one.colour)).filter(alone).length : null
       debug.paintHurtSmoke(true)
       debug.paintMarks(true)
       debug.paintTrails(true)
       const frame = {
-        redAge: ageOf(true),
+        fireAge: ageOf(true),
         blackAge: ageOf(false),
-        redShown: 0,
-        red: 0,
+        fireShown: 0,
+        orange: 0,
         blackShown: 0,
         atByte: 0,
         darkened: [] as string[],
@@ -191,10 +212,9 @@ const lookAtTheBlast = (page: Page, view: View): Promise<Frame | null> =>
         const [r, g, b] = lit[i]
         const [br, bg, bb] = bare[i]
         if (Math.max(br - r, bg - g, bb - b) > rounding) frame.darkened.push(`${one.pixel}: ${lit[i]} / ${bare[i]}`)
-        if (one.red) {
-          frame.redShown++
-          const gain = r - br
-          if (gain >= redGain && gain > g - bg + 10 && gain > b - bb + 10) frame.red++
+        if (isFire(one.colour)) {
+          frame.fireShown++
+          if (isAtOwn(one.colour, lit[i], bare[i])) frame.orange++
         } else {
           frame.blackShown++
           if (isAtByte(lit[i], bare[i])) frame.atByte++
@@ -202,7 +222,7 @@ const lookAtTheBlast = (page: Page, view: View): Promise<Frame | null> =>
       })
       return frame
     },
-    { ...view, redGain: RED_GAIN, black: BLACK, rounding: ROUNDING, over: OVER, lastAge: LAST_AGE }
+    { ...view, bytes: BYTES, redGain: RED_GAIN, black: BLACK, rounding: ROUNDING, over: OVER, lastAge: LAST_AGE }
   )
 
 test.beforeAll(() => {
@@ -211,7 +231,7 @@ test.beforeAll(() => {
   }
 })
 
-test("a grenade's near-black cloud lightens the picture and darkens nothing", async ({ app }) => {
+test("a grenade's first cloud is orange, and its near-black one lightens the picture", async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
   // CAMP's snow: a pale floor, so anything laid over it can only darken it.
@@ -232,21 +252,25 @@ test("a grenade's near-black cloud lightens the picture and darkens nothing", as
   const frames: Frame[] = []
   for (let seen = await lookAtTheBlast(page, view); seen !== null; seen = await lookAtTheBlast(page, view)) {
     frames.push(seen)
+    // For the PR's Play, never read back (docs/testing.md).
+    if (seen.fireAge === PLAY_AGE) await picture(page, view.eye, view.at, 'orange-fire.png')
     await advance(page, fromExeFrames(1) * 1000)
   }
 
   // The steps, for the record: a cloud's age over 5.
-  console.log('red age | black age | red shown/red | black shown/at the byte | darkened')
+  console.log('fire age | black age | fire shown/at its own colour | black shown/at the byte | darkened')
   for (const one of frames) {
     console.log(
-      `${one.redAge} | ${one.blackAge} | ${one.redShown}/${one.red} | ${one.blackShown}/${one.atByte} | ${one.darkened.join('; ')}`
+      `${one.fireAge} | ${one.blackAge} | ${one.fireShown}/${one.orange} | ${one.blackShown}/${one.atByte} | ${one.darkened.join('; ')}`
     )
   }
 
+  // R1 (#1649): each orange record adds its own red and green, exe: effects/cloud.md,
+  // 0x489843..0x489855.
   expect(
-    frames.some((one) => one.red > 0),
-    'the red cloud never added red to the picture'
-  ).toBe(true)
+    Math.max(...frames.map((one) => one.orange)),
+    `no frame showed ${ORANGE_FLOOR} orange sprites as the picture plus their own colour: ${JSON.stringify(frames)}`
+  ).toBeGreaterThanOrEqual(ORANGE_FLOOR)
   // R2 (#1558): the near-black cloud is light, exe: effects/cloud.md, 0x489FF5.
   expect(
     Math.max(...frames.map((one) => one.atByte)),

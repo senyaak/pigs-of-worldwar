@@ -9,7 +9,7 @@ export const MARKERS = 'Language/Tims/MAPICONS.MTD'
  * (`[[0x520668]+0x404]+4`, `scanner/plate-spread.md` § The pointer). */
 export const POINTERS = 'Language/Tims/FACETIMS.MAD'
 export const POINTER = 'arrow000'
-/** The battle's own big letters — the title card and the floating numbers. */
+/** The battle's own big letters, the title card's. */
 export const TEXT_FONT = 'BIG'
 /**
  * The letters over a pig's head: the battle's SMALL, at its own size,
@@ -207,10 +207,7 @@ export const LAYOUT = {
       frozen: [100, 100, 230] as [number, number, number],
       scale: 2
     }
-  },
-  /** A HEAL's number and the heart beside it (ui/hud/numbers.ts), matched to
-   * play: the exe's is the fixed colour word 0x6405 (lib/game/damage.ts). */
-  heal: { colour: [248, 64, 152] as [number, number, number] }
+  }
   // THE MAP has no entry here on purpose: nothing about its placement or its
   // size is free. Where it sits, how big it is, how far it tilts and how it
   // turns are all read out of the library, and they live with the reading in
@@ -222,7 +219,7 @@ export const LAYOUT = {
  * `pow.swapMap` is how a map is changed:
  *
  *     pow.hud.layout.dial.slot.bottom -= 1   // nudge, watch, repeat
- *     pow.hud.layout.heal.colour = [240, 60, 150]
+ *     pow.hud.layout.plate.heart.colour = [240, 60, 150]
  *     pow.hud.print()                        // paste that back into hud/layout.ts
  *
  * Every number is in the picture's own pixels, so what is printed is what the

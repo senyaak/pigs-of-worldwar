@@ -242,7 +242,7 @@ test.describe('R6 PLAY THIS LEVEL', () => {
     heard.length = 0
     engine.battle.pregamePass(FIRE)
     // exe: 0x49695C..0x496C25 — the click, then the second StartGame.
-    expect(kinds()).toEqual(['pregameClicked', 'cameraReset', 'pregameClosed'])
+    expect(kinds()).toEqual(['pregameClicked', 'cameraReset', 'battleOpened'])
     expect(engine.snapshot().pregame).toBeNull()
     // exe: 0x496A19..0x496BAF — ten each of birds, bees and butterflies.
     const species = engine.animals.all().map((animal) => animal.species)
@@ -310,7 +310,7 @@ test.describe('R4, R5 the keys', () => {
     keys.controller.press('fire')
     // exe: 0x48F1A8 — the waiting player's last word opens at 0; 0x490429..0x490491.
     keys.poll()
-    expect(at.kinds()).toContain('pregameClosed')
+    expect(at.kinds()).toContain('battleOpened')
     // …and it is spent there: the canopies stay.
     at.step()
     keys.poll()
@@ -456,7 +456,7 @@ test.describe('R1, R6 the sound', () => {
       expect(clicks('pregameClicked')).toEqual([{ rate: 1 }])
       // exe: 0x496C58 — the empty range: nothing plays.
       expect(music.now().played).toEqual([])
-      bus.emit({ kind: 'pregameClosed' })
+      bus.emit({ kind: 'battleOpened' })
       await music.started()
       // exe: 0x496C25 — `rand() & 3 + 24`, clips 24..27.
       const { played } = music.now()

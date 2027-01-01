@@ -593,6 +593,9 @@ export type BattleEvent =
    * 6, the small puff, and `I_PICKUP`, at the crate (0x46661E and 0x466649 for a
    * body, 0x4663CD and 0x4663F2 for the ground). */
   | { kind: 'crateThud'; id: number; at: Point }
+  /** A pig or a vehicle has touched a drum under its parachute, and it is tossed: `I_METAL`
+   * at 40/100, at the drum (0x46677D; lib/game/drumToss.ts). */
+  | { kind: 'drumTossed'; id: number; at: Point }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number }
   /** A pickup that was awake — thrown by a blast, or fallen out of a downed
@@ -692,8 +695,10 @@ export type BattleEvent =
   /** The PREGAME CARD's light moved, or FIRE took an item (0x490976..0x490B71,
    * lib/game/battle/pregame.ts): one click each. */
   | { kind: 'pregameClicked' }
-  /** …and PLAY THIS LEVEL closed it: the battle starts. */
-  | { kind: 'pregameClosed' }
+  /** The battle STARTS, once in its life, and off the training ground a sting
+   * plays (0x496C0F..0x496C25): on its first step, or, under the pregame card,
+   * as PLAY THIS LEVEL closes it (lib/game/battle/opening.ts). */
+  | { kind: 'battleOpened' }
   /** …or GENERATE ANOTHER did: this level is thrown away for a new one. */
   | { kind: 'generateAnother' }
   /** SKIP TURN was used — in silence, but for the card put away after it. */
@@ -843,6 +848,10 @@ export type BattleEvent =
    * is inside a vehicle or a building — the two things `Pig::React(7)` tests
    * before it speaks (0x472512, 0x4724FE): a poisoned pig makes the `P_SICK`
    * noise instead, quieter inside (audio/pigNoise.ts).
+   *
+   * `opens` is whether the turn has that opening at all: not one the sergeant
+   * started with a hint or a goad (0x48FBC7; lib/game/battle/handover.ts,
+   * `startTurn`), which is never the computer's.
    */
   | {
       kind: 'turnBegan'
@@ -855,6 +864,7 @@ export type BattleEvent =
       origin: Pig['origin']
       poisoned: boolean
       sheltered: boolean
+      opens: boolean
     }
   /**
    * **A PIG PICKED in PIG SELECTION**, the SELECT PIG option's mode 5: the

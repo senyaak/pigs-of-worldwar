@@ -67,8 +67,10 @@ export interface Pickup {
   body: Obstacle
 }
 
-/** What the record says is in it. */
-const writtenIn = ({ contents, type }: MapObject): Pick<Pickup, 'skill' | 'amount'> => {
+/** What the record says is in it, or the skill and amount the load made it with
+ * (`MapObject.made`). */
+const writtenIn = ({ contents, made, type }: MapObject): Pick<Pickup, 'skill' | 'amount'> => {
+  if (made !== undefined) return { skill: made.skill, amount: made.amount }
   if (contents === null) return { skill: type === HEALTH_CRATE_TYPE ? null : UNWRITTEN, amount: UNWRITTEN }
   return { skill: contents.weapon === null ? null : skillFromCrate(contents.weapon), amount: contents.amount }
 }

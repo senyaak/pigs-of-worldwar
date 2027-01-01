@@ -9,18 +9,10 @@
 //   once a turn like the run-out's sound;
 // - with the pig in a clip, or the wait after one running, the end of the turn
 //   is put off to the end of it and no camera moves (0x4900FF..0x4901E3);
-// - otherwise the turn ends there, and `Game::EndTurn` has a camera of its own
-//   (0x494434..0x494466): the follow camera on the pig, unless a weapon in its
-//   hand is put away, which cuts to behind it.
+// - otherwise the turn ends there, with the camera every end of a turn has
+//   (lib/game/battle/endTurnCamera.ts).
 
-import type { Pig } from '../game'
-import { HAND_LOOK } from '../handLook'
-import { HandRow } from '../handRow'
-import { isDead } from '../health'
-import { TakenArm, putAwayStamps, takenArm } from '../inHandSwitch'
-import { isMine } from '../mines'
 import { PressAfter } from '../pressView'
-import { PLANTED_SECONDS } from '../spend'
 import type { BattleCore } from './core'
 
 /**
@@ -44,8 +36,9 @@ export const cameraToCharge = ({ game, grenades, chargeCamera, state }: BattleCo
  * - Anything else, a door's clip among it, is waited out as a spent turn is.
  */
 export const putOffTheEnd = ({ state }: BattleCore): void => {
-  if (state.press !== null && isMine(state.press.skill)) {
-    state.mineOwed = true
+  if (state.mineLay !== null) {
+    state.mineLay.owed = true
+    state.endsWithMove = true
     return
   }
   state.spent = true
@@ -53,42 +46,27 @@ export const putOffTheEnd = ({ state }: BattleCore): void => {
 }
 
 /**
- * A mine's clip over with its four seconds owed: the clock set to them afresh
- * and the skill menu shut (0x4945C9..0x4945F7, 0x494627;
- * `turns/mine-four-seconds.md`). The run-out was this turn's, so their end
- * neither sounds nor moves the camera to a charge.
+ * A jump over in the four seconds of a mine whose clip the clock ran out in
+ * (lib/game/battle/mineLay.ts). The run-out left `[game+0x517]` and
+ * `[game+0x518]` up and a jump fires nothing, so its end is the way to the turn's
+ * end and not back to the pig (0x494641, 0x494678; `turns/mine-four-seconds.md`
+ * § The run-out inside the gesture). Nothing of the camera's goes with it.
+ *
+ * The launch is not asked for: the press alone puts mode 11, and only a crouch
+ * holds it. So a running jump whose step ends in the water ends the turn as well,
+ * with no jump (`turns/run-away-modes.md` § The jump's mode 11).
  */
-export const payMine = ({ game, attack, state }: BattleCore): void => {
-  if (!state.mineOwed || attack.busy()) return
-  state.mineOwed = false
-  game.hurryTurn(PLANTED_SECONDS)
-  state.chargeWait = true
+export const endAfterMove = ({ state }: BattleCore): void => {
+  if (state.endsWithMove) state.spent = true
 }
 
 /**
- * `Game::EndTurn`'s camera, for a turn the clock ended with nothing put off.
- * `held` is what the pig had in its hand before the turn's end emptied it.
- *
- * - On a charge, it is left there (0x494456).
- * - It goes to mode 2 on the pig from wherever it stands (0x49445E). With empty
- *   hands that is all.
- * - A weapon in hand is then put away (0x494466), which stamps mode 4's blade
- *   row and asks for mode 4: behind the pig with a cut, or for a skill with a
- *   targeting view, back from there with a glide (0x493CD3..0x493D38;
- *   lib/game/inHandSwitch.ts).
- *
- * Either way the sight the pig was looking down is gone, the aim key held or
- * not: it was the old mode's.
+ * A door, in or out, taken in them: it is fired as a weapon is (0x4935E5), and the
+ * fire routine writes the door's own record over the two flags, nought in both
+ * (0x49432E..0x494340). So the climb gives the pig back with the time it has left
+ * (0x494729), and so does a jump after it. What keeps the run-out's sound to once
+ * a turn stays up.
  */
-export const runOutCamera = (core: BattleCore, held: Pig['holding']): void => {
-  const { game, chargeCamera, blastCamera, sights, emit, state } = core
-  if (chargeCamera.view() !== null || isDead(game.currentPig)) return
-  sights.refuse()
-  if (held === null || !putAwayStamps(held)) {
-    blastCamera.follow(game.currentPig)
-    return
-  }
-  state.handRow = HandRow.Blade
-  state.leftLook = HAND_LOOK
-  if (takenArm(held) !== TakenArm.Targeting) emit({ kind: 'cameraReset' })
+export const doorTaken = ({ state }: BattleCore): void => {
+  state.endsWithMove = false
 }
