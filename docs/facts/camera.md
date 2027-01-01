@@ -395,8 +395,8 @@
   blast is made. The camera does not cut, pull back or turn: it stays where
   the press view left it, close and low behind where the pig stood, looking at
   what the press view looked at, the middle of the pig (0x4A139B, 0x4A13A1).
-  When the blast throws pigs it takes whichever is flying fastest, either side —
-  from the frame after the blast, when they have first moved — and swings
+  When the blast throws pigs it takes one of them, either side, by how far each moved
+  in its last step off the ground (below), and swings
   its view onto it a sixth of the remaining turn a frame, the short way
   round, never more than 67.5° down; it does not move while the pig is
   within 7000 on the flat, past that it glides a ninth of the extra a frame
@@ -500,9 +500,28 @@
   [gas.md](weapons/gas.md) § 25 MADNESS (`weapons/madness-camera.md`, 0x432D22,
   0x437D82). `lib/game/blastCamera.ts` (`maddened`),
   `unit/madnessCamera.spec.ts`.
-- **Known gaps of the blast view.** The jetpack's landing burst asks for
-  mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
-  (senyaak/pigs-of-worldwar#990). A pig that dies with no dying clip of its own
+- `[exe]` **A pig is weighed by its last step off the ground**, and keeps it while it
+  stands, walks or rides (0x4169D4; `movement/last-move.md`). So in the frame a blast
+  throws them the view takes, of the pigs it wakes, the one whose own last landing ended
+  with the longest move, if that was 1 or more, and not the one thrown hardest; with no
+  such pig, the one that flies furthest in the first step. A pig already in the air is
+  weighed by the step it has just made. One never off the ground since the battle began
+  has no move (`[gap]`, the same note, § A pig never awake).
+  `lib/game/lastMoves.ts`, `unit/jetpackCamera.spec.ts`.
+- `[exe]` **A jetpack bursting with its pilot on it has the end of the turn's camera**
+  (0x434F81): the follow camera on the pilot, from where the ride's stands, with no cut
+  behind him, 50's press being still under way (0x493D20). No camera goes to the burst:
+  the arm that would put it on a marker never runs (0x434E73..0x434EF2). He is kept for
+  three seconds at the least and until he has slowed under 50 a step, however fast another
+  pig flies, and only his death ends that sooner; then a pig walking home has it, else
+  the one moving fastest, and the pilot again with none (0x4A0320..0x4A0368,
+  0x4A1668..0x4A1682). He is passed over at the burst for a pig walking home, for one
+  in motion whose last move is longer than his old one, and, when his own was under 1, for
+  the thrown pig with the largest old one. **A pack he has let go of** moves no camera as it
+  bursts (0x434EFF). `weapons/jetpack-landing-camera.md`. Code:
+  `lib/game/battle/endTurnCamera.ts`, `lib/game/battle/listeners.ts` (`spotUnseen`);
+  spec `unit/jetpackCamera.spec.ts`.
+- **Known gaps of the blast view.** A pig that dies with no dying clip of its own
   while the view is up — drowned with no shore in reach, crushed, torn apart,
   over the map's edge — and one that ends its clip in the water becomes the
   view's subject and the pig followed (kinds 1, 2 and 3 of the death

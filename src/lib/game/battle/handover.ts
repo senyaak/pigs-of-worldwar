@@ -418,7 +418,7 @@ export const focus = (core: BattleCore, pig: Pig): void => {
   attack.reset()
   state.aftermath = null
   state.pressedAtHurt = false
-  state.behindAtEnd = false
+  state.spotUnseen = false
   state.pending.length = 0
   state.spent = false
   // …and so has its run-out, and what that left (`Game::NextTurn`, 0x48F66A;

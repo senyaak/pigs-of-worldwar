@@ -1,6 +1,7 @@
 // What the battle hears on its own bus.
 
 import { beginAftermath, watchAftermath } from '../aftermath'
+import { JETPACK_EFFECT_ID } from '../blast'
 import { ClockHold, holdAfterShot } from '../clockHold'
 import { dispatchedAtOnce } from '../corpses'
 import { handling } from '../events'
@@ -218,8 +219,12 @@ export const listen = (core: BattleCore): void => {
       // frame it stops existing.
       // …but a crate that went up under a vehicle, which nobody fired: the exe's wait is
       // after a weapon's use, and the drive goes on.
-      blasted: ({ at, unwatched }) => {
+      // …and not for a jetpack's pack: its burst makes nothing the camera's subject
+      // (0x434E73..0x434EF2, `weapons/jetpack-landing-camera.md`). One with its pilot
+      // on has ended the turn, and that has its camera; one let go leaves it on him.
+      blasted: ({ at, effect, unwatched }) => {
         if (unwatched === true) return
+        if (effect === JETPACK_EFFECT_ID) state.spotUnseen = true
         if (!state.aftermath) state.aftermath = beginAftermath(at)
       },
       // …and a BULLET earns the same beat wherever it ended — a body, the

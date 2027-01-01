@@ -193,6 +193,7 @@ export const aftermathBeat = (
       // camera back, because the same pig is about to be driven again.
       if (!state.spent) {
         state.aftermath = null
+        state.spotUnseen = false
         emit({ kind: 'cameraReset' })
       }
     } else {

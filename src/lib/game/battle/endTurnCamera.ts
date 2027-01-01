@@ -6,7 +6,8 @@
 // - a blow on the pig being played (0x467C6B), a hurt the training ground lets it
 //   live through (0x467C9D) and one that takes it apart (0x467CC5);
 // - its death in the water (0x467D4F), for want of a shore (0x47320F), crushed in a
-//   wall (0x46D7BB) or past the map's edge (0x46D039).
+//   wall (0x46D7BB) or past the map's edge (0x46D039);
+// - its jetpack bursting under it (0x434F81), whose press is still under way.
 //
 // The pig the turn's end finds on nothing is not among them: that is the pass's, once
 // the turn is over (lib/game/battle/hurtWatch.ts).
@@ -65,23 +66,24 @@ export const endTurnCamera = (core: BattleCore, held: Pig['holding']): void => {
   state.hitLying = null
   strikeCamera.clear()
   if (held === null || !putAwayStamps(held)) {
-    state.behindAtEnd = false
+    state.spotUnseen = false
     state.leftLook = NO_LOOK
     blastCamera.follow(pig)
     return
   }
-  state.behindAtEnd = true
+  state.spotUnseen = true
   state.handRow = HandRow.Blade
   state.leftLook = HAND_LOOK
   homingAim.putAway()
   if (takenArm(held) !== TakenArm.Targeting) emit({ kind: 'cameraReset' })
 }
 
-/** What the wait after a blow shows: nothing of its own while the end of the turn has
- * left the view behind the pig, until a crate or another pig takes it. */
+/** What the wait after a blow shows: nothing of its own while the spot is not the
+ * camera's, until a crate or another pig takes it, or the crate turn leaves the chase
+ * on the pig (`keeps`). */
 export const waitLook = ({ game, state }: BattleCore): Aftermath | null => {
   const look = state.aftermath ?? state.crateLook?.look ?? null
-  return look !== null && state.behindAtEnd && onPigOrSpot(look, game.currentPig) ? null : look
+  return look !== null && state.spotUnseen && look.keeps === null && onPigOrSpot(look, game.currentPig) ? null : look
 }
 
 /** What the pig being played has to put away: the weapon it has out, unless it was
@@ -114,6 +116,10 @@ export const listenEndTurnCamera = (core: BattleCore): void => {
       },
       spared: ({ pig }) => {
         if (pig === game.currentPig.id) hit()
+      },
+      // Heard ahead of the pack's blast, which has thrown nobody yet (0x434FDB).
+      pilotThrown: ({ pig }) => {
+        if (pig === game.currentPig.id) endTurnCamera(core, null)
       },
       killed: (death) => {
         if (death.pig === game.currentPig.id && endsTurn(death)) endTurnCamera(core, putAwayNow(core, pressUp(core)))

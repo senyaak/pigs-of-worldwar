@@ -363,9 +363,10 @@ export interface BattleState {
   /** The press was under way as the pig being played was last hurt, which calls it
    * off before its blow is heard (lib/game/battle/endTurnCamera.ts). */
   pressedAtHurt: boolean
-  /** The end of this turn put a weapon away, and the view is behind the pig
-   * (lib/game/battle/endTurnCamera.ts). */
-  behindAtEnd: boolean
+  /** The camera stays on the pig and off the spot a blow's wait is on: the end of this
+   * turn put a weapon away (lib/game/battle/endTurnCamera.ts), or what burst was the
+   * pack of a pilot who had let it go (lib/game/battle/listeners.ts). */
+  spotUnseen: boolean
   /** How many pauses have given the camera back this battle
    * (lib/game/battle/cameraBack.ts). */
   cameraReturns: number
@@ -465,7 +466,7 @@ export const createState = (
   press: null,
   pressCut: null,
   pressedAtHurt: false,
-  behindAtEnd: false,
+  spotUnseen: false,
   cameraReturns: 0,
   homeTouches: new Map(),
   clock: 0,
