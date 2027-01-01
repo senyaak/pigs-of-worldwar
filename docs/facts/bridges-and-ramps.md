@@ -105,7 +105,7 @@
     `movement/collision-box.md`): its middle stands at most 80 past an edge square to
     the world, and a turned box holds it by the corner, 113 out. `heldAt` in
     `lib/game/obstacles.ts` answers for the walk, the landing, the turn's end and the
-    computer's routes alike; `unit/edgeHold.spec.ts`. By the feet alone CAMP's gap could
+    computer's water test alike; `unit/edgeHold.spec.ts`. By the feet alone CAMP's gap could
     not be jumped: it is 512, and a running jump carries 493.
   - **whether a pig is IN the water is the ENGINE's to say**, not the tile's.
     Two other domains were asking the landscape and both got it wrong the moment

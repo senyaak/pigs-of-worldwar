@@ -474,8 +474,8 @@ function isOver(obstacle: Obstacle, x: number, z: number): boolean {
  *
  * `[exe]` A pig is held while its own box, 32 lower, meets something, and falls once it
  * meets nothing (`movement/walk-off.md` § The walk's one fall, 0x47956F, 0x4795B2): so
- * past an edge square to the world its middle stands 80 out at the most, and off a
- * turned box's corner or side as far as its own corner reaches.
+ * past an edge square to the world its middle stands 80 out at the most, and past
+ * a turned one up to 113, where the pig's corner is the last of it over the box.
  */
 function heldAt(obstacle: Obstacle, x: number, z: number): number | null {
   const { tilt } = obstacle
