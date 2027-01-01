@@ -120,6 +120,8 @@ export interface BattleState {
    * up in `handOver`, or, on a turn something comes down on, the frame
    * `arriving` falls. */
   wasDropping: boolean
+  /** The battle has started (lib/game/battle/opening.ts). */
+  opened: boolean
   /** START OF GAME waits for a still world before the first turn's card goes up:
    * the battle started with a generated level's pigs not landed yet
    * (lib/game/battle/openingWait.ts). */
@@ -418,6 +420,7 @@ export const createState = (
   askedOn: null,
   faulted: false,
   wasDropping: true,
+  opened: false,
   openingWaits: false,
   pregame: null,
   arriving: false,

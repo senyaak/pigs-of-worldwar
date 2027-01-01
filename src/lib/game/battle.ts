@@ -53,6 +53,7 @@ import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { raiseOpeningWait } from './battle/openingWait'
+import { startBattle } from './battle/opening'
 import { pregameBeat, takePregamePass } from './battle/pregame'
 import { worldBeat } from './battle/worldBeat'
 import { raiseStepCount } from './sidestep'
@@ -746,6 +747,7 @@ export function createBattle(parts: BattleParts): Battle {
    * one that answers true has the frame to itself, and nothing after it runs.
    */
   const frame = (delta: number): void => {
+    if (!state.opened && state.pregame === null) startBattle(core)
     // The battle clock runs, hundredths (`[0x520878]`), the opening drop and the end
     // of the game included: what times the contacts of two pigs is read in both.
     state.clock += delta * 100
