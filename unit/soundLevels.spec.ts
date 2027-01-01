@@ -3,14 +3,15 @@
 // disguise, a round's end on a building, a mine laid — and the camera that shakes
 // by the SOUND of a bang. From the engine's event, or from the engine itself, to
 // what `Sound::Play` is asked for. Pure, no Electron. The menu's opening is in
-// `momentSounds.spec.ts`, a crate's landing in `silentMoments.spec.ts`.
+// `momentSounds.spec.ts`, a crate's landing in `silentMoments.spec.ts`, and what the
+// shake does to the camera in `cameraShake`, `shakeByView` and `networkShake`.
 
 import { expect, test } from '@playwright/test'
-import * as THREE from 'three'
 
 import { HEAL_EFFECT_ID, LOB_EFFECT_ID } from '../src/lib/game/blast'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
+import { shakeStrength } from '../src/lib/game/cameraShake'
 import { scorch } from '../src/lib/game/droplet'
 import { createBus } from '../src/lib/game/events'
 import type { BattleEvent } from '../src/lib/game/events'
@@ -25,11 +26,6 @@ import { Place, createEars, ofPig } from '../src/renderer/src/audio/ears'
 import type { Ask, From } from '../src/renderer/src/audio/ears'
 import { listen } from '../src/renderer/src/three/battle/listeners'
 import type { SceneListeners } from '../src/renderer/src/three/battle/listeners'
-import type { SceneCore } from '../src/renderer/src/three/battle/core'
-import { soundWorld } from '../src/renderer/src/three/battle/soundWorld'
-import { createChase } from '../src/renderer/src/three/chase'
-import { FIELD_OF_VIEW } from '../src/renderer/src/three/fieldOfView'
-import { terrain } from './fixture'
 import { earsThat, tellingBank } from './listening'
 import { CAP, pressFire, twoSappers } from './twoSappers'
 import { INLAND, SHORE, scene, swimming } from './waterScene'
@@ -226,7 +222,7 @@ test('R6 a round that ends on something hard is I_BUILD at 100/100 every time', 
 })
 
 test.describe('R7 the shake rides the bang\'s sound', () => {
-  /** Real ears, the camera at the origin: what each sound shakes the camera by. */
+  /** Real ears, the camera at the origin: how hard each sound shakes the camera. */
   const shaken = (events: readonly BattleEvent[], channel?: () => number | null): { shakes: number[]; sounds: string[] } => {
     const { bank, told } = tellingBank(channel)
     const shakes: number[] = []
@@ -235,7 +231,7 @@ test.describe('R7 the shake rides the bang\'s sound', () => {
       listener: () => ({ at: HERE, yaw: 0 }),
       acting: () => 0,
       where: () => HERE,
-      shake: (amount) => void shakes.push(amount)
+      shake: (distance) => void shakes.push(shakeStrength(distance))
     })
     const audio = createBattleAudio(ears)
     for (const event of events) audio.listen(event)
@@ -247,16 +243,16 @@ test.describe('R7 the shake rides the bang\'s sound', () => {
     const got = shaken([bang(0), bang(8192), bang(10000), bang(16384), bang(60000)])
     expect(got.sounds).toEqual(['E_1', 'E_1', 'E_1', 'E_1', 'E_1'])
     // exe: 0x43ADDD..0x43AE06 — the falloff there, 100, 75, 62, 0 and 0
-    // (0x43ADA5..0x43ADDA), halved toward zero and held to 1.
-    expect(got.shakes).toEqual([50, 37, 31, 1, 1])
+    // (0x43ADA5..0x43ADDA), halved toward zero and held to 1; 0x4A0520 doubles it.
+    expect(got.shakes).toEqual([100, 74, 62, 2, 2])
   })
 
   test('so does E_1000P, and a bang no blast raises, whatever its own volume', { tag: '@nodata' }, () => {
     const shell = shaken([{ kind: 'gasPopped', at: HERE, skill: SKILL.GAS_SHELL }])
-    expect(shell).toEqual({ sounds: ['E_1000P'], shakes: [50] })
+    expect(shell).toEqual({ sounds: ['E_1000P'], shakes: [100] })
     const crate = shaken([{ kind: 'crateBurst', at: HERE, drum: false }])
     // A crate's E_1 is asked for at 80: the shake is the falloff's alone.
-    expect(crate).toEqual({ sounds: ['E_1'], shakes: [50] })
+    expect(crate).toEqual({ sounds: ['E_1'], shakes: [100] })
   })
 
   test('no other sound shakes it, nor a blast that plays none of its own', { tag: '@nodata' }, () => {
@@ -285,41 +281,6 @@ test.describe('R7 the shake rides the bang\'s sound', () => {
     bus.emit(bang(0))
     // exe: 0x4A0520 has one caller, 0x43AE06.
     expect(shakes).toEqual([])
-  })
-
-  test('the sound\'s shake reaches the camera, but not in a network game', { tag: '@nodata' }, () => {
-    const shakes: number[] = []
-    const core = { chase: { shake: (by: number) => void shakes.push(by) } } as unknown as SceneCore
-    soundWorld(core, false).shake(37)
-    // exe: frontend/network-game-flag.md, 0x4A0520 — with [0x51ABC8] up it writes nothing.
-    soundWorld(core, true).shake(50)
-    expect(shakes).toEqual([37])
-  })
-
-  test('the camera rattles by up to twice the amount, two less a frame, the last bang over the one before', { tag: '@nodata' }, () => {
-    const lens = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
-    const chase = createChase(lens, terrain(() => 0))
-    const eye = { x: 0, y: -2000, z: 0 }
-    const look = { x: 1000, y: 0, z: 0 }
-    chase.seat(eye, look, null)
-    const still = lens.position.clone()
-    const random = Math.random
-    /** How far off its seat one frame throws the lens, every roll at its top. */
-    const off = (): number => {
-      chase.seat(eye, look, FRAME_SECONDS)
-      return Math.round(lens.position.x - still.x)
-    }
-    Math.random = () => 1
-    try {
-      chase.shake(50)
-      // exe: 0x4A0520 — the amplitude is twice what it is handed, the decay 2 a frame.
-      expect([off(), off(), off()]).toEqual([100, 98, 96])
-      // exe: the same — written over what stood there, the smaller over the greater.
-      chase.shake(1)
-      expect([off(), off(), off()]).toEqual([2, 0, 0])
-    } finally {
-      Math.random = random
-    }
   })
 })
 

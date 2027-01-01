@@ -16,7 +16,7 @@ import { battleSteps } from './battleSteps'
 import { SILENT } from './bank'
 import type { Bank } from './bank'
 import { Pool } from './channels'
-import { asideOf, ducked, falloff, placedAt } from './placing'
+import { asideOf, ducked, placedAt } from './placing'
 import type { Aside } from './placing'
 import type { Voice } from './voice'
 import type { Point } from '../../../lib/game/pose'
@@ -241,12 +241,10 @@ export function createEars(
           free(from)
           held.push(from)
         }
-        // …and one of the two bangs shakes the camera by half the falloff there,
-        // at least 1: how loud it was asked for, and how far off it is, past the
-        // falloff's own end too, make no difference (0x43ADDD..0x43AE06).
-        if (at !== null && world !== null && BANGS.has(ask.sound)) {
-          world.shake(Math.max(1, Math.trunc(falloff(at.distance) / 2)))
-        }
+        // …and one of the two bangs shakes the camera, by how far off it is alone:
+        // how loud it was asked for makes no difference, and one past the
+        // falloff's end shakes it too (0x43ADDD..0x43AE06).
+        if (at !== null && world !== null && BANGS.has(ask.sound)) world.shake(at.distance)
       }
       return {
         tune(to, pitch) {

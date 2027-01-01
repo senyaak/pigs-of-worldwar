@@ -706,6 +706,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // Where this screen's camera stands, for the view that goes on from it when
     // the turn ends under it (lib/game/blastCamera.ts, `setLens`).
     battle.setLens(chase.lens())
+    // …and how far a blast has thrown it off a place the engine keeps.
+    battle.jolt(chase.jolted())
     // The GAME, in whole steps — the order of events and everything running
     // with it, the engine's own business from end to end. A step that is about
     // to run leaves behind where the pig stood, which is what the picture is

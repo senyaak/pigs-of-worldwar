@@ -79,16 +79,11 @@ site's arguments.
 
 ## A bang shakes the camera
 
-- `[exe]` **It is the sound that shakes it, `E_1` or `E_1000P` and no other**, as
-  it is placed: by half the falloff there, rounded down and at least 1, so 50 at
-  the camera and 1 at any distance past 16384 (0x43ADDD..0x43AE06, the one caller
-  of 0x4A0520). The volume asked for makes no difference. A bang dropped for want
-  of a channel does not (0x43AAF5); nor does a blast that plays neither.
-- `[exe]` **The lens rattles by up to twice that on each axis, 2 less a frame**,
-  and a new bang's replaces what is left of the last, a smaller one too (0x4A0520,
-  0x49FEA0). In a network game nothing shakes it (`frontend/network-game-flag.md`).
-
-`audio/ears.ts`, `three/battle/soundWorld.ts`, `shake` in `three/chase.ts`;
+`[exe]` It is the sound that shakes it, `E_1` or `E_1000P` and no other, as it is
+placed, by how far off it is (0x43ADDD..0x43AE06, the one caller of 0x4A0520). The
+volume asked for makes no difference. A bang dropped for want of a channel does not
+(0x43AAF5); nor does a blast that plays neither. How hard, and what each view makes
+of it, is [camera.md](camera.md)'s. `audio/ears.ts`, `three/battle/soundWorld.ts`;
 `unit/soundLevels.spec.ts`, R7.
 
 ## The squeal, by what struck

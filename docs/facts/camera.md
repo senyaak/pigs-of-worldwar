@@ -84,10 +84,11 @@
   `frontend/pause-camera.md`); here the camera goes on from where it stood
   when the pause began. The weapon in hand, mode 4, which the aim views come
   back as too (0x49204C), would be cut straight behind the pig and glide on
-  (0x4A2121..0x4A2272); mode 0 likewise (0x4A0FDC); the ride round a thrown
-  weapon, 0x0D, would start over (0x49F912, 0x4A0C1F); the jetpack and the
-  homing missile, 0x0A, would be rigid behind their subject from then on
-  (0x4A43C0, 0x4A0C1F); hand to hand, 0x13, would stand still, as the press
+  (0x4A2121..0x4A2272); the ride round a thrown
+  weapon, 0x0D, would start over (0x49F912, 0x4A0C1F); a crate's view, mode 0,
+  and the jetpack's and the homing missile's, 0x0A, would be rigid on their
+  subject from then on (0x4A0FDC..0x4A10CF, 0x4A43C0, 0x4A0C1F;
+  `frontend/pause-snap-modes.md`); hand to hand, 0x13, would stand still, as the press
   view does (0x4A49E0..0x4A4BAA); the blast view, 2, would pick its pig again
   (0x49F8F3..0x49F908). senyaak/pigs-of-worldwar#1617. The targeting view, 9, refuses the map view
   (0x49F75B..0x49F763; senyaak/pigs-of-worldwar#1214).
@@ -552,7 +553,53 @@
   0x4a11e0). No camera of the remake rises off a subject that comes close:
   the remake's own 640 lift in modes 1, 0x0D and the crate's chase is gone
   (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; specs
-  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`.
+  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`. Only a blast's shake
+  moves it, the next entry.
+- `[exe]` **A BLAST'S SHAKE THROWS THE CAMERA ITSELF, and the view goes on from
+  there.** Once a battle step, after the view has placed and turned the camera, each
+  axis of its place gets a whole random amount below the strength, either way; the
+  strength, 100 beside the blast, less with the square of the distance and never under 2
+  at any distance (0x43ADF1..0x43AE06), loses two
+  a step (0x49FEAA, 0x49FF28..0x4A0018; `weapons/fire/shake-and-tremor.md`). A new
+  blast's strength is written over what is left of the last one's, so a weaker one
+  farther off cuts a strong shake down (0x4A0529..0x4A0534). Nothing
+  takes a throw off again, so what is left of it is the view's
+  (`weapons/fire/shake-by-view.md`, handler by handler):
+  - **it glides back** in the views that follow: the weapon in hand, the throw view,
+    hand to hand, the jetpack, the crate, the press view, the ride round a shot, the
+    barrel cam, and the backing off from a dying pig. The jetpack's and the crate's do
+    so because they are asked for without a cut: neither ends one, so after it they are
+    back the step after;
+  - **it stays where it was thrown** in the views that stand: a round or an airship
+    looked after, the blast view (which turns to its pig from there), the press view
+    after a pause's cut, and any view left with nothing to look at;
+  - **it is back the step after** where the place is written anew: a living pig
+    looked at, the pig a SPECIAL OPS airship let go, whose view is asked for with a cut
+    (0x49B1C5, 0x4A0C1F..0x4A0C4F), and the scope over the ground, whose height comes a third of the way
+    back a step. The targeting view comes back a third a step over the ground and
+    keeps the height. `[gap]` That is the view once settled (0x4A2D79..0x4A2E1A). On its
+    way up the exe's goes on from the shaken place on every axis and puts the cursor
+    where the camera stands on arrival (0x4A2AF4..0x4A2D74, 0x4A2C04..0x4A2C16), so a
+    blast then moves the point first aimed at; here the way up and the cursor are as
+    without a blast. senyaak/pigs-of-worldwar#1947.
+    `[gap]` As a battle opens, the exe's view glides back to a pig watched under its
+    canopy, in height too (mode 3 asked for without a cut, 0x4A1C99..0x4A1E29), and with
+    no pig to look at it stays where it was thrown (0x4A19EE); here both come back a
+    third a step over the ground and keep the height until the first turn. Only a blast
+    while the pigs are still coming down, such as a mine one lands on, shows it.
+    senyaak/pigs-of-worldwar#1206.
+
+  The camera is turned before it is thrown, so the picture slides with it.
+  Between two steps the picture is drawn partway along the throw, at any screen rate.
+  The blast view's place and an airship's seat are the engine's, and the rig tells it
+  how far it was thrown (`jolt` in `lib/game/battle.ts`); no rule reads either place.
+  **The rolls are the screen's own, off no stream of the battle's.** The exe rolls
+  them off the one it has (0x4AE3E0); here a battle plays the same with no window and
+  at any rate. **In a network battle nothing shakes** (0x4A0520..0x4A0527). Code:
+  `lib/game/cameraShake.ts`, `three/chase.ts`, `three/battle/soundWorld.ts`. It is a blast's
+  sound that asks for it ([battle-sound.md](battle-sound.md) § A bang shakes the
+  camera). Specs
+  `unit/cameraShake.spec.ts`, `unit/shakeByView.spec.ts`, `unit/networkShake.spec.ts`.
 - `[exe]` **A BLADE'S HIT TAKES IT, on the pig struck**, dead or alive, from where
   the camera stands; with mode 2 up already it leaves it be
   (`damage/blade-on-corpse.md`, 0x4760A2..0x4760BB). The five blades and the

@@ -13,8 +13,8 @@ export const soundWorld = (core: SceneCore, networkGame: boolean): SoundWorld =>
   return {
     // In a network game the exe's setter writes nothing (0x4A0520;
     // `frontend/network-game-flag.md`).
-    shake(amount) {
-      if (!networkGame) chase.shake(amount)
+    shake(distance) {
+      if (!networkGame) chase.shake(distance)
     },
     listener: () => listener(core),
     acting: () => game.currentPig.id,

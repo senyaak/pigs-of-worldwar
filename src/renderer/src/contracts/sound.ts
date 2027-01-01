@@ -47,8 +47,9 @@ export interface SoundWorld {
   acting(): PigId
   /** Where it stands, or null once it is off the field. */
   where(thing: Thing): Point | null
-  /** A bang has sounded: the camera shakes by this much, 1 to 50 (0x43AE06). */
-  shake(amount: number): void
+  /** A bang has sounded this far from the camera, and shakes it (0x43AE06;
+   * lib/game/cameraShake.ts says how hard). */
+  shake(distance: number): void
 }
 
 /** One sound the battle asked for, as it was last placed: what a SPEC reads,
