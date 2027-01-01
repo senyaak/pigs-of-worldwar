@@ -264,14 +264,14 @@ test('TNT goes off with a warm ring over the charge, and no orange fireball', as
   const seen = above.lit.filter((pixel, index) => pixel.every((c, k) => c - above.bare[index][k] >= MEANS_LIT))
   expect(seen.length, 'the ring from above').toBe(0)
 
-  // …and its fireball is not the grenade's orange, in the view or in the picture.
+  // …and its fireball is not the grenade's orange, in the picture or in the view.
   expect(look.fire.length, 'the cloud is in the picture').toBeGreaterThan(0)
-  expect(look.worn.filter((one) => one.some((c, k) => c !== DIM[k])), 'sprites of another colour').toEqual([])
   const fire = await withAndWithoutFire(page, look)
   const told = readable(fire).length
   console.log(`${told} spots of ${fire.length} under the cloud can be told, ${notOf(DIM, fire).length} are not its own colour`)
   expect(told, 'spots under the cloud that can be told').toBeGreaterThan(0)
   expect(notOf(DIM, fire), "spots under the cloud lit by another's colour").toEqual([])
+  expect(look.worn.filter((one) => one.some((c, k) => c !== DIM[k])), 'sprites of another colour').toEqual([])
   await pause(page, false)
 
   expect(app.errors()).toEqual([])

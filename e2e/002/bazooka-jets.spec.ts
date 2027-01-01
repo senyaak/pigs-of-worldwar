@@ -413,14 +413,14 @@ test("a bazooka's blast throws five jets of smoke, and no orange fireball", asyn
   expect(jetsShowing('head'), 'jets whose heads were added to the picture').toBeGreaterThanOrEqual(HEADS_FLOOR)
   // They leave together, so the last frame is the one they are apart on.
   expect(apart(seen[seen.length - 1].heads.map(({ spot }) => spot)), 'the heads are one blot').toBe(true)
-  // …and no orange, in the view or in the picture.
+  // …and no orange, in the picture or in the view.
+  const fire = frames.flatMap((one) => one.fire)
+  expect(readable(fire).length, 'spots under the cloud that can be told').toBeGreaterThan(0)
+  expect(notOf(NEAR_BLACK, fire), "spots under the cloud lit by another's colour").toEqual([])
   expect(
     frames.flatMap(({ worn }) => worn).filter((one) => one.some((c, k) => c !== NEAR_BLACK[k])),
     'fireball sprites of another colour'
   ).toEqual([])
-  const fire = frames.flatMap((one) => one.fire)
-  expect(readable(fire).length, 'spots under the cloud that can be told').toBeGreaterThan(0)
-  expect(notOf(NEAR_BLACK, fire), "spots under the cloud lit by another's colour").toEqual([])
   // …and R1: behind a head its trail, in row 1's (8,8,8) and not the head's grey (exe:
   // effects/smoke-jets.md, 0x48c4c8, 0x48A9D8; effects/streamers.md, setter 0x487043).
   expect(jetsShowing('trail'), 'jets whose trail was added to the picture').toBeGreaterThanOrEqual(TRAILS_FLOOR)
