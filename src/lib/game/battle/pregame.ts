@@ -7,6 +7,7 @@ import type { PregameInput } from '../pregameCard'
 import type { BattleCore } from './core'
 import { dressBystanders, standIdle } from './dress'
 import { descend } from './handover'
+import { startBattle } from './opening'
 import { raiseOpeningWait } from './openingWait'
 import { worldBeat } from './worldBeat'
 
@@ -47,5 +48,5 @@ export const takePregamePass = (core: BattleCore, input: PregameInput): void => 
   raiseOpeningWait(core)
   core.animals.start()
   emit({ kind: 'cameraReset' })
-  emit({ kind: 'pregameClosed' })
+  startBattle(core)
 }

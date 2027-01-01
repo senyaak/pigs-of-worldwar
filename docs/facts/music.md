@@ -1,10 +1,10 @@
-# Music: the CD, the end of a battle, and the front end's Track02
+# Music: the CD, the opening and the end of a battle, and the front end's Track02
 
 The music is CD audio: the exe plays a range of tracks through MCI, and the
 Steam install's `winmm.dll` reads the disc from `MUSIC/TrackNN.ogg`. Which
 clip a battle plays on a computer's turn is in
 [pig-voices.md](pig-voices.md) § A human's turn opens on its pig's line; this
-file holds the disc itself, the end of a battle and the front end's piece.
+file holds the disc itself, a battle's opening and its end and the front end's piece.
 
 ## The disc plays one track a cue
 
@@ -75,14 +75,25 @@ file holds the disc itself, the end of a battle and the front end's piece.
   `endsBattleMusic` in `src/lib/game/frontMusic.ts`, asked by `show` in
   `src/renderer/src/main.ts`; `unit/battleLeft.spec.ts`.
 
-## A generated level's card: silence, then a sting
+## The opening of a battle: one event sting
 
-- `[exe]` **Nothing plays under the card, and PLAY THIS LEVEL plays one of the
-  four stings, Track27 to Track30, at 70.** The card opens on the empty range
-  2..2, which stops what was playing (0x496C58); the sting is `rand() & 3 + 24`
-  (0x496C25). `turns/pregame-card.md`; [generated-level.md](generated-level.md)
-  § The pregame card. Code: `pregameClosed` in
-  `src/renderer/src/audio/battleSound.ts`; `unit/pregameCard.spec.ts`.
+- `[exe]` **Every battle off the training ground opens on one of the four event
+  stings, Track27 to Track30, rolled, at 70, once a battle.** It starts with the
+  battle's first step, while the squads come down, in a network battle too
+  (0x496C0F..0x496C25, run at 0x48FCFF). `turns/pregame-card.md` § PLAY THIS
+  LEVEL; `speech/pigs.md` § The MUSIC. A computer's turn that comes before it has
+  rung out cuts it with its own sting, as every play does (0x43C605).
+- `[exe]` **The training ground plays none**: the instructor's first line is said
+  instead (0x496BC2..0x496BF7; [tutorial.md](tutorial.md)).
+- `[exe]` **A RETRY opens on a sting again**, rolled anew: it builds the battle
+  from the start, and the once is the battle's (0x48EFD2).
+- `[exe]` **A generated level is silent under its card, and the sting waits for
+  PLAY THIS LEVEL.** The card opens on the empty range 2..2, which stops what was
+  playing (0x496C58); closing it runs the same opening (0x490B2D).
+  [generated-level.md](generated-level.md) § The pregame card.
+- Code: `src/lib/game/battle/opening.ts` says it (`battleOpened`),
+  `src/renderer/src/audio/battleSound.ts` plays it; `unit/openingMusic.spec.ts`,
+  `unit/pregameCard.spec.ts`.
 
 ## Track02 on the menus and the debrief
 

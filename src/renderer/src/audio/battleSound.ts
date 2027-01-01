@@ -248,10 +248,11 @@ export function createBattleSound(
       // The PREGAME CARD's clicks are the pause menu's own (0x43A780 at 0x64,
       // volume 0x50)…
       pregameClicked: () => playMenuClick(PAUSE_PITCH.plain),
-      // …and PLAY THIS LEVEL sets off the opening's sting, one of the same four
-      // tracks at the same level, off the training ground (0x496C25). Until then
-      // the level is silent of music (0x496C58).
-      pregameClosed: () => {
+      // **THE BATTLE'S OPENING plays one of the same four tracks**, once a battle,
+      // off the training ground, where the instructor speaks instead
+      // (0x496BBE..0x496C25; ui/battle/paint.ts). Under the pregame card it waits
+      // for PLAY THIS LEVEL, and the level is silent of music till then (0x496C58).
+      battleOpened: () => {
         if (!parts.training) music.play(eventClip(Math.random()))
       },
       // …and the END OF THE GAME. Only a win has music: Track31, where the

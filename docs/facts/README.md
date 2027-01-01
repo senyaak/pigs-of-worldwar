@@ -93,7 +93,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [moment-sounds.md](moment-sounds.md) — the skill menu's moves, cancel and choice click on the right, a weapon drawn or put away sounds S_UNHOLS, a promotion point whoops, a break is silent but for the outhouse, a bouncing grenade clicks, a parachute is heard only at the ground; a crate's canopy, a missed swing and SKIP TURN have no sound
 - [movement.md](movement.md) — a pig in the air, frame by frame; contact softening and the turn ramp, both unmodelled; a flying pig's landing ladder
 - [multi-player-setup.md](multi-player-setup.md) — MULTI-PLAYER's slots and DONE, each side's PLAYER screen (record 34): its nation draw, actions, light and drawing; the battle the sides field
-- [music.md](music.md) — the CD plays one track a cue at its level; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
+- [music.md](music.md) — the CD plays one track a cue at its level; an event sting at 70 as a battle opens; Track31 at 80 for a won battle, silence for any other end; Track02 at 60 on the menus, kept going by the keeper; again at 100 on the debrief; stopped by leaving
 - [name-roll.md](name-roll.md) — who a team's pigs are: the roller over a nation's nine rows or Team Lard's twenty, for a new squad, a draft and the enemy
 - [nations.md](nations.md) — nation against skin, the enemy's nation, hats, repaints
 - [network-battle.md](network-battle.md) — a network battle: the start's wait for every machine, the others' turns played here, the waits on a slow link, a player who leaves, the chat line
