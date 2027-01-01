@@ -57,6 +57,16 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   (0x432232, 0x404200). A building loses its 25 (0x43832D,
   [../buildings.md](../buildings.md) § A round on a building, and a blade), and
   so does a crate or a drum. `dropletMeets`.
+- `[exe]` **A vehicle or a breakable piece it ends on loses its 25**, by the same
+  call (0x43832D): the row's 0xC80 in 128ths, whole. What a round's points do there
+  follows: the number over a hull, a target or a dummy, the wreck and its pigs put
+  out ([../vehicles/wreck.md](../vehicles/wreck.md)), the heal-back and the break
+  ([../scenery-damage.md](../scenery-damage.md)). A hull already wrecked takes
+  nothing (0x49A1F8), nor does a piece the map fixes (0x48D999), and the pig in the
+  hull loses nothing by the touch. The touch makes no sound: the droplet's byte of
+  the map 0x43856C is the one with none (`objects/vehicle-wreck.md`,
+  `damage/dummy.md`). `Hulls.hurt`, `hitPiece` in `src/lib/game/pieceHit.ts`; spec
+  `unit/dropletDamage.spec.ts`.
 - `[exe]` **Water douses it whatever its speed** (kinds 0x0C..0x17,
   `src/lib/game/waterContact.ts`), and a blast neither sets it off nor moves
   it ([shell-contacts.md](shell-contacts.md)).
@@ -67,11 +77,6 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   (`effects/fire-rain-flame.md`; [../effects.md](../effects.md),
   `lib/game/dropletFlame.ts`).
 
-- `[gap]` **It takes nothing off a vehicle or a breakable piece it ends on.** In
-  the exe either loses the droplet's 25 (0x43832D into the hull's 0x49A1F0 and
-  the piece's 0x48D990; `objects/vehicle-wreck.md`, `damage/dummy.md`), but for a
-  hull already wrecked (0x49A1F8) and a piece the map fixes (0x48D999). In the
-  remake the droplet ends there and only a building, a crate or a drum is hurt.
 - `[gap]` **A trodden mine counting down is not met**: the remake keeps it
   outside the projectiles
   ([#740](https://github.com/senyaak/pigs-of-worldwar/issues/740)).

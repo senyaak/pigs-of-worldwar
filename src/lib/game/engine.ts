@@ -154,6 +154,7 @@ import { createIndoors } from './indoors'
 import type { Building, Indoors } from './indoors'
 import { createWrecks } from './wreck'
 import { createHulls } from './hullDamage'
+import type { Hulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
 import { wreckBuildings } from './buildingWreck'
 import { createHullWater } from './hullWater'
@@ -1183,6 +1184,19 @@ export function createEngine(parts: EngineParts): Engine {
   const canopies: Canopies = {
     touched: (pig) => dropIn.touched(pig) || jetpack.touched(pig)
   }
+  /** What a round or a fire-rain droplet stopped in a vehicle's box hurts: the
+   * ground hulls (lib/game/hullDamage.ts) and the ambient airship
+   * (lib/game/ambientAirships.ts), which is built further down. */
+  const hulls: Pick<Hulls, 'shot' | 'hurt'> = {
+    shot: (id, skill) => {
+      buildings.hulls.shot(id, skill)
+      ambient.shot(id, skill)
+    },
+    hurt: (id, amount) => {
+      buildings.hulls.hurt(id, amount)
+      ambient.hurt(id, amount)
+    }
+  }
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
   const shots = createBullets(
@@ -1208,15 +1222,7 @@ export function createEngine(parts: EngineParts): Engine {
       canopies,
       holds,
       dead: revival,
-      // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
-      // one stopped in the ambient airship's downs it
-      // (lib/game/ambientAirships.ts, built further down).
-      hulls: {
-        shot: (id, skill) => {
-          buildings.hulls.shot(id, skill)
-          ambient.shot(id, skill)
-        }
-      },
+      hulls,
       // …and one stopped in a building's hurts that (lib/game/wreck.ts).
       buildings,
       // A bullet shoves the body it hits (SHOT_SHOVE, lib/game/bullets.ts),
@@ -1320,6 +1326,7 @@ export function createEngine(parts: EngineParts): Engine {
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
       afflicted,
+      hulls,
       // A fire-rain droplet's touch throws a pig that is not in the air
       // already (lib/game/droplet.ts, `scorch`): lifted to `from` and thrown,
       // knocked down on the flying clip 38 (0x470C70).

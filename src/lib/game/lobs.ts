@@ -43,7 +43,7 @@ import { givePig } from './lobPig'
 import type { AwakePig, PigBody } from './lobPig'
 import { laidBirth, stillsOnTouch } from './laidCharge'
 import { dropletBodies, dropletMeets, touchesDroplet } from './droplet'
-import type { ScorchWorld } from './droplet'
+import type { DropletWorld } from './droplet'
 import { sightSphere } from './blastSweep'
 import type { Sweep } from './blastSweep'
 import type { SightSphere } from './blastSight'
@@ -152,7 +152,7 @@ const THROW_FROM: Point = { x: 0, y: 0, z: 0 }
 /** The world a grenade bounces around in — everything a BLAST needs (the pigs,
  * the dummies and the training rule, lib/game/blast.ts) plus the ground it
  * bounces off on the way there. */
-export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'> {
+export interface LobWorld extends BlastWorld, Pick<DropletWorld, 'aloft' | 'toss' | 'hulls'> {
   query: TerrainQuery
   obstacles: Obstruction
   /** What is buried in the ground: a thrown thing sets a mine off the same way a

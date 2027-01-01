@@ -24,8 +24,8 @@ and their health `lib/game/breakable.ts`.
   `unit/pieceDamage.spec.ts`, UNCHANGED.
 - `[exe]` **A hit's number floats over the targets, their stands and the dummy
   only**, the kinds 0x43..0x4B, and for a hit of a point or more (0x48D9B6,
-  0x48D9C2..0x48D9D4), whatever dealt it: a round, a blast, an air strike, a
-  blade. A wall, a floor, a roof, a stair, a tree or a bridge loses its points
+  0x48D9C2..0x48D9D4), whatever dealt it: a round, a fire-rain droplet, a blast,
+  an air strike, a blade. A wall, a floor, a roof, a stair, a tree or a bridge loses its points
   with none; a HIDE decoy's is its own
   ([weapons/hide-and-pickpocket.md](weapons/hide-and-pickpocket.md)).
   `printsHit` in `lib/game/breakable.ts`. Spec `unit/sceneryHits.spec.ts`
