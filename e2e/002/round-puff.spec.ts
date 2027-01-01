@@ -63,7 +63,7 @@ test.beforeAll(() => {
   }
 })
 
-test("#1017: a rifle's round leaves its ring on the ground, and a sniper's three on what it hit", async ({ app }) => {
+test("#1017: a rifle's round leaves its ring under the ground it hit, and a sniper's three past what it hit", async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page)

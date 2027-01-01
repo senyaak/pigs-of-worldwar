@@ -54,10 +54,13 @@ export type Struck = Exclude<ShotEnd, 'water'>
 
 /** What stopped a round, by whatever names its ends: when that is the ground or the
  * water, `body` is what the same step met beside it and was still hit (`land`,
- * lib/game/bullets.ts). */
+ * lib/game/bullets.ts). `left` is where its destructor finds it: a point at the end of
+ * the frame it was in (`leftAt`, lib/game/roundFlight.ts), a round of some size where
+ * the sweep put it. */
 export interface RoundEnd<End = ShotEnd> {
   end: End
   body: Struck | null
+  left: Point
 }
 
 export type BattleEvent =
@@ -257,7 +260,9 @@ export type BattleEvent =
   | { kind: 'blasted'; at: Point; effect: number; radius: number; force: number; quiet?: true; unwatched?: true }
   /** A PROJECTILE is gone and its destructor has run (`Projectile::Detonate`,
    * 0x4327E0), whatever it did there: a burst, a last cloud, a flame going out or
-   * nothing at all. `at` is its own centre made whole (lib/game/burstPoint.ts),
+   * nothing at all. `at` is its own centre made whole (lib/game/burstPoint.ts), for a
+   * gun's round and a dart where its last frame ends and not where it touched
+   * (`leftAt`, lib/game/roundFlight.ts),
    * `projectile` its kind, `damage` its row's +0x0C in 128ths. Not said of one the
    * water put out or of a mine that beds in, which both leave the routine at its
    * top. What hangs off it is a round's puff (lib/game/roundPuff.ts) and a scorch

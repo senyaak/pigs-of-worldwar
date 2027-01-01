@@ -368,7 +368,8 @@
   `damage/remains.md` § The boots' body (0x48D07C, 0x4A8D95, 0x48D2FE);
   `lib/game/battle/turnEnd.ts`; `unit/bootsPause.spec.ts`. `[exe]`
 - `[gap]` **A running effect holds every beat.** The remake's waits also hold
-  while any effect is still drawn (`settling`, `lib/game/battle/waits.ts`),
+  while an effect is still drawn, but for the few `waitedOn` leaves out, a
+  round's puff among them (`settling`, `lib/game/battle/waits.ts`),
   the corpse's blast included, which keeps the end of a turn about 1.45 s
   past a death's boots before the fifteen frames start. No test of the exe's
   wait asks after an effect (`turns/aftermath.md` § After a death, the

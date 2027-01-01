@@ -254,11 +254,18 @@
   is (0x434D93..0x434DDB), and 0x3F's Init arm 0x489067 reads parameter row 17
   (`effects/rows.md`, § Row 17). Its one live stage is F, on frame 1: a flat ring, radius 0 growing
   25 a frame, width 0 growing 7, age step 16, so drawn first at its birth values
-  and gone on its eighth frame (the next bullet), in (16,22,15). `ROUND_EFFECT` in `lib/game/effects.ts` carries it. **Every
+  and gone on its eighth frame (the next bullet), in (16,22,15), magenta for its first
+  two frames, while its figures wrap (§ A young ring's colour wraps, below). `ROUND_EFFECT` in `lib/game/effects.ts` carries it. **Every
   end but the douse puts it down**: the ground, a body, and the map's edge,
   there on the x and z the round had a frame before (0x436110..0x43614C;
   `weapons/fire/past-its-life.md`). A round the water put out goes past the arm
-  (0x4328C9) and leaves only its splash. 10 MACHINE GUN's and 13 SUPER SHOTGUN's
+  (0x4328C9) and leaves only its splash. **It stands where the round's last frame ends,
+  not where it hit**: the step has carried the round its whole frame, 299, before the
+  contact is answered, and nothing puts a point back (`movement/sweep-point-mover.md`
+  § How the fine walk steps it, `weapons/fire/blast-push-projectile.md` § When it runs;
+  0x4A8945, 0x4A8955, 0x4A8990). So on a pig it opens up to a frame's flight behind it,
+  and on the ground up to as much further on, under it. `leftAt` in
+  `lib/game/roundFlight.ts`. 10 MACHINE GUN's and 13 SUPER SHOTGUN's
   have an arm that makes no effect (0x434DEB). `lib/game/roundPuff.ts`, off
   `detonated`; `unit/roundPuff.spec.ts`, `unit/dartGround.spec.ts`.
 - **The 11 SNIPER RIFLE's round ends in row 18: three rings in one place, red,
@@ -266,7 +273,8 @@
   (0x434DCD), whose Init arm 0x489075 reads parameter row 18 (`effects/rows.md`,
   § Row 18). Stages F, G and H, on frames 1, 3 and 4: each from radius 0 growing
   40 a frame, width 0 growing 10, age step 8, so twice as long and three times
-  as wide as the other guns' at its end, in (16,0,0), (17,8,0) and (21,20,6).
+  as wide as the other guns' at its end, in (16,0,0), (17,8,0) and (21,20,6), each
+  wrapping for its first three frames.
   `SNIPER_ROUND_EFFECT` in `lib/game/effects.ts`; `unit/roundPuff.spec.ts`, and
   `e2e/002/round-puff.spec.ts` reads both guns' rings on the canvas, from below,
   the one side a ring shows.

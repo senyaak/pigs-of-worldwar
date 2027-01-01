@@ -28,7 +28,8 @@ import { waterSkipKick } from './grenade'
 import { surfaceCrossing } from './groundSegment'
 import { cellsOf } from './mapCells'
 import type { Projectile, Shot } from './projectile'
-import { clampHeight, fall, flyFrames, pastEdge } from './roundFlight'
+import { clampHeight, fall, flyFrames, leftAt, pastEdge, putBack } from './roundFlight'
+import { frameEnd } from './roundSweep'
 import type { TerrainQuery } from './terrain'
 import { WATER_DOUSE_SPEED, contactSpeed } from './waterContact'
 import type { Mines } from './mines'
@@ -179,10 +180,8 @@ export function endDartFrame(shot: Shot, flight: DartFlight, world: DartWorld, e
   flight.frames++
   clampHeight(shot)
   if (pastEdge(shot)) {
-    // Put back on its stored x and z, the last frame's end made whole, and over there
-    // (0x436110..0x43614C).
-    shot.x = Math.trunc(flight.from.x)
-    shot.z = Math.trunc(flight.from.z)
+    // Put back, and over there (0x436110..0x43614C).
+    putBack(shot, flight.from)
     return 'air'
   }
   flight.from = { x: shot.x, y: shot.y, z: shot.z }
@@ -206,6 +205,8 @@ export function flyDart(
     delta,
     world.reach,
     (from, way) => {
+      /** Worked out before the ground's response turns the dart's velocity. */
+      const left = leftAt(frameEnd(shot, way), way.from)
       /** The ground this frame has crossed already, answered once and only if a body is
        * met: with none it waits for the frame's end. */
       const ground: { met: ReturnType<typeof meetGround> | undefined } = { met: undefined }
@@ -213,12 +214,14 @@ export function flyDart(
         if (ground.met === undefined) ground.met = meetGround(shot, flight, world, emit)
         return ground.met === 'ground'
       })
-      if (ground.met) return { end: ground.met, body }
-      return body && { end: body, body: null }
+      if (ground.met) return { end: ground.met, body, left }
+      return body && { end: body, body: null, left }
     },
     () => {
       const end = endDartFrame(shot, flight, world, emit)
-      return end && { end, body: null }
+      if (end === null) return null
+      // At the edge it is put back already.
+      return { end, body: null, left: end === 'air' ? { x: shot.x, y: shot.y, z: shot.z } : leftAt(shot, flight.from) }
     }
   )
 }

@@ -12,7 +12,6 @@ import { AIM_UNITS } from '../src/lib/game/aim'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import { createBullets } from '../src/lib/game/bullets'
-import { burstPoint } from '../src/lib/game/burstPoint'
 import { createEffectField } from '../src/lib/game/effectField'
 import type { EffectField } from '../src/lib/game/effectField'
 import { ROUND_EFFECT, SNIPER_ROUND_EFFECT } from '../src/lib/game/effects'
@@ -62,17 +61,27 @@ const pigAt = (at: Point): Pig =>
     drop: null
   }) as unknown as Pig
 
+const shooterOf = (skill: number): Pig => ({ ...pigAt({ x: 0, y: 0, z: 0 }), id: 1, holding: skill })
+
 interface Ended {
   events: BattleEvent[]
   field: EffectField
-  /** Where the round stood at the end of each frame it flew. */
+  /** Where the round stood after each step it flew. */
   way: Point[]
 }
 
-/** Loose one round of `skill` and step it a frame at a time until it is over, with the
+/** Loose one round of `skill` and step it, a frame at a time, until it is over, with the
  * engine's own wiring of its end to the effects (lib/game/engine.ts): `detonated` in, a
- * puff out. */
-function shoot(skill: number, at: Point, aim: number, query: TerrainQuery, pigs: Pig[] = []): Ended {
+ * puff out. A dart is FIRED, which alone gives it a dart's flight (lib/game/dart.ts);
+ * a gun's round is let go by itself, one of its volley or burst. */
+function shoot(
+  skill: number,
+  at: Point,
+  aim: number,
+  query: TerrainQuery,
+  pigs: Pig[] = [],
+  step: number = FRAME_SECONDS
+): Ended {
   const events: BattleEvent[] = []
   const field = createEffectField(() => 0)
   const bullets = createBullets(
@@ -84,7 +93,7 @@ function shoot(skill: number, at: Point, aim: number, query: TerrainQuery, pigs:
       query,
       obstacles: NO_OBSTACLES,
       mines: { tread: () => false },
-      pose: NO_POSE,
+      pose: { ...NO_POSE, boneToWorld: () => ({ ...at }) },
       random: () => 0.5
     },
     (event) => {
@@ -92,12 +101,13 @@ function shoot(skill: number, at: Point, aim: number, query: TerrainQuery, pigs:
       if (event.kind === 'detonated') field.roundOver(event.projectile, event.at)
     }
   )
-  expect(bullets.release(skill, at, 0, aim, undefined)).toBe(true)
+  const gone = DARTS.includes(skill) ? bullets.fire(shooterOf(skill), aim) : bullets.release(skill, at, 0, aim, undefined)
+  expect(gone).toBe(true)
   const way = [{ ...at }]
   for (let frame = 0; bullets.live().length > 0; frame++) {
     expect(frame, `skill ${skill} never ended`).toBeLessThan(500)
     const [shot] = bullets.live()
-    bullets.update(FRAME_SECONDS)
+    bullets.update(step)
     way.push({ x: shot.x, y: shot.y, z: shot.z })
   }
   return { events, field, way }
@@ -109,38 +119,61 @@ const ended = (events: BattleEvent[]): Extract<BattleEvent, { kind: 'shotLanded'
 /** The rows of what is up, and where it stands. */
 const puffs = (field: EffectField): { row: HitEffect | null; at: Point }[] => field.all().map(({ row, at }) => ({ row, at }))
 
+/** The one puff of `row` that is up stands at `place`, in whole numbers, to the one a
+ * sine off the exe's table may make of it. */
+const expectPuff = (field: EffectField, row: HitEffect, place: Point, label: string): void => {
+  const up = puffs(field)
+  expect(up.map((one) => one.row), label).toEqual([row])
+  const [{ at }] = up
+  for (const axis of ['x', 'y', 'z'] as const) {
+    expect(Number.isInteger(at[axis]), `${label}, ${axis} whole`).toBe(true)
+    expect(Math.abs(at[axis] - place[axis]), `${label}, ${axis} ${at[axis]}`).toBeLessThanOrEqual(1)
+  }
+}
+
 const FROM: Point = { x: 0.6, y: -160, z: 0.6 }
 /** Two and a bit frames off, in the way of a level round. */
 const TARGET: Point = { x: 0, y: 0, z: 700 }
 /** 1000 short of the edge: a round of 299 a frame is past 15871 on its fourth frame. */
 const NEAR_THE_EDGE: Point = { x: 0, y: -160, z: 14871 }
 
-/** A round's three ends but the water, and what the exe calls each. */
-const ENDS: { where: string; hit: string; end: (skill: number) => Ended }[] = [
+// exe: weapons/fire/blast-push-projectile.md § When it runs (0x4A8945, 0x4A8955, 0x4A8990)
+// and movement/sweep-point-mover.md § How the fine walk steps it: the destructor reads the
+// place (0x432862..0x4328A8) where the step that found the contact put the round, a whole
+// frame of 299 on (0x4C2030's rows), and no one puts a point back.
+/** Its second frame's end, down at 22.5 degrees: 2 x 299 x cos, and -160 + 2 x 299 x sin. */
+const UNDER_THE_GROUND: Point = { x: 0, y: 69, z: 553 }
+/** Its third frame's end, level, the pig's near face being 620 off: 3 x 299. */
+const BEHIND_THE_PIG: Point = { x: 0, y: -160, z: 897 }
+/** exe: 0x436110..0x43613E: the third frame's end again, the fourth being past the edge. */
+const INSIDE_THE_EDGE: Point = { x: 0, y: -160, z: 14871 + 3 * 299 }
+
+/** A round's three ends but the water, what the exe calls each, and where its puff is. */
+const ENDS: { where: string; hit: string; place: Point; end: (skill: number) => Ended }[] = [
   // exe: 0x437F31 — dry ground.
-  { where: 'the ground', hit: 'hard', end: (skill) => shoot(skill, FROM, DOWN, FIELD) },
+  { where: 'the ground', hit: 'hard', place: UNDER_THE_GROUND, end: (skill) => shoot(skill, FROM, DOWN, FIELD) },
   // exe: 0x438462 — any body, a pig among them, in the update that finds the contact.
-  { where: 'a pig', hit: 'flesh', end: (skill) => shoot(skill, FROM, LEVEL, FIELD, [pigAt(TARGET)]) },
+  { where: 'a pig', hit: 'flesh', place: BEHIND_THE_PIG, end: (skill) => shoot(skill, FROM, LEVEL, FIELD, [pigAt(TARGET)]) },
   // exe: 0x436110..0x43614C — past the edge, finished in the same update.
-  { where: "the map's edge", hit: 'air', end: (skill) => shoot(skill, NEAR_THE_EDGE, LEVEL, LOW) }
+  { where: "the map's edge", hit: 'air', place: INSIDE_THE_EDGE, end: (skill) => shoot(skill, NEAR_THE_EDGE, LEVEL, LOW) }
 ]
 
-for (const { where, hit, end } of ENDS) {
-  test(`#1017 R1, R3, R4: a gun's round or a dart that ends at ${where} leaves effect 0x3F there`, { tag: '@nodata' }, () => {
+for (const { where, hit, place, end } of ENDS) {
+  test(`#1017 R1, R3, R4: a gun's round or a dart that ends at ${where} leaves effect 0x3F where its frame ended`, { tag: '@nodata' }, () => {
     for (const skill of [...GUNS, ...DARTS]) {
-      const { events, field, way } = end(skill)
+      const { events, field } = end(skill)
       expect(ended(events).map((one) => one.hit), `skill ${skill}`).toEqual([hit])
       // exe: weapons/round-arms.md, 0x434D73, 0x434D93..0x434DDB — one effect, 0x3F, at
       // the round's own place, whole (0x432862, 0x432889, 0x4328A8).
-      expect(puffs(field), `skill ${skill}`).toEqual([{ row: ROUND_EFFECT, at: burstPoint(way[way.length - 1]) }])
+      expectPuff(field, ROUND_EFFECT, place, `skill ${skill}`)
     }
   })
 
-  test(`#1017 R2: an 11 SNIPER RIFLE round that ends at ${where} leaves effect 0x40 there`, { tag: '@nodata' }, () => {
-    const { events, field, way } = end(SNIPER_RIFLE)
+  test(`#1017 R2: an 11 SNIPER RIFLE round that ends at ${where} leaves effect 0x40 where its frame ended`, { tag: '@nodata' }, () => {
+    const { events, field } = end(SNIPER_RIFLE)
     expect(ended(events).map((one) => one.hit)).toEqual([hit])
     // exe: weapons/round-arms.md, 0x434DA2, 0x434DCD.
-    expect(puffs(field)).toEqual([{ row: SNIPER_ROUND_EFFECT, at: burstPoint(way[way.length - 1]) }])
+    expectPuff(field, SNIPER_ROUND_EFFECT, place, 'skill 11')
   })
 
   test(`#1017 UNCHANGED: a round of 10 or 13 that ends at ${where} leaves none`, { tag: '@nodata' }, () => {
@@ -163,6 +196,40 @@ test('#1017 R4: at the edge it stands on the x and z of the frame before', { tag
     expect(at.x, `skill ${skill}`).toBe(0)
     expect(at.y, `skill ${skill}`).toBe(-160)
     expect(Math.abs(at.z - (14871 + 3 * 299)), `skill ${skill}`).toBeLessThanOrEqual(1)
+  }
+})
+
+test('#1017 R1, R3: a battle stepped finer than a frame puts it in the same place', { tag: '@nodata' }, () => {
+  for (const skill of [...GUNS, ...DARTS]) {
+    const ground = shoot(skill, FROM, DOWN, FIELD, [], 1 / 60)
+    expectPuff(ground.field, ROUND_EFFECT, UNDER_THE_GROUND, `skill ${skill}, the ground`)
+    const pig = shoot(skill, FROM, LEVEL, FIELD, [pigAt(TARGET)], 1 / 60)
+    expectPuff(pig.field, ROUND_EFFECT, BEHIND_THE_PIG, `skill ${skill}, a pig`)
+  }
+})
+
+test('#1017 R3: a dart that meets the ground and a pig in one frame leaves it at that frame\'s end', { tag: '@nodata' }, () => {
+  // A pig sunk 150 into the ground, its box from z 420: the dart crosses the ground at
+  // z 387 and is in the box before its frame ends. The ground's response turns its
+  // velocity there, and never moves it (weapons/fire/static-contact-response.md, 0x414480).
+  for (const skill of DARTS) {
+    const { events, field } = shoot(skill, FROM, DOWN, FIELD, [pigAt({ x: 0, y: 150, z: 500 })])
+    expect(ended(events).map(({ hit, body }) => ({ hit, body })), `skill ${skill}`).toEqual([{ hit: 'hard', body: 'flesh' }])
+    expectPuff(field, ROUND_EFFECT, UNDER_THE_GROUND, `skill ${skill}`)
+  }
+})
+
+test('#1017 R1, R3, R4: a frame that met something and ends past the edge puts it back too', { tag: '@nodata' }, () => {
+  // exe: 0x43600D..0x43601E — the edge is asked in every state but 0 and 5, the spent
+  // round's 6 among them, before the destructor.
+  for (const skill of [...GUNS, ...DARTS]) {
+    const pig = shoot(skill, NEAR_THE_EDGE, LEVEL, LOW, [pigAt({ x: 0, y: 0, z: 15890 })])
+    expect(ended(pig.events).map((one) => one.hit), `skill ${skill}`).toEqual(['flesh'])
+    expectPuff(pig.field, ROUND_EFFECT, INSIDE_THE_EDGE, `skill ${skill}, a pig`)
+    // Its first frame ends at 15400 + 299 x cos = 15676, its second at 15952.
+    const ground = shoot(skill, { x: 0, y: -160, z: 15400 }, DOWN, FIELD)
+    expect(ended(ground.events).map((one) => one.hit), `skill ${skill}`).toEqual(['hard'])
+    expectPuff(ground.field, ROUND_EFFECT, { x: 0, y: 69, z: 15676 }, `skill ${skill}, the ground`)
   }
 })
 

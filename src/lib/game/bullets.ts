@@ -13,7 +13,7 @@
 // Game space (Y-down) throughout.
 
 import { DAMAGE_UNIT, burstTurnOn, damageOf, fireShot, firesOn, projectileOf } from './projectile'
-import { flyRound, isFlame } from './roundFlight'
+import { flyRound, isFlame, leftAt } from './roundFlight'
 import { dousedByWater } from './waterContact'
 import { sinkFor, startSink } from './waterSink'
 import { flyDart, isDart, launchDart } from './dart'
@@ -738,7 +738,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * lib/game/dart.ts, and only `meets` here. */
   const land = (shot: Shot, from: Point, way: FrameWay): RoundEnd | null => {
     const shape = shapeOf(shot)
-    if ('point' in shape) return answered(shot, null, pointMeets(shot, from, way, standingBy(shot, shot, SUBSTEP)))
+    if ('point' in shape) {
+      const over = answered(shot, null, pointMeets(shot, from, way, standingBy(shot, shot, SUBSTEP)))
+      return over && { ...over, left: leftAt(frameEnd(shot, way), way.from) }
+    }
     // A FLAME AND THE 15 ROCKET HAVE A SIZE, and a frame of theirs that meets a body ends
     // where the sweep leaves them: put back short of the body, when their middle goes into
     // it from outside. The ground is asked there, with their own shape, and not on the way
@@ -747,7 +750,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     if (swept.met.length === 0) return answered(shot, null, [])
     if (!swept.arrived) {
       const loose = meets(shot, [], () => false)
-      return loose && { end: loose, body: null }
+      return loose && { end: loose, body: null, left: { x: shot.x, y: shot.y, z: shot.z } }
     }
     shot.x = swept.at.x
     shot.y = swept.at.y
@@ -755,7 +758,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     return answered(shot, swept.body, swept.met)
   }
 
-  /** What a round ends in, of the ground and of the bodies it `reached`.
+  /** What a round ends in where it is, of the ground and of the bodies it `reached`.
    *
    * THE GROUND ANSWERS FIRST. The sweep asks it last, after every body (0x40751B,
    * 0x4076C5), but each touch is put at the head of one list (0x409D24..0x409D37) and
@@ -767,8 +770,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const answered = (shot: Shot, own: SolidBody | null, reached: readonly Standing[]): RoundEnd | null => {
     const ground = landscape(shot, own)
     const body = meets(shot, reached, () => ground === 'hard')
-    if (ground !== null) return { end: ground, body }
-    return body && { end: body, body: null }
+    const left = { x: shot.x, y: shot.y, z: shot.z }
+    if (ground !== null) return { end: ground, body, left }
+    return body && { end: body, body: null, left }
   }
 
   /** The water put it out: it stops dead where it touched, on the line, and
@@ -842,9 +846,10 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    *
    * `body` is what the same step's sweep met beside the ground or the water that ended
    * it, and its noise is heard after theirs, as it would be alone: the ROCKET's touch
-   * has none, nor a flame's on anything but a pig.
+   * has none, nor a flame's on anything but a pig. `left` is where the destructor finds
+   * the round (`RoundEnd`).
    */
-  const tellEnd = (shot: Shot, end: ShotEnd | 'air', ownSound: boolean, body: Struck | null): void => {
+  const tellEnd = (shot: Shot, end: ShotEnd | 'air', ownSound: boolean, body: Struck | null, left: Point): void => {
     const at = { x: shot.x, y: shot.y, z: shot.z }
     const row = projectileOf(shot.skill)
     const flame = row !== null && isFlame(row.kind) && end !== 'water'
@@ -860,7 +865,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
     // Its destructor runs whatever ended it, but not in water (0x4328C9). The
     // ROCKET's that met nothing is `goesOff`'s gap (#899).
     if (row === null || end === 'water' || (goesOffOnTouch(row.kind) && !goesOff(shot, end))) return
-    emit({ kind: 'detonated', at: burstPoint(shot), projectile: row.kind, damage: row.damage })
+    emit({ kind: 'detonated', at: burstPoint(left), projectile: row.kind, damage: row.damage })
   }
 
   /** …and its burst (`explode`, lib/game/blast.ts `burst`: the name is the
@@ -1045,6 +1050,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         let done: ShotEnd | 'air' | null = null
         /** What it met beside the ground or the water it ended in. */
         let body: Struck | null = null
+        /** Where its destructor finds it, when something stopped it. */
+        let left: Point | null = null
         /** Whether the arm that ended it played its own sound. */
         let ownSound = false
         if (flight) {
@@ -1055,6 +1062,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           ownSound = ended?.end === 'ground'
           done = ended === null ? null : ended.end === 'ground' ? 'hard' : ended.end
           body = ended?.body ?? null
+          left = ended?.left ?? null
         } else {
           const row = projectileOf(shot.skill)
           if (!row) throw new Error(`a round of skill ${shot.skill} is not a gun's`)
@@ -1065,6 +1073,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           const ended = flyRound(shot, row.kind, delta, SUBSTEP, (from, way) => land(shot, from, way))
           done = ended === 'air' || ended === null ? ended : ended.end
           body = ended === 'air' || ended === null ? null : ended.body
+          left = ended === 'air' || ended === null ? null : ended.left
         }
         if (done) {
           if (done !== 'air') touched(shot)
@@ -1074,7 +1083,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // camera's beat wants the spot, and the EAR wants to know which
           // (lib/game/battle.ts, audio/battleAudio.ts).
           const blows = goesOff(shot, done)
-          tellEnd(shot, done, ownSound || blows, body)
+          tellEnd(shot, done, ownSound || blows, body, left ?? shot)
           // The water does not end it: it sinks first.
           if (done === 'water') douse(shot)
           else {
