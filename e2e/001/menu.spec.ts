@@ -24,7 +24,7 @@ import { PHASE_ENV, TMP, launchApp, openAssets } from '../launch'
 import { expect, leaveBattle, test, toMenu } from '../app'
 import { tap } from '../controller'
 import { holdClock, letClockGo } from '../heldClock'
-import { choose, doubleClick, goBack, labels, lightBar, nudge, opens, selection, startGame } from '../menu'
+import { choose, doubleClick, goBack, labels, lightBar, nudge, opens, selection, standing, startGame } from '../menu'
 import type { Screen } from '../menu'
 import { FRAME_SECONDS } from '../../src/lib/game/ballistics'
 
@@ -135,19 +135,38 @@ test('ONE PLAYER is a screen of its own — NEW GAME, LOAD GAME, PROVING GROUND'
   await expect(page.locator('#menu')).toBeVisible()
   expect(await page.evaluate(() => window.pow!.menu!.flipping()), 'the menu is not leaving').toBe(false)
 
-  // ESC goes straight there instead, from however deep (0x47ED5F), and then
-  // BACKSPACE on it opens the record ESC left (0x42DE60).
+  // ESC goes there too (0x47ED5F), and then BACKSPACE on it opens the record
+  // ESC left (0x42DE60), whose own way back still stands.
+  await choose(page, 'ONE PLAYER')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await standing(page, 'onePlayer')
+  await tap(page, 'menuEscape')
+  await expect(page.locator('#menu')).toBeVisible()
+  await goBack(page, 'menu')
+  await expect(page.locator('#oneplayer')).toBeVisible()
+  await goBack(page, 'onePlayer')
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // ESC goes straight there from however deep. But a link to LOAD GAME is never
+  // followed: after ESC left that, BACKSPACE asks REALLY QUIT? in its place, on
+  // YES (0x42DB0E..0x42DB62; docs/facts/menu-back-keys.md).
   await choose(page, 'ONE PLAYER')
   await expect(page.locator('#oneplayer')).toBeVisible()
   await choose(page, 'LOAD GAME', 'onePlayer')
   await expect(page.locator('#load')).toBeVisible()
+  await standing(page, 'loadScreen')
   await tap(page, 'menuEscape')
   await expect(page.locator('#menu')).toBeVisible()
   await goBack(page, 'menu')
-  await expect(page.locator('#load')).toBeVisible()
-  await goBack(page, 'loadScreen')
-  await expect(page.locator('#oneplayer')).toBeVisible()
-  await goBack(page, 'onePlayer')
+  await expect(page.locator('#reallyquit')).toBeVisible()
+  await expect(page.locator('#load'), 'LOAD GAME is not come back to').toBeHidden()
+  await expect.poll(() => labels(page, 'reallyQuit')).toEqual(['YES', 'NO'])
+  expect(await selection(page, 'reallyQuit'), 'it opens on YES').toBe(0)
+  // exe: record 24's YES is action 1 to record 1, the MAIN MENU
+  // (`frontend/confirm-box.md`). Its NO is the squad, which
+  // squad-without-army.spec.ts walks.
+  await choose(page, 'YES', 'reallyQuit')
+  await expect(page.locator('#reallyquit')).toBeHidden()
   await expect(page.locator('#menu')).toBeVisible()
 
   expect(app.errors()).toEqual([])
