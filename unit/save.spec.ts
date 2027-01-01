@@ -6,6 +6,7 @@
 // that is eight again before every mission, and DRAFT off `fetext` 0x113.
 
 import { test, expect } from '@playwright/test'
+import { seeded } from '../src/lib/game/random'
 
 import { CAMPAIGN, CAMPAIGN_LENGTH, MAP_NAMES, mapAt, mapId, missionNameIndex } from '../src/lib/game/missions'
 import { RETURNING, SQUAD_SIZE, fall, newSquad, regroup, standing, standingCount, voiced } from '../src/lib/game/roster'
@@ -70,7 +71,7 @@ test('a squad is eight, and it is eight again after a mission', { tag: '@nodata'
   fall(squad, 0)
   expect(standingCount(squad)).toBe(5)
 
-  const { squad: next, drafts, returned } = regroup(squad, 0, 0)
+  const { squad: next, drafts, returned } = regroup(squad, 0, 0, seeded(1))
   expect(next).toHaveLength(SQUAD_SIZE)
   expect(standingCount(next)).toBe(SQUAD_SIZE)
   // Three went down and the last RETURNING of them get up — in slot order.
@@ -83,7 +84,7 @@ test('the fallen who stay down are replaced by the bottom of the bench, the DRAF
   fall(squad, 3)
   fall(squad, 5)
   fall(squad, 0)
-  const { squad: next } = regroup(squad, 0, 0)
+  const { squad: next } = regroup(squad, 0, 0, seeded(1))
   // JONES and SMITH were the last two down and kept their names and their
   // place; GINGER — slot 3, the first to fall — is gone for good, and the
   // fill swaps the DRAFT it recruits into that slot with slot 8 − 1
@@ -103,7 +104,7 @@ test('the drafts keep counting for the life of the campaign', { tag: '@nodata' }
     fall(squad, 0)
     fall(squad, 1)
     fall(squad, 2)
-    ;({ squad, drafts } = regroup(squad, drafts, 0))
+    ;({ squad, drafts } = regroup(squad, drafts, 0, seeded(1)))
   }
   expect(drafts).toBe(3)
   // Each mission slot 0 is lost and the pig at the bottom steps into it
@@ -121,7 +122,7 @@ test('a finished mission steps the campaign and regroups, in that order', { tag:
 
   const squad = save.squad
   fall(squad, 7)
-  const after = finishMission(save, squad, 5, '2026-08-13T00:30:00.000Z')
+  const after = finishMission(save, squad, 5, '2026-08-13T00:30:00.000Z', seeded(1))
   expect(after.position).toBe(1)
   expect(nextMap(after)).toBe('ESTU')
   // exe: the enemy is stamped by the debrief's accept (0x484F2E), and the
@@ -138,7 +139,7 @@ test('#706 a campaign won through with nobody down goes round to position 1, nev
   let save = newGame('TEAM', 0, squadOf(), '2026-08-13T00:00:00.000Z')
   for (let mission = 0; mission < CAMPAIGN_LENGTH; mission++) {
     expect(isComplete(save)).toBe(false)
-    save = finishMission(save, save.squad, 0, '2026-08-13T00:00:00.000Z')
+    save = finishMission(save, save.squad, 0, '2026-08-13T00:00:00.000Z', seeded(1))
   }
   // exe: at 26 on the first lap with two or fewer fallen the lap byte becomes
   // 1 and the position 1 (0x450A23..0x450A3D, army/campaign-lap.md § 1).
@@ -151,7 +152,7 @@ test('#706 R6 FINAL won with three down stops the campaign at 26 for good', { ta
   const squad = squadOf()
   for (const slot of [0, 1, 2]) fall(squad, slot)
   const save = { ...newGame('TEAM', 0, squad, '2026-08-13T00:00:00.000Z'), position: CAMPAIGN_LENGTH - 1, tokens: 40 }
-  const after = finishMission(save, squad, 55, '2026-08-13T00:00:00.000Z')
+  const after = finishMission(save, squad, 55, '2026-08-13T00:00:00.000Z', seeded(1))
   // exe: three or more fallen on the first lap leave the position at 26 and
   // the lap byte 0 (0x450A2E, 0x450A63..0x450A6A); the points stay.
   expect([after.position, after.lap, after.tokens]).toEqual([CAMPAIGN_LENGTH, FIRST_LAP, 55])
@@ -228,12 +229,12 @@ test('#706 a lap byte past 2 is no save at all', { tag: '@nodata' }, () => {
   expect(parse(serialise({ ...save, lap: 3 }, newArmySettings()))).toBeNull()
 })
 
-test('#699 a draft takes its identity as its face and the team\'s nation as its origin', { tag: '@nodata' }, () => {
+test('a draft takes its identity as its face and the team\'s nation as its origin', { tag: '@nodata' }, () => {
   const squad = newSquad(NAMES, [8, 2, 4, 1, 3, 7, 5, 6], 2)
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
-  const { squad: next } = regroup(squad, 0, 2)
+  const { squad: next } = regroup(squad, 0, 2, seeded(1))
   // exe: `Recruit` 0x482720 runs the name roller (0x482765), whose row of an
   // ordinary nation is `{k, k, k, nation}` (0x4D3040).
   const draft = next[SQUAD_SIZE - 1]
@@ -363,7 +364,7 @@ test('#703 R3: a won mission keeps no record of its medals or its squad', { tag:
   // steps the position and pays its award, and there is nothing to replay or
   // bank against (frontend/cheat-mission-select.md, 0x42C106).
   const save = { ...newGame('PIGS', 0, squadOf(), '2026-08-26T00:00:00Z'), position: 3, tokens: 10 }
-  const won = finishMission(save, save.squad, 12, '2026-08-26T00:01:00Z')
+  const won = finishMission(save, save.squad, 12, '2026-08-26T00:01:00Z', seeded(1))
   expect(won.position).toBe(4)
   expect(won.tokens).toBe(12)
   expect(Object.keys(won)).not.toContain('medals')
@@ -495,7 +496,7 @@ test('#91 a career chosen goes through a write and a read, and is a yes or a no'
 
 test("a won mission puts each fielded pig's rotations on the roster, by slot", { tag: '@nodata' }, () => {
   const save = newGame('CHATTY', 0, squadOf(), '2026-12-08T00:00:00.000Z')
-  const after = finishMission(save, voiced(save.squad, [SPOKEN]), 0, '2026-12-08T00:30:00.000Z')
+  const after = finishMission(save, voiced(save.squad, [SPOKEN]), 0, '2026-12-08T00:30:00.000Z', seeded(1))
   expect(after.squad[0].rotations).toEqual(SPOKEN)
   expect(reread(serialise(after, newArmySettings())).squad[0].rotations).toEqual(SPOKEN)
 })
@@ -507,7 +508,7 @@ test('a pig that gets up keeps its rotations; a DRAFT starts fresh', { tag: '@no
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
-  const { squad: next } = regroup(squad, 0, 0)
+  const { squad: next } = regroup(squad, 0, 0, seeded(1))
   // DEN came back with everything it had — the slot is the record, and the
   // swap that packs the survivors moves all 64 bytes of it (0x482852).
   expect(next.find((pig) => pig.name === 'DEN')).toMatchObject({

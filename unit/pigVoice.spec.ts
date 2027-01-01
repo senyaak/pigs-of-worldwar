@@ -99,7 +99,7 @@ const marker = (side: number, player: boolean, x = 0): MapObject => {
 test('a squad hands each pig the voice its name ROW earns', { tag: '@nodata' }, () => {
   const teams: Team[] = [
     { name: 'TOMMYS', pigNames: ['JONES', 'DEN', 'BASIL', 'GINGER', 'MONTY'] },
-    { name: 'LES', pigNames: ['PIERRE', 'JACQUES', 'ANDRE', 'RENE', 'CLAUDE'] }
+    { name: 'LES', pigNames: ['PIERRE', 'JACQUES', 'ANDRE', 'RENE', 'CLAUDE', 'MARCEL', 'LUC', 'YVES', 'GUY'] }
   ]
   const objects = [
     marker(0, true, 1),
@@ -119,8 +119,9 @@ test('a squad hands each pig the voice its name ROW earns', { tag: '@nodata' }, 
     ]
   })
   expect(squads[0].pigVoices).toEqual([3, 1])
-  // The enemy takes its own nation's list in order.
-  expect(squads[1].pigVoices).toEqual([1, 2])
+  // The enemy's are rolled, and each name still brings its own voice (exe:
+  // 0x482604..0x48263F, one row gives both).
+  expect(squads[1].pigVoices).toEqual(squads[1].pigNames.map((name) => teams[1].pigNames.indexOf(name) + 1))
 })
 
 test('a DRAFTED pig, whose name is nobody\'s row, speaks with its identity', { tag: '@nodata' }, () => {

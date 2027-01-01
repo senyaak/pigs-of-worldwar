@@ -119,14 +119,24 @@ export interface Strikes {
   /** What the last strike measured, or null before there has been one. */
   lastStrike(): StrikeReport | null
   /** The pig swinging was hurt, for any amount but none: a swing still in its
-   * wind-up never starts (`Attack.hurt`, lib/game/attack.ts). */
+   * wind-up, or waiting for the pig's shout after it, never starts
+   * (`Attack.hurt`, lib/game/attack.ts). One that has goes on: its blows are the
+   * clip's own events. */
   hurt(): void
+  /** The pig swinging was thrown: the flight's clip took the swing's place
+   * (0x470CF5), and no blow still to come does. */
+  thrown(actor: Pig): void
+  /** Whether the pig is still saying a line, which the swing waits out
+   * (0x46DBD6, lib/game/melee.ts `advanceSwing`). */
+  setSpeaking(saying: boolean): void
   /** Forget any swing — a new turn, or a warp. */
   reset(): void
 }
 
 export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
   let state: SwingState | null = null
+  /** Whether the pig is still saying its line, as of this frame. */
+  let speaking = false
   /** Who this swing has already caught: the exe sets `[pig+0x1b0]` on a
    * struck pig and clears it on every pig at the last strike (event id 70),
    * so one swing lands on a body once however many frames it sweeps over it. */
@@ -282,6 +292,13 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
     }
   }
 
+  /** The swing is over. The last bayonet puts the rifle away: the exe calls
+   * `ReadyWeapon(0)` where the rounds in hand have run out (0x46e404). */
+  const over = (actor: Pig, skill: number): void => {
+    state = null
+    if (amountOf(actor.carrying, skill) === 0) actor.holding = null
+  }
+
   return {
     begin(pig) {
       if (state) return false
@@ -292,20 +309,27 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       return state !== null
     },
     running: () => state !== null,
-    swinging: () => state !== null && state.waiting <= 0,
+    swinging: () => state !== null && state.started,
     lastStrike: () => report,
     hurt() {
-      if (state !== null && state.waiting > 0) state = null
+      if (state !== null && !state.started) state = null
+    },
+    thrown(actor) {
+      if (state !== null && state.started) over(actor, state.skill)
+    },
+    setSpeaking(saying) {
+      speaking = saying
     },
     reset() {
       state = null
+      speaking = false
       already = new Set()
     },
     update(delta, actor) {
       const swing = state
       if (!swing) return
       const { skill } = swing
-      for (const event of advanceSwing(swing, delta)) {
+      for (const event of advanceSwing(swing, delta, speaking)) {
         if (event === 'start') {
           // `Pig::Attack` spends the round as the clip goes on, not when the
           // button went down (0x46975e) — and unlimited slots, which is the
@@ -320,10 +344,7 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
         } else if (event === 'release') {
           already = new Set()
         } else if (event === 'done') {
-          state = null
-          // The last bayonet puts the rifle away: the exe calls
-          // `ReadyWeapon(0)` where the rounds in hand have run out (0x46e404).
-          if (amountOf(actor.carrying, skill) === 0) actor.holding = null
+          over(actor, skill)
         }
       }
     }

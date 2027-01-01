@@ -34,11 +34,10 @@ import { blastReach } from './grenade'
 import type { BlastWorld } from './blast'
 import { isDead, remove } from './health'
 import { originY } from './body'
-import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
-import { spend } from './inventory'
+import { createGesture } from './gesture'
+import type { Gesture } from './gesture'
 import { SKILL } from './skills'
-import { weaponOf } from './weapons'
 import type { Pig } from './game'
 import type { Emit } from './events'
 import { pressMutter } from './pressMutter'
@@ -66,37 +65,23 @@ export const SACRIFICE_BLAST = 2048
 export const SACRIFICE_FORCE = 5200
 
 export interface SacrificeWorld extends BlastWorld {
-  /** How long every clip runs — the gesture is timed off clip 81 the way a
-   * heal is off 78 (lib/game/clips.ts). */
+  /** How long every clip runs: the blast is at the end of clip 81
+   * (lib/game/gesture.ts). */
   clips: ClipTiming[]
   /** The camera the arm puts on the blast, in mode 2 (lib/game/blastCamera.ts). */
   camera: Pick<BlastCamera, 'blast'>
 }
 
-export interface Sacrifice {
-  /** The fire key, with skill 51 in hand. False when one is already running.
-   * True STARTS the gesture; the pig is still alive when this returns. */
-  begin(pig: Pig): boolean
-  /** Whether the gesture is running — the pig is committed for its length. */
-  running(): boolean
-  /** Count the clip down, and blow up at the end of it. */
-  update(delta: number): void
-  /** A new turn, or a warp. A gesture cut short still goes off: the press was
-   * answered, the same rule the heal's `reset` follows. */
-  reset(): void
-}
+/** The press, the ten-frame fuse, clip 81 — "Hari Kiri" in the archive
+ * (`weapons/mines.md`) — and the blast at its END (lib/game/gesture.ts;
+ * `weapons/suicide.md`). The pig is alive until then. */
+export type Sacrifice = Gesture
 
 export function createSacrifice(world: SacrificeWorld, emit: Emit): Sacrifice {
-  /** The pig doing it and the seconds of clip left, or null. */
-  let pending: { pig: Pig; left: number } | null = null
-
   /** The pig out of the world, then the bang — the exe's own order, and the
    * order is the whole of why it does not take its own fifty: `burst` passes
    * over anything already dead. */
-  const blowUp = (): void => {
-    if (!pending) return
-    const { pig } = pending
-    pending = null
+  const blowUp = (pig: Pig): void => {
     const at = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
     // No `TakeDamage`: the arm takes the pig out of the world itself
     // (0x47CBD7..0x47CC01), so the training ground's floor, which is
@@ -120,37 +105,15 @@ export function createSacrifice(world: SacrificeWorld, emit: Emit): Sacrifice {
     world.camera.blast(pig)
   }
 
+  const gesture = createGesture({ skill: SKILL.SUICIDE, clips: world.clips, act: blowUp }, emit)
+
   return {
+    ...gesture,
     begin(pig) {
-      if (pending) return false
+      if (gesture.running()) return false
       // The press mutters first (lib/game/pressMutter.ts, 0x469547).
       pressMutter(pig, emit)
-      spend(pig.carrying, SKILL.SUICIDE)
-      // Clip **81** is the record's own attack clip for skill 51, and the
-      // archive's name for it is "Hari Kiri" (`weapons/mines.md` has the
-      // twenty-four-clip offset that reads it). **The exe plays the clip
-      // through and blasts at its END**: the arm is not run at the press but
-      // when the attack sequence runs out, after one pass of clip 81 (53
-      // frames after the fuse), through the end-of-sequence path 0x473600
-      // into the fire routine 0x479F60 (0x46E704 for a pig on foot) — `[exe]`
-      // `weapons/fire/press-camera.md` § How long it lasts, and
-      // `weapons/suicide.md`. `hide.ts` lands the same clip's deed at its end
-      // by the same path.
-      const clip = weaponOf(SKILL.SUICIDE).attackClip
-      emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
-      pending = { pig, left: clipSeconds(world.clips[clip]) }
-      // A world with no clips to time (a bare spec) has no beat to wait for.
-      if (pending.left <= 0) blowUp()
-      return true
-    },
-    running: () => pending !== null,
-    update(delta) {
-      if (!pending) return
-      pending.left -= delta
-      if (pending.left <= 0) blowUp()
-    },
-    reset() {
-      blowUp()
+      return gesture.begin(pig)
     }
   }
 }

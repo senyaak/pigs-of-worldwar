@@ -54,8 +54,8 @@
 
 import { amountOf, spend } from './inventory'
 import { SKILL } from './skills'
-import { weaponOf } from './weapons'
-import { clipSeconds } from './clips'
+import { createGesture } from './gesture'
+import type { Gesture } from './gesture'
 import { decoyBox } from './decoyBox'
 import type { Disguises } from './disguise'
 import type { ClipTiming } from './clips'
@@ -172,9 +172,10 @@ export interface Decoy {
   healBack: boolean
 }
 
-export interface Hides extends Disguises {
-  /** The use: the charge goes, the gesture clip (81) starts, and the
-   * disguise lands at its END. False mid-gesture. A pig still in the disguise
+export interface Hides extends Gesture, Disguises {
+  /** The use: the ten-frame fuse, the gesture clip (81) with the charge spent
+   * as it starts, and the disguise at its END (lib/game/gesture.ts). False
+   * mid-gesture. A pig still in the disguise
    * it started the battle in, on the battle's first turn, goes through it all
    * the same and keeps the one it has: `Pig::SetHidden(1)` does nothing to a
    * hidden pig (0x47D0C3).
@@ -185,13 +186,6 @@ export interface Hides extends Disguises {
    * instant path (0x47D790): the enemy's spies start the battle hidden and
    * nobody is watching them do it. */
   concealNow(pig: Pig): boolean
-  /** Whether the gesture clip is still holding the pig. */
-  running(): boolean
-  /** One frame; `actor` is the pig taking cover. */
-  update(delta: number, actor: Pig): void
-  /** A turn ending or a warp mid-gesture: the disguise lands now — the
-   * charge went at the use and the beat must not eat it. */
-  reset(actor: Pig): void
   /** Shed it — damage, a fling, death, or the wearer's own next turn.
    * Idempotent; quiet when the pig was not hiding. */
   reveal(pig: PigId): void
@@ -210,7 +204,7 @@ export interface HideWorld extends StrainParts {
   /** …and the centre of every pickup there is (`Scenery.listed`). */
   pickups: () => readonly Point[]
   /** What times the gesture clip — empty in a bare spec's world, where the
-   * disguise then lands at the use. */
+   * disguise then lands at the end of the fuse. */
   clips: ClipTiming[]
   /** The id the next object the battle makes takes, past every record's
    * (lib/game/scenery.ts `claimId`) — what a new decoy is numbered by. */
@@ -225,17 +219,8 @@ export interface HideWorld extends StrainParts {
  * 2026-08-28 out of the DLL's keyframe table). */
 export const STRAIN_PHASE = 2310
 
-/** …against the phase scale every clip event is authored in. */
-const CLIP_PHASE_UNITS = 4096
-
 export function createHide(world: HideWorld, emit: Emit): Hides {
   const standing = new Map<number, Decoy>()
-  /** Seconds left of the gesture clip. */
-  let playing = 0
-  /** Who owes a disguise — the pig, held from the use to the clip's end. */
-  let owing: Pig | null = null
-  /** Seconds until the clip's strain keyframe — 0 once fired or none due. */
-  let strainIn = 0
 
   /** Shed it; `goes` is how a decoy that wore out leaves (DecoyGoes), and
    * absent for every other reveal. */
@@ -271,53 +256,23 @@ export function createHide(world: HideWorld, emit: Emit): Hides {
     emit({ kind: 'hid', pig: pig.id })
   }
 
-  return {
-    begin(pig) {
-      if (playing > 0) return false
-      // The generic charge — moot for the Scout's unlimited slot, honest for
-      // anyone who found one in a crate.
-      spend(pig.carrying, SKILL.HIDE)
-      const clip = weaponOf(SKILL.HIDE).attackClip
-      emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
-      playing = clipSeconds(world.clips[clip])
-      // The strain rides the clip to its own keyframe, the way the
-      // pickpocket's whistle does.
-      strainIn = (playing * STRAIN_PHASE) / CLIP_PHASE_UNITS
-      owing = pig
-      // A bare spec's world has no clips to time: the disguise lands now.
-      if (playing <= 0) {
-        owing = null
-        conceal(pig)
-      }
-      return true
+  const gesture = createGesture(
+    {
+      skill: SKILL.HIDE,
+      clips: world.clips,
+      key: { phase: STRAIN_PHASE, run: (pig) => strain(world, pig, emit) },
+      act: conceal
     },
+    emit
+  )
+
+  return {
+    ...gesture,
     concealNow(pig) {
       if (pig.hidden) return false
       spend(pig.carrying, SKILL.HIDE)
       conceal(pig)
       return true
-    },
-    running: () => playing > 0,
-    update(delta, actor) {
-      if (playing <= 0) return
-      if (strainIn > 0) {
-        strainIn -= delta
-        if (strainIn <= 0) {
-          strainIn = 0
-          strain(world, actor, emit)
-        }
-      }
-      playing -= delta
-      if (playing > 0) return
-      playing = 0
-      owing = null
-      conceal(actor)
-    },
-    reset(actor) {
-      if (owing !== null) conceal(owing ?? actor)
-      owing = null
-      playing = 0
-      strainIn = 0
     },
     reveal,
     box({ id }) {

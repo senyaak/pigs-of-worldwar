@@ -40,11 +40,9 @@ import { SUICIDE_EFFECT_ID, burst } from './blast'
 import type { BlastWorld } from './blast'
 import { blastReach } from './grenade'
 import { originY } from './body'
-import { amountOf, spend } from './inventory'
+import { createGesture } from './gesture'
+import type { Gesture } from './gesture'
 import { SKILL } from './skills'
-import { weaponOf } from './weapons'
-import { FIRE_FUSE } from './shot'
-import { clipSeconds } from './clips'
 import type { ClipTiming } from './clips'
 import type { Pig } from './game'
 import type { Emit } from './events'
@@ -74,36 +72,12 @@ export interface ShockwaveWorld extends BlastWorld {
   holds: Pick<LaunchHolds, 'raise'>
 }
 
-export interface Shockwave {
-  /** The fire key, with skill 56 in hand. False while one is already under
-   * way; otherwise the fuse is lit, and it never refuses — there is no
-   * target to miss. */
-  begin(pig: Pig): boolean
-  /** Whether a use is under way — the fuse or the clip. The pig is committed
-   * for the whole of it. */
-  running(): boolean
-  /** Count the fuse and the clip down, and set the burst off at the end. */
-  update(delta: number): void
-  /** The pig using it was hurt, for any amount but none: a
-   * shockwave still in its fuse never goes off (`Attack.hurt`, lib/game/attack.ts). */
-  hurt(): void
-  /** A new turn, or a warp. A use cut short still goes off: the press was
-   * answered, the rule the other gestures follow (lib/game/suicide.ts). */
-  reset(): void
-}
+/** The fire key with skill 56 in hand: the fuse, clip 81, and the burst at its
+ * end (lib/game/gesture.ts). It never refuses but while one is under way, since
+ * there is no target to miss. */
+export type Shockwave = Gesture
 
 export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
-  /** The pig using it, which stage it is in, and the seconds left of that. */
-  let pending: { pig: Pig; stage: 'fuse' | 'clip'; left: number } | null = null
-
-  /** The fuse is out: `Pig::Attack` spends the slot and puts clip 81 on. */
-  const attack = (pig: Pig): number => {
-    spend(pig.carrying, SKILL.SHOCKWAVE)
-    const clip = weaponOf(SKILL.SHOCKWAVE).attackClip
-    emit({ kind: 'clip', pig: pig.id, index: clip, once: true })
-    return clipSeconds(world.clips[clip])
-  }
-
   /** The clip is out: the arm. The burst is centred on the pig, and the pig
    * is out of its sweep — the arm takes its body out of the physics as a shot's
    * does, for two frames (`weapons/fire/hero-five.md` § 56, 0x47CCC8, 0x47CCD6,
@@ -126,44 +100,7 @@ export function createShockwave(world: ShockwaveWorld, emit: Emit): Shockwave {
     )
     // …and then mode 2, the pig still the camera's subject (0x47CD26).
     world.camera.stand(pig)
-    // A slot a crate handed over runs out; the last one puts the hands away
-    // when the clip ends (0x46E3EE, `weapons/melee.md`), as the MEDIC's does.
-    if (amountOf(pig.carrying, SKILL.SHOCKWAVE) === 0) pig.holding = null
   }
 
-  /** Run whatever is left, at once. */
-  const finish = (): void => {
-    if (!pending) return
-    const { pig, stage } = pending
-    pending = null
-    if (stage === 'fuse') attack(pig)
-    land(pig)
-  }
-
-  return {
-    begin(pig) {
-      if (pending) return false
-      pending = { pig, stage: 'fuse', left: FIRE_FUSE }
-      return true
-    },
-    running: () => pending !== null,
-    update(delta) {
-      if (!pending) return
-      pending.left -= delta
-      if (pending.left > 0) return
-      if (pending.stage === 'fuse') {
-        // What overran the fuse comes off the clip, so the two add up.
-        const over = -pending.left
-        pending.stage = 'clip'
-        pending.left = attack(pending.pig) - over
-        // A world with no clips to time (a bare spec) has no clip to wait for.
-        if (pending.left > 0) return
-      }
-      finish()
-    },
-    hurt() {
-      if (pending?.stage === 'fuse') pending = null
-    },
-    reset: finish
-  }
+  return createGesture({ skill: SKILL.SHOCKWAVE, clips: world.clips, act: land }, emit)
 }

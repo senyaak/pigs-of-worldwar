@@ -28,6 +28,7 @@ import { createFreeze } from '../src/lib/game/freeze'
 import { ObstacleField } from '../src/lib/game/obstacles'
 import { pigBoxOn } from '../src/lib/game/pigBox'
 import { UNLIMITED } from '../src/lib/game/inventory'
+import { FIRE_FUSE } from '../src/lib/game/shot'
 import { SKILL } from '../src/lib/game/skills'
 import { NO_BODY } from '../src/lib/game/body'
 import { NO_POSE } from '../src/lib/game/pose'
@@ -68,6 +69,7 @@ const hiddenBy = (near: string | null, z = 0): { scout: Pig; hides: Hides; heard
     (event) => heard.push(event)
   )
   hides.begin(scout)
+  hides.update(FIRE_FUSE)
   return { scout, hides, heard }
 }
 
@@ -88,12 +90,13 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
   const scout = pigAt(100, 200)
   scout.carrying.push({ skill: SKILL.HIDE, amount: UNLIMITED })
   const heard: BattleEvent[] = []
-  // No clips to time: the disguise lands at the press, which is what a bare
-  // spec wants.
+  // No clips to time: the disguise lands at the end of the fuse, which is what
+  // a bare spec wants.
   const hides = createHide({ pigs: () => [scout], objects: [prop('BUSH1', 150, 200)], pickups: () => [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, (event) =>
     heard.push(event)
   )
   expect(hides.begin(scout)).toBe(true)
+  hides.update(FIRE_FUSE)
   expect(scout.hidden).toBe(true)
   expect(hides.decoys()).toHaveLength(1)
   expect(hides.decoys()[0]).toMatchObject({ pig: scout.id, model: 'BUSH1', x: 100, z: 200, yaw: 1.2 })
@@ -101,6 +104,7 @@ test('taking it hides the pig and stands the decoy; shedding it does the reverse
   // exe: 0x47D0BB..0x47D0C3 — `Pig::SetHidden(1)` on a hidden pig does nothing:
   // the use goes off, and the disguise stays the one it was.
   expect(hides.begin(scout)).toBe(true)
+  hides.update(FIRE_FUSE)
   expect(hides.decoys()).toHaveLength(1)
   expect(heard.filter((one) => one.kind === 'hid')).toHaveLength(1)
   hides.reveal(scout.id)
@@ -332,6 +336,8 @@ test('the cover lasts one round: the pig\'s own turn starting drops it', { tag: 
   const scout = pigAt(0, 0)
   const hides = createHide({ pigs: () => [scout], objects: [], pickups: () => [], clips: [], claimId: () => 1, pose: NO_POSE, random: () => 0, training: false }, () => {})
   hides.begin(scout)
+  hides.update(FIRE_FUSE)
+  expect(scout.hidden).toBe(true)
   hides.turnStarted(scout)
   expect(scout.hidden).toBe(false)
   expect(hides.decoys()).toHaveLength(0)

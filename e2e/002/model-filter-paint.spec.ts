@@ -28,99 +28,24 @@
 //   colour stops in one step near the far end.
 
 import type { Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 
 import { expect, test } from '../app'
 import { warp } from '../controller'
 import { holdClock, letClockGo } from '../heldClock'
-import { GAME_DIR } from '../launch'
 import { openBattle } from '../load'
-import { parseArchive } from '../../src/lib/formats/mad'
-import { parseModel } from '../../src/lib/formats/model'
-import type { Model } from '../../src/lib/formats/model'
-import { modelRotationY, parsePog } from '../../src/lib/formats/pog'
+import { CAMP, facesOf, fadedNow, lensFrom, lit, minus, modelOf, pixelsFrom, texelAt, toWorldOf } from '../modelFaces'
+import type { Look, Rgb, Vector } from '../modelFaces'
 import type { MapObject } from '../../src/lib/formats/pog'
-import { modelRepaint } from '../../src/lib/formats/repaint'
-import { parseTim } from '../../src/lib/formats/tim'
-import type { Tim } from '../../src/lib/formats/tim'
-import { asDrawn } from '../../src/lib/game/buildingSets'
 import { DetailLevel } from '../../src/lib/game/detailLevel'
-import { missionColoursFor } from '../../src/lib/game/missionColours'
-import { MODEL_SCALE } from '../../src/lib/game/scale'
 import { HEIGHT_SCALE } from '../../src/lib/game/terrain'
-import type { DebugHooks } from '../../src/renderer/src/input/pow'
 
 // Medium, where CAMP's firs are the TREEP the map places: High draws one of their
 // "H" versions in their stead (0x4A7240). At the largest Display Mode, for texels
 // wide enough to read a line across.
 test.use({ launch: { adaptor: 0, mode: { width: 1024, height: 768 }, detail: DetailLevel.Medium } })
 
-type Rgb = readonly [number, number, number]
-/** World space, Y up: the battle's root is game space turned half about x. */
-type Vector = readonly [number, number, number]
-
-const mapFile = (name: string): Buffer => readFileSync(path.join(GAME_DIR, 'Maps', name))
-
-const CAMP = parsePog(mapFile('CAMP.POG'))
-const MAD = mapFile('CAMP.MAD')
-const MTD = mapFile('camp.mtd')
-const MODELS = new Map(parseArchive(MAD).entries.map((entry) => [entry.name, entry]))
-/** In CAMP's colours, a little lighter than the file's (docs/facts/mission-colours.md). */
-const TIMS: Tim[] = parseArchive(MTD).entries.map((entry) =>
-  parseTim(MTD.subarray(entry.offset, entry.offset + entry.size), modelRepaint(missionColoursFor('CAMP')))
-)
-
-const modelOf = (name: MapObject['name']): Model => {
-  const part = (suffix: string): Buffer => {
-    const entry = MODELS.get(`${name}${suffix}`)
-    if (!entry) throw new Error(`CAMP.MAD has no ${name}${suffix}`)
-    return MAD.subarray(entry.offset, entry.offset + entry.size)
-  }
-  return parseModel(part('.VTX'), part('.NO2'), part('.FAC'))
-}
-
 const luminance = ([r, g, b]: Rgb): number => 0.299 * r + 0.587 * g + 0.114 * b
 const apart = (a: Rgb, b: Rgb): number => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
-
-const texelAt = (tim: Tim, x: number, y: number): { rgb: Rgb; alpha: number } => {
-  const at = (y * tim.width + x) * 4
-  return { rgb: [tim.rgba[at], tim.rgba[at + 1], tim.rgba[at + 2]], alpha: tim.rgba[at + 3] }
-}
-
-const minus = (a: Vector, b: Vector): Vector => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-const cross = (a: Vector, b: Vector): Vector => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0]
-]
-
-/** As three/props.ts places a record, then the battle's root, a half turn about
- * x: game (x, y, z) is world (x, -y, -z). A proper turn, so a face's front side
- * stays the side its corners wind counter-clockwise to. */
-function toWorldOf(record: MapObject): (at: Vector) => Vector {
-  const turn = modelRotationY(record.yaw)
-  const cos = Math.cos(turn)
-  const sin = Math.sin(turn)
-  return (at) => {
-    const x = at[0] * MODEL_SCALE
-    const y = at[1] * MODEL_SCALE
-    const z = at[2] * MODEL_SCALE
-    return [record.x + x * cos + z * sin, record.y * HEIGHT_SCALE - y, -(record.z - x * sin + z * cos)]
-  }
-}
-
-/** Where a point of a triangle lies, as three weights, on two coordinates; null
- * outside it. */
-function weights(corners: readonly (readonly [number, number])[], x: number, y: number): Vector | null {
-  const [a, b, c] = corners
-  const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
-  if (area === 0) return null
-  const one = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area
-  const two = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area
-  if (one < 0 || two < 0 || one + two > 1) return null
-  return [1 - one - two, one, two]
-}
 
 /** Two neighbouring texels of one face, where their centres lie in the world. */
 interface Pair {
@@ -131,6 +56,7 @@ interface Pair {
   to: Vector
   /** Out of the face, on the side it is drawn from: unit length. */
   normal: Vector
+  /** The two texels as the object light leaves them there (three/objectLight.ts). */
   a: Rgb
   b: Rgb
 }
@@ -139,85 +65,37 @@ interface Pair {
  * triangle of the record, that `wanted` takes. Only the groups the record draws
  * (a building set's see-through faces are not, lib/game/buildingSets.ts). */
 function pairsOf(record: MapObject, wanted: (a: ReturnType<typeof texelAt>, b: ReturnType<typeof texelAt>) => boolean): Pair[] {
-  const model = asDrawn(record.name, modelOf(record.name), TIMS)
-  const toWorld = toWorldOf(record)
   const pairs: Pair[] = []
-  for (const group of model.groups) {
-    const tim = TIMS[group.texture]
-    for (let start = group.start; start < group.start + group.count; start += 3) {
-      const corners = [0, 1, 2].map((k) => start + k)
-      // Half a texel in: a UV byte names its texel's centre (objects/prop-texturing.md
-      // § The UV, dll 0x10008862), so a texel's centre is at u + 0.5 here.
-      const uv = corners.map((c): [number, number] => [model.uvs[c * 2] + 0.5, model.uvs[c * 2 + 1] + 0.5])
-      const world = corners.map((c) =>
-        toWorld([model.positions[c * 3], model.positions[c * 3 + 1], model.positions[c * 3 + 2]])
-      )
-      const n = cross(minus(world[1], world[0]), minus(world[2], world[0]))
-      const length = Math.hypot(...n)
-      if (length === 0) continue
-      const normal: Vector = [n[0] / length, n[1] / length, n[2] / length]
-      // A look straight down or up has no up to turn by: leave lids and floors out.
-      if (Math.abs(normal[1]) > 0.7) continue
-      const at = (x: number, y: number): Vector | null => {
-        const w = weights(uv, x + 0.5, y + 0.5)
-        if (!w) return null
-        const axis = (k: 0 | 1 | 2): number => w[0] * world[0][k] + w[1] * world[1][k] + w[2] * world[2][k]
-        return [axis(0), axis(1), axis(2)]
-      }
-      const us = uv.map(([u]) => u)
-      const vs = uv.map(([, v]) => v)
-      for (let y = Math.max(0, Math.floor(Math.min(...vs))); y < Math.min(tim.height, Math.ceil(Math.max(...vs))); y++) {
-        for (let x = Math.max(0, Math.floor(Math.min(...us))); x < Math.min(tim.width, Math.ceil(Math.max(...us))); x++) {
-          const here = texelAt(tim, x, y)
-          for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-            if (nx < 0 || ny < 0 || nx >= tim.width || ny >= tim.height) continue
-            const there = texelAt(tim, nx, ny)
-            if (!wanted(here, there)) continue
-            const from = at(x, y)
-            const to = at(nx, ny)
-            if (!from || !to) continue
-            pairs.push({ record, texture: group.texture, texels: [[x, y], [nx, ny]], from, to, normal, a: here.rgb, b: there.rgb })
-          }
+  for (const face of facesOf(record)) {
+    const { texture, tim, normal, spans } = face
+    // A look straight down or up has no up to turn by: leave lids and floors out.
+    if (Math.abs(normal[1]) > 0.7) continue
+    for (let y = spans.y[0]; y <= spans.y[1]; y++) {
+      for (let x = spans.x[0]; x <= spans.x[1]; x++) {
+        const here = texelAt(tim, x, y)
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+          if (nx < 0 || ny < 0 || nx >= tim.width || ny >= tim.height) continue
+          const there = texelAt(tim, nx, ny)
+          if (!wanted(here, there)) continue
+          const from = face.at(x, y)
+          const to = face.at(nx, ny)
+          if (!from || !to) continue
+          pairs.push({
+            record,
+            texture,
+            texels: [[x, y], [nx, ny]],
+            from: from.world,
+            to: to.world,
+            normal,
+            a: lit(here.rgb, from.light),
+            b: lit(there.rgb, to.light)
+          })
         }
       }
     }
   }
   return pairs
 }
-
-interface Look {
-  eye: { x: number; y: number; z: number }
-  at: { x: number; y: number; z: number }
-}
-
-const lensFrom = (page: Page, look: Look): Promise<ReturnType<DebugHooks['lensFrom']>> =>
-  page.evaluate(({ eye, at }) => {
-    const { pow } = window
-    if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    return pow.debug.lensFrom(eye, at)
-  }, look)
-
-const pixelsFrom = (
-  page: Page,
-  look: Look,
-  spots: readonly (readonly [number, number])[],
-  without: readonly MapObject['id'][]
-): Promise<Rgb[]> =>
-  page.evaluate(
-    ({ eye, at, spots: wanted, without: left }) => {
-      const { pow } = window
-      if (!pow || !pow.debug) throw new Error('no battle scene is up')
-      return pow.debug.pixelsFrom(eye, at, wanted, left)
-    },
-    { ...look, spots, without }
-  )
-
-const fadedNow = (page: Page): Promise<number> =>
-  page.evaluate(() => {
-    const { pow } = window
-    if (!pow || !pow.debug) throw new Error('no battle scene is up')
-    return pow.debug.props().faded
-  })
 
 /** A point through a column-major matrix. */
 const through = (m: readonly number[], v: readonly number[]): number[] =>
@@ -229,7 +107,7 @@ const through = (m: readonly number[], v: readonly number[]): number[] =>
 const OUT = 7.5
 /** The fewest pixels between the two texel centres for the line to be read. */
 const LEGIBLE = 40
-/** A pixel this close to a texel's colour is that texel, unlit as a prop is. */
+/** A pixel this close to a texel's lit colour is that texel. */
 const SAME = 24
 
 /** The line between a pair's two texel centres, read face on: its pixels as

@@ -11,7 +11,7 @@
 // Both bytes are the roster slot's (`speech/pigs.md`): the identity is the
 // name row's, the one the pig's voice is numbered by plus one, and the
 // language is `Team::SkinOf` of its nation. A Team Lard pig's nation here is
-// the one its NAME ROW carries, 0..5 and never Lard (lib/game/lardRoll.ts), so
+// the one its NAME ROW carries, 0..5 and never Lard (lib/game/nameRoll.ts), so
 // its eyes are in the table like anyone's (`anim/faces.md` § A Lard pig's R).
 //
 // Pure.

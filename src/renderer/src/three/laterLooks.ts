@@ -24,9 +24,9 @@ export interface LaterLooks {
 export function standLaterLooks(root: THREE.Object3D): LaterLooks {
   // A shadow (three/shadowArt.ts), which a mark on the ground is drawn as too.
   const square = groundMesh(groundMaterial(groundTexture(TEXEL), 1))
-  // An unlit model with see-through texels: a map without one on its field has
+  // A model with see-through texels: a map without one on its field has
   // it in its birds (three/animalArt.ts).
-  const model = new THREE.Mesh(new THREE.BoxGeometry(), textureMaterial(TEXEL, false))
+  const model = new THREE.Mesh(new THREE.BoxGeometry(), textureMaterial(TEXEL, true))
 
   const looks = [square, model]
   for (const look of looks) {
