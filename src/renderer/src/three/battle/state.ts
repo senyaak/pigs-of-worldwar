@@ -5,6 +5,7 @@
 import type { Engine } from '../../../../lib/game/engine'
 import type { Stepped } from '../../../../lib/game/cameraSteps'
 import type { MapFlight } from '../../../../lib/game/mapFlight'
+import { SHIPPED_PATCHES } from '../../../../lib/game/patches'
 import { newPlatesUp } from '../../../../lib/game/platesUp'
 import type { BattleView, PlatesUp } from '../../../../lib/game/platesUp'
 import type { BattleSnapshot } from '../../../../lib/game/snapshot'
@@ -17,6 +18,9 @@ export interface SceneState {
   /** Scratch for the camera's position in GAME space: the root is turned half a
    * turn about x, so the world's y and z are the game's negated. */
   eyeInGame: THREE.Vector3
+  /** Whether the patch that fades what hides the acting pig is on
+   * (lib/game/patches.ts, `seeThrough.ts`). */
+  seeThrough: boolean
   /** …and the map's own pair, so asking for the eye between frames cannot
    * disturb what the see-through test is holding. */
   mapEye: THREE.Vector3
@@ -58,6 +62,7 @@ export const createSceneState = (engine: Engine): SceneState => {
   const stance = stanceNow({ engine })
   return {
     eyeInGame: new THREE.Vector3(),
+    seeThrough: SHIPPED_PATCHES.seeThrough,
     mapEye: new THREE.Vector3(),
     mapLook: new THREE.Vector3(),
     plateEye: new THREE.Vector3(),

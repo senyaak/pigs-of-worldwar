@@ -44,8 +44,7 @@
   breakable takes the fraction too** (`damage/dummy.md`, 0x48EB2E..0x48EB36): a share
   under a point is taken with no number (0x48D9B6), so any of it at all breaks a dummy.
   A number of whole points floats over a target, its stand or the dummy only
-  (0x48D9C2..0x48D9D4, 0x48DA4B). `[gap]` Here it floats over a building set's pieces
-  instead ([#1341](https://github.com/senyaak/pigs-of-worldwar/issues/1341)).
+  (0x48D9C2..0x48D9D4, 0x48DA4B; [../scenery-damage.md](../scenery-damage.md)).
   `pointsAt` and `shareOf` in `lib/game/blast.ts`.
 - `[exe]` **A blast catches a pig in a square round the burst**, its sides along the
   world's axes, 80 past the row's radius: 1104 for a grenade along x and along z, where
