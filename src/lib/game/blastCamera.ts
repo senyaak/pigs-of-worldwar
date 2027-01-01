@@ -21,9 +21,9 @@
 //   down on water). The camera then stands where mode 1 left it, at the
 //   strike's seat, turned on the bomb (lib/game/strikeCamera.ts);
 // - a TNT the camera was on as the clock ran out, ended, hands it on the same
-//   way (0x4357F9..0x435886, lib/game/chargeCamera.ts), and a turn the clock
+//   way (0x4357F9..0x435886, lib/game/chargeCamera.ts), and a turn that
 //   ends with nothing in the pig's hand asks for mode 2 on the pig
-//   (0x49445E, lib/game/battle/runOut.ts). Both start from where the SCREEN's
+//   (0x49445E, lib/game/battle/endTurnCamera.ts). Both start from where the SCREEN's
 //   camera stands, which the battle is told (`setLens`);
 // - a blade's hit asks for mode 2 on the pig struck, dead or alive, unless mode 2
 //   has the camera already (0x4760A2..0x4760BB, lib/game/strikes.ts), from there too;
@@ -44,8 +44,8 @@
 //
 // What the remake's world gives for what the picker reads of a pig's body
 // (§ The picker): a body on the physics' awake list is a pig in flight
-// (`aloft`, the remake's only moving bodies — lib/game/tumble.ts); how far
-// it moved in the last step is its body's move over the last camera frame;
+// or under a canopy (`aloft`, the remake's only moving bodies); how far
+// it moved in its last step awake is lib/game/lastMoves.ts's;
 // its speed is its flight's velocity, a frame; state 8 is `gone`; state 2 is
 // walking home (lib/game/walkHome.ts).
 //
@@ -93,8 +93,11 @@ export interface BlastCameraWorld {
   /** The visible surface, Y-down — what the press view stands off
    * (three/chase.ts, `press`). */
   surface(x: number, z: number): number
-  /** Whether this pig is in flight: its body on the awake list. */
+  /** Whether this pig is in flight or under a canopy, and not yet down: its body on the
+   * awake list. */
   aloft(pig: Pig): boolean
+  /** The square of its last move awake, kept while it stands (lib/game/lastMoves.ts). */
+  lastMove(pig: Pig): number
   /** Its flight's velocity, a second (lib/game/battle/flight.ts `motionOf`). */
   motion(pig: Pig): Velocity
   /** Whether it is walking home from past the edge (lib/game/walkHome.ts). */
@@ -209,8 +212,6 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
   let frozen = false
   /** Real time not yet stepped, against `FRAME_SECONDS`. */
   let carry = 0
-  /** Where each pig's body stood at the last camera frame. */
-  const last = new Map<Pig['id'], Spot>()
   /** The handler's ground, height up. */
   const ground: GroundAt = (x, z) => -world.height(x, z)
 
@@ -232,14 +233,12 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
   /** The field as the picker reads it, this frame. */
   const read = (): BlastPig[] =>
     world.pigs().map((pig) => {
-      const body = bodyOf(pig)
-      const was = last.get(pig.id) ?? body
       const v = world.motion(pig)
       return {
         id: pig.id,
         at: pointOf(pig),
         awake: world.aloft(pig),
-        moved: (body.x - was.x) ** 2 + (body.y - was.y) ** 2 + (body.z - was.z) ** 2,
+        moved: world.lastMove(pig),
         speed: ftol(Math.hypot(v.vx, v.vy, v.vz) * FRAME_SECONDS),
         gone: pig.gone,
         walkingHome: world.walkingHome(pig)
@@ -375,7 +374,6 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
           }
           stepBlastView(view, pigs, ground)
         }
-        for (const pig of world.pigs()) last.set(pig.id, bodyOf(pig))
       }
     },
     freeze() {

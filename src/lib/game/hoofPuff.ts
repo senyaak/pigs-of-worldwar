@@ -32,7 +32,7 @@
 // own kind of record (lib/game/cloud.ts), stepped and drawn by the same laws.
 
 import { spawnCloud } from './cloud'
-import type { Cloud, CloudStage } from './cloud'
+import type { Cloud, CloudColour, CloudStage } from './cloud'
 import type { BattleEvent } from './events'
 import type { Point } from './pose'
 import type { Random } from './random'
@@ -74,7 +74,7 @@ export const hoofPuffOf = (surface: HoofSurface): HoofPuffId =>
  * same table, and neither ever gets a record to wear it: their entries in the
  * count table 0x4896F4 give no count (0x489276).
  */
-export const HOOF_PUFF_COLOURS: Readonly<Record<HoofPuffId, Cloud['colour']>> = {
+export const HOOF_PUFF_COLOURS: Readonly<Record<HoofPuffId, CloudColour>> = {
   0x27: [13, 13, 16],
   0x28: [0, 4, 0],
   0x29: [7, 5, 0],
