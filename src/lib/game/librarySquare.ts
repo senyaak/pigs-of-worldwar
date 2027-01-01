@@ -3,8 +3,9 @@
 //
 // `[exe]` The game hands the library every effect particle and every cloud's record as a
 // point and a size (`afAdd2dPolyToSortList`, 0x489DA4 and 0x48A092, flags 0x5A), and the
-// library makes the square (`effects/particle-sprite.md`, in the disasm repo). A ring and a
-// damage number go other ways.
+// library makes the square (`effects/particle-sprite.md`, in the disasm repo). A ring goes
+// another way, and a damage number's digits have a law of their own
+// (lib/game/numberDigits.ts).
 //
 // Pure: numbers. The camera's part is three/squareList.ts.
 
@@ -44,3 +45,29 @@ const DEPTH_LEVELS = 0xffff
  * nearest value is taken, not read. */
 export const squareDepth = (depth: number): number =>
   Math.round(depth * DEPTH_SCALE * DEPTH_LEVELS) / (DEPTH_SCALE * DEPTH_LEVELS)
+
+/** A square as one view has it. */
+export interface SquarePlace {
+  /** The bucket it is filed in. */
+  bucket: number
+  /** Pixels a side. */
+  side: number
+  /** The depth it stands at, from edge to edge. */
+  stand: number
+  /** How many pixels right of its point's own, and down from it, its centre is. */
+  right: number
+  down: number
+}
+
+/** What a square comes to, `width` world units wide on a screen `height` pixels tall, its
+ * point at `depth` along the view. */
+export type SquareLaw = (width: number, height: number, depth: number) => SquarePlace
+
+/** An effect's square, about its own point. */
+export const squareAtPoint: SquareLaw = (width, height, depth) => ({
+  bucket: squareBucket(depth),
+  side: squareSide(width, height, depth),
+  stand: squareDepth(depth),
+  right: 0,
+  down: 0
+})

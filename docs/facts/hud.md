@@ -208,7 +208,7 @@
   | the briefing bar, the strength strip | the middle of the top edge | 0x45E55C..0x45E596 |
   | the opening card | the middle across, 160 from the top | 0x45BB99 |
   | the score lines | the top left corner | 0x45F700 |
-  | a name plate, a damage number | the point its pig is drawn at | 0x459D6D..0x459DCC, 0x489DAF..0x489E50 |
+  | a name plate | the point its pig is drawn at | 0x459D6D..0x459DCC |
   | the network chat line | the point (320, 240) at every size, a defect of the exe's ([exe-fixes.md](exe-fixes.md)) | 0x45B838, 0x45B840 |
 
   `src/renderer/src/ui/hud.ts` and the pieces' own modules;

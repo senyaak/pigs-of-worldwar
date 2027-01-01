@@ -38,9 +38,12 @@ export interface Puff {
   rgba: Uint8Array
 }
 
+/** The entries of the digits 0 to 9. */
+export type DigitEntry = 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13
+
 /** Entry `n` of the archive, as the repo's reader decodes it (exe: library/notes.md
- * § `expltims.mad`): 0 is `ptp0`, 1 is `ptp1`. */
-export const puffArt = (n: 0 | 1): Puff => {
+ * § `expltims.mad`): 0 is `ptp0`, 1 is `ptp1`, 3 the heart and 4..13 the digits. */
+export const puffArt = (n: 0 | 1 | 3 | DigitEntry): Puff => {
   const data = readFileSync(path.join(GAME_DIR, EXPLTIMS_ARCHIVE))
   const entry = parseArchive(data).entries[n]
   return { name: entry.name, ...parseTim(data.subarray(entry.offset, entry.offset + entry.size)) }
