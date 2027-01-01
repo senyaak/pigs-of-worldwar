@@ -178,7 +178,7 @@ export function medalsWon(position: number, losses: number, tally: BattlePig['me
  * the position byte points at through the campaign's order (0x4D17F0), BOOT
  * CAMP at position 0 — what START MISSION plays and the squad's board names
  * (0x428AD3..0x428AEF). */
-export const nextMap = (save: SaveGame): string | null => mapAt(save.position)
+export const nextMap = (save: Pick<SaveGame, 'position'>): string | null => mapAt(save.position)
 
 /** PLAY TRAINING MISSION?'s two answers — record 39's two items. */
 export enum TrainingAnswer {
