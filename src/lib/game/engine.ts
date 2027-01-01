@@ -2201,6 +2201,9 @@ export function createEngine(parts: EngineParts): Engine {
     // …and the shooters' counts go down, everything having moved (0x46D17F).
     holds.end()
     groundMarks.walk()
+    // …and last of all the sights sway, every roll of the step made
+    // (lib/game/battle/swaySights.ts).
+    battle.sway(STEP_SECONDS)
   }
 
   /** Real time that has arrived and not been stepped yet. */
