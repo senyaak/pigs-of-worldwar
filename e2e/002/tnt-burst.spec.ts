@@ -1,10 +1,10 @@
-// PHASE 002 (app) — TNT GOES OFF AS ROW 15: A WARM RING OVER THE CHARGE, AND NO RED.
+// PHASE 002 (app) — TNT GOES OFF AS ROW 15: A WARM RING OVER THE CHARGE, AND NO ORANGE.
 //
 // TNT's destructor arm spawns effect 0x59, which reads parameter row 15: a dim
 // (5,2,0) cloud, grey smoke shot straight up, and three warm (15,13,7) rings stacked
 // 100, 300 and 600 over the charge, four frames apart (exe: weapons/mines.md,
-// 0x4340c6; effects/rows.md, § Row 15). A grenade's 0x54 is row 0, a red fireball
-// with no ring in it at all. The row is pinned in unit/tntBurst.spec.ts; a debug read
+// 0x4340c6; effects/rows.md, § Row 15). A grenade's 0x54 is row 0, an orange
+// fireball with no ring in it at all. The row is pinned in unit/tntBurst.spec.ts; a debug read
 // says what the view thinks and the canvas says what was laid down (docs/testing.md),
 // so here a charge is planted on the proving ground, the battle is frozen on its
 // first ring, and the canvas is read.
@@ -23,6 +23,8 @@ import { existsSync } from 'node:fs'
 
 import { PHASE_ENV } from '../launch'
 import { expect, test } from '../app'
+import { notOf, readable } from '../cloudLight'
+import type { CloudRead } from '../cloudLight'
 import { debugState, swapMap, tap, warp } from '../controller'
 import { openBattle } from '../load'
 import { TNT_EFFECT } from '../../src/lib/game/effects'
@@ -46,8 +48,8 @@ interface BurstLook {
   fire: Pixel[]
   /** The ring's own colour, as the engine has it. */
   colour: Rgb
-  /** Fireball sprites the view reports in row 0's red (16,0,0). */
-  redSprites: number
+  /** Each fireball sprite's colour, as the view has it. */
+  worn: Rgb[]
 }
 
 const TNT = 37
@@ -55,6 +57,10 @@ const TNT = 37
 /** Far enough along x that the layer's own body stands out of the picture and out
  * of the charge's 2048 reach (e2e/000/proving-bench-mines.spec.ts, `CLEAR_OF_TNT`). */
 const CLEAR_OF_TNT = 3000
+
+/** The charge is laid this far back from the player's marker, whose crates stand inside a
+ * TNT's reach: each that breaks throws row 0's orange cloud (docs/facts/proving-ground.md). */
+const CLEAR_OF_THE_ROW = 3000
 
 /** The ring is LIGHT, added to whatever is under it (three/ringMesh.ts), so a few
  * levels on every channel is the band (e2e/002/landing-dust.spec.ts). */
@@ -64,13 +70,8 @@ const MEANS_LIT = 5
  * rising out of its middle hide part of a ring this new. */
 const BAND_FLOOR = 8
 
-/** A spot the fireball turned red: this much more red with it than without it, and
- * hardly any more green. Row 0's red cloud adds `cloudChannel(16)` = 100 of red alone;
- * row 15's (5,2,0) adds 31 of red and 12 of green a record, however many are stacked
- * (exe: effects/rows.md; effects/cloud.md, 0x489FF5). A green the picture has at white
- * already cannot say (e2e/002/bazooka-jets.spec.ts). */
-const RED_GAIN = 20
-const GREEN_SHARE = 0.2
+/** exe: effects/rows.md, § Row 15, A — the cloud's own colour. */
+const DIM: Rgb = [5, 2, 0]
 
 const lobs = (page: Page): Promise<{ x: number; z: number }[]> =>
   page.evaluate(() => {
@@ -154,32 +155,26 @@ const lookAtTheBurst = (page: Page, colour: Rgb, up: Height): Promise<BurstLook>
       const fire = sprites
         .map((one) => pixelOf([one.x, one.y, one.z, 1]))
         .filter((one): one is Pixel => one !== null)
-      return {
-        eye,
-        at,
-        band,
-        fire,
-        colour: ring.colour,
-        // exe: effects/rows.md, row 0 — the grenade's red cloud is (16,0,0).
-        redSprites: sprites.filter((one) => one.colour[0] === 16 && one.colour[1] === 0).length
-      }
+      return { eye, at, band, fire, colour: ring.colour, worn: sprites.map((one) => one.colour) }
     },
     { colour, up }
   )
 
-/** The same look over the same frozen world, drawn with all the effects and without
- * the fireball, with no frame between the two. */
-const withAndWithoutFire = (page: Page, look: BurstLook): Promise<{ lit: Rgb[]; bare: Rgb[] }> =>
+/** The same look over the same frozen world, drawn with the fireball alone of all the
+ * effects and with none of them, with no frame between the two: a record in front of a
+ * puff cuts it (exe: effects/particle-sprite.md § What a square hides). */
+const withAndWithoutFire = (page: Page, look: BurstLook): Promise<CloudRead[]> =>
   page.evaluate(({ eye, at, fire }) => {
     const { pow } = window
     if (!pow || !pow.debug) throw new Error('no battle scene is up')
     const { debug } = pow
-    debug.paintEffects(true)
+    debug.paintPuffs([])
+    debug.paintFireball(true)
     const lit = debug.pixelsFrom(eye, at, fire)
     debug.paintFireball(false)
     const bare = debug.pixelsFrom(eye, at, fire)
-    debug.paintFireball(true)
-    return { lit, bare }
+    debug.paintEffects(true)
+    return lit.map((one, i) => ({ lit: one, bare: bare[i] }))
   }, look)
 
 /** …and with all of them and with the burst puffs of these colours alone, the map —
@@ -220,11 +215,13 @@ test.beforeAll(() => {
   }
 })
 
-test('TNT goes off with a warm ring over the charge, and no red fireball', async ({ app }) => {
+test('TNT goes off with a warm ring over the charge, and no orange fireball', async ({ app }) => {
   test.setTimeout(90_000)
   const { page } = app
   await openBattle(page)
   expect(await swapMap(page, 'PROVING')).toBe(true)
+  const marker = await debugState(page)
+  await warp(page, marker.x - CLEAR_OF_THE_ROW, marker.z, marker.heading)
 
   expect(
     await page.evaluate((skill) => (window as unknown as { pow: { give(x: number): boolean } }).pow.give(skill), TNT)
@@ -267,15 +264,14 @@ test('TNT goes off with a warm ring over the charge, and no red fireball', async
   const seen = above.lit.filter((pixel, index) => pixel.every((c, k) => c - above.bare[index][k] >= MEANS_LIT))
   expect(seen.length, 'the ring from above').toBe(0)
 
-  // …and its fireball is not the grenade's red, in the view or in the picture.
+  // …and its fireball is not the grenade's orange, in the view or in the picture.
   expect(look.fire.length, 'the cloud is in the picture').toBeGreaterThan(0)
-  expect(look.redSprites, 'a red fireball sprite went up').toBe(0)
+  expect(look.worn.filter((one) => one.some((c, k) => c !== DIM[k])), 'sprites of another colour').toEqual([])
   const fire = await withAndWithoutFire(page, look)
-  const red = fire.lit.filter(([r, g], index) => {
-    const gain = r - fire.bare[index][0]
-    return gain >= RED_GAIN && g < 255 && g - fire.bare[index][1] <= gain * GREEN_SHARE
-  })
-  expect(red.length, `spots under the cloud gained red: ${JSON.stringify(red)}`).toBe(0)
+  const told = readable(fire).length
+  console.log(`${told} spots of ${fire.length} under the cloud can be told, ${notOf(DIM, fire).length} are not its own colour`)
+  expect(told, 'spots under the cloud that can be told').toBeGreaterThan(0)
+  expect(notOf(DIM, fire), "spots under the cloud lit by another's colour").toEqual([])
   await pause(page, false)
 
   expect(app.errors()).toEqual([])

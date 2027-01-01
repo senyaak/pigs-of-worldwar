@@ -3,7 +3,7 @@
 // Row 28's shell bursts as effect 0x58, which reads parameter row 3: stages I, J,
 // K and L, fourteen grey puffs on its first frame and ten more on its fifth, with
 // no cloud in it and so no fireball (exe: effects/rows.md, § Row 3). A grenade's
-// 0x54 is row 0, whose first frame is seventy dark-red sprites and no puff at all.
+// 0x54 is row 0, whose first frame is seventy orange sprites and no puff at all.
 // The row is pinned in unit/mortarBurst.spec.ts; a debug read says what the view
 // thinks and the canvas says what was laid down (docs/testing.md), so here a mortar
 // is fired down a clear range on CAMP, the battle is frozen on the first frame its
@@ -48,8 +48,9 @@ const SHARE = 0.1
 const LOOK = { y: 2600, z: 1500 }
 
 /** A spot that turned red: it gained this much red, and its red stands this much
- * over its green and its blue. Row 0's red cloud adds `cloudChannel(16)` = 100 of
- * red alone (e2e/002/bazooka-jets.spec.ts). */
+ * over its green and its blue. A record of row 0's orange cloud adds 93 of red, no blue
+ * and a green of its own, 43 of it on the whole (exe: effects/cloud.md,
+ * 0x489843..0x489855). */
 const RED_GAIN = 20
 
 /** The square of spots read about the burst for red, in pixels each way, and how
