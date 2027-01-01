@@ -60,7 +60,7 @@ import { raiseStepCount } from './sidestep'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
 import { pigMetByLob } from './battle/lobbedPig'
-import { thingMetByLob } from './battle/lobbedThing'
+import { pickupsMetByLob, thingMetByLob } from './battle/lobbedThing'
 import { vehicleMeetsPickup } from './battle/hullCrates'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
 import { meetCrates } from './battle/crateMeeting'
@@ -125,7 +125,8 @@ import type { Wrecks } from './wreck'
 import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import type { PigBody } from './lobPig'
-import type { ThingBody } from './lobThing'
+import type { PickupMet, ThingBody } from './lobThing'
+import type { ProjectileBody } from './projectileBody'
 import type { Obstacle } from './obstacles'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
@@ -706,6 +707,8 @@ export interface Battle {
   pigMetByLob(pig: Pig, lostCanopy: boolean): PigBody | null
   /** …and as it meets the box or the crate with this id (lib/game/lobThing.ts). */
   thingMetByLob(id: Obstacle['id']): ThingBody
+  /** The pickups in the air a lob's body touches (lib/game/battle/lobbedThing.ts). */
+  pickupsMetByLob(body: ProjectileBody): PickupMet[]
   /** How many bodies are awake now (lib/game/battle/awake.ts). */
   awakeBodies(): number
   /** The velocity this pig is moving at — its flight's, either kind, or none on
@@ -986,6 +989,7 @@ export function createBattle(parts: BattleParts): Battle {
     pigsNearPieces: () => pigsNearPieces(core),
     pigMetByLob: (pig, lostCanopy) => pigMetByLob(core, pig, lostCanopy),
     thingMetByLob: (id) => thingMetByLob(core, id),
+    pickupsMetByLob: (body) => pickupsMetByLob(core, body),
     dropPig: (id) => dropPig(core, id),
     vehicleMeetsPickup: (vehicle, pickup) => vehicleMeetsPickup(core, vehicle, pickup),
     awakeBodies: () => awakeCount(core),

@@ -21,9 +21,10 @@ import type { Inertia, Touch } from './contactResponse'
 import { answerContact } from './grenade'
 import type { Lobbed } from './grenade'
 import type { AwakeMover } from './lobPig'
-import type { Vec } from './orientedBox'
+import type { Obstacle } from './obstacles'
+import type { Oriented, Vec } from './orientedBox'
 import { BUILDING_MATERIAL } from './pigContact'
-import { inertiaOf, propBoxAt, pushProp } from './propBody'
+import { inertiaOf, pushProp } from './propBody'
 import type { PropBody } from './propBody'
 
 /** What a lob can push: a pig or a vehicle in the air, or a piece or a pickup awake. */
@@ -34,6 +35,16 @@ export interface ThingBody {
   building: boolean
   /** Null for one at rest. */
   awake: AwakeThing | null
+  /** The thing's own side of the touch, whether or not the two are closing: told how fast
+   * the lob came, units a second, ahead of the push. A loose piece has one: it thuds and
+   * wears (0x48EE12..0x48EF32; lib/game/wokenPieces.ts, `touched`). */
+  touched?(by: Velocity): void
+}
+
+/** A pickup in the air that a lob touches, and its box where it is. */
+export interface PickupMet {
+  id: Obstacle['id']
+  box: Oriented
 }
 
 /** What stands, and is no building. */
@@ -48,11 +59,29 @@ export function pairOff(own: Bounciness, { building, awake }: ThingBody): Bounci
   return product(own, isProp(awake) ? awake.make.material : awake.material())
 }
 
-/** The contact of `shot` with a piece or a pickup awake, at `point`: both halves answered. */
-export function giveProp(shot: Lobbed, touch: Touch, point: Vec, pair: Bounciness, prop: PropBody, inertia: Inertia): void {
+/** Where a lob touched a piece or a pickup awake: the point, and the very box it is on. */
+export interface PropTouch {
+  point: Vec
+  box: Oriented
+}
+
+/**
+ * The contact of `shot` with a piece or a pickup awake: both halves answered. The lever is
+ * from the middle of the box the point is on (0x4132C0..0x41330B), turned as that box is:
+ * the collision world has it on its way between the body's last two frames, so the body
+ * itself is up to a frame ahead of it (lib/game/propBody.ts, `betweenProps`).
+ */
+export function giveProp(
+  shot: Lobbed,
+  touch: Touch,
+  { point, box }: PropTouch,
+  pair: Bounciness,
+  prop: PropBody,
+  inertia: Inertia
+): void {
   const a = (v: Velocity, by: number): Velocity => ({ x: v.x * by, y: v.y * by, z: v.z * by })
-  const turning = inertiaOf(propBoxAt(prop, prop.half), prop.make.mass)
-  const lever = { x: point.x - prop.x, y: point.y - prop.y, z: point.z - prop.z }
+  const turning = inertiaOf(box, prop.make.mass)
+  const lever = { x: point.x - box.centre.x, y: point.y - box.centre.y, z: point.z - box.centre.z }
   const before = { x: shot.vx, y: shot.vy, z: shot.vz }
   answerContact(
     shot,

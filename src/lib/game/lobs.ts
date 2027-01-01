@@ -41,7 +41,7 @@ import type { LaunchHolds } from './launchHold'
 import { givePig } from './lobPig'
 import type { PigBody } from './lobPig'
 import { AT_REST, giveProp, isProp, pairOff } from './lobThing'
-import type { AwakeThing, ThingBody } from './lobThing'
+import type { AwakeThing, PickupMet, ThingBody } from './lobThing'
 import { laidBirth, stillsOnTouch } from './laidCharge'
 import { dropletBodies, dropletMeets, touchesDroplet } from './droplet'
 import type { ScorchWorld } from './droplet'
@@ -192,6 +192,10 @@ export interface LobWorld extends BlastWorld, Pick<ScorchWorld, 'aloft' | 'toss'
    * has touched it (lib/game/lobThing.ts). Optional the way `gas` is: in a bare spec
    * everything stands, and nothing is a building. */
   thing?: (id: Obstacle['id']) => ThingBody
+  /** The pickups in the air that a thrown lob's body touches, which are neither among the
+   * map's boxes nor among `crates` (lib/game/battle/lobbedThing.ts). Optional the way
+   * `gas` is: in a bare spec none is thrown. */
+  aloftMet?: (body: ProjectileBody) => readonly PickupMet[]
   /** The camera a throw hands the shot to (lib/game/shotCamera.ts). Optional
    * the way `gas` is: a bare spec has none. */
   camera?: Pick<ShotCamera, 'lob'>
@@ -391,6 +395,8 @@ interface Struck {
   /** What takes the other half of the push: a pig, a vehicle, a piece or a crate on the
    * move. */
   awake: AwakeThing | null
+  /** `ThingBody.touched`. */
+  touched?: ThingBody['touched']
 }
 
 /** What on the move has had a lob's contact this frame: the exe finds one a frame, and
@@ -682,18 +688,18 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     return struck
   }
 
-  /** The box of the map or the crate `box` as a lob comes off it, or null for one on the
+  /** The thing `id`, its box at `box`, as a lob comes off it, or null for one on the
    * move that has had the frame's contact. */
   const thingStruck = (
     row: Lob,
-    box: Obstacle,
+    { id, box }: PickupMet,
     body: ProjectileBody,
     answered: Answered
   ): Struck | null => {
-    if (answered.has(box.id)) return null
-    const thing = world.thing?.(box.id) ?? AT_REST
-    if (thing.awake !== null) answered.add(box.id)
-    return { box: orientedOf(box), body, pair: pairOff(lobBounce(row), thing), awake: thing.awake }
+    if (answered.has(id)) return null
+    const thing = world.thing?.(id) ?? AT_REST
+    if (thing.awake !== null) answered.add(id)
+    return { box, body, pair: pairOff(lobBounce(row), thing), awake: thing.awake, touched: thing.touched }
   }
 
   /**
@@ -726,7 +732,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       return 'burst'
     }
     /** What it comes off: the boxes, the disguises and the crate first… */
-    const off = swept.boxes.flatMap((box) => thingStruck(row, box, swept.body, answered) ?? [])
+    const off = swept.boxes.flatMap(
+      (box) => thingStruck(row, { id: box.id, box: orientedOf(box) }, swept.body, answered) ?? []
+    )
     const disguises = disguisesAt(body)
     const crate = world.crates === undefined ? null : world.crates.touching(body)
     if (crate !== null) {
@@ -742,9 +750,16 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       if (!row.contact) {
         const pair = pairOff(lobBounce(row), AT_REST)
         off.push(...disguises.map((box): Struck => ({ box, body, pair, awake: null })))
-        const struck = crate === null ? null : thingStruck(row, { ...crate.box, id: crate.id }, body, answered)
+        const struck = crate === null ? null : thingStruck(row, { id: crate.id, box: orientedOf(crate.box) }, body, answered)
         if (struck !== null) off.push(struck)
       }
+    }
+    // …and the pickups in the air, which a thrown lob alone meets yet (#929).
+    for (const pickup of row.contact ? [] : (world.aloftMet?.(body) ?? [])) {
+      world.crates?.touched(pickup.id)
+      touched(shot)
+      const struck = thingStruck(row, pickup, body, answered)
+      if (struck !== null) off.push(struck)
     }
     const objects = off.length > 0
     // …then the pigs. A contact round goes off on the one it touches, where it
@@ -752,7 +767,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     if (!row.contact) off.push(...pigsStruck(shot, row, body, lost, answered))
     if (off.length > 0) {
       const speed = speedOf(shot)
-      for (const one of off) bounceOff(shot, row, one, was)
+      const came = velocityOf(shot)
+      for (const one of off) bounceOff(shot, row, one, was, came)
       // …and an object's handler clicks it like the ground's (0x43837B); a
       // pig's touch leaves before the click (0x4382D6).
       if (objects) clickOnBounce(shot, row, speed, emit)
@@ -775,8 +791,17 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * The way it went INTO the face since `was` is taken back, as the whole of
    * its height was: the exe has no such step for one so slow
    * (`movement/sweep.md` § The test, 0x406D3C) and leaves it a little deeper.
+   *
+   * `came` is its velocity before any answer of this test's, which every contact of it has
+   * (0x407A6C).
    */
-  const bounceOff = (shot: Lobbed, row: Lob, { box, body, pair, awake }: Struck, was: Point): void => {
+  const bounceOff = (
+    shot: Lobbed,
+    row: Lob,
+    { box, body, pair, awake, touched: told }: Struck,
+    was: Point,
+    came: Velocity
+  ): void => {
     if ('point' in body) throw new Error(`lobs: a lob of kind ${row.kind} has no size to bounce by`)
     const contact = contactOn(body, box)
     if (contact === null) return
@@ -790,8 +815,9 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     }
     const lever = { x: point.x - centre.x, y: point.y - centre.y, z: point.z - centre.z }
     const inertia = 'box' in body ? inertiaOf(body.box, PROJECTILE_MASS) : PROJECTILE
+    told?.(came)
     if (awake === null) answerContact(shot, { normal, lever }, pair, null, inertia)
-    else if (isProp(awake)) giveProp(shot, { normal, lever }, point, pair, awake, inertia)
+    else if (isProp(awake)) giveProp(shot, { normal, lever }, { point, box }, pair, awake, inertia)
     else givePig(shot, { normal, lever }, pair, awake)
   }
 
@@ -831,8 +857,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     shot.y += swept.body.sphere.y - body.sphere.y
     shot.z += swept.body.sphere.z - body.sphere.z
     const speed = speedOf(shot)
-    const struck = thingStruck(row, hull, swept.body, new Set())
-    if (struck !== null) bounceOff(shot, row, struck, { x: shot.x, y: shot.y, z: shot.z })
+    const struck = thingStruck(row, { id: hull.id, box: orientedOf(hull) }, swept.body, new Set())
+    if (struck !== null) bounceOff(shot, row, struck, { x: shot.x, y: shot.y, z: shot.z }, velocityOf(shot))
     clickOnBounce(shot, row, speed, emit)
     touched(shot)
   }
@@ -1011,6 +1037,8 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     putBackInside(shot)
     tread(shot)
   }
+
+  const velocityOf = ({ vx, vy, vz }: Lobbed): Velocity => ({ x: vx, y: vy, z: vz })
 
   /** How fast `shot` meets what it meets: the length of its velocity before
    * the response, the contact's `+0x14` (lib/game/lobClick.ts). */

@@ -25,7 +25,7 @@ import type { HullFlight } from '../src/lib/game/hullFlight'
 import { giveProp } from '../src/lib/game/lobThing'
 import { orientedOf } from '../src/lib/game/obstacles'
 import type { Oriented } from '../src/lib/game/orientedBox'
-import { wakeProp } from '../src/lib/game/propBody'
+import { propBoxAt, wakeProp } from '../src/lib/game/propBody'
 import type { PropBody } from '../src/lib/game/propBody'
 import { NO_TURN } from '../src/lib/game/quaternion'
 import type { MapObject } from '../src/lib/formats/pog'
@@ -105,7 +105,13 @@ const field = (object: MapObject): Field => {
     const solid = engine.obstacles.around(object.x, object.z, 1000).find(({ id }) => id === THING)
     if (solid !== undefined) return orientedOf(solid)
     const crate = engine.scenery.remaining().find(({ id }) => id === THING)
-    if (crate === undefined) throw new Error('the thing is nowhere')
+    if (crate === undefined) {
+      // A pickup in the air, or a drum coming down.
+      const pickup = engine.scenery.bodyOf(THING)
+      if (pickup === null) throw new Error('the thing is nowhere')
+      const descent = engine.airDrops.live().find(({ id }) => id === THING)
+      return propBoxAt(descent === undefined ? pickup.at : { ...pickup.at, y: descent.drop.y }, pickup.half)
+    }
     // A crate coming down is where its fall has it.
     const falling = engine.airDrops.live().find(({ id }) => id === THING)
     const lying = orientedOf(crate.body)
@@ -284,7 +290,7 @@ test('#1581 R3 a piece struck off its middle moves less and turns by its share',
     const shot = one.let(GRENADE, { x: 0, y: 60, z: 0 })
     const touch = { normal: { x: 0, y: -1, z: 0 }, lever: { x: off, y: 36, z: 0 } }
     // e 0.5 x 0.4, mu 0.5 x 0.6.
-    giveProp(shot, touch, { x: off, y: -64, z: 0 }, { friction: 0.3, restitution: 0.2 }, body, PROJECTILE)
+    giveProp(shot, touch, { point: { x: off, y: -64, z: 0 }, box: propBoxAt(body, body.half) }, { friction: 0.3, restitution: 0.2 }, body, PROJECTILE)
     expect(Math.abs(body.velocity.y - debris), `${off} off, the debris`).toBeLessThanOrEqual(0.051)
     expect(Math.abs(perFrame(shot).y - shell), `${off} off, the shell`).toBeLessThanOrEqual(0.051)
     expect(Math.hypot(body.spin.x, body.spin.y, body.spin.z), `${off} off, its spin`).toBeCloseTo(spin, 3)
@@ -332,4 +338,173 @@ test('#1581 R3 WHEN it meets a vehicle in the air THEN both take the push, the v
   expect(flight.velocity.z).toBeCloseTo(32.797, 3)
   expect(perFrame(shot).z).toBeCloseTo(7.203, 3)
   expect(flight.spin).toBe(0)
+})
+
+// ── R3, a thing that has been moving: the collision world has its box between the last two
+// of its frames, the body a part of a frame ahead ────────────────────────────
+
+/** The engine's steps to let it move: three ways a touch can fall in the exe's frame. */
+const PHASES = [36, 37, 38] as const
+
+for (const steps of PHASES) {
+  test(`#1581 R3 WHEN a piece has fallen for ${steps} of the engine's steps THEN a grenade on the middle of its side pushes it by what its box tells`, { tag: '@nodata' }, () => {
+    const one = field(record(THING, 0, 6000, 0, { name: WALL }))
+    const body = one.engine.woken.wake(THING)
+    if (body === null) throw new Error('the piece did not wake')
+    for (let i = 0; i < steps; i++) one.engine.woken.update(STEP_SECONDS)
+    expect(body.velocity.y).toBeGreaterThan(100)
+    const shot = one.let(GRENADE, { x: 0, y: 0, z: 60 })
+    frame(one)
+    // exe: 0x4132C0..0x41330B — the lever from the middle of the box touched, so on the
+    // middle of a side none of the push goes into a turn: 39.598, as for one standing still.
+    expect(body.velocity.z).toBeCloseTo(39.598, 3)
+    expect(perFrame(shot).z).toBeCloseTo(20.402, 3)
+  })
+}
+
+const pickup = (name: string, up = 3000): MapObject =>
+  record(THING, 0, up, 0, { name, type: name.startsWith('CRATE') ? 67 : 393, box: { x: 192, y: 192, z: 192 } })
+
+for (const name of ['CRATE1', 'CRATE2', 'DRUM']) {
+  for (const steps of PHASES) {
+    test(`#1581 R3 WHEN a grenade meets a ${name} thrown ${steps} of the engine's steps ago THEN the two share the push`, { tag: '@nodata' }, () => {
+      const one = field(pickup(name))
+      const { wokenCrates } = one.engine
+      wokenCrates.push(THING, { vx: 0, vy: 0, vz: 0 })
+      for (let i = 0; i < steps; i++) wokenCrates.update(STEP_SECONDS)
+      const [{ body }] = wokenCrates.live()
+      expect(body.velocity.y).toBeGreaterThan(100)
+      const shot = one.let(GRENADE, { x: 0, y: 0, z: 60 })
+      frame(one)
+      // exe: 0x4131F4..0x413983 — as off a crate that loses its canopy, above.
+      expect(body.velocity.z).toBeCloseTo(21.6, 2)
+      expect(perFrame(shot).z).toBeCloseTo(16.801, 2)
+    })
+  }
+}
+
+test('#1581 R3 WHEN a grenade meets a promotion point in the air, turned as it spins, THEN what one loses the other has', { tag: '@nodata' }, () => {
+  const one = field(pickup('PROPOINT'))
+  const { wokenCrates } = one.engine
+  wokenCrates.push(THING, { vx: 0, vy: 0, vz: 0 })
+  for (let i = 0; i < PHASES[1]; i++) wokenCrates.update(STEP_SECONDS)
+  // Its side is not square to the grenade's way, so some of the push goes into the turns.
+  expect(Math.abs(one.box().axes[0].z)).toBeGreaterThan(0.01)
+  const [{ body }] = wokenCrates.live()
+  const shot = one.let(GRENADE, { x: 0, y: 0, z: 60 })
+  frame(one)
+  expect(body.velocity.z).toBeGreaterThan(10)
+  // exe: 0x41396F, 0x413983 — the one impulse, over 30 and over 60 (0x46438B).
+  expect(60 * body.velocity.z).toBeCloseTo(30 * (60 - perFrame(shot).z), 6)
+})
+
+test('#1581 R3 WHEN a grenade meets a drum under its parachute THEN the canopy goes and the drum is pushed', { tag: '@nodata' }, () => {
+  const one = field(pickup('DRUM', 96))
+  const { engine, heard } = one
+  // Off the collision world until it lands, as a handover sends one.
+  engine.scenery.obstacles.remove(THING)
+  engine.airDrops.send(THING, -96, 2560)
+  for (let i = 0; i < 20; i++) engine.airDrops.update(FRAME_SECONDS)
+  const shot = one.let(GRENADE, { x: 0, y: 0, z: 60 })
+  frame(one)
+  // exe: 0x4665B1..0x466649 for any toucher; 0x4131F4..0x413983.
+  expect(heard.filter(({ kind }) => kind === 'crateCut' || kind === 'crateThud')).toHaveLength(2)
+  expect(engine.airDrops.falling()).toBe(0)
+  expect(engine.wokenCrates.live()[0].body.velocity.z).toBeCloseTo(21.6, 2)
+  expect(perFrame(shot).z).toBeCloseTo(16.801, 2)
+  // …and in the air again a frame later it is met as well.
+  engine.wokenCrates.update(FRAME_SECONDS)
+  const second = one.let(GRENADE, { x: 0, y: 0, z: 100 })
+  frame(one)
+  expect(perFrame(second).z).toBeLessThan(60)
+})
+
+test("#1581 R3 WHEN a grenade touches a wreck's crate THEN blasts find it from then on", { tag: '@nodata' }, () => {
+  const one = field(pickup('CRATE1'))
+  const { wokenCrates } = one.engine
+  const found = (): boolean => wokenCrates.swept().some(({ id }) => id === THING)
+  wokenCrates.drop(THING)
+  for (let i = 0; i < PHASES[0]; i++) wokenCrates.update(STEP_SECONDS)
+  expect(found()).toBe(false)
+  one.let(GRENADE, { x: 0, y: 0, z: 60 })
+  frame(one)
+  // exe: 0x466530 — the head of the contact slot, whatever touched it.
+  expect(found()).toBe(true)
+})
+
+// ── R3, the piece's own side of the touch ───────────────────────────────────
+
+/** A loose piece awake for `updates` of its frames, held still in the air. */
+const awakeFor = (updates: number, name: string, health: number): { one: Field; body: PropBody; health(): number | null } => {
+  const one = field(record(THING, 0, 600, 0, { name }, health))
+  const { woken, targets } = one.engine
+  const body = woken.wake(THING)
+  if (body === null) throw new Error('the piece did not wake')
+  const { y } = body
+  for (let i = 0; i < updates; i++) {
+    body.velocity = { x: 0, y: 0, z: 0 }
+    body.y = y
+    woken.update(FRAME_SECONDS)
+  }
+  body.velocity = { x: 0, y: 0, z: 0 }
+  one.heard.length = 0
+  return { one, body, health: () => targets.find(({ id }) => id === THING)?.health ?? null }
+}
+const thuds = ({ heard }: Field): number[] => heard.flatMap((event) => (event.kind === 'pieceThudded' ? [event.volume] : []))
+
+test('#1581 R3 WHEN a grenade touches a loose piece THEN it thuds at the speed the two met at and pays an eighth of a point', { tag: '@nodata' }, () => {
+  const { one, body, health } = awakeFor(10, WALL, 60)
+  body.velocity = { x: 0, y: 0, z: -40 }
+  one.let(GRENADE, { x: 0, y: 0, z: 35 })
+  frame(one)
+  // exe: 0x48EE4F..0x48EE9A — a tenth of the 75 they closed at, before the answer
+  // (0x407A6C); 0x48EF12..0x48EF1E — 0x10 of 128.
+  expect(thuds(one)).toEqual([7])
+  expect(health()).toBe(59.875)
+})
+
+test('#1581 R3 WHEN it touches one at 10 a frame or less THEN the piece pays and is not heard', { tag: '@nodata' }, () => {
+  const { one, health } = awakeFor(10, WALL, 60)
+  one.let(GRENADE, { x: 0, y: 0, z: 10 }, 5)
+  frame(one)
+  // exe: 0x48EE4F.
+  expect(thuds(one)).toEqual([])
+  expect(health()).toBe(59.875)
+})
+
+test('#1581 R3 WHEN the two touch and are not closing THEN the piece pays all the same', { tag: '@nodata' }, () => {
+  const { one, body, health } = awakeFor(10, WALL, 60)
+  body.velocity = { x: 0, y: 0, z: 40 }
+  one.let(GRENADE, { x: 0, y: 0, z: 20 })
+  frame(one)
+  // exe: 0x4078AF — the contact is queued whenever the shapes meet.
+  expect(body.velocity.z).toBe(40)
+  expect(health()).toBe(59.875)
+})
+
+for (const name of [WALL, 'DUMMY']) {
+  test(`#1581 R3 WHEN a grenade touches a loose ${name} of one point THEN it breaks`, { tag: '@nodata' }, () => {
+    const { one, health } = awakeFor(10, name, 1)
+    one.let(GRENADE, { x: 0, y: 0, z: 60 })
+    frame(one)
+    one.engine.woken.update(FRAME_SECONDS)
+    // exe: 0x48DB23 — 0x7F or less left is none.
+    expect(thuds(one)).toEqual([6])
+    expect(one.heard.filter(({ kind }) => kind === 'broke')).toHaveLength(1)
+    expect(health()).toBeNull()
+  })
+}
+
+test('#1581 R3 WHEN the piece has been awake for over 100 frames THEN the touch takes all it has', { tag: '@nodata' }, () => {
+  for (const [updates, left] of [
+    [100, 59.875],
+    [101, null]
+  ] as const) {
+    const { one, health } = awakeFor(updates, WALL, 60)
+    one.let(GRENADE, { x: 0, y: 0, z: 60 })
+    frame(one)
+    one.engine.woken.update(FRAME_SECONDS)
+    // exe: 0x48EF20..0x48EF32.
+    expect(health(), `${updates} frames`).toBe(left)
+  }
 })

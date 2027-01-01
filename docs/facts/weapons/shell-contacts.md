@@ -133,10 +133,12 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   move. The ROLLER's own is a thousandth: it stops against either.
 - `[exe]` **One on the move takes its half of the push**, over its own mass and by
   the two's relative speed, with its own material in the product. A piece knocked
-  loose and a crate in the air turn by it too (0x4131F4..0x413983); a crate coming
-  down loses its canopy and falls on with the push in it
-  (`weapons/jetpack-shove-airborne.md` § 3); a vehicle a pig walking home has thrown
-  takes it in its travel alone (0x413A44..0x413FEB).
+  loose and a pickup in the air turn by it too (0x4131F4..0x413983), the lever taken
+  from the middle of the box that was touched (0x4132C0..0x41330B): a crate or a drum a
+  blast threw, one a wreck let fall, and one coming down, which loses its canopy
+  first and falls on with the push in it (`weapons/jetpack-shove-airborne.md` § 3); a vehicle a pig walking home has thrown
+  takes it in its travel alone (0x413A44..0x413FEB). The loose piece thuds and wears by
+  the touch as well ([../loose-scenery.md](../loose-scenery.md) § How long it lasts).
 - `[gap]` **A contact round that is not armed yet bursts at once on a
   building, a vehicle or a prop, and passes through a crate until it arms** (`settle` in
   `lib/game/lobs.ts`). The exe's bursts on neither, only state 2 does

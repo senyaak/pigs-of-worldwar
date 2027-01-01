@@ -152,11 +152,11 @@ export interface WokenPieces {
   /** A hit on an awake piece by no weapon, in points: broken by it, it goes at its own
    * update, and no wait after a blow begins. */
   hurt(id: Target['id'], amount: number): void
-  /** The box of a vehicle going at `velocity`, units a frame, has touched it: an awake
+  /** The box of a vehicle, or a thrown lob, going at `velocity`, units a frame, has touched it: an awake
    * piece thuds and pays what any contact costs it (the shared tail
    * 0x48EE12..0x48EF32); one at rest does neither. `by` is that vehicle's record when it
    * touched it from its own update, driven or settling (0x49E913), and none when the
-   * world step's sweep did. */
+   * world step's sweep did, as it does for every lob. */
   touched(id: Target['id'], velocity: Vec, by?: MapObject['id'] | null): void
   /** It is done for with no blow, `[obj+0x31]` = 1, and goes in its smoke: a dead pig's
    * boots under a hull (0x48EB87..0x48EB8F). */
