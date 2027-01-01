@@ -11,6 +11,7 @@
 // unit/grunt.spec.ts.
 
 import { test, expect } from '@playwright/test'
+import { seeded } from '../src/lib/game/random'
 
 import { lapEntry, MARDY_SARGE } from '../src/lib/game/campaignLap'
 import { filmsAfterWin } from '../src/lib/game/films'
@@ -53,7 +54,7 @@ test('#706 R1 FINAL first won with two down: lap 1, position 1, every pig a Grun
   const squad = veterans()
   fall(squad, 0)
   fall(squad, 1)
-  const after = finishMission(atFinal(squad), squad, 60, AT)
+  const after = finishMission(atFinal(squad), squad, 60, AT, seeded(1))
   // exe: 0x450A23 (position 26), 0x450A2E (≤ 2 fallen), then
   // 0x450A35..0x450A56: the lap byte 1, position 1, every slot's class +1 = 0
   // and the points, the word +0x50, 0 (army/campaign-lap.md § 1).
@@ -65,7 +66,7 @@ test('#706 R1 FINAL first won with two down: lap 1, position 1, every pig a Grun
 
 test('#706 R1 the round keeps every pig\'s name, identity, face, origin, missions and score', { tag: '@nodata' }, () => {
   const squad = veterans()
-  const after = finishMission(atFinal(squad), squad, 60, AT)
+  const after = finishMission(atFinal(squad), squad, 60, AT, seeded(1))
   // exe: the wrap writes only each slot's class +1 and +7, the points and
   // +0x29E (0x450A35..0x450A56); each pig's identity +2, language +3, name
   // +0x30, missions +8 and score +0xA stay (army/campaign-lap.md § 1).
@@ -75,7 +76,7 @@ test('#706 R1 the round keeps every pig\'s name, identity, face, origin, mission
 
 test('#706 R1 the squad\'s entry after the round: MARDY PIGS, Team Lard, the sergeant once', { tag: '@nodata' }, () => {
   const squad = veterans()
-  const round = finishMission(atFinal(squad), squad, 60, AT)
+  const round = finishMission(atFinal(squad), squad, 60, AT, seeded(1))
   const entered = lapEntry(round, WORDS)
   // exe: lap 1 and the team not nation 6 (0x427037..0x427044):
   // Team::SetNation(6) (0x427048), the name fetext 749 (0x42704D..0x42708F),
@@ -100,7 +101,7 @@ test('#706 R1 on the first lap the squad\'s entry changes nothing', { tag: '@nod
 test('#706 R2 every paid win stamps the player\'s own nation: the lap\'s enemy is the former nation', { tag: '@nodata' }, () => {
   let save: SaveGame = { ...newGame('TROTTERS', FORMER, veterans(), AT), position: 1 }
   const drawn = save.enemies.slice()
-  for (let mission = 1; mission < CAMPAIGN_LENGTH; mission++) save = finishMission(save, save.squad, 0, AT)
+  for (let mission = 1; mission < CAMPAIGN_LENGTH; mission++) save = finishMission(save, save.squad, 0, AT, seeded(1))
   // exe: the debrief's accept calls SetOpponent(pos − 1, team+0x28E) on a paid
   // win (0x484ECD..0x484F2E), and the launch reads the enemy back off
   // +0x55 + pos − 1 (0x41A401): the second lap's 25 missions are against the
@@ -111,13 +112,13 @@ test('#706 R2 every paid win stamps the player\'s own nation: the lap\'s enemy i
   expect(save.enemies.slice(1, CAMPAIGN_LENGTH)).toEqual(Array(CAMPAIGN_LENGTH - 1).fill(FORMER))
   // On the lap the player is nation 6, and each win stamps that.
   const lap = lapEntry(save, WORDS).save
-  expect(finishMission(lap, lap.squad, 0, AT).enemies[1]).toBe(LARD)
+  expect(finishMission(lap, lap.squad, 0, AT, seeded(1)).enemies[1]).toBe(LARD)
 })
 
 test('#706 R5 FINAL won on the lap: lap 2 and position 1 whatever the fallen, the points 0', { tag: '@nodata' }, () => {
   const squad = veterans()
   for (const slot of [0, 1, 2, 3, 4]) fall(squad, slot)
-  const after = finishMission(atFinal(squad, SECOND_LAP, LARD), squad, 60, AT)
+  const after = finishMission(atFinal(squad, SECOND_LAP, LARD), squad, 60, AT, seeded(1))
   // exe: 0x450A76..0x450A9B — a later lap takes the lap byte 2 and position 1
   // with no fallen test, and the same class and points writes.
   expect([after.position, after.lap, after.tokens]).toEqual([1, LAPS_DONE, 0])
@@ -126,7 +127,7 @@ test('#706 R5 FINAL won on the lap: lap 2 and position 1 whatever the fallen, th
 
 test('#706 R5 after the second finish every entry names the team PRYING PIGS, and the compare raises the flag', { tag: '@nodata' }, () => {
   const squad = veterans()
-  const done = finishMission(atFinal(squad, SECOND_LAP, LARD), squad, 0, AT)
+  const done = finishMission(atFinal(squad, SECOND_LAP, LARD), squad, 0, AT, seeded(1))
   const entered = lapEntry(done, WORDS)
   // exe: lap 2 (0x4270A2): the name fetext 751 (0x4270A8..0x4270E1) on every
   // entry, no sergeant, the nation left 6.
@@ -164,7 +165,7 @@ test('#706 R6 FINAL first won with two down and a reserve pig back from an earli
   // not −1, the reserve pig's too (0x4509D6..0x450A08, the defect at 0x4509E5):
   // three.
   expect(endFallen(writeBack(squad, 5))).toBe(3)
-  const after = finishMission(atFinal(squad), squad, 60, AT)
+  const after = finishMission(atFinal(squad), squad, 60, AT, seeded(1))
   // exe: three or more on the first lap leave the position at 26 and the lap
   // byte 0 (0x450A63..0x450A6A), the points the debrief paid kept (0x484EFF);
   // the films are FMV 07 again and nothing after it (0x47E773..0x47E7C1).
@@ -175,7 +176,7 @@ test('#706 R6 FINAL first won with two down and a reserve pig back from an earli
   const clean = veterans()
   fall(clean, 0)
   fall(clean, 1)
-  expect(finishMission(atFinal(clean), clean, 60, AT).lap).toBe(SECOND_LAP)
+  expect(finishMission(atFinal(clean), clean, 60, AT, seeded(1)).lap).toBe(SECOND_LAP)
 })
 
 test('#706 R6 with all eight standing the count is 0, whatever the slots hold', { tag: '@nodata' }, () => {

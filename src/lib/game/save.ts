@@ -27,6 +27,7 @@ import { GRUNT, type Pig as BattlePig } from './game'
 import { LARD } from './nations'
 import { CAMPAIGN_LENGTH, fieldedAt, freeBonus, mapAt, showsDebrief } from './missions'
 import { seeded } from './random'
+import type { Random } from './random'
 import { endFallen, FIRST_LAP, LAPS_DONE, missionStep, wrapped, type LapByte } from './missionStep'
 import { regroup, SQUAD_SIZE, writeBack, type Pig } from './roster'
 import { freshRotations, isRotations } from './voiceRotations'
@@ -278,6 +279,10 @@ export const survivalBonus = (position: number, losses: number): boolean =>
  * in its slot first (`writeBack`, 0x497930), which the step's fallen count
  * reads (`endFallen`).
  *
+ * `random` rolls whoever is drafted, on the nation the team had in the mission:
+ * the fill (0x426FB1) runs before a team gone round becomes Team Lard
+ * (0x427048; lib/game/campaignLap.ts).
+ *
  * A paid win — every one the debrief shows — stamps the PLAYER's own nation
  * over the enemy at the position played (`SetOpponent(pos − 1, +0x28E)`,
  * 0x484ECD..0x484F2E, `army/campaign-lap.md` § 4).
@@ -292,13 +297,14 @@ export function finishMission(
   save: SaveGame,
   squad: Pig[],
   tokens: number,
-  now: string
+  now: string,
+  random: Random
 ): SaveGame {
   const written = writeBack(squad, fieldedAt(save.position))
   const played = { position: save.position, lap: save.lap }
   const step = missionStep(played, endFallen(written))
   const round = wrapped(played, step)
-  const { squad: next, drafts } = regroup(written, save.drafts, save.nation)
+  const { squad: next, drafts } = regroup(written, save.drafts, save.nation, random)
   const enemies = save.enemies.slice()
   if (showsDebrief(save.position)) enemies[save.position] = save.nation
   return {

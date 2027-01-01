@@ -9,6 +9,7 @@
 // `[exe]`, the disasm repo's `debrief/edit-squad.md` throughout.
 
 import { test, expect } from '@playwright/test'
+import { seeded } from '../src/lib/game/random'
 
 import './standInAudio'
 import * as campaign from '../src/renderer/src/campaign'
@@ -180,7 +181,7 @@ test('R3: the mark outlives the next win for a pig that came through it alive, a
   fall(squad, 0)
   fall(squad, 1)
   fall(squad, 2)
-  const { squad: next } = regroup(squad, 0, 0)
+  const { squad: next } = regroup(squad, 0, 0, seeded(1))
   // Slot 0 was lost: R7 steps in with its 2; slots 1, 2 got up with a 2;
   // slots 3, 4 came through with their 1; DRAFT1 at the bottom with a 2.
   expect(next.map((pig) => [pig.name, pig.lossMark])).toEqual([
@@ -193,13 +194,13 @@ test('R3: the mark outlives the next win for a pig that came through it alive, a
   // battle EDIT SQUAD left is given 2 by a win that empties a slot…
   const benched = squadOf().map((pig, slot) => (slot === 6 ? { ...pig, lossMark: true, deathOrder: 0 } : pig))
   // …and by no other: with all eight standing the loop does not run (0x4509C2).
-  expect(regroup(benched, 0, 0).squad[6].lossMark).toBe(true)
+  expect(regroup(benched, 0, 0, seeded(1)).squad[6].lossMark).toBe(true)
   fall(benched, 0)
-  expect(regroup(benched, 0, 0).squad[6].lossMark).toBe(false)
+  expect(regroup(benched, 0, 0, seeded(1)).squad[6].lossMark).toBe(false)
   // Three down: the test is for an order of 1 or more, and its 0 stays marked.
   fall(benched, 1)
   fall(benched, 2)
-  expect(regroup(benched, 0, 0).squad.find((pig) => pig.name === 'R6')?.lossMark).toBe(true)
+  expect(regroup(benched, 0, 0, seeded(1)).squad.find((pig) => pig.name === 'R6')?.lossMark).toBe(true)
   // A fresh team holds no mark.
   expect(squadOf().every((pig) => !pig.lossMark)).toBe(true)
 
@@ -228,7 +229,7 @@ test('R4: a win that lost pigs for good fills the holes from the bottom of the b
   const after = (order: number[]): string[] => {
     const squad = squadOf()
     for (const slot of order) fall(squad, slot)
-    return regroup(squad, 0, 0).squad.map((pig) => pig.name)
+    return regroup(squad, 0, 0, seeded(1)).squad.map((pig) => pig.name)
   }
   // One gone (three down, slot 1 first): slot 7 steps in.
   // roster-fill.py: P0 -- P2 P3 P4 R5 R6 R7 -> P0 R7 P2 P3 P4 R5 R6 DRAFT1
@@ -245,7 +246,7 @@ test('R4: a win that lost pigs for good fills the holes from the bottom of the b
   // which runs on from the save.
   const squad = squadOf()
   for (const slot of [1, 0, 4]) fall(squad, slot)
-  const won = finishMission({ ...newGame('T', 0, squadOf(), 'now'), position: 4, drafts: 6 }, squad, 0, 'now')
+  const won = finishMission({ ...newGame('T', 0, squadOf(), 'now'), position: 4, drafts: 6 }, squad, 0, 'now', seeded(1))
   expect(won.drafts).toBe(7)
   expect(won.squad[7]).toMatchObject({ name: 'DRAFT7', rank: 0, missions: 0, score: 0, fell: -1, lossMark: false, rotations: freshRotations() })
   expect(new Set(won.squad.map((pig) => pig.identity)).size).toBe(SQUAD_SIZE)
