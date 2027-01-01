@@ -120,7 +120,8 @@ for (const [skill, name] of [
 test('R1: UNCHANGED — any other hard end still plays the hitHard pick', { tag: '@nodata' }, () => {
   const at = { x: 0, y: 0, z: 0 }
   const plain = heard([{ kind: 'shotLanded', at, hit: 'hard', ownSound: false }])
-  expect(plain.map((one) => one.name)).toEqual(['I_BUILD'])
+  // exe: 0x438371 — 0x1B I_BUILD at 100/100, a building's or a vehicle's end.
+  expect(plain).toEqual([{ name: 'I_BUILD', gain: 1, rate: 1 }])
   expect(heard([{ kind: 'shotLanded', at, hit: 'hard', ownSound: true }])).toEqual([])
 })
 

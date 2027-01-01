@@ -43,7 +43,7 @@ const watcher = (one: Scene): (() => void) => {
     if (one.game.currentPig !== one.pig) return
     // exe: objects/inside-update.md, 0x46D74F..0x46D761.
     expect.soft(look(), 'the camera frames it at one height').toBeCloseTo(stood, 3)
-    expect.soft(heard, 'no splash').not.toContain(BATTLE_SOUNDS.splash.sound)
+    expect.soft(heard, 'no splash').not.toContain(BATTLE_SOUNDS.waded.sound)
     expect(swimming(one), 'it does not swim').toBe(false)
     expect(one.worn().clip).not.toBe(ANIM.SWIM)
   }

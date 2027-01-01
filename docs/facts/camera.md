@@ -640,7 +640,9 @@
   **The rolls are the screen's own, off no stream of the battle's.** The exe rolls
   them off the one it has (0x4AE3E0); here a battle plays the same with no window and
   at any rate. **In a network battle nothing shakes** (0x4A0520..0x4A0527). Code:
-  `lib/game/cameraShake.ts`, `three/chase.ts`, `three/battle/listeners.ts`; specs
+  `lib/game/cameraShake.ts`, `three/chase.ts`, `three/battle/soundWorld.ts`. It is a blast's
+  sound that asks for it ([battle-sound.md](battle-sound.md) § A bang shakes the
+  camera). Specs
   `unit/cameraShake.spec.ts`, `unit/shakeByView.spec.ts`, `unit/networkShake.spec.ts`.
 - `[exe]` **A BLADE'S HIT TAKES IT, on the pig struck**, dead or alive, from where
   the camera stands; with mode 2 up already it leaves it be
