@@ -162,6 +162,8 @@ export function initTeamScreen(detail: DetailInForce, handlers: {
         shade: i === lit ? Shade.Lit : Shade.Plain
       })),
     underlay,
+    onEnter: () => {},
+    onTick: () => {},
     onStep: (nation) => void dress(nation),
     choose: (nation) => () => handlers.onPick(nation),
     sideways: () => {},

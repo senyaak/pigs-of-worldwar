@@ -792,7 +792,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // …all but the one the barrel cam looks along (lib/game/hiddenBarrel.ts).
     mountArt.hideBarrel(state.now.hiddenBarrel)
     // …and every sail, pump arm and radar dish as it has turned
-    // (lib/game/turningPieces.ts), and every breakable knocked loose and every
+    // (lib/game/turningPieces.ts), every promotion point as it has turned and
+    // risen (lib/game/medalSpins.ts), and every breakable knocked loose and every
     // crate thrown where its body is, turned as it is (lib/game/wokenPieces.ts,
     // lib/game/wokenCrates.ts).
     for (const one of state.now.turning) props.pose(one.id, one)

@@ -85,6 +85,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [loose-scenery.md](loose-scenery.md) — a breakable knocked loose: how it falls, turns and lands, that only the boots come back to rest, what wears it out, its box and its model
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, the squad on its careers' markers, solidity
+- [medal.md](medal.md) — a promotion point turns and bobs 75 without stopping: the cycle, its box with it, when its count stands, one thrown that lands while it should be up
 - [menu-back-keys.md](menu-back-keys.md) — BACKSPACE goes back to where the player came from, ESC to the main menu or the question whether to quit
 - [menu-return-click.md](menu-return-click.md) — RETURN's `click3` after a select that came to something, screen by screen; the pad's select never clicks
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
@@ -137,6 +138,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/bazooka-on-water.md](weapons/bazooka-on-water.md) — the bazooka's rocket is lifted onto the water by its box, skims it frame after frame, and is doused under 150
+- [weapons/blade-reach.md](weapons/blade-reach.md) — how far each of the five blades strikes, along a map axis and on a diagonal; which frames strike; the bayonet and the prod held level; where the prod throws a pig
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns, the flame thrower and the pillbox's two guns loose a burst a press
 - [weapons/cluster-air-strike.md](weapons/cluster-air-strike.md) — the cluster air strike is the air strike with three fire bombs that burst in the air into twelve droplets
@@ -163,6 +165,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, an airburst as `WE_SUPAB`, a BIG_GUN's shell as `WE_REMO`, the tank's as `WE_SUPAB` or `WE_BAZZ`, a laid TNT as `WE_TNT2`, all off the map
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/rocket.md](weapons/rocket.md) — the rocket leaves with `L_ROC` at 100/100, goes off on whatever it touches in effect 0x4B, three orange rings, 50 points over a radius of 1024, and its touch hurts nothing
+- [weapons/roller.md](weapons/roller.md) — the roller has no gravity on the ground: it keeps its speed, and floats straight off every edge for nine frames
 - [weapons/round-life.md](weapons/round-life.md) — a gun's round flies straight for its life, then falls until something ends it; a flame goes out at its life, with a soft sound
 - [weapons/scope-zoom.md](weapons/scope-zoom.md) — the scope creeps in to ×4, or to the first body down an 8192 ray, past ×4 if it is farther; the ground alone never stops it
 - [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine
