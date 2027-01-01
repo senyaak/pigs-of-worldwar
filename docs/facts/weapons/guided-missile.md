@@ -10,6 +10,13 @@ it (`three/battle/watch.ts`).
   cry, the ten-frame fuse, and the launch at the fuse's end, at the guns'
   full charge (`weapons/fire/gauge.md`, 0x493EEC; `weapons/missiles.md`,
   the fire arm 0x47AB08). It spends the turn.
+- `[exe]` **The launcher is level while it is drawn** and jumps to 45° in the one step
+  the draw ends, 28 steps or 1.12 s on: the draw writes 0 (0x469137 → 0x4691A5), and its
+  end asks for a change of nothing (0x46E7EE), which the 45° floor answers. An aim key
+  held during the draw moves nothing (0x46A803). A splash that cuts the draw short lifts
+  nothing (0x4702B1..0x470313); the first step ashore does (0x46BE63).
+  `ai/guided-missile-aim.md` § The aim 16 actually holds; `drawBegins` and `drawEnds` in
+  `lib/game/sights.ts`, `unit/missileDraw.spec.ts`.
 - `[exe]` **It leaves** from beside the hand, at the x and y of the rocket's row, 1 of
   0x4D0EE0 (`weapons/missiles.md`, 0x47CF68 → 0x47A076), its muzzle effect standing at
   the whole row, the barrel's end (0x47A0DC, 0x47A128,

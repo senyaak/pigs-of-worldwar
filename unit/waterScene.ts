@@ -7,6 +7,7 @@ import { expect } from '@playwright/test'
 import { SHAPE_BOX } from '../src/lib/formats/pog'
 import type { MapObject } from '../src/lib/formats/pog'
 import { NO_BODY } from '../src/lib/game/body'
+import type { ClipFrames } from '../src/lib/game/clipPose'
 import { STEP_SECONDS, createEngine } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
@@ -23,7 +24,7 @@ const WATER = 0x24
 export const SHORE = 1024
 const wetTile = (x: number, z: number): { type?: number } =>
   x < SHORE && x > -8192 && Math.abs(z) < 8192 ? { type: WATER } : {}
-const CLIPS = Array.from({ length: 128 }, () => ({ frameCount: 20, rotations: new Float32Array(20 * 15 * 3) }))
+const clipOf = (frameCount: number): ClipFrames => ({ frameCount, rotations: new Float32Array(frameCount * 15 * 3) })
 
 /** A mount standing on the water, its floor on the sheet. */
 export const mount = (name: string): MapObject =>
@@ -56,10 +57,16 @@ export interface Scene {
   press: () => void
 }
 
-/** A pig at `x`, a while into its turn. It faces the shore, or the water. */
+/** A pig at `x`, a while into its turn. It faces the shore, or the water. Every
+ * clip has twenty keyframes but those `keyframes` names. */
 export const scene = (
   x: number,
-  { facing = 'shore', objects = [], mates = 0 }: { facing?: 'shore' | 'water'; objects?: MapObject[]; mates?: number } = {}
+  {
+    facing = 'shore',
+    objects = [],
+    mates = 0,
+    keyframes = {}
+  }: { facing?: 'shore' | 'water'; objects?: MapObject[]; mates?: number; keyframes?: Readonly<Record<number, number>> } = {}
 ): Scene => {
   // More pigs of the acting one's side, on dry ground.
   const others = Array.from({ length: mates }, (_, k) => k)
@@ -84,7 +91,7 @@ export const scene = (
       blocks: terrainBlocks(flat, wetTile),
       terrainArt: [],
       objects,
-      clips: CLIPS,
+      clips: Array.from({ length: 128 }, (_, clip) => clipOf(keyframes[clip] ?? 20)),
       skeleton: Array.from({ length: 15 }, (_, bone) => ({ parentIndex: bone === 0 ? -1 : 0, x: 0, y: 0, z: 0 })),
       map: 'SPEC',
       parachutes: false
