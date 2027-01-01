@@ -5,7 +5,7 @@
 // position and the damage — and they pass it `amount >> 7`, which is the whole
 // reason health is worth counting in POINTS (lib/game/health.ts). That
 // function makes effect **0x35** and hangs the value on it at `+0xd4`, with a
-// style at `+0xd8`; a hit's colour is picked out of a 16-byte record per team at
+// style at `+0xd8`; a hit's colour is picked out of a 16-byte record per skin at
 // 0x4cf1e0. `damage/notes.md`.
 //
 // So a number is an entry of the battle's one list of effects like the rest
@@ -81,7 +81,7 @@ export const NUMBER_WAIT = 25
  * Which of the two a number is — the exe's own fifth argument to 0x487B90, and
  * the only difference between a hit's number and a heal's.
  *
- * Style 0 builds its colour out of the 16-byte record per team at 0x4CF1E0
+ * Style 0 builds its colour out of the 16-byte record per skin at 0x4CF1E0
  * (0x487c33); style 1 takes the fixed word 0x6405 (0x487c19). Read as r in the
  * high five bits that is (25, 0, 5) of 31, the hearts' own colour.
  */

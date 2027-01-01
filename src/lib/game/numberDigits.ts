@@ -5,8 +5,9 @@
 // `[exe]` The number's particle, type 0x23, is the one the draw does not hand the library as
 // a square of the world: it has its point worked out on the screen and prints the value in
 // the digits of `EXPLTIMS.MAD` (0x489DAF, 0x489E50; `effects/damage-number-draw.md`, in the
-// disasm repo). It is drawn through whatever stands before it: a digit has one depth, next
-// to the eye's own (flags 0x59, 0x489F57; `_d3d.dll` 0x1000F3EF).
+// disasm repo). It is drawn through everything of the world farther than 76 units from the
+// eye, and the dashboard hides it: a digit has one depth, next to the eye's own (flags 0x59,
+// 0x489F57; `_d3d.dll` 0x1000F3EF).
 //
 // Pure: numbers. The camera's part is three/squareList.ts.
 
@@ -60,6 +61,6 @@ export const digitLaw =
 
 /** What a five-bit channel of the number's colour adds to the picture at `age`, 0..255 and
  * past it: `c × (100 − age) / 16`, its brightness not asked (0x489DDE..0x489E06), as many
- * times as a digit goes down. So a young number is white hot and takes its colour as it
- * fades, to nothing at the end. */
+ * times as a digit goes down. So a channel of 14 or more starts full, and the number fades
+ * to nothing at the end. */
 export const numberChannel = (c: number, age: number): number => TIMES * Math.trunc((c * (PARTICLE_DEAD - age)) / 16)

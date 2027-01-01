@@ -115,13 +115,16 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   depth, whatever the screen and the lens, and never under 10 (0x489CCB..0x489D16,
   0x489E7A..0x489EA5). The row stands half a digit to the left of the point and half a
   digit over it (0x489EAA..0x489EBE, `_d3d.dll` 0x1000F292). Each digit is added three
-  times over (0x489F01..0x489F75), so a young number is white and takes its colour as it
-  fades.
-- `[exe]` **It is drawn through whatever stands before it**: a digit has one depth, 76
-  from the eye (`_d3d.dll` 0x1000F3EF). `lib/game/numberDigits.ts`,
-  `three/damageNumbers.ts`; `unit/numberDigits.spec.ts`,
-  `e2e/002/damage-number.spec.ts` on the canvas. In the exe it shines over the black bars
-  of the barrel view too, which are at its own depth; here the dashboard's canvas covers
-  it there.
+  times over (0x489F01..0x489F75), so a young number is full in every channel that is 14
+  of 31 or more: the first record's green comes to (150, 255, 150) over black, a pale
+  green.
+- `[exe]` **It is drawn through everything of the world farther than 76 units from the
+  eye, and the dashboard hides it**: a digit has one depth, 76 from the eye (`_d3d.dll`
+  0x1000F3EF). `lib/game/numberDigits.ts`, `three/damageNumbers.ts`;
+  `unit/numberDigits.spec.ts`, `e2e/002/damage-number.spec.ts` on the canvas.
+- `[gap]` **Over the black bars of the barrel view it does not show.** In the exe it
+  shines over them, since they are at its own depth (`library/sights-art.md` § The overlay
+  among the dashboard's pieces); here the dashboard's canvas covers it.
+  [#1936](https://github.com/senyaak/pigs-of-worldwar/issues/1936).
 - The beat after a blow waits a second for a number, `NUMBER_WAIT`: the remake's own,
   until #1189 says what the exe waits on. No other wait counts one.
