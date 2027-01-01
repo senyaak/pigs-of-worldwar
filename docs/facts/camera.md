@@ -187,7 +187,7 @@
   waits for the body (0x46FA64). So too one drowned with no shore in reach
   (0x468AD4). `unwatched` in `lib/game/corpses.ts`; spec
   `unit/drownedCamera.spec.ts`. The played pig's own drowning ends its turn, and
-  the remake still watches the body there (senyaak/pigs-of-worldwar#1614).
+  the turn's end has a camera for it (below, **The end of a turn**).
   `damage/dying-camera.md`,
   `damage/dying-body.md` § The camera on a dying pig. Code:
   `lib/game/passCamera.ts`, `lib/game/cameraProbe.ts`,
@@ -196,12 +196,12 @@
   specs `unit/passCamera.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
   `e2e/002/death-at-turn-end.spec.ts`. No key moves it: the camera's hand keys
   in the wait after a death (0x49540A) have no arm for mode 3
-  (0x49572E..0x49574B, the byte map at 0x496514). When the clock ran
-  out with a weapon in hand, mode 4's look above the pig is left over
+  (0x49572E..0x49574B, the byte map at 0x496514). When the turn
+  ended with a weapon in hand, mode 4's look above the pig is left over
   (0x494466, 0x49F78C): the cut aims without it, and as the camera backs off
   the picture is lifted by it, 115, 77, 52 … of 4096ths, down to 3, where it
   rests (0x4A0DC7..0x4A0E35). It goes on from one dying pig to the next
-  (0x49F755). `lib/game/battle/runOut.ts` (`leftLook`).
+  (0x49F755). `lib/game/battle/endTurnCamera.ts` (`leftLook`).
 
 - `[exe]` **THE BARREL CAM, mode 0x11.** Holding the aim view with a
   pillbox's 45 HEAVY M-GUN or 46 FLAME THROWER takes the camera off the
@@ -450,25 +450,42 @@
   ([weapons/air-strike.md](weapons/air-strike.md);
   `objects/airship-camera.md`, 0x434212..0x434221, 0x435878..0x435886).
   `lib/game/blastCamera.ts` (`marker`), `unit/strikeCamera.spec.ts`.
-- `[exe]` **The clock running out with empty hands asks for it on the acting
+- `[exe]` **The end of a turn with empty hands asks for it on the acting
   pig**, from where the camera stands, with no cut (`Game::EndTurn`,
   0x49445E): the view stays put and turns onto the pig, whatever view was up,
   and the player's keys turn it through the wait. With a weapon in hand the
   turn's end puts it away, and mode 4 comes straight after (0x494466,
   0x493D38): the view cuts to behind the pig on the blade row, or for a skill with a
-  targeting view goes back there with a glide. Either way a sight is left at
-  once, the aim key held or not. The latch's two stale slots hold what the
-  run-out's sound left there, the machine's own; this one starts them empty.
+  targeting view goes back there with a glide, and stays behind it whatever a
+  blast left where. Either way a sight is left at
+  once, the aim key held or not. The latch's two stale slots hold what ran
+  before left there, the machine's own; this one starts them empty.
+  - **Whoever ends it**: the clock (0x49015A), a blow on the pig being played
+    (0x467C6B), a hurt the training ground lets it live through (0x467C9D), its death
+    in the water (0x467D4F), for want of a shore (0x47320F), crushed in a wall
+    (0x46D7BB) or past the map's edge (0x46D039). One blown apart ends its turn
+    twice (0x467C6B, 0x467CC5): with a weapon in hand the view cuts behind it and
+    the follow camera goes on from there.
+  - **Only from the pig.** With the camera on its own shell or missile, on what that
+    left, on a strike, a charge, a crate or another pig, the end of the turn moves
+    nothing (0x494434..0x494459).
+  - **A shot under way is not put away**: from a shot's press to its own put-away the
+    cut is not asked for (0x493D18, 0x4944F0), so a pig hit in the fuse has the
+    follow camera. A gauge still filling has no shot yet, and cuts.
+
   `turns/run-out-camera.md`, `turns/crate-turn-camera.md`,
-  `weapons/fire/weapon-in-hand-stamp.md`. Code: `lib/game/battle/runOut.ts`,
-  `lib/game/blastCamera.ts` (`follow`, `setLens`); spec
-  `unit/runOutCamera.spec.ts`.
+  `damage/hit-cancels-attack.md` § The turn,
+  `weapons/fire/weapon-in-hand-stamp.md`. Code: `lib/game/battle/endTurnCamera.ts`,
+  `lib/game/blastCamera.ts` (`follow`, `setLens`); specs
+  `unit/runOutCamera.spec.ts`, `unit/endTurnCamera.spec.ts`. `[gap]` A pig the
+  poison takes at the top of its turn ends that turn the same way (0x467D4F), and the
+  remake leaves the camera behind it.
 - `[exe]` **A crate switched on in the wait is not watched from it.** The crate
   turn asks for the chase on the crate, and mode 2 refuses a subject that is not
   a pig. Its own being nothing (a SUICIDE, a strike bomb, an ordinary shot),
   mode 0 finds none and writes nothing, so the view stays where it stood, the
   aim-view key turning it no more, until the turn hands the camera on. Its own
-  being a pig (SHOCKWAVE's user, the pig the clock ran out on, the last mad pig,
+  being a pig (SHOCKWAVE's user, the pig whose turn ended, the last mad pig,
   the pig a round hit), the ordinary chase goes behind that pig
   ([objectives.md](objectives.md); `turns/crate-turn-camera.md`, 0x49EC2B..0x49EC3F,
   0x4A0EEB..0x4A0EF0). `lib/game/blastCamera.ts` (`freeze`, `subject`),

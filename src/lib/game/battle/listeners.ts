@@ -13,6 +13,7 @@ import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
 import { ShovedFrom, dropAndShove } from './dropAndShove'
 import { listenDoorCut } from './doorCut'
+import { listenEndTurnCamera } from './endTurnCamera'
 import { takenFromMenu } from './menuFire'
 import { listenSarge } from './sargeVoice'
 import { beginSettle } from './settleBeat'
@@ -23,6 +24,8 @@ import { beginWade, pilotDown } from './wade'
 // where the exe hangs it too (0x48d750), and every weapon simply announces.
 export const listen = (core: BattleCore): void => {
   const { game, scenery, effects, walkHome, emit, everyone, state } = core
+  // The camera as the turn ends, ahead of all that changes what it reads.
+  listenEndTurnCamera(core)
   // …and a door clip a hurt or a landing cuts short (lib/game/battle/doorCut.ts).
   listenDoorCut(core)
   // …and what is under way of a press (lib/game/battle/attackCut.ts).

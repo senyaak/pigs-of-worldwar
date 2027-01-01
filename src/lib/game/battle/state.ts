@@ -224,8 +224,8 @@ export interface BattleState {
    * (lib/game/battle/runOut.ts). */
   mineOwed: boolean
   /** The look above the pig the camera mode the turn ended in left, 4096ths:
-   * mode 4's after a weapon put away by the clock running out or a RIFLE BURST's
-   * hit, else none (lib/game/battle/runOut.ts, lib/game/battle/hitCamera.ts,
+   * mode 4's after a weapon the turn's end put away or a RIFLE BURST's
+   * hit, else none (lib/game/battle/endTurnCamera.ts, lib/game/battle/hitCamera.ts,
    * lib/game/passCamera.ts). */
   leftLook: number
   /** The skill the menu has fired, 53 or 55, until this step's fire answers it
@@ -360,6 +360,12 @@ export interface BattleState {
    * 56 open their blast's camera from where the press view left it
    * (lib/game/blastCamera.ts). */
   pressCut: PressCut | null
+  /** The press was under way as the pig being played was last hurt, which calls it
+   * off before its blow is heard (lib/game/battle/endTurnCamera.ts). */
+  pressedAtHurt: boolean
+  /** The end of this turn put a weapon away, and the view is behind the pig
+   * (lib/game/battle/endTurnCamera.ts). */
+  behindAtEnd: boolean
   /** How many pauses have given the camera back this battle
    * (lib/game/battle/cameraBack.ts). */
   cameraReturns: number
@@ -458,6 +464,8 @@ export const createState = (
   riding: false,
   press: null,
   pressCut: null,
+  pressedAtHurt: false,
+  behindAtEnd: false,
   cameraReturns: 0,
   homeTouches: new Map(),
   clock: 0,

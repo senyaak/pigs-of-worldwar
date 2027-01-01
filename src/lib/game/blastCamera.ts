@@ -21,9 +21,9 @@
 //   down on water). The camera then stands where mode 1 left it, at the
 //   strike's seat, turned on the bomb (lib/game/strikeCamera.ts);
 // - a TNT the camera was on as the clock ran out, ended, hands it on the same
-//   way (0x4357F9..0x435886, lib/game/chargeCamera.ts), and a turn the clock
+//   way (0x4357F9..0x435886, lib/game/chargeCamera.ts), and a turn that
 //   ends with nothing in the pig's hand asks for mode 2 on the pig
-//   (0x49445E, lib/game/battle/runOut.ts). Both start from where the SCREEN's
+//   (0x49445E, lib/game/battle/endTurnCamera.ts). Both start from where the SCREEN's
 //   camera stands, which the battle is told (`setLens`);
 // - a blade's hit asks for mode 2 on the pig struck, dead or alive, unless mode 2
 //   has the camera already (0x4760A2..0x4760BB, lib/game/strikes.ts), from there too;

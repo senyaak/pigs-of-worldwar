@@ -113,25 +113,25 @@ test('#1270 R1 WHEN the turn ends while it drowns THEN the end waits for the bod
   expect(on.game.currentPig).not.toBe(dog)
 })
 
-test('UNCHANGED: the acting pig drowned has the camera, and its turn ends', { tag: '@nodata' }, () => {
-  // Its own end's camera is #1614's.
+test('the acting pig drowned has the follow camera, and its turn ends', { tag: '@nodata' }, () => {
+  // Its own end's camera is unit/endTurnCamera.spec.ts's.
   const on = field(1, 1, { pond: true })
   const [able] = on.ours
   able.health = 1 / 128
   on.engine.battle.warp(POND.x, POND.z, 0)
   on.until('its clip on', () => kinds(on, 'dying') > 0)
-  expect(on.engine.battle.view().aftermath?.on).toBe(`pig:${able.id}`)
+  expect(on.engine.snapshot().blast).not.toBeNull()
   on.until('the other side on turn', () => on.game.currentPlayer === on.game.players[1])
   expect(able.gone).toBe(true)
 })
 
-test('UNCHANGED: the acting pig dead for want of a shore has its beat, and its turn ends', { tag: '@nodata' }, () => {
+test('the acting pig dead for want of a shore has the follow camera, and its turn ends', { tag: '@nodata' }, () => {
   const on = field(1, 1, { pond: true })
   const [able] = on.ours
   able.position = { ...POND }
   on.bus.emit(noShoreDeath(on.engine.query, able))
   expect(able.gone).toBe(true)
-  expect(on.engine.battle.view().aftermath, 'the spot is watched').toMatchObject({ at: { x: POND.x, z: POND.z } })
+  expect(on.engine.snapshot().blast).not.toBeNull()
   // exe: damage/remains.md, 0x4731FA..0x47320F — the turn handed on.
   on.until('the other side on turn', () => on.game.currentPlayer === on.game.players[1])
 })
