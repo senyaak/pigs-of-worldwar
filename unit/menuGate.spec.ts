@@ -12,23 +12,27 @@ import { expect, test } from '@playwright/test'
 
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import type { BattleCore } from '../src/lib/game/battle/core'
-import { pigMayHaveMenu } from '../src/lib/game/battle/menuGate'
+import { menuBeat, pigMayHaveMenu } from '../src/lib/game/battle/menuGate'
 import { NO_BODY } from '../src/lib/game/body'
 import type { ClipFrames } from '../src/lib/game/clipPose'
 import { modeOf, verbOf } from '../src/lib/game/controls'
 import { createEngine, STEP_SECONDS } from '../src/lib/game/engine'
 import type { Engine } from '../src/lib/game/engine'
 import { createBus } from '../src/lib/game/events'
-import type { BattleEvent } from '../src/lib/game/events'
+import type { BattleBus, BattleEvent } from '../src/lib/game/events'
 import { Game } from '../src/lib/game/game'
 import type { Pig } from '../src/lib/game/game'
 import { hurtPig } from '../src/lib/game/health'
-import { give } from '../src/lib/game/inventory'
+import { give, spend } from '../src/lib/game/inventory'
 import { MenuShut, mayHaveMenu, rebuildDue } from '../src/lib/game/menuGate'
 import type { MenuGateReadings } from '../src/lib/game/menuGate'
 import { SKILL } from '../src/lib/game/skills'
 import { TILE_WALL } from '../src/lib/formats/pmg'
 import type { TerrainTile } from '../src/lib/formats/pmg'
+import type { UiCore } from '../src/renderer/src/ui/battle/core'
+import { listenMenu } from '../src/renderer/src/ui/battle/menu'
+import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
+import type { SkillMenu } from '../src/renderer/src/ui/skillMenu'
 import { terrain, terrainBlocks } from './fixture'
 import { quietGate, standing } from './quietGate'
 
@@ -48,6 +52,7 @@ interface Scene {
   engine: Engine
   pig: Pig
   heard: BattleEvent[]
+  bus: BattleBus
   step: (count?: number) => void
   /** Step until `done`, within a minute; how many steps it took. */
   until: (done: () => boolean, what: string) => number
@@ -112,6 +117,7 @@ const scene = (tile: Partial<TerrainTile> = {}, turnSeconds = 30): Scene => {
     engine,
     pig,
     heard,
+    bus,
     step,
     until,
     refused: () => engine.battle.situation().menuShut,
@@ -127,6 +133,31 @@ const opened = (turnSeconds?: number): Scene => {
   expect(one.refused()).toBe(false)
   one.engine.battle.setSkillMenu(true)
   return one
+}
+
+/** …and the screen's own menu up with it, hung on the battle as the battle's
+ * screen hangs it (ui/battle/menu.ts). The pig has a rifle and a mortar, and no more. */
+const shown = (): { one: Scene; menu: SkillMenu } => {
+  const one = opened()
+  one.pig.carrying = [
+    { skill: SKILL.RIFLE, amount: 9 },
+    { skill: SKILL.MORTAR, amount: 2 }
+  ]
+  const menu = createSkillMenu()
+  listenMenu({ hud: { skills: menu } } as unknown as UiCore, one.bus)
+  menu.toggle(one.pig.carrying)
+  return { one, menu }
+}
+
+/** Every skill on the menu, read by walking the cursor round it from where it
+ * stands, back to there. */
+const listed = (menu: SkillMenu): Array<number | null> => {
+  const skills = [menu.chosen()]
+  for (menu.move(1, 0); menu.chosen() !== skills[0]; menu.move(1, 0)) {
+    if (skills.length > 16) throw new Error('the cursor never came round')
+    skills.push(menu.chosen())
+  }
+  return skills
 }
 
 /** A pig on its feet: every test passes. */
@@ -215,6 +246,64 @@ test('an open menu is built anew once more than fifty hundredths have gone', { t
   // and `jbe` past the build.
   expect(rebuildDue(150, 100)).toBe(false)
   expect(rebuildDue(151, 100)).toBe(true)
+})
+
+test('#1446 R3 WHEN the pig gains a skill under its open menu THEN the menu shows it at the next build', { tag: '@nodata' }, () => {
+  const { one, menu } = shown()
+  one.step()
+  give(one.pig.carrying, SKILL.TNT, 1)
+  // exe: 0x491706..0x491725 — the builder runs once more than fifty hundredths
+  // have gone, the thirty-first step, and nothing shows before.
+  one.step(29)
+  expect(listed(menu)).toEqual([SKILL.RIFLE, SKILL.MORTAR, SKILL.SKIP_TURN])
+  one.step()
+  expect(listed(menu)).toEqual([SKILL.RIFLE, SKILL.MORTAR, SKILL.TNT, SKILL.SKIP_TURN])
+})
+
+test('#1446 R3 WHEN a skill\'s number changes under the open menu THEN it changes there at the next build', { tag: '@nodata' }, () => {
+  const { one, menu } = shown()
+  const rifle = one.pig.carrying[0]
+  one.step()
+  rifle.amount = 0
+  // exe: 0x468D46..0x468D5A copies the amount into the cell, and a cell of 0 is
+  // one SELECT refuses (0x493333).
+  one.step(29)
+  expect(menu.selectable()).toBe(true)
+  one.step()
+  expect(menu.chosen()).toBe(SKILL.RIFLE)
+  expect(menu.selectable()).toBe(false)
+})
+
+test('#1446 R4 WHEN a skill leaves the kit under the open menu THEN the next one moves up under the cursor, which stays', { tag: '@nodata' }, () => {
+  const { one, menu } = shown()
+  one.step()
+  while (one.pig.carrying[0].skill === SKILL.RIFLE) spend(one.pig.carrying, SKILL.RIFLE)
+  one.step(29)
+  expect(menu.chosen()).toBe(SKILL.RIFLE)
+  one.step()
+  // exe: 0x468BD0..0x468F43 writes the cells and never the cursor.
+  expect(menu.chosen(), 'cell 0 holds the mortar now').toBe(SKILL.MORTAR)
+  expect(listed(menu)).toEqual([SKILL.MORTAR, SKILL.SKIP_TURN])
+})
+
+test('#1446 in a carrier the open menu is built anew on the carrier\'s own list', { tag: '@nodata' }, () => {
+  const heard: BattleEvent[] = []
+  const core = {
+    ...quietGate(),
+    heals: { running: () => false },
+    attack: { striking: () => false },
+    game: { currentPig: { dead: false, gone: false, carrying: [{ skill: SKILL.RIFLE, amount: 9 }] } },
+    indoors: {
+      inside: () => ({ id: 1, magazine: [{ skill: SKILL.EJECT_PIG, amount: 0 }] }),
+      occupants: () => 3
+    },
+    state: { ...standing(), skillMenu: true, spent: false, walkAway: null, clock: 51, menuBuilt: 0 },
+    emit: (event: BattleEvent) => heard.push(event)
+  } as unknown as BattleCore
+  menuBeat(core)
+  // exe: skills/menu.md § The builder, 0x468C26 — the vehicle's list, and EJECT's
+  // amount the pigs aboard besides the first.
+  expect(heard).toEqual([{ kind: 'menuRebuilt', offered: [{ skill: SKILL.EJECT_PIG, amount: 2 }] }])
 })
 
 test('R3 WHEN the pig is off the ground at an open menu\'s build THEN the menu shuts, and the old skill is drawn again', { tag: '@nodata' }, () => {

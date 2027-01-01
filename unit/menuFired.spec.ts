@@ -348,6 +348,19 @@ test('R0 WHEN any other skill is chosen THEN it is only taken in hand', { tag: '
   }
 })
 
+test('#1446 R2 WHEN SKIP TURN is chosen from its cell and fired THEN the turn is over', { tag: '@nodata' }, async () => {
+  const one = scene()
+  await one.choose(SKILL.SKIP_TURN)
+  one.until('SKIP TURN is out', () => one.engine.battle.view().readying <= 0 && one.engine.battle.view().holding === SKILL.SKIP_TURN)
+  one.engine.battle.setFiring(true, true)
+  one.step()
+  one.engine.battle.setFiring(false, false)
+  // exe: 0x468F13 — cell 15 is {65, -1, 2}, a state SELECT takes (0x493333).
+  toTheHandover(one)
+  expect(one.game.timeLeft, 'not by the clock').toBeGreaterThan(0)
+  expect(bounces(one)).toBe(0)
+})
+
 test('a crate the map drops still holds the clock through them', { tag: '@nodata' }, async () => {
   const one = scene()
   one.engine.battle.announce({ kind: 'crateHeldClock', id: 7 })
