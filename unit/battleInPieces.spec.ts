@@ -198,6 +198,7 @@ const build = async (
     steps: OWN_STEPS,
     network: null,
     pregame: false,
+    respawnStores: undefined,
     made,
     turn
   })

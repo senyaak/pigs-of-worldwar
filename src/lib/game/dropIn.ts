@@ -17,7 +17,7 @@
 // standing and walking should carry a nullable canopy around forever.
 
 import { ANIM, restingY } from './locomotion'
-import { createArrival, createDrop, cutChute } from './parachute'
+import { DropLift, createArrival, createDrop, cutChute, hangAt } from './parachute'
 import type { DropState } from './parachute'
 import { descendPig, loseCanopy, touchDown } from './canopyLanding'
 import type { CanopyEnd, CanopyWorld } from './canopyLanding'
@@ -97,6 +97,11 @@ export interface DropIn {
  * `StartParachuting` with 0, which plays no canopy sound
  * (parachute/drop-heights.md, 0x46702C; parachute/notes.md).
  *
+ * A generated level's pig is not lifted: it stands under its canopy where the
+ * first step lands it, ahead of the exe's first picture
+ * (`parachute/generated-drop.md` § The landing). So no canopy is hung over it
+ * and it is not posed under one; nothing is rolled for it either.
+ *
  * `pigs` is who opens the level: none on a map with no canopy art, whose
  * squad stands on its markers. An arrival later comes down either way — a
  * pig that waited off the field has nowhere to have been standing.
@@ -109,6 +114,10 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
   const arrivals: Arrival[] = []
   for (const pig of pigs) {
     if (pig.drop === null) continue
+    if (pig.drop === DropLift.Placed) {
+      arrivals.push({ pig, drop: hangAt(pig.position.y), chute: true, done: false })
+      continue
+    }
     const drop = createDrop(pig.position.y, world.random(), pig.drop)
     pig.position = { ...pig.position, y: drop.y }
     emit({ kind: 'dropOpened', pig: pig.id, sounded: false })

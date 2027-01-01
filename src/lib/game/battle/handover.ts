@@ -21,7 +21,7 @@ import { pickupCap } from '../skipLadder'
 import { SKILL } from '../skills'
 import { openingReact } from '../turnReact'
 import { ArmsPose } from './armsPose'
-import { arrivalWait, bringIn } from './arrival'
+import { arrivalWait, bringIn, stillEnough } from './arrival'
 import { onCrate } from './bodies'
 import { celebrate } from './celebration'
 import { handleLeavers } from './departure'
@@ -522,7 +522,7 @@ export const descend = (core: BattleCore, delta: number): boolean => {
 
 /** The level's opening drop, and the first turn's card the frame it lands. */
 export const openingDrop = (core: BattleCore, delta: number): boolean => {
-  const { state } = core
+  const { attack, state } = core
   // Once it has landed it is over: a pig that comes in later is the
   // arrival's (`arrivalBeat`).
   if (!state.wasDropping) return false
@@ -530,7 +530,19 @@ export const openingDrop = (core: BattleCore, delta: number): boolean => {
   // The level's opening drop stops everything else: no turn clock, no
   // walking, because the original's parachute branch does nothing else
   // either.
-  if (descend(core, delta)) return true
+  if (descend(core, delta)) {
+    state.arrivalStill = 0
+    return true
+  }
+  // …and then START OF GAME's wait, if the battle started with it owed
+  // (lib/game/battle/openingWait.ts).
+  if (state.openingWaits) {
+    if (!stillEnough(core, delta)) {
+      attack.swallow()
+      return true
+    }
+    state.openingWaits = false
+  }
   // …and the frame it lands is the frame the FIRST turn's card goes up. Every
   // later one is announced by the handover; this one has no handover behind
   // it, and the drop is what has been holding it off.

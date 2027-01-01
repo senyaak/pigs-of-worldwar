@@ -58,6 +58,7 @@ import { createDropIn } from './dropIn'
 import { createRespawns } from './respawn'
 import { createRevival } from './revival'
 import { respawnStores } from './respawnPoints'
+import type { RespawnStore } from './respawnPoints'
 import { queueStrip } from './strengthStrip'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
@@ -275,6 +276,10 @@ export interface EngineParts {
   /** Whether the battle opens on the PREGAME CARD (lib/game/pregameCard.ts,
    * `opensOnCard`). Left out, it opens at START OF GAME. */
   pregame?: boolean
+  /** Where each side's pigs come back in a death match, on a level whose records
+   * hold no markers: a generated one (lib/game/generated/fielding.ts). Left
+   * out, the map's own player markers. */
+  respawnStores?: RespawnStore[]
   /** What a departure reads of the network object, in a network battle
    * (lib/game/network/netBattle.ts, `leavePortOf`). Left out, a battle of one
    * machine, where nobody leaves (`ONE_MACHINE`). */
@@ -627,6 +632,14 @@ export function createEngine(parts: EngineParts): Engine {
       landed: ({ at, surface }) => {
         effects.landingDust(at)
         effects.hoof(surface, at)
+      },
+      dropLanded: ({ pig, surface, wet }) => {
+        const at = pigOf(pig)?.position
+        if (at === undefined) console.warn(`engine: pig ${pig} came down and is not on the map`)
+        else if (!wet) {
+          effects.landingDust(at)
+          effects.hoof(surface, at)
+        }
       },
       // …and so does a clip's thud on the ground, events 44 and 66: the same
       // 0x1E through the same spawner (0x47457A, 0x474E45; lib/game/clipNoises.ts).
@@ -1131,8 +1144,8 @@ export function createEngine(parts: EngineParts): Engine {
    * cloud sets and its end releases. */
   const madness = createMadness(bus.emit)
   /** **A DEATH MATCH'S PIGS COME BACK** (lib/game/respawn.ts) at their side's
-   * points, kept off the map's player markers as the map loads
-   * (lib/game/respawnPoints.ts). The picker's sweep meets the pigs on the
+   * points, kept off the map's player markers as the map loads, or a generated
+   * level's drop spots (lib/game/respawnPoints.ts). The picker's sweep meets the pigs on the
    * field that are bodies: neither removed nor inside anything. The poison is
    * built below, and asked only when a pig comes back. */
   const respawns = createRespawns(
@@ -1147,7 +1160,7 @@ export function createEngine(parts: EngineParts): Engine {
       rand: exeRand(random),
       strip: () => queueStrip(training, bus.emit)
     },
-    respawnStores(objects, game.playerCount)
+    parts.respawnStores ?? respawnStores(objects, game.playerCount)
   )
   /** The crates as a flying round meets them: a crate still coming down is
    * met where its descent has it, and told it was touched
