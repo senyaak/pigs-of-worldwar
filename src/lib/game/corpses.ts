@@ -316,7 +316,7 @@ interface Corpse {
    * camera to a corpse (0x497791..0x4977A7), and in the water it marks itself, so
    * no pass finds it (0x46F60D; `damage/dying-body.md` § The camera on a dying pig,
    * `damage/dying-inside.md` § How it ends). The acting pig's own drowning ends its
-   * turn, whose camera is senyaak/pigs-of-worldwar#1614's. */
+   * turn, which has its own camera (lib/game/battle/endTurnCamera.ts). */
   unwatched: boolean
 }
 

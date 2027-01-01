@@ -60,7 +60,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import { quietWalkHome, stepAshore } from './ashore'
 import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { terrain } from './fixture'
-import { quietPress } from './quietPress'
+import { quietCamera, quietPress } from './quietPress'
 import { quietGate } from './quietGate'
 import { noEjects, quietWalk } from './quietWalk'
 
@@ -193,7 +193,7 @@ const scene = (query: TerrainQuery, jetpacks: number, under: Under = () => []): 
     attack,
     sights: { angle: () => AIM_45, handed: () => 0 },
     homingAim: { open: () => false, putAway: () => {} },
-    blastCamera: { open: () => false },
+    ...quietCamera(),
     swings: { ...presses.swings, swinging: () => false, update: () => {} },
     tumbles: { live: () => 0, has: () => false, aloft: () => false, flight: () => undefined },
     walkHome: quietWalkHome({ everyone: () => pigs, query, drowning, emit: bus.emit }),
