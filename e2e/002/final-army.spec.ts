@@ -17,6 +17,7 @@ import { parsePog } from '../../src/lib/formats/pog'
 import { FINAL_MAP, finalNames } from '../../src/lib/game/finalArmy'
 import { CAMPAIGN, MAP_NAMES } from '../../src/lib/game/missions'
 import { fielded, mapSquads } from '../../src/lib/game/muster'
+import type { CrossingDraw } from '../../src/lib/game/loadingPig/crossing'
 import { LARD } from '../../src/lib/game/nations'
 import { isSpawnMarker, isPlayerSpawn, spawnTeam } from '../../src/lib/game/spawns'
 import { nations } from '../../src/lib/game/teams'
@@ -75,10 +76,17 @@ const enemy = (page: Page): Promise<Fielded[]> =>
     return debug.squads()[1].pigs.map(({ name, wears, voice, origin, art, hat }) => ({ name, wears, voice, origin, art, hat }))
   })
 
-/** The load screen, the world map's three pages and the briefing, up to the
- * squads on the ground. */
+/** The last frame the load screen's grunt drew. */
+const lastCrossed = (page: Page): Promise<CrossingDraw> =>
+  page.evaluate(() => {
+    const drawn = window.pow?.loadingPig?.drawn()
+    if (!drawn) throw new Error('no load screen has run')
+    return drawn
+  })
+
+/** The world map's three pages and the briefing, up to the squads on the
+ * ground. */
 async function intoTheMission(page: Page): Promise<void> {
-  await passLoadingPig(page)
   for (const phase of ['world', 'zoom', 'region']) {
     await expect.poll(() => page.evaluate(() => window.pow?.pigMap?.phase())).toBe(phase)
     await tap(page, 'menuSelect')
@@ -106,8 +114,8 @@ async function handOver(page: Page): Promise<void> {
 
 test('the last mission as it is played: IZZY, then five uniforms, and RETRY meets the same six', async ({ app }) => {
   const { page } = app
-  // Two walks through the load screen, the map and the briefing, and the load
-  // screen between them (CROSSING_MS each, e2e/loadingPig.ts).
+  // Two walks through the map and the briefing, and the load screens before the
+  // first and after the battle (CROSSING_MS each, e2e/loadingPig.ts).
   test.setTimeout(180_000)
 
   // A team named NAUGHTY PIGS picks its mission (exe: 0x42B1F0, 0x42C12A).
@@ -118,6 +126,7 @@ test('the last mission as it is played: IZZY, then five uniforms, and RETRY meet
   while ((await selection(page, 'cheatLevelSelect')) < POSITION) await nudge(page, 'menuDown', 'cheatLevelSelect')
   await expect.poll(() => page.evaluate(() => window.pow?.cheatLevelSelect?.flipping())).toBe(false)
   await tap(page, 'menuSelect')
+  await passLoadingPig(page)
   await intoTheMission(page)
   expect(await page.evaluate(() => window.pow?.map?.())).toBe(FINAL_MAP)
 
@@ -173,7 +182,12 @@ test('the last mission as it is played: IZZY, then five uniforms, and RETRY meet
   await tap(page, 'fire')
   await passLoadingPig(page)
   await expect(page.locator('#debrief')).toBeVisible()
+  const crossed = await lastCrossed(page)
   await tap(page, 'menuSelect')
+  await expect.poll(() => page.evaluate(() => window.pow?.pigMap?.phase())).toBe('world')
+  // exe: 0x47E8AC..0x47E8DA — RETRY passes by the load screen: the last
+  // frame its grunt drew is still the one after the battle.
+  expect(await lastCrossed(page)).toEqual(crossed)
   await intoTheMission(page)
   // exe: § RETRY — the launch 0x41A320 is not run again, so the same names,
   // voices and origins stand there.
