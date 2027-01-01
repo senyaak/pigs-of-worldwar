@@ -20,6 +20,7 @@
 import * as THREE from 'three'
 
 import { ensureScene } from './scene'
+import { LitAs } from './lightNormals'
 import { buildModelGeometry, buildTextureMaterials, disposeMesh } from './modelMesh'
 import { HEAD, unresolve } from './heldWeapon'
 import type { Pig } from './pig'
@@ -166,7 +167,7 @@ export function buildFrontendPig(
     // engine's three attachment slots. Same treatment as the weapon in the
     // hand, one bone along.
     if (outfit.hat) {
-      const geometry = buildModelGeometry(outfit.hat.model, outfit.hat.textures)
+      const geometry = buildModelGeometry(outfit.hat.model, outfit.hat.textures, LitAs.Piece)
       unresolve(outfit.hat.model, geometry, pig.bones)
       const materials = buildTextureMaterials(outfit.hat.model, outfit.hat.textures)
       hat = { geometry, materials }

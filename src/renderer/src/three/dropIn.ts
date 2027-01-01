@@ -10,6 +10,7 @@ import type { Model, Texture } from '../api'
 import type { Pig } from '../../../lib/game/game'
 import type { Point } from '../../../lib/game/pose'
 import type { PigShot } from '../../../lib/game/snapshot'
+import { LitAs } from './lightNormals'
 import { buildCanopies } from './parachute'
 import type { Canopies } from './parachute'
 import type { Squad } from './squad'
@@ -49,7 +50,7 @@ export function createDropInArt(
   canopy: { model: Model; textures: Texture[] } | null
 ): DropInArt {
   if (!canopy) return NOTHING
-  const canopies: Canopies = buildCanopies(canopy.model, canopy.textures)
+  const canopies: Canopies = buildCanopies(canopy.model, canopy.textures, LitAs.Body)
   const worn = new Map<Pig, THREE.Mesh>()
 
   return {
