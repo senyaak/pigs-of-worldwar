@@ -11,7 +11,7 @@
 // play through `pow.sfx`; this file is only the wiring.
 
 import { handling } from '../../../lib/game/events'
-import type { BattleEvent, Emit, Struck } from '../../../lib/game/events'
+import type { BattleEvent, Emit } from '../../../lib/game/events'
 import type { Point } from '../../../lib/game/pose'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
@@ -256,21 +256,21 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // The weapon going away, on ACTION or with the turn (lib/game/battle/mayAct.ts,
       // `stowsAloud`).
       holstered: ({ pig }) => play(BATTLE_SOUNDS.holster, ofPig(pig)),
-      // A round ARRIVING: meat and masonry sound different, thin air is
-      // nothing at all, and a round the water put out has already made its
-      // noise — `doused`, below (lib/game/bullets.ts carries the verdict).
-      // …unless the arm that ended it played its own: a dart on dry ground,
-      // `dartGrounded`, or a flame, `flameOut`, below.
-      // What it went into as it ended in the ground or the water is heard after them
-      // (`body`).
+      // A round ending on something HARD that stands on the ground. Thin air is nothing
+      // at all, and every other end has its own event: the water's `doused`, the
+      // ground's `roundGrounded`, a pig's `roundInPig`, a flame's `flameOut`.
+      // What it went into as it ended in the water is heard after that (`body`).
       shotLanded: ({ at, hit, ownSound, body }) => {
-        const strike = (on: Struck): void => void play(on === 'flesh' ? BATTLE_SOUNDS.hitFlesh : BATTLE_SOUNDS.hitHard, at)
-        if (hit !== 'air' && hit !== 'water' && !ownSound) strike(hit)
-        if (body !== undefined) strike(body)
+        if (hit === 'hard' && !ownSound) play(BATTLE_SOUNDS.hitHard, at)
+        if (body === 'hard') play(BATTLE_SOUNDS.hitHard, at)
       },
-      // A DART ending on dry ground: the landscape handler's I_BULIT1 at
-      // 100/100 (0x43806C..0x4380FC, lib/game/dart.ts).
-      dartGrounded: ({ at }) => play(BATTLE_SOUNDS.dartGround, at),
+      // …on dry ground, a gun's round or a dart: I_BULIT1 at 100/100 (0x4380FC)…
+      roundGrounded: ({ at }) => play(BATTLE_SOUNDS.roundGround, at),
+      // …and in a pig: the snort, then a very slow I_BULIT1 (0x47890C, 0x478939).
+      roundInPig: ({ at }) => {
+        play(BATTLE_SOUNDS.roundSnort, at)
+        play(BATTLE_SOUNDS.roundInPig, at)
+      },
       // A FLAME going out, at its life or on what it met: its destructor's
       // FT_GRASS at 100/100 (0x434E1E, lib/game/bullets.ts).
       flameOut: ({ at }) => play(BATTLE_SOUNDS.flameOut, at),
@@ -346,9 +346,7 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       mineArmed: ({ at }) => play(BATTLE_SOUNDS.mine, at),
       // …and so does the laying of it, at the pig that lays it (0x47B2F6).
       mineLaid: ({ at }) => play(BATTLE_SOUNDS.mineLaid, at),
-      // Every water contact splashes before the engine looks at the speed at
-      // all, and then it is either a skip or a dousing.
-      splashed: ({ at }) => play(BATTLE_SOUNDS.splash, at),
+      // A projectile skipping off the water, or put out by it.
       skimmed: ({ at }) => play(BATTLE_SOUNDS.skim, at),
       doused: ({ at }) => play(BATTLE_SOUNDS.doused, at),
       // A downed airship's crate coming down in water, at the pitch its landing

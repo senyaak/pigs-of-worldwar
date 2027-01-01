@@ -6,7 +6,7 @@
 // meshes, which is the same knot the bullets were in: a grenade could only
 // exist where there was something to draw it.
 //
-// Nothing here draws or makes a noise. A splash, a skim, a dousing and a blast
+// Nothing here draws or makes a noise. A skim, a dousing and a blast
 // are ANNOUNCED (`LobEvents`) and whoever is presenting the battle decides what
 // they look and sound like.
 //
@@ -1019,9 +1019,6 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   const intoWater = (shot: Lobbed, row: Lob, box: BoxInWater | null): Landing => {
     const level = world.query.surface(shot.x, shot.z)
     const on = { x: shot.x, y: level, z: shot.z }
-    // The splash happens either way — the handler does it before it looks at
-    // the speed at all.
-    emit({ kind: 'splashed', at: on })
     // FAST AND GRAZING: it SKIPS — 150 or more in all, and flatter than 45°
     // (0x437c8c, 0x437c92). The engine resolves the contact with the tile's
     // own material and then ADDS a kick straight up (0x4A9260 at an angle of

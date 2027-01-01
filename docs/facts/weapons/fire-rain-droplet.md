@@ -76,7 +76,7 @@ bombs four each ([cluster-air-strike.md](cluster-air-strike.md)), and
   outside the projectiles
   ([#740](https://github.com/senyaak/pigs-of-worldwar/issues/740)).
 - `[gap]` **The jetpack's pack does not meet a droplet**: senyaak/pigs-of-worldwar#900.
-- `[gap]` **A pig in the air squeals too.** The arm's squeal
+- `[exe]` **A pig in the air is hurt in silence.** The arm's squeal
   ([../battle-sound.md](../battle-sound.md) § The squeal, by what struck) stands
-  behind the throw's own gates, so the exe hurts a pig off the ground in silence
-  (0x477E1A..0x477EA5, `movement/pig-onhit.md`).
+  behind the throw's own gates (0x477E1A..0x477EA5, `movement/pig-onhit.md`).
+  `scorch`; `unit/soundLevels.spec.ts`.
