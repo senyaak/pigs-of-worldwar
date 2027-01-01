@@ -730,12 +730,13 @@ export class Game {
   }
 
   /** The next pig on the pig list after this one, round to it again, that
-   * answers `wanted`; null for none but itself (0x496D0C..0x496D7C). */
-  nextOnList(pig: Pig, wanted: (pig: Pig) => boolean): Pig | null {
-    const from = this.pigList.indexOf(pig.id)
-    const after = [...this.pigList.slice(from + 1), ...this.pigList.slice(0, Math.max(from, 0))]
+   * answers `wanted`; null for none but itself (0x496D0C..0x496D7C). After no
+   * pig, the first that does from the list's head (0x490F33). */
+  nextOnList(after: Pig['id'] | null, wanted: (pig: Pig) => boolean): Pig | null {
+    const from = after === null ? -1 : this.pigList.indexOf(after)
+    const order = [...this.pigList.slice(from + 1), ...this.pigList.slice(0, Math.max(from, 0))]
     const pigs = this.players.flatMap((player) => player.pigs)
-    for (const id of after) {
+    for (const id of order) {
       const next = pigs.find((one) => one.id === id)
       if (next !== undefined && wanted(next)) return next
     }

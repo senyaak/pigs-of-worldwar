@@ -181,7 +181,7 @@ const waitFor = (page: Page, moment: 'ending' | 'sergeant'): Promise<void> =>
 const watched = (page: Page): Promise<number> =>
   page.evaluate((broken) => {
     const ending = window.pow?.debug?.ending()
-    if (!ending) throw new Error(broken)
+    if (!ending || ending.watching === null) throw new Error(broken)
     return ending.watching
   }, BROKEN)
 
@@ -191,11 +191,13 @@ test('R1: the tour of the survivors cuts to the front of each it comes to, the n
   await openBattle(page, MAP)
   await linesOver(page)
   await holdClock(page)
-  const { ours } = await beat(page, 0)
+  const { acting, ours } = await beat(page, 0)
   await waitFor(page, 'ending')
   await page.screenshot({ path: test.info().outputPath('tour-0.png') })
 
   let on = await watched(page)
+  // exe: 0x48FB43 — the acting pig first, the last of the winners' side to play.
+  expect(on, 'the first pig of the tour').toBe(acting.id)
   // exe: 0x48FB43, 0x48FB51 — until the tour moves the camera is in the turn's
   // mode 4, asked for with the snap: behind the pig from the first picture, not
   // on its way there from the last cut in front of it.

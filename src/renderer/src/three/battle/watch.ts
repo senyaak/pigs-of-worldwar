@@ -21,6 +21,9 @@ import { drawnAt, drawnStance, pigShot, watchedSpot } from './drawn'
 export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): void => {
   const { dropInArt, chase, state } = core
   const acting = soldier.pig.id === state.now.acting
+  // The ending asks for this view of its own acting pig alone, which need not be
+  // the last one to have played (three/battle/endingWatch.ts).
+  const inMode4 = acting || state.now.ending !== null
   // THE GUIDED MISSILE is RIDDEN: the fire arm hands the camera the missile
   // in mode 4 (0x47ABF3, `weapons/missiles.md`), the weapon-in-hand chase, on
   // the missile rather than the pig — behind it along its own heading, from
@@ -147,13 +150,13 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
           // (lib/game/sights.ts `sighting`).
           acting && state.now.sighting
           ? 'throw'
-          : acting
+          : inMode4
             ? HAND_VIEW[state.now.handRow]
             : 'chase'
   state.lastView = view
   const shot = pigShot(core, soldier.pig.id)
   chase.follow(
-    { ...drawnStance(core, soldier), carried: acting && state.now.carried },
+    { ...drawnStance(core, soldier), carried: inMode4 && state.now.carried },
     soldier.node.position.y,
     // Mode 0x0A frames by its own row alone: the canopy over a let-go pilot
     // moves nothing (lib/game/jetCamera.ts).

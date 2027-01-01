@@ -485,7 +485,7 @@ export interface DebugHooks {
   /** The MISSION being over — the exe's mode 2, END OF GAME: whether it was won,
    * which pig the camera's tour is on and how long the beat has run. Null while
    * there is a game to play (lib/game/endOfGame.ts). */
-  ending(): { won: boolean; watching: number; elapsed: number } | null
+  ending(): { won: boolean; watching: number | null; elapsed: number } | null
   /** How many of the map's mission targets are still standing: every dummy the
    * map carries, whether its script has placed it yet or not. */
   targetsLeft(): number
