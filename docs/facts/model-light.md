@@ -17,7 +17,7 @@ normal faces and how long it is), `three/objectMaterial.ts` (how it is drawn).
   were (0x45E3F5, dll 0x1000D1DF..0x1000D237; `objects/prop-light.md`). So a
   roof is in the cool shade, and of a building's walls those toward −x and +z
   are warm.
-- `[exe]` **A building is patchy.** About half of the normals in the maps'
+- `[exe]` **A building is patchy.** About a third of the normals in the maps'
   models are no normals but leftover bytes, and the original lights by them
   (`objects/prop-light.md`, `objects/prop-models.md`). One wall can be warm at
   one corner and cool at the next.
@@ -29,5 +29,10 @@ normal faces and how long it is), `three/objectMaterial.ts` (how it is drawn).
   of the light and not a prop's 81.5°. The same holds for its hat, what it has
   in its hand and its canopy, each lit by its own bone (dll
   0x1000DBEF..0x1000DC6B).
+- `[gap]` **A pig's canopy is lit by the pig's own turn and not its spine's**,
+  because it is hung on the pig's mesh (`three/parachute.ts`). Under the canopy
+  the spine leans some ten degrees, so a part of the canopy's corners get
+  another shade than the original's:
+  [#1913](https://github.com/senyaak/pigs-of-worldwar/issues/1913).
 - The menus' pig and the model viewer are drawn by the same code. The load
   screen's pig is not lit yet ([load-screen.md](load-screen.md)).
