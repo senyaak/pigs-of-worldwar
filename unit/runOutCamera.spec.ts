@@ -354,6 +354,8 @@ for (const [name, skill] of [
 ] as const) {
   test(`R3, R4 the clock running out in ${name}'s clip leaves the pig its four seconds, and their end is silent`, { tag: '@nodata' }, () => {
     const one = scene(60, skill)
+    // …its last: with another in hand it lays that by itself (unit/secondMine.spec.ts).
+    one.pig.carrying.forEach((slot) => (slot.amount = 1))
     // Under four seconds at the press, and gone before the clip is over: from
     // the fuse's ten frames and the clip's ninth, where the mine goes down, to
     // its twenty-eighth (turns/run-out-camera.md § Q2).
