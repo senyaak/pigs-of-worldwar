@@ -17,7 +17,8 @@
   on the canvas.
 - `[exe]` **Every particle and every cloud record is one kind of square**, handed to
   the library by the same call with the same flags, 0x5A (`effects/particle-sprite.md`,
-  0x489DA4; `effects/cloud.md`, 0x48A092). A ring and a damage number go other ways. So
+  0x489DA4; `effects/cloud.md`, 0x48A092). A ring goes another way, and so
+  does a damage number ([effect-pool.md](effect-pool.md) § The damage number, effect 0x35). So
   they all have the same laws:
   - **Its size is over the depth alone.** The library divides it by nothing else, while
     a position goes through the focal length too, which is the screen's height; so in the
