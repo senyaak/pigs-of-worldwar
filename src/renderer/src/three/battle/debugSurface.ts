@@ -429,6 +429,10 @@ export const exposeDebug = (core: SceneCore): void => {
         art
       }
     },
+    seeThrough: (on) => {
+      state.seeThrough = on
+      if (!on) props.fade([])
+    },
     paintLean: (live) => mountArt.showLean(live),
     paintHull: (id, live) => props.show(id, live),
     paintActing: (live) => {

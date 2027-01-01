@@ -68,12 +68,7 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   the blow is worked out apart from the picture (`lib/game/blast.ts`), slot or no slot.
   No scene that reaches it is known
   ([#1715](https://github.com/senyaak/pigs-of-worldwar/issues/1715)).
-- `[gap]` **The fifty-first can come sooner than in the exe**: a number floats here over a
-  building set's walls, floors, roofs and stairs, where the exe shows none
-  (0x48D9C2..0x48D9D4), and each holds a slot for its hundred frames. So a barrage on a
-  building leaves fewer slots than in the exe, and its smoke and fire go early
-  ([#1341](https://github.com/senyaak/pigs-of-worldwar/issues/1341)).
-- `[gap]` **It can also come later than in the exe**, since the remake does not
+- `[gap]` **The fifty-first can come later than in the exe**, since the remake does not
   make every effect the exe does: small ones are missing
   ([#1696](https://github.com/senyaak/pigs-of-worldwar/issues/1696),
   [#1697](https://github.com/senyaak/pigs-of-worldwar/issues/1697)).

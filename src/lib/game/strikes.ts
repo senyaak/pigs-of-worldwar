@@ -222,7 +222,7 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       // spawns off a point 0x44e8e0 writes into a stack local, which has not
       // been read — so this puts it on the body, which is where the damage
       // number goes too.
-      emit({ kind: 'struck', skill, at: body })
+      emit({ kind: 'struck', skill, at: body, pig: target.id })
       // …AND IT THROWS THE BODY. Play: a bayonet moved nothing at all.
       //
       // The exe's melee arm ends on two calls the blast's does not have:
@@ -285,6 +285,7 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
         // engine floats a scenery number by (lib/game/engine.ts).
         emit({ kind: 'damaged', at: dummy, amount: BLADE_ON_SCENERY, structure: true, metal: dummy.metal })
       }
+      // …and the weapon's impact sound (0x476713), with none of its rings.
       emit({ kind: 'struck', skill, at: dummy })
       if (hit === PieceHit.Broke) {
         standing.splice(i, 1)

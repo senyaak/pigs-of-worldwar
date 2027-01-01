@@ -1133,6 +1133,10 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
     trodden(shot)
     const speed = speedOf(shot)
     bounceLob(shot, touched.touch, world.query.tileType(touched.point.x, touched.point.z), lobBounce(row))
+    // Every touch runs the landing code, one that is not closing too, so a
+    // ROLLER on the ground never has gravity (0x437F1D, 0x437F6C;
+    // lib/game/rollerGravity.ts).
+    landingDropsGravity(shot, row)
     clickOnBounce(shot, row, speed, emit)
     return 'settled'
   }
