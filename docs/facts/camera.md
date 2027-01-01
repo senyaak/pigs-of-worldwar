@@ -334,6 +334,26 @@
   this way (the aftermath), and the last of the crates a turn opens with
   ([counted-crates.md](counted-crates.md)); the random drop and a map
   command's countdown crate have no camera of their own here.
+- `[exe]` **What stands between the camera and what it follows hides it.**
+  Nothing in the camera's code looks for what stands before its subject: none of
+  the ten callers of `Map::IsBlocked` is in 0x49E000..0x4A6000
+  (`weapons/fire/blast-visual-row.md` § The camera does NOT avoid walls). It asks
+  for the ground's height, to keep off the ground, and the one ray it casts,
+  0x4A0550, only limits the sniper rifle's zoom
+  ([weapons/scope-zoom.md](weapons/scope-zoom.md)). So a house, a tree or a
+  piece of scenery before the pig is drawn whole, and the camera keeps its heading behind a wall. Specs
+  `e2e/002/seethrough.spec.ts` R1 (on the canvas), `unit/hiddenSubject.spec.ts` R2.
+
+  Play asked for two moves against it. Both are written and switched off, in
+  `lib/game/patches.ts`, and come back as mods after rc1
+  ([../wishes.md](../wishes.md)):
+  - `seeThrough`: the scenery that covers half the acting pig or more is drawn
+    see-through (`lib/game/seeThrough.ts`, `three/battle/seeThrough.ts`). It tests
+    the box a piece was placed with, also once the piece is knocked loose or
+    turns. Pinned by `e2e/002/seethrough.spec.ts` R3.
+  - `clearHeading`: the camera that watches what a blow left tries headings up to
+    96° each way until it can see it (`lib/game/sightline.ts`, `ride` in
+    `three/chase.ts`). Pinned by `unit/hiddenSubject.spec.ts` R3.
 - **The `chase` view** is left only for a pig the turn is not given to, such
   as the first survivor of an ending until the tour moves on; the exe has that
   pig in mode 4 (0x48FB51), and this view draws no look.

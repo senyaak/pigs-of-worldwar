@@ -41,7 +41,6 @@ Addresses like `0x467a10` are `warhogs_.exe`. Bare paths of the form
 - [bigger-things.md](todo/bigger-things.md) — the rest of the battle screen, gun damage rows
 - [campaign-leftovers.md](todo/campaign-leftovers.md) — what the 0A sessions left: AI pass 1, wound extras
 - [frontend-open-threads.md](todo/frontend-open-threads.md) — the campaign screens' loose threads
-- [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) — CONTROLLER SETUP's rest
 - [getting-inside.md](todo/getting-inside.md) — driving and EJECT
 - [objectives-machine.md](todo/objectives-machine.md) — the camera on a drop point's crate, what a made crate does not show yet
 - [sound-bank-unwired.md](todo/sound-bank-unwired.md) — the night ambience
@@ -74,7 +73,7 @@ above; closed ones are records in [history/worklist/](history/worklist/).
 | P1 | closed: [facts/sergeant-turn-start.md](facts/sergeant-turn-start.md) |
 | P2 | [sound-bank-unwired.md](todo/sound-bank-unwired.md) |
 | P2b | closed: [facts/weapons/gas.md](facts/weapons/gas.md) |
-| 0 | closed: `history/worklist/campaign-spine.md`, `propoint-tokens.md`, `what-gates-what.md`; open: [objectives-machine.md](todo/objectives-machine.md), [frontend-open-threads.md](todo/frontend-open-threads.md), [frontend-options-and-escape.md](todo/frontend-options-and-escape.md) |
+| 0 | closed: `history/worklist/campaign-spine.md`, `propoint-tokens.md`, `what-gates-what.md`; open: [objectives-machine.md](todo/objectives-machine.md), [frontend-open-threads.md](todo/frontend-open-threads.md) |
 | 0A | closed: `history/worklist/campaign-0a.md`; open: [campaign-leftovers.md](todo/campaign-leftovers.md), [ai-grenade-from-riverbank.md](todo/ai-grenade-from-riverbank.md) |
 | A1, A2, A3 | closed: `history/worklist/tutorial-a1-a3.md` |
 | A4 | closed: [facts/tutorial.md](facts/tutorial.md) |

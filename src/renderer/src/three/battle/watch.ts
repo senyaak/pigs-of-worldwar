@@ -13,7 +13,7 @@ import type { SceneCore } from './core'
 import { drawnAt, drawnStance, pigShot, watchedSpot } from './drawn'
 
 /**
- * Camera and marker onto a pig, wherever it happens to be standing — or
+ * The camera onto a pig, wherever it happens to be standing — or
  * hanging: a pig with its canopy over it is watched from the front, face on,
  * and one mid-swing from the side, which is the original's own camera mode
  * for a hand-to-hand attack and the only thing that uses it (three/chase).

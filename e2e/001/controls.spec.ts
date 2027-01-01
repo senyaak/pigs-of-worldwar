@@ -210,6 +210,42 @@ async function openSetup(page: Page): Promise<void> {
   await arrived(page)
 }
 
+/** The middles of the dark cells the board shows across canvas row `y`: the
+ * runs of neutral grey over 20 pixels long, inside the poster's own 410. */
+const cellsAcross = async (page: Page, y: number): Promise<number[]> => {
+  const line = { x: 156, y, width: 410, height: 1 }
+  const grey = (await readRegion(page, 'controls-screen', line)).map((pixel) => {
+    const parts = [pixel >> 16, (pixel >> 8) & 0xff, pixel & 0xff]
+    return Math.max(...parts) - Math.min(...parts) < 6 && parts[0] > 20 && parts[0] < 60
+  })
+  const middles: number[] = []
+  let from = -1
+  for (let i = 0; i <= grey.length; i++) {
+    if (grey[i] && from < 0) from = i
+    if (!grey[i] && from >= 0) {
+      if (i - from > 20) middles.push(line.x + (from + i) / 2)
+      from = -1
+    }
+  }
+  return middles
+}
+
+test('CONTROLLER SETUP: the poster rests facing the player, its cells under the words', async ({ app }) => {
+  const { page } = app
+  await openSetup(page)
+  // THE PAINT CHECK. exe: the seventh place of the poster's table holds
+  // `pckey005` (0x4236FA), so the board faces the player: across its first
+  // row, over the words, the two cells centre on the label box (175..392) and
+  // the key box (331..549, unit/itemBox.spec.ts).
+  const cells = await cellsAcross(page, 138)
+  await page.locator('#controls-screen').screenshot({ path: test.info().outputPath('controller-poster.png') })
+  expect(cells).toHaveLength(2)
+  expect(Math.abs(cells[0] - 284), `the left cell is off the labels, at ${cells[0]}`).toBeLessThan(6)
+  expect(Math.abs(cells[1] - 440), `the right cell is off the keys, at ${cells[1]}`).toBeLessThan(6)
+  await closeSetup(page)
+  expect(app.errors()).toEqual([])
+})
+
 /** Off the poster with BACKSPACE, to OPTIONS and to the main menu. */
 async function closeSetup(page: Page): Promise<void> {
   await goBack(page, 'controllerSetup')

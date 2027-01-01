@@ -1,7 +1,8 @@
 // A BATTLE'S SCENE BUILT IN PIECES (three/battle.ts `buildBattle`, issue #1492):
 // stopped between any two of them it leaves nothing behind (R3), and what goes on
 // between them changes no roll of the battle's. No window (unit/sceneFixture.ts).
-// What the page shows meanwhile is e2e/002/battle-in-pieces.spec.ts.
+// What the page shows meanwhile is e2e/002/battle-in-pieces.spec.ts. The whole scene
+// being here, what it does NOT hold is asked too: a mark over the pig on turn.
 
 import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
@@ -176,5 +177,37 @@ test('UNCHANGED the battle rolls as one built at one go, whatever goes on betwee
   expect(JSON.stringify(pieces.battle.view())).toBe(JSON.stringify(whole.battle.view()))
   // …and there was something rolled to tell of.
   expect(one.events.filter((event) => event.includes('"smoked"')).length).toBeGreaterThan(20)
+  made.release()
+})
+
+test('issue #1900 R1 nothing hangs over the pig on turn once it has landed', { tag: '@nodata' }, async () => {
+  const host = newHost()
+  const made = createMade()
+  // In fair weather: a flake hangs over a pig too.
+  const { scene } = await buildScene(host, made, async () => {}, createBus(), undefined, null)
+  const step = (): void => {
+    for (const frame of host.onFrame) frame(FRAME_SECONDS)
+  }
+  for (let steps = 0; scene.dropping() && steps < 30 / FRAME_SECONDS; steps++) step()
+  expect(scene.dropping(), 'the drop never ended').toBe(false)
+  // …and two seconds on, past the card and with the last canopy gone.
+  for (let steps = 0; steps < 2 / FRAME_SECONDS; steps++) step()
+
+  const pig = scene.battle.view().loco
+  host.scene.updateMatrixWorld(true)
+  const over: string[] = []
+  let drawn = 0
+  host.scene.traverseVisible((one) => {
+    if (!(one instanceof THREE.Mesh || one instanceof THREE.Sprite)) return
+    drawn += 1
+    const at = one.getWorldPosition(new THREE.Vector3())
+    // World space is the game's with y and z negated.
+    const aside = Math.hypot(at.x - pig.x, -at.z - pig.z)
+    if (aside < 50 && at.y + pig.y > 100) over.push(`${one.name || one.type} ${one.geometry.type}`)
+  })
+  expect(drawn).toBeGreaterThan(5)
+  // exe: scanner/acting-pig-mark.md, 0x44E290..0x44E5E5 — no draw call of the
+  // battle's picture is a mark over the acting pig.
+  expect(over).toEqual([])
   made.release()
 })
