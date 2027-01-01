@@ -51,9 +51,9 @@ const word = (value: number): number => ((Math.trunc(value) & 0xffff) ^ 0x8000) 
  * the world over the same spot, still falling, a defect of the exe built as it
  * has it (docs/facts/exe-fixes.md). True when it was put there.
  */
-export function clampHeight(shot: Shot): boolean {
-  if (word(-shot.y) <= HEIGHT_CLAMP) return false
-  shot.y = -HEIGHT_CLAMP
+export function clampHeight(at: Point): boolean {
+  if (word(-at.y) <= HEIGHT_CLAMP) return false
+  at.y = -HEIGHT_CLAMP
   return true
 }
 
@@ -65,6 +65,29 @@ export function pastEdge(at: Point): boolean {
   const z = word(at.z)
   const height = word(-at.y)
   return x < -EDGE || x > EDGE || z < -EDGE || z > EDGE || height < -EDGE_HEIGHT || height > EDGE_HEIGHT
+}
+
+/** Put back at the map's edge: on the x and z it stored a frame before, `from` made
+ * whole, the height left as it is (0x436110..0x43613E). */
+export function putBack(at: Point, from: Point): void {
+  at.x = Math.trunc(from.x)
+  at.z = Math.trunc(from.z)
+}
+
+/**
+ * Where a round that touched something in a frame stands when its destructor reads its
+ * place (0x432862..0x4328A8): at the frame's `end`, and not where it touched. The step
+ * has carried it the whole frame, a point is never put back by the sweep
+ * (`movement/sweep-point-mover.md` § How the fine walk steps it), and no contact handler
+ * moves it. The update comes between the contact and the destructor (0x4A8955, 0x4A8982,
+ * 0x4A8990), with its clamp and its edge, whatever the contact made of the round
+ * (0x43600D..0x43601E). `from` is where the frame began.
+ */
+export function leftAt(end: Point, from: Point): Point {
+  const at = { x: end.x, y: end.y, z: end.z }
+  clampHeight(at)
+  if (pastEdge(at)) putBack(at, from)
+  return at
 }
 
 /**
@@ -124,8 +147,7 @@ export function flyFrames<End>(
  *
  * - The 15 ROCKET is over at the top of the world (0x435F85), where every other
  *   round is only held.
- * - Past the edge the round is put back on the x and z it had a frame before
- *   (0x436110..0x43613E) and is over.
+ * - Past the edge the round is put back (`putBack`) and is over.
  * - A flame is over once its age is past its life (0x436901..0x436925).
  *
  * `[gap]` The rocket's blast at the top and at the edge is
@@ -134,8 +156,11 @@ export function flyFrames<End>(
 function overAtFrameEnd(shot: Shot, kind: Projectile['kind'], frame: number): boolean {
   if (clampHeight(shot) && goesOffOnTouch(kind)) return true
   if (pastEdge(shot)) {
-    shot.x = Math.trunc(shot.x - shot.vx * FRAME_SECONDS)
-    shot.z = Math.trunc(shot.z - shot.vz * FRAME_SECONDS)
+    putBack(shot, {
+      x: shot.x - shot.vx * FRAME_SECONDS,
+      y: shot.y,
+      z: shot.z - shot.vz * FRAME_SECONDS
+    })
     return true
   }
   return isFlame(kind) && frame > shot.life
