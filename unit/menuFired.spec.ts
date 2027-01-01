@@ -272,11 +272,11 @@ for (const [name, skill] of FIRED) {
     expect(remarked, 'steps of the remark').toBeGreaterThan(0)
   })
 
-  // A run-out in each of the two. 53's wait begins later than 55's: ten frames
-  // of fuse, then the heal's number rising for a second.
+  // A run-out in each of the two. Both have ten frames of fuse and 53's wait is
+  // longer than 55's, the heal's number rising for a second.
   for (const [where, seconds] of [
     ['the gesture', 1],
-    ['the wait after it', skill === SKILL.MEDIC ? 3.8 : 2.4]
+    ['the wait after it', skill === SKILL.MEDIC ? 3.8 : 2.8]
   ] as const) {
     test(`R2 WHEN the clock runs out in ${where} of ${name} THEN it bounces once and changes nothing else`, { tag: '@nodata' }, async () => {
       const long = scene()

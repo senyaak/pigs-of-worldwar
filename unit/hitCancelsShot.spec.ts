@@ -38,6 +38,7 @@ import type { Strikes } from '../src/lib/game/strikes'
 import { STAND_OUTSIDE, createWalkHome } from '../src/lib/game/walkHome'
 import type { WalkHome } from '../src/lib/game/walkHome'
 import { terrain } from './fixture'
+import { quietPress } from './quietPress'
 import { noEjects } from './quietWalk'
 
 /** Outside the box (±0x3000) and inside the bound (±0x3DFF): where a pig
@@ -141,12 +142,9 @@ const scene = (training = false): Scene => {
     emit: bus.emit,
     everyone: () => pigs,
     state,
+    // The skills that act themselves out are unit/hitCallsOffSkill.spec.ts's.
+    ...quietPress(),
     attack,
-    // The skills with a fuse of their own are unit/hitCallsOffSkill.spec.ts's.
-    swings: { hurt: () => {} },
-    heals: { hurt: () => {} },
-    firstAid: { hurt: () => {} },
-    shockwave: { hurt: () => {} },
     walkHome: home,
     training,
     scoreboard: createScoreboard(),

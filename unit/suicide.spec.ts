@@ -15,6 +15,7 @@ import { SUICIDE_EFFECT_ID } from '../src/lib/game/blast'
 import { blastReach } from '../src/lib/game/grenade'
 import { isDead } from '../src/lib/game/health'
 import { amountOf, give } from '../src/lib/game/inventory'
+import { FIRE_FUSE } from '../src/lib/game/shot'
 import { SKILL } from '../src/lib/game/skills'
 import { endsTurn } from '../src/lib/game/spend'
 import { weaponOf } from '../src/lib/game/weapons'
@@ -53,9 +54,9 @@ const field = (
       targets: [],
       present: () => true,
       training,
-      // No clip timings: the gesture has no beat to wait for and lands at
-      // the press, which is what a bare spec wants. The exe lands it at the
-      // clip's end — the spec below that runs a clip.
+      // No clip timings: it lands at the end of the fuse, which is what a
+      // bare spec wants. The exe lands it at the clip's end —
+      // unit/pressFuse.spec.ts.
       clips: [],
       camera: { blast: (pig) => blasts.push({ pig, after: events.length }) }
     },
@@ -81,6 +82,7 @@ test('the pig is REMOVED, and it does not take its own blast', { tag: '@nodata' 
   // — nothing is handed to it here.
   expect(amountOf(pigs[0].carrying, SKILL.SUICIDE)).toBe(1)
   expect(go.begin(pigs[0])).toBe(true)
+  go.update(FIRE_FUSE)
   expect(isDead(pigs[0])).toBe(true)
   // exe: weapons/suicide.md § State 8 — state 8, REMOVED (0x47CBDE), not drawn
   // (0x47CBE4), with no `TakeDamage` and no kill handler: its going is all that
@@ -100,6 +102,7 @@ test('the arm puts the camera on the blast, once, after the blast is made', { ta
   const pigs = squad([{ x: 0, z: 0, pigClass: 6 }])
   const { go, events, blasts } = field(pigs)
   go.begin(pigs[0])
+  go.update(FIRE_FUSE)
   expect(blasts).toHaveLength(1)
   expect(blasts[0].pig).toBe(pigs[0])
   const blasted = events.findIndex((one) => one.kind === 'blasted' && one.effect === SUICIDE_EFFECT_ID)
@@ -119,6 +122,7 @@ test('whoever is standing next to it pays the fifty', { tag: '@nodata' }, () => 
   const far = pigs[2].health
   const { go } = field(pigs)
   go.begin(pigs[0])
+  go.update(FIRE_FUSE)
   expect(near - pigs[1].health).toBe(50)
   expect(pigs[2].health).toBe(far)
 })
@@ -160,6 +164,7 @@ test('the TRAINING floor holds whoever stands by, and not the pig itself', { tag
   ])
   const { go, events } = field(pigs, true)
   go.begin(pigs[0])
+  go.update(FIRE_FUSE)
   // exe: weapons/suicide.md, arm 0x47CBA0..0x47CC9B — the floor is
   // `TakeDamage`'s, and the arm writes its own pig's health (0x47CBD7) without
   // asking for it…
