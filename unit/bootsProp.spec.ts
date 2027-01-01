@@ -203,7 +203,7 @@ test('R1: no blast hurts the boots; one hurts the tree beside them', { tag: '@no
   const boots = bootsTarget(7, at, 0)
   // A map's breakable on the very same spot, 80 points: what the blast does to
   // a piece of scenery it meets.
-  const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, bladed: false, box: standInBox(at) }
+  const tree: Target = { id: 8, ...at, health: 80, fixed: false, atRest: true, healBack: null, printsHit: false, metal: false, bog: false, bodiless: false, bladed: false, box: standInBox(at) }
   const events: BattleEvent[] = []
   burst(
     at,
@@ -225,7 +225,7 @@ test('R1: the blade passes the boots by; it strikes the dummy beside them', { ta
   const boots = bootsTarget(7, at, 0)
   // A DUMMY on the very same spot, on the training ground: the one place and
   // the one kind the blade's scenery pass strikes (damage/dummy.md, 0x4762E0).
-  const dummy: Target = { id: 8, ...at, health: 1, fixed: false, atRest: true, healBack: null, structure: false, metal: false, bog: false, bodiless: false, bladed: true, box: standInBox(at) }
+  const dummy: Target = { id: 8, ...at, health: 1, fixed: false, atRest: true, healBack: null, printsHit: true, metal: false, bog: false, bodiless: false, bladed: true, box: standInBox(at) }
   const events: BattleEvent[] = []
   const swinger = {
     id: 1,

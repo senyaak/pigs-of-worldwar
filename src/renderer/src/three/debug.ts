@@ -387,6 +387,9 @@ export interface DebugParts {
   /** Take one record's hull off the picture, or put it back — drawn with and
    * without, until it is put back. */
   paintHull: (id: number, live: boolean) => void
+  /** Switch the patch that fades what hides the acting pig, for this battle
+   * (lib/game/patches.ts, `seeThrough`). */
+  seeThrough: (on: boolean) => void
   /** Take the ACTING pig's model off the picture, or put it back: drawn with
    * and without, as `paintLobs` does for the lobs. The next frame puts back
    * whatever the battle says (three/battle/watch.ts). */
@@ -394,9 +397,6 @@ export interface DebugParts {
   /** …and EVERY pig's, the same way: what a puff born inside a body is read
    * against (e2e/002/hurt-smoke.spec.ts). */
   paintPigs: (live: boolean) => void
-  /** …and the pointer over the acting pig (three/marker.ts), the same way: from above it
-   * stands before what the pig lets go (e2e/002/madness-puffs.spec.ts). */
-  paintPointer: (live: boolean) => void
   /** Where a pig's HEAD bone is drawn, world space, where a lens stands
    * (`lensFrom`); null for a pig no soldier was built for. */
   headAt: (id: number) => { x: number; y: number; z: number } | null
@@ -889,9 +889,9 @@ export function exposeBattleDebug(parts: DebugParts): void {
       hull: (id: number) => parts.hull(id),
       paintLean: (live: boolean) => parts.paintLean(live),
       paintHull: (id: number, live: boolean) => parts.paintHull(id, live),
+      seeThrough: (on) => parts.seeThrough(on),
       paintActing: (live: boolean) => parts.paintActing(live),
       paintPigs: (live: boolean) => parts.paintPigs(live),
-      paintPointer: (live) => parts.paintPointer(live),
       headAt: (id) => parts.headAt(id),
       pinFaceRolls: (roll) => parts.pinFaceRolls(roll),
       paintFace: (id, eyes, mouth) => parts.paintFace(id, eyes, mouth),

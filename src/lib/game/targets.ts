@@ -19,7 +19,7 @@
 import { isFixed } from '../formats/pog'
 import type { MapObject } from '../formats/pog'
 import { isBodiless } from './bodiless'
-import { bladeStrikes, breakableHealth, isBog, isMetal, isStructure } from './breakable'
+import { bladeStrikes, breakableHealth, isBog, isMetal, printsHit } from './breakable'
 import { caught, strikeGap } from './melee'
 import type { Point } from './melee'
 import { healBackOf } from './pieceDamage'
@@ -64,9 +64,9 @@ export interface Target extends Piece {
   x: number
   y: number
   z: number
-  /** A piece of a building set — the only broken thing whose damage prints
-   * a floating number (lib/game/breakable.ts, `isStructure`). */
-  structure: boolean
+  /** Whether a hit of a point or more floats its number over it
+   * (lib/game/breakable.ts, `printsHit`). */
+  printsHit: boolean
   /** …and whether it is METAL, which is what a blast on it SOUNDS like
    * (lib/game/breakable.ts, `isMetal`). */
   metal: boolean
@@ -135,7 +135,7 @@ export function bootsTarget(id: Target['id'], at: Point, turn: number): Target {
     fixed: false,
     atRest: true,
     healBack: healBackOf(BOOTS_MODEL, health),
-    structure: isStructure(BOOTS_MODEL),
+    printsHit: printsHit(BOOTS_MODEL),
     metal: isMetal(BOOTS_MODEL),
     bog: isBog(BOOTS_MODEL),
     bodiless: isBodiless(BOOTS_MODEL),
@@ -172,7 +172,7 @@ export function targetsOf(objects: MapObject[]): Target[] {
       fixed: isFixed(object),
       atRest: true,
       healBack: healBackOf(object.name, health),
-      structure: isStructure(object.name),
+      printsHit: printsHit(object.name),
       metal: isMetal(object.name),
       bog: isBog(object.name),
       bodiless: isBodiless(object.name),
