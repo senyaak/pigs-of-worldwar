@@ -2242,6 +2242,7 @@ export function createEngine(parts: EngineParts): Engine {
       overlay: over.index,
       overlayPhase: over.phase,
       underCanopy: dropIn.underCanopy(pig),
+      canopyDrawn: dropIn.canopyDrawn(pig),
       sheltered: indoors.holdsBody(pig),
       housing: housingOf(pig),
       seat: indoors.inside(pig) === null ? null : indoors.seatedAt(pig),

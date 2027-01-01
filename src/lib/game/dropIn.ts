@@ -37,6 +37,9 @@ export interface Arrival {
   drop: DropState
   /** Whether a canopy is still over it. */
   chute: boolean
+  /** Whether that canopy is one to be seen: not a generated level's
+   * (`DropLift.Placed`). */
+  drawn: boolean
   done: boolean
 }
 
@@ -53,9 +56,11 @@ export interface DropIn {
    * computer's turn too (lib/game/controls.ts, `machineTurnVerb`).
    */
   update(delta: number, cut: boolean): boolean
-  /** Whether this pig is still on a canopy — the camera looks a pig on one in
-   * the face rather than following its shoulders. */
+  /** Whether this pig is still on a canopy. */
   underCanopy(pig: Pig): boolean
+  /** …and on one that is DRAWN, so that the camera looks it in the face rather
+   * than following its shoulders. */
+  canopyDrawn(pig: Pig): boolean
   /** A projectile in flight has touched this pig (lib/game/bodyTouch.ts,
    * `Canopies`): the canopy over it is lost, and true; nothing for a pig without one. */
   touched(pig: Pig): boolean
@@ -115,14 +120,14 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
   for (const pig of pigs) {
     if (pig.drop === null) continue
     if (pig.drop === DropLift.Placed) {
-      arrivals.push({ pig, drop: hangAt(pig.position.y), chute: true, done: false })
+      arrivals.push({ pig, drop: hangAt(pig.position.y), chute: true, drawn: false, done: false })
       continue
     }
     const drop = createDrop(pig.position.y, world.random(), pig.drop)
     pig.position = { ...pig.position, y: drop.y }
     emit({ kind: 'dropOpened', pig: pig.id, sounded: false })
     emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
-    arrivals.push({ pig, drop, chute: true, done: false })
+    arrivals.push({ pig, drop, chute: true, drawn: true, done: false })
   }
 
   /** The phase is over for this pig the moment its canopy is: one thrown off
@@ -132,6 +137,11 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
     arrival.done = true
     touchDown(arrival.pig, end, arrival.chute, world, emit)
     arrival.chute = false
+  }
+
+  const under = (pig: Pig): Arrival | undefined => {
+    const arrival = arrivals.find((one) => one.pig === pig)
+    return arrival?.chute ? arrival : undefined
   }
 
   return {
@@ -156,7 +166,8 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
       }
       return busy
     },
-    underCanopy: (pig) => arrivals.find((arrival) => arrival.pig === pig)?.chute === true,
+    underCanopy: (pig) => under(pig) !== undefined,
+    canopyDrawn: (pig) => under(pig)?.drawn === true,
     touched(pig) {
       const arrival = arrivals.find((one) => one.pig === pig && !one.done && one.chute)
       if (arrival === undefined) return false
@@ -173,7 +184,7 @@ export function createDropIn(pigs: Pig[], world: CanopyWorld, emit: Emit): DropI
       emit({ kind: 'arrived', pig: pig.id })
       emit({ kind: 'dropOpened', pig: pig.id, sounded: true })
       emit({ kind: 'clip', pig: pig.id, index: ANIM.PARACHUTE, once: false })
-      arrivals.push({ pig, drop, chute: true, done: false })
+      arrivals.push({ pig, drop, chute: true, drawn: true, done: false })
     },
     state: () => ({
       running: arrivals.some((arrival) => !arrival.done),

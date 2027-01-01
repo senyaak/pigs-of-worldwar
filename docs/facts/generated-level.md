@@ -187,15 +187,19 @@ side dropped (`fielding.ts`).
   dust, `I_PICKUP` at 40, pitch 150, and a footstep at 60, loses no health, and
   gets up once, 11 steps that a move cuts (0x46EDA2..0x46EE04). `DropLift.Placed`
   in `lib/game/parachute.ts`, `lib/game/dropIn.ts`, `dropLanded` in
-  `lib/game/engine.ts`; `unit/generatedLanding.spec.ts`. One still in the air
-  after the first step has no canopy drawn here, where the exe can show it for up
-  to two pictures.
+  `lib/game/engine.ts`; `unit/generatedLanding.spec.ts`.
+- `[gap]` **The canopy of a pig the first step does not land** is not drawn here;
+  the exe can show it for up to two pictures, on a rare slope
+  (`parachute/generated-drop.md` § The landing).
 - `[exe]` **In a network game START OF GAME waits for it**: the camera goes on
   the pig whose turn it will be (0x48FCFF, 0x4969A4), and the first turn's card
   is held until nothing has moved for five steps in a row and the sergeant is
   silent, about a quarter of a second (0x490C35..0x490C83). The get-up is not
-  waited for. Here the camera stands behind that pig, where the exe's glides to
-  its front for the wait (0x4969CD). `lib/game/battle/openingWait.ts`; `unit/generatedLanding.spec.ts`.
+  waited for. `lib/game/battle/openingWait.ts`; `unit/generatedLanding.spec.ts`.
+- `[gap]` **The camera's glide to that pig's front for the wait** (0x4969CD) is not
+  built: here it stands behind the pig from the first picture on
+  (`canopyDrawn` in `lib/game/dropIn.ts`; `unit/generatedOpeningCamera.spec.ts`):
+  senyaak/pigs-of-worldwar#1206.
 - `[exe]` **In a death match a dead pig comes back at one of its side's drop
   spots**, facing the turn drawn for that spot (0x453F1C..0x453F64,
   0x4676D0..0x4676E0). `stores` of `fieldGenerated`;

@@ -1,208 +1,18 @@
 // A BATTLE'S SCENE BUILT IN PIECES (three/battle.ts `buildBattle`, issue #1492):
 // stopped between any two of them it leaves nothing behind (R3), and what goes on
-// between them changes no roll of the battle's. Pure three.js over a map built to
-// order; the page and its art are stand-ins, no Electron. What the page shows
-// meanwhile is e2e/002/battle-in-pieces.spec.ts.
+// between them changes no roll of the battle's. No window (unit/sceneFixture.ts).
+// What the page shows meanwhile is e2e/002/battle-in-pieces.spec.ts.
 
 import { test, expect } from '@playwright/test'
 import * as THREE from 'three'
 
-import type { Model } from '../src/lib/formats/model'
-import type { MapObject } from '../src/lib/formats/pog'
-import { NO_BODY } from '../src/lib/game/body'
-import { DISTANCES, DetailLevel, threeBodies } from '../src/lib/game/detailLevel'
-import { buildQuery, createEngine } from '../src/lib/game/engine'
+import { createEngine } from '../src/lib/game/engine'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
-import { FACE_FILES } from '../src/lib/game/face/art'
 import { createBus } from '../src/lib/game/events'
 import type { BattleBus } from '../src/lib/game/events'
-import { PLAYERS, fieldMap, musterGame } from '../src/lib/game/muster'
-import type { Game } from '../src/lib/game/game'
-import type { Bone, TerrainTexture, Texture } from '../src/renderer/src/api'
-import type { SceneSound } from '../src/renderer/src/contracts/sound'
 import { createMade } from '../src/renderer/src/pieces/made'
-import type { Made } from '../src/renderer/src/pieces/made'
-import type { BattleScene, BattleSceneParts } from '../src/renderer/src/three/battle'
-import type { SceneHost } from '../src/renderer/src/three/scene'
-import { classArt } from '../src/renderer/src/three/soldiers'
-import { terrainBlocks } from './fixture'
-
-// ------------------------------------------------------------ the map to order
-
-/** `existsForPlayers`'s flag bits and field 28's, as unit/twoPlayerBattle.spec.ts
- * has them off 0x4A58CB and 0x4A5D2A. */
-const PLACED = 0x20
-const ONE_PLAYER = 0x01
-const PLAYER = 0x01
-
-const marker = (id: number, side: number): MapObject => {
-  const fields = new Int16Array(31)
-  fields[28] = side === 0 ? PLAYER : 0
-  return {
-    name: 'GR_ME',
-    id,
-    type: 0,
-    x: id * 700,
-    y: 0,
-    z: side * 900,
-    yaw: 0,
-    box: { x: 0, y: 0, z: 0 },
-    flags: (1 << (8 + side)) | PLACED | ONE_PLAYER,
-    contents: null,
-    fields
-  } as unknown as MapObject
-}
-const crate = { ...marker(5, 0), name: 'TREE', box: { x: 64, y: 64, z: 64 }, flags: PLACED | ONE_PLAYER } as MapObject
-const RECORDS = [marker(1, 0), marker(2, 0), marker(3, 1), marker(4, 1), crate]
-
-const model = (triangles: number): Model => ({
-  positions: Float32Array.from({ length: triangles * 9 }, (_, i) => i % 7),
-  normals: new Float32Array(triangles * 9),
-  uvs: new Float32Array(triangles * 6),
-  boneIndices: new Int16Array(triangles * 3),
-  groups: [{ texture: 0, start: 0, count: triangles * 3 }],
-  triangleCount: triangles,
-  sourceTriangles: triangles,
-  sourceQuads: 0,
-  vertexCount: triangles * 3
-})
-const skin = (name: string): Texture => ({ name, width: 1, height: 1, rgba: new Uint8Array([255, 255, 255, 255]) })
-const SKELETON: Bone[] = Array.from({ length: 16 }, () => ({ parentIndex: 0, x: 0, y: 0, z: 0 }))
-/** Texture 0 dry land, 1 open water: every colour translucent. */
-const GROUND: TerrainTexture[] = [0x1234, 0x8000 | 0x1234].map((colour) => ({
-  width: 2,
-  height: 2,
-  rgba: new Uint8Array(16).fill(128),
-  palette: Uint16Array.from([colour]),
-  indices: new Uint8Array(4)
-}))
-const BLOCKS = terrainBlocks(
-  () => 100,
-  (x) => ({ texture: x > 6000 ? 1 : 0 })
-)
-const FACES = FACE_FILES.map(skin)
-
-/** What a battle is built of besides the page: the map, its two sides of two. */
-const mustered = (): { game: Game; objects: MapObject[]; query: BattleSceneParts['query'] } => {
-  const query = buildQuery(BLOCKS, GROUND)
-  const teams = ['A', 'B'].map((name) => ({ name, pigNames: Array.from({ length: 9 }, (_, i) => `${name}${i}`) }))
-  const { objects, squads } = fieldMap(RECORDS, teams, [], undefined, PLAYERS)
-  return { game: musterGame({ squads, map: 'BOOM', ground: query, bodyOf: () => NO_BODY }), objects, query }
-}
-
-// ------------------------------------------------------------------- the page
-
-/** The AI's replies listened to, which main sends as long as it is. */
-let listening = 0
-
-/** Node handed the few things of the page a scene asks for. The input layer and
- * the debug surface hang themselves on `window.pow` (input/controller.ts). */
-const withPage = (): void => {
-  const page = {
-    document: { createElement: () => ({ width: 0, height: 0, getContext: () => null }) },
-    api: {
-      brainSend: () => {},
-      onBrainReply: () => {
-        listening += 1
-        return () => (listening -= 1)
-      },
-      logTelemetry: () => {},
-      loadModel: async () => ({ ok: true, model: model(1), textures: [skin('WE')] })
-    }
-  }
-  Object.assign(globalThis, { window: globalThis, ...page })
-}
-
-const newHost = (): SceneHost => {
-  const scene = new THREE.Scene()
-  scene.background = new THREE.Color(0x23271d)
-  return {
-    scene,
-    camera: new THREE.PerspectiveCamera(),
-    onInput: new Set(),
-    holds: new Set(),
-    onFrame: new Set(),
-    ready: async () => {},
-    frameObject: () => {},
-    canvas: { width: 640, height: 480 } as HTMLCanvasElement,
-    drawThrough: () => {}
-  }
-}
-
-const SILENCE: SceneSound = {
-  attend: () => {},
-  follow: () => {},
-  reset: () => {},
-  clockTick: () => {},
-  gasHissing: () => {},
-  stepped: () => {},
-  played: () => [],
-  spoken: () => [],
-  heard: () => [],
-  saying: () => false,
-  speakers: () => new Set(),
-  sargeSaying: () => false,
-  speechOn: () => true,
-  sargeSpoken: () => []
-}
-
-const build = async (
-  host: SceneHost,
-  made: Made,
-  turn: () => Promise<void>,
-  bus: BattleBus = createBus()
-): Promise<BattleScene> => {
-  withPage()
-  const { OWN_STEPS, buildBattle } = await import('../src/renderer/src/three/battle')
-  const { game, objects, query } = mustered()
-  const canopy = { model: model(2), textures: [skin('CANOPY')] }
-  return buildBattle({
-    host,
-    query,
-    game,
-    assets: {
-      blocks: BLOCKS,
-      terrainTextures: GROUND,
-      mineGround: GROUND[0],
-      water: GROUND[0],
-      shadow: skin('shad_org'),
-      ptp0: skin('ptp0'),
-      ptp1: skin('ptp1'),
-      cross: skin('cross'),
-      groundMarks: new Map([['print', skin('print')]]),
-      soldiers: [
-        { base: classArt(0), nation: 0, models: threeBodies(() => ({ model: model(2), textures: [skin('EYES000.TIM')] })) }
-      ],
-      skeleton: SKELETON,
-      hats: new Map(),
-      clips: [],
-      objects,
-      props: [{ name: 'TREE', model: model(3), textures: [{ ...GROUND[0], name: 'TREE' }], boards: [] }],
-      strings: [],
-      canopy,
-      faces: FACES,
-      sky: { name: 'sunny', above: model(1), below: model(1), textures: [skin('sky')] },
-      weather: { kind: 'snow', images: [skin('snow0')] }
-    },
-    detail: DISTANCES[DetailLevel.High],
-    computer: () => false,
-    onGameChanged: () => {},
-    map: 'BOOM',
-    drop: true,
-    onCollected: () => {},
-    bus,
-    sound: SILENCE,
-    letters: () => null,
-    running: () => true,
-    paused: () => false,
-    steps: OWN_STEPS,
-    network: null,
-    pregame: false,
-    respawnStores: undefined,
-    made,
-    turn
-  })
-}
+import type { BattleScene } from '../src/renderer/src/three/battle'
+import { BLOCKS, GROUND, SKELETON, brainListeners, buildScene, mustered, newHost } from './sceneFixture'
 
 // ------------------------------------------------- what stands and what is gone
 
@@ -244,7 +54,7 @@ const watched = async (work: () => Promise<void>): Promise<{ all: number; left: 
 const breaksOf = async (): Promise<number> => {
   let breaks = 0
   const made = createMade()
-  await build(newHost(), made, async () => void (breaks += 1))
+  await buildScene(newHost(), made, async () => void (breaks += 1))
   made.release()
   return breaks
 }
@@ -263,7 +73,7 @@ test('R3 stopped at any break, a battle leaves nothing behind it and builds noth
     const made = createMade()
     let at = 0
     const seen = await watched(async () => {
-      const building = build(host, made, async () => {
+      const building = buildScene(host, made, async () => {
         at += 1
         if (at !== stop) return
         // As the view does it (ui/battle/load.ts): everything goes here and now,
@@ -279,7 +89,7 @@ test('R3 stopped at any break, a battle leaves nothing behind it and builds noth
     expect(host.scene.fog, `break ${stop}: its haze stays`).toBeNull()
     expect(host.scene.background, `break ${stop}: its sky stays`).toBe(background)
     expect(host.onFrame.size, `break ${stop}: still stepped`).toBe(0)
-    expect(listening, `break ${stop}: still hears the AI`).toBe(0)
+    expect(brainListeners(), `break ${stop}: still hears the AI`).toBe(0)
     most = Math.max(most, seen.all)
   }
   // …and there was something to let go of: the ground, the props and the squads.
@@ -292,9 +102,9 @@ test('R3 a battle that was up goes by the same list, once', { tag: '@nodata' }, 
   const made = createMade()
   let scene: BattleScene | null = null
   const seen = await watched(async () => {
-    scene = await build(host, made, async () => {})
+    scene = (await buildScene(host, made, async () => {})).scene
     expect(host.onFrame.size).toBe(1)
-    expect(listening).toBe(1)
+    expect(brainListeners()).toBe(1)
     scene.dispose()
   })
   expect(seen.left()).toEqual([])
@@ -302,10 +112,10 @@ test('R3 a battle that was up goes by the same list, once', { tag: '@nodata' }, 
   expect(host.scene.fog).toBeNull()
   expect(host.scene.background).toBe(background)
   expect(host.onFrame.size).toBe(0)
-  expect(listening).toBe(0)
+  expect(brainListeners()).toBe(0)
   // A second letting go undoes nothing twice.
   made.release()
-  expect(listening).toBe(0)
+  expect(brainListeners()).toBe(0)
 })
 
 /** Everything a battle announces, in order, its creation included. */
@@ -343,7 +153,7 @@ test('UNCHANGED the battle rolls as one built at one go, whatever goes on betwee
   const made = createMade()
   const other = written()
   let breaks = 0
-  const pieces = await build(
+  const { scene: pieces } = await buildScene(
     host,
     made,
     async () => {
