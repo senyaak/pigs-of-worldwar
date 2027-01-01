@@ -65,6 +65,8 @@ export const climbInto = (core: BattleCore, acting: Pig, doorway: Building): voi
   // A pig already in the air has no crouch to do: both IN arms put the cursor
   // straight on the first marker for one (0x46A24A, 0x469F43).
   const inTheAir = state.loco.airborne !== null
+  // The clip has the pig now, a jump still behind its step included.
+  state.loco.jumpBehind = null
   state.climbing = acting
   state.climbingInto = doorway
   state.climbThrown = false

@@ -9,6 +9,15 @@
   rises 188; they carry 493, 297 and 401, the last frame's whole move with them
   (0x4167E8). Nothing is made whole on the way.
 
+  **The frame a jump is asked on still takes its walking step, and the launch comes
+  behind it** (`movement/jump.md` § The launch, 0x46B6B9, 0x46C199): a running grunt
+  moves its 52 and leaves the ground there, one backing away moves its 26 and crouches
+  there. A step off an edge starts the fall, and there is no jump (0x46B969, 0x46B974).
+  One refused moves the pig nowhere, and the jump comes all the same, as strong as the
+  step asked for makes it (0x46BAC8, 0x46C1D9..0x46C1F8). From a stand there is no step.
+  `jumpBehind` in `lib/game/locomotion.ts` is that step under way, in the engine's own
+  smaller ones; `unit/jumpStep.spec.ts`.
+
   **The jump's push goes on when the pig's update has counted three**
   (0x46E92F..0x46E958), after the world's step. A running jump is launched early in
   the update (0x46C22F) and counted in the same one, before it has flown: its push
@@ -16,7 +25,7 @@
   is launched where the count is kept, and the update left (0x46E8FA..0x46E8FF):
   after three frames, in the fourth. A walk off an edge has none (0x46B96E).
 
-  **The push goes along the heading the jump was asked on, and backwards when the pig
+  **The push goes along the heading the pig was launched on, and backwards when the pig
   was backing** (`movement/jump.md`): the sign of its step then decides, a step of 0
   going forwards (0x46C1F6..0x46C21A), and the push reads the heading kept, not the
   facing (0x46E94B). `jumpHeading` in `lib/game/locomotion.ts`;

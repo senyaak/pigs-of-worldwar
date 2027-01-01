@@ -132,8 +132,10 @@ export const SWIM_SINK = 140
  * frames: the exe only decrements it where the clip's own cursor wraps
  * (0x46e27f..0x46e2cb).
  *
- * One more gate is not decoded: bit 0x10 of the intent byte at `pig+0x318`
- * also forces the crouch, whatever the step (0x46c224).
+ * The branch asks the WALL SLOT too: its bit, 0x10 of the movement byte
+ * `[pig+0x318]` (0x46ae2c, `movement/walk-speed.md`), makes a forward step crouch
+ * (0x46c224). No jump meets it: the slot is for a pig whose own point is in a wall,
+ * and there `TryJump` refuses.
  *
  * **`JUMP_RISE` was the remake's own, and play has taken it back out.** It
  * damped the launch by √½ on the argument that a model drawn at half size
@@ -503,11 +505,18 @@ export interface LocomotionState extends WedgeCount {
    * `StartFalling` when the clip's repeat count is spent (0x46e8e2).
    */
   windUp: number
+  /**
+   * The way of the step a jump was asked on, -1 back or 1 forward, while the pig takes
+   * that step; null otherwise, and for a jump from a stand, which has none. The walk
+   * comes before the launch in the exe's frame (0x46B6B9, 0x46C199), so the pig is
+   * driven the whole frame by this, whatever is held, and launched behind it.
+   */
+  jumpBehind: number | null
   /** The walking step the wind-up was entered on: the launch is faster the
    * faster the pig was going, and by then it is no longer moving. */
   windUpStride: number
-  /** The way the last jump's push goes, the exe's `[pig+0x204]`: the facing it was asked
-   * on, turned by half a circle when the pig was backing (0x46C1FE..0x46C21A). Kept from
+  /** The way the last jump's push goes, the exe's `[pig+0x204]`: the facing at the end
+   * of the step it was asked on, turned by half a circle when the pig was backing (0x46C1FE..0x46C21A). Kept from
    * there to the push (0x46E94B), whatever the pig faces by then. */
   jumpHeading: number
   /** Seconds left of the landing's get-up. Driving cancels it outright. */
@@ -765,6 +774,7 @@ export function createLocomotion(
     jumpReadyIn: 0,
     thudQuiet: 0,
     windUp: 0,
+    jumpBehind: null,
     windUpStride: 0,
     jumpHeading: heading,
     getUp: 0,
@@ -861,6 +871,8 @@ export function updateLocomotion(
   }
 
   if (state.airborne) {
+    // Thrown off its step, it has no jump behind it.
+    state.jumpBehind = null
     fly(state, query, obstruction, delta, exeRand(random))
   } else {
     ground(state, query, { step: obstruction, look }, intent, delta)
@@ -1495,17 +1507,50 @@ interface InTheWay {
   look: Obstruction
 }
 
+/** Off the ground by a jump: straight up, faster the faster the pig was going, and along
+ * only once `pushIn` is up. */
+function leaveGround(state: LocomotionState, pushIn: number, counted: number): void {
+  state.airborne = { vy: jumpVelocity(state.windUpStride), vx: 0, vz: 0, bouncing: false, pushIn, counted }
+  state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
+  state.clip = ANIM.JUMP_MIDDLE
+  state.commit = false
+}
+
+/**
+ * The launch (0x46C199), behind the step the jump was asked on: `walk` is that step's
+ * way, 0 for a stand.
+ *
+ * A pig with forward speed leaves there and then; anything else, standing or backing
+ * away, crouches through clip 8 first and leaves when it runs out (the branch at
+ * 0x46c220).
+ */
+function launch(state: LocomotionState, walk: number): void {
+  state.jumpBehind = null
+  // The way of the push is settled here: backwards for a step below 0, forwards for any
+  // other, a stand's included (0x46C1F6..0x46C21A).
+  state.jumpHeading = walk < 0 ? state.heading + Math.PI : state.heading
+  if (walk > 0) {
+    leaveGround(state, PUSH_AFTER_RUNNING, COUNTED_RUNNING)
+    return
+  }
+  state.windUp = JUMP_WINDUP
+  state.clip = ANIM.JUMP_START
+  state.commit = true
+}
+
 /** Walking, swimming, jumping off — the kinematic, pinned-to-ground state. */
 function ground(
   state: LocomotionState,
   query: TerrainQuery,
   inTheWay: InTheWay,
-  intent: Intent,
+  asked: Intent,
   delta: number
 ): void {
   const obstruction = inTheWay.step
+  // A pig asked to jump as it walks takes that frame's step whole, whatever is held since.
+  const intent: Intent = state.jumpBehind === null ? asked : { ...asked, walk: state.jumpBehind, jump: false }
   // Whatever keeps the pig from walking below ends the step it was in.
-  const ongoing = underWay(state.steps.stride, state, intent.walk)
+  let ongoing = underWay(state.steps.stride, state, intent.walk)
   state.steps.stride = null
   // The wind-up owns the pig: crouched, going nowhere, and leaving the
   // ground on the frame the crouch is done. Everything below is skipped.
@@ -1515,19 +1560,13 @@ function ground(
     state.commit = true
     if (state.windUp > 0) return
     state.windUp = 0
-    state.commit = false
-    state.airborne = {
-      // Straight up, faster the faster the pig was going — and along only once
-      // PUSH_AFTER_STANDING is up.
-      vy: jumpVelocity(state.windUpStride),
-      vx: 0,
-      vz: 0,
-      bouncing: false,
-      pushIn: PUSH_AFTER_STANDING,
-      counted: COUNTED_STANDING
-    }
-    state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
-    state.clip = ANIM.JUMP_MIDDLE
+    leaveGround(state, PUSH_AFTER_STANDING, COUNTED_STANDING)
+    return
+  }
+  // Something else moved the pig in the middle of its step: that ends the step, not the
+  // jump behind it.
+  if (state.jumpBehind !== null && ongoing === null) {
+    launch(state, state.jumpBehind)
     return
   }
 
@@ -1555,37 +1594,21 @@ function ground(
   const speed = stepSpeed(state, swimming, intent.walk)
 
   if (intent.jump && !swimming && state.jumpReadyIn <= 0 && (onWalkway || query.walkable(state.x, state.z))) {
-    // A jump is committed, not steered: which way it goes is settled here, by the
-    // step it is asked on, and it lands where that put it. `TryJump` also
-    // refuses it from inside a wall — the jump-ladder up a cliff face is
-    // the original's own rule, not an invention. And it costs a cooldown.
+    // A jump is committed, not steered: it goes the way of the step it is asked on, and
+    // it lands where that put it. `TryJump` also refuses it from inside a wall — the
+    // jump-ladder up a cliff face is the original's own rule, not an invention. And it
+    // costs a cooldown.
     //
-    // A pig with forward speed leaves on THIS frame; anything else — standing
-    // or backing away — crouches through clip 8 first and launches when it
-    // runs out (the branch at 0x46c220). The stride is taken now either way,
-    // because after a crouch the pig is no longer moving.
+    // The stride is taken now, because after a crouch the pig is no longer moving.
     state.windUpStride = intent.walk === 0 ? 0 : speed
-    // …and so is the way of the push: backwards for a step below 0, forwards for any
-    // other, a stand's included (0x46C1F6..0x46C21A).
-    state.jumpHeading = intent.walk < 0 ? state.heading + Math.PI : state.heading
-    if (intent.walk > 0) {
-      state.airborne = {
-        vy: jumpVelocity(state.windUpStride),
-        vx: 0,
-        vz: 0,
-        bouncing: false,
-        pushIn: PUSH_AFTER_RUNNING,
-        counted: COUNTED_RUNNING
-      }
-      state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
-      state.clip = ANIM.JUMP_MIDDLE
-      state.commit = false
+    if (intent.walk === 0) {
+      launch(state, 0)
       return
     }
-    state.windUp = JUMP_WINDUP
-    state.clip = ANIM.JUMP_START
-    state.commit = true
-    return
+    // The walk's step comes before the launch in the frame (0x46B6B9, 0x46C199): a whole
+    // one, begun here as the frame the jump is asked on is.
+    state.jumpBehind = intent.walk
+    ongoing = null
   }
 
   // `Pig::Walk` decides before the step is taken, from where the pig is then.
@@ -1620,6 +1643,10 @@ function ground(
       const taken = takePiece(state, query, obstruction, stride, piece)
       if (taken === Taken.Fell) {
         state.clip = ANIM.JUMP_MIDDLE
+        // The fall leaves the frame before the launch is come to (0x46B969, 0x46B974).
+        // `TryJump` has spent the cooldown all the same (0x46AFC0).
+        if (state.jumpBehind !== null) state.jumpReadyIn = JUMP_COOLDOWN_SECONDS
+        state.jumpBehind = null
         return
       }
       const seconds = stride.seconds - piece
@@ -1636,6 +1663,12 @@ function ground(
       if (wallSlot) {
         state.clip = ANIM.SCRAMBLE
         state.clipRate = scrambleRate(slotStep)
+      }
+      // The frame's step is done, taken or refused, and the jump asked on it comes
+      // (0x46BAC8, 0x46C199).
+      if (state.jumpBehind !== null && stride === null) {
+        launch(state, state.jumpBehind)
+        return
       }
     }
   } else {
