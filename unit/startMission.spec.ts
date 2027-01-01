@@ -7,6 +7,7 @@
 // the assertion it backs.
 
 import { test, expect } from '@playwright/test'
+import { seeded } from '../src/lib/game/random'
 
 import { ACTIONS, ActionText, PLACES, SAVE, START } from '../src/renderer/src/ui/playerActions'
 import { StartGoes, startMissionGoes } from '../src/lib/game/startMission'
@@ -40,7 +41,7 @@ test('R2: START MISSION plays the campaign\'s next mission', { tag: '@nodata' },
   // map 3, DEVI.
   expect(nextMap(later)).toBe('DEVI')
   // …and a win moves it on, so the next START MISSION plays the one after.
-  const won = finishMission(later, later.squad, 0, MADE_AT)
+  const won = finishMission(later, later.squad, 0, MADE_AT, seeded(1))
   expect(startMissionGoes(won, false)).toBe(StartGoes.Launch)
   expect(nextMap(won)).toBe(mapAt(5))
   // exe: frontend/confirm-box.md, 0x42C10E — position 0 asks PLAY TRAINING

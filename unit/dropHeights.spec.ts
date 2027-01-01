@@ -61,8 +61,8 @@ const marker = (id: number, side: number, player: boolean, chute: boolean, insid
 }
 
 const TEAMS: Team[] = [
-  { name: 'A', pigNames: ['A1', 'A2', 'A3'] },
-  { name: 'B', pigNames: ['B1', 'B2', 'B3'] }
+  { name: 'A', pigNames: Array.from({ length: 9 }, (_, row) => `A${row + 1}`) },
+  { name: 'B', pigNames: Array.from({ length: 9 }, (_, row) => `B${row + 1}`) }
 ]
 
 const drops = (objects: MapObject[], players?: number): (DropLift | undefined)[][] =>
@@ -235,7 +235,7 @@ test('a pig whose marker stands on a tower drops from over the marker, and its c
   // …so the canopy rides the whole drop down and lands on the deck
   // (parachute/object-landing.md § Landed, 0x4717D0).
   dropIn.update(FRAME_SECONDS, false)
-  expect(dropIn.state().pigs.map((one) => one.name)).toEqual(['A1', 'B1'])
+  expect(dropIn.state().pigs.map((one) => one.name)).toEqual(['A1', squads[1].pigNames[0]])
   for (let frame = 0; frame < 25 * 60 && dropIn.running(); frame++) dropIn.update(FRAME_SECONDS, false)
   expect(pigs[0].position.y).toBeCloseTo(TOP)
   expect(events.filter((event) => event.kind === 'dropLanded')).toHaveLength(2)

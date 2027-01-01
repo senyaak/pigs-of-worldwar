@@ -18,6 +18,7 @@
 // Pure: sides and a roll in, sides out. Nothing handed in is written to.
 
 import type { Player } from './game'
+import { rollSlot } from './nameRoll'
 import { NATIONS } from './nations'
 import type { Random } from './random'
 import { SlotState } from './multiPlayerSlots'
@@ -37,7 +38,7 @@ export interface SetUpPig {
   /** Which of its nation's nine it is: its voice. */
   identity: RosterPig['identity']
   /** Its portrait: the identity, but for a Team Lard pig its row's
-   * (lib/game/lardRoll.ts). */
+   * (lib/game/nameRoll.ts). */
   face: RosterPig['face']
   /** The nation that name and voice came from. A pig renamed by hand keeps it
    * when CHANGE TEAM gives the side another (`speech/pigs.md`). */
@@ -82,13 +83,11 @@ export const below = (random: Random, n: number): number => Math.floor(random() 
 
 /**
  * The name roller (0x482520): pig `slot` of a side of this nation, with a name
- * none of the other seven has. The name's row is the identity.
+ * none of the other seven has (lib/game/nameRoll.ts).
  */
 function rollName(pigs: readonly SetUpPig[], slot: PigSlot, nation: Player['nation'], team: Team, random: Random): SetUpPig {
-  const taken = new Set(pigs.filter((_, at) => at !== slot).map((pig) => pig.identity))
-  let identity = below(random, team.pigNames.length)
-  while (taken.has(identity)) identity = below(random, team.pigNames.length)
-  return { ...pigs[slot], name: team.pigNames[identity], identity, face: identity, origin: nation }
+  const row = rollSlot(nation, pigs.map((pig) => pig.identity), slot, random)
+  return { ...pigs[slot], name: team.pigNames[row.name], identity: row.identity, face: row.face, origin: row.nation }
 }
 
 /** A side of this nation, the first `count` of its pigs named anew but those in
