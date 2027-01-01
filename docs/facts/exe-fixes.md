@@ -447,6 +447,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   `army/campaign-lap.md` § 1; #706. Built as the exe has it: `endFallen` in
   `lib/game/missionStep.ts`, pinned by `unit/campaignLap.spec.ts` R6. No
   patch is written.
+- **A level started after the campaign's stop ends the program.** The stop
+  leaves the side count at 0. The level lists then light one level each, for
+  the length of its file's path (0x4283C8..0x4283D5), the PLAYER screen treats
+  the campaign's army as a new side (0x42D130..0x42D23E), and the load comes as
+  far as the dashboard, which looks for the standing of at least two sides and
+  reads the first of an empty list (0x45F25D..0x45F26A). Nothing catches the
+  fault (`library/exception-filter.md`). Source: `army/campaign-lap.md` § 7;
+  #1396. Built as the exe has it: `offered` in `lib/game/skirmishLevels.ts`,
+  `lib/game/campaignStop.ts` and `LOAD_NO_SIDE` in `lib/game/exeFault.ts`, the
+  app logging the line and quitting (`ui/stoppedLoad.ts`); pinned by
+  `unit/campaignStop.spec.ts` and `unit/skirmishLevels.spec.ts`. No patch is
+  written.
 - **The newspaper's worst page starts its stories one short.** A win that
   counts four or five pigs lost adds 16 to the position mod 4 where the other
   pages add 1, 5, 9 and 13 (0x45C7FB; 0x45C74D, 0x45C77B, 0x45C7A6, 0x45C7D0).

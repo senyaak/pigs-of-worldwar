@@ -21,6 +21,8 @@ import { initCheatLevelSelect } from './ui/cheatLevelSelect'
 import { REALLY_QUIT, REALLY_QUIT_APP, SURE_QUIT, TRAINING, initConfirmBox } from './ui/confirmBox'
 import { initPigMap } from './ui/pigMap'
 import { initBriefing } from './ui/briefing'
+import { loadWithNoSide } from './ui/stoppedLoad'
+import { APP_EXIT } from './ui/battle/exeFault'
 import { initNewspaper } from './ui/newspaper'
 import { initFilm } from './ui/film'
 import { initColdStart } from './ui/coldStart'
@@ -78,6 +80,7 @@ import { enterSquad, SquadEntry } from '../../lib/game/squadEntry'
 import type { NaughtyFlag, SquadWords } from '../../lib/game/squadEntry'
 import { isComplete, newGame, nextMap, TrainingAnswer } from '../../lib/game/save'
 import type { SaveGame } from '../../lib/game/save'
+import { NextGoes, STOPPED_SIDES, nextPlayerGoes, stoppedSides, withoutPoints } from '../../lib/game/campaignStop'
 import { StartGoes, startMissionGoes } from '../../lib/game/startMission'
 import { createBackLinks } from '../../lib/game/backLinks'
 import type { LevelPick } from '../../lib/game/levelSelect'
@@ -436,17 +439,15 @@ function toSquad(way = Way.Forward, entry = SquadEntry.Navigated): void {
  */
 const toSquadAfterBattle = (): void => toSquad(Way.Forward, SquadEntry.AfterBattle)
 
-/** The front end in mode 2 after the campaign's stop: the team and side counts
- * are 0 (0x450A63..0x450A6A), so arm 2 builds no side and opens MULTI-PLAYER
- * SELECT LEVEL for none (0x427100..0x42721D, `army/campaign-lap.md` § 6). */
-function toLevelSelectStopped(): void {
-  setUp = []
+/** The front end in mode 2 after the campaign's stop: MULTI-PLAYER SELECT LEVEL
+ * with no side in play (0x427100..0x42721D), the campaign's army the one its
+ * PLAYER screen shows (lib/game/campaignStop.ts). */
+function toStoppedLevelSelect(save: SaveGame): void {
+  setUp = stoppedSides(save, setUp)
+  stopped = true
   levelSelect.reopen(STOPPED_SIDES)
   openRecord('levelselect')
 }
-
-/** The side count the stop leaves, `[0x5206F0]` = 0 (0x450A6A). */
-const STOPPED_SIDES = 0
 
 /** A record of the front end up, loaded and standing on what it shows. */
 function openRecord(record: FrontendRecord, way = Way.Forward): void {
@@ -457,6 +458,11 @@ function openRecord(record: FrontendRecord, way = Way.Forward): void {
   // Record 18 names the new team, and its entry fills the name with the
   // nation's own each time it is come to (0x42CFE7..0x42D032).
   if (record === 'name') nameScreen.use('team', teams()[chosenNation].name)
+  // MULTI-PLAYER's entry clears every mark of the last set-up (0x42CF55..0x42CF8D).
+  if (record === 'multiplayer') {
+    setUp = []
+    stopped = false
+  }
   // SELECT TEAM's entry, the campaign's NEW GAME, puts FIELD CONDITIONS'
   // HEALTH back on NORMAL (0x42CE5A); LOAD GAME does not, an exe defect
   // (docs/facts/exe-fixes.md).
@@ -824,7 +830,7 @@ function settleMission(): void {
     pendingFilms = filmsAfterWin({ position: after.position, lap: after.lap })
     // After them the front end opens in mode 1, the squad — or, the campaign
     // stopped at 26 and the side count 0, in mode 2 (0x47E823..0x47E82E).
-    pendingFrontend = isComplete(after) ? toLevelSelectStopped : toSquadAfterBattle
+    pendingFrontend = isComplete(after) ? () => toStoppedLevelSelect(after) : toSquadAfterBattle
     newspaper.show(after.nation, paperAfterWin(before, after))
     show('paper')
     return
@@ -1338,6 +1344,11 @@ const TEXTS_READ = LARD_NAME_TEXT + LARD_ROWS.length
 // battles until DONE makes them again. Each side's random nation is the front
 // end's own roll, `Math.random` here, not the battle's.
 let setUp: SetUpSide[] = []
+/** The campaign has stopped and no side is in play (lib/game/campaignStop.ts),
+ * until MULTI-PLAYER sets a game up. */
+let stopped = false
+/** How many of `setUp` are in the game. */
+const sidesInPlay = (): number => (stopped ? STOPPED_SIDES : setUp.length)
 /** The side whose PLAYER screen is up. */
 let sideAt: SideNumber = 0
 /** The level picked, which START GAME opens. */
@@ -1379,21 +1390,10 @@ function openAnother(): void {
  * game. */
 let codeEntry: { deathMatch: boolean } | null = null
 
-/** After the campaign's stop no side was built (arm 2's loop ran no times,
- * 0x427114..0x427122), and what a level picked then does is not read
- * (`army/campaign-lap.md` § Open): there is no side screen to open. */
-const noSides = (): boolean => {
-  if (setUp.length > 0) return false
-  console.warn('a level picked with no side set up, after the campaign stopped: back to the level select')
-  openRecord('levelselect', Way.Unlinked)
-  return true
-}
-
 /** A generated level chosen: the first side's PLAYER screen, record 34, as
  * RANDOM (0x42BEC5..0x42BECD), the code's accept (0x42B0FE) and CUSTOM's
  * GENERATE (0x42CAC4..0x42CAD2) each go there. */
 function chooseGenerated(deathMatch: boolean, level: StartLevel): void {
-  if (noSides()) return
   picked = null
   generatedPick = { deathMatch, level }
   toSide(0)
@@ -1422,7 +1422,6 @@ const multiPlayer = initMultiPlayer({
 // with no way back but its own (0x42C60F..0x42C621).
 const levelSelect = initLevelSelect({
   onPick: (pick) => {
-    if (noSides()) return
     picked = pick
     generatedPick = null
     toSide(0)
@@ -1439,7 +1438,6 @@ const levelSelect = initLevelSelect({
       states: levelSelect.custom()
     }),
   onCode: (deathMatch) => {
-    if (noSides()) return
     codeEntry = { deathMatch }
     nameScreen.use('code', null)
     show('name', Way.Unlinked)
@@ -1458,7 +1456,8 @@ const levelSelect = initLevelSelect({
 function toSide(at: SideNumber): void {
   sideAt = at
   setUp = netSession.held() ? [ownNetSide()] : openSide(setUp, at, teams(), Math.random)
-  sideScreen.show(setUp, at)
+  if (stopped) campaign.amend(withoutPoints)
+  sideScreen.show(setUp, at, sidesInPlay())
   show('sides', Way.Unlinked)
   void sideScreen.load()
 }
@@ -1476,7 +1475,7 @@ const closeSideNaming = (): void => {
   sideNaming = null
   renameClosing = true
   sideScreen.returning()
-  sideScreen.show(setUp, sideAt)
+  sideScreen.show(setUp, sideAt, sidesInPlay())
   show('sides', Way.Unlinked)
 }
 
@@ -1493,7 +1492,7 @@ const openSideNaming = (what: SideNaming, slot: PigSlot): void => {
 const amendSides = (next: SetUpSide[]): void => {
   setUp = next
   if (netSession.held()) netSession.setSide(setUp[sideAt])
-  sideScreen.show(setUp, sideAt)
+  sideScreen.show(setUp, sideAt, sidesInPlay())
 }
 
 const sideScreen = initSideScreen({
@@ -1513,8 +1512,14 @@ const sideScreen = initSideScreen({
       openRecord('netplayers', Way.Unlinked)
       return
     }
-    if (sideAt < setUp.length - 1) {
+    const goes = nextPlayerGoes(sideAt, sidesInPlay())
+    if (goes === NextGoes.Side) {
       toSide(sideAt + 1)
+      return
+    }
+    if (goes === NextGoes.Fault) {
+      show('briefing')
+      briefing.show(STOPPED_SIDES, 0, null, (stage) => loadWithNoSide(stage, briefing.painted, APP_EXIT))
       return
     }
     if (generatedPick !== null) {
@@ -2007,8 +2012,16 @@ if (window.pow) {
     fields: levelSelect.fields,
     open: (sides) => {
       setUp = newSides(Array.from({ length: sides }, () => SlotState.Player), teams(), Math.random)
+      stopped = false
       levelSelect.open(sides)
       openRecord('levelselect')
+    },
+    stop: (lost) => {
+      const save = campaign.current()
+      if (save === null) throw new Error('no campaign to stop')
+      // From outside the front end's records, as behind a battle.
+      show('paper')
+      toStoppedLevelSelect({ ...save, squad: save.squad.map((pig, slot) => (lost.includes(slot) ? { ...pig, fell: 0 } : pig)) })
     }
   }
   // The network screens: what each shows, and a character typed as the

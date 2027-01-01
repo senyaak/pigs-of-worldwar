@@ -32,6 +32,7 @@ import type { Random } from './random'
 import { newGame } from './save'
 import type { SaveGame } from './save'
 import type { Pig } from './roster'
+import { NEW_PIG } from './multiPlayerSetup'
 import type { SetUpPig, SetUpSide, SideNumber } from './multiPlayerSetup'
 import { freshRotations } from './voiceRotations'
 
@@ -112,6 +113,6 @@ export function mardySide(sides: readonly SetUpSide[], at: SideNumber, words: La
     LARD,
     side.pigs.map((pig) => pig.identity),
     random
-  ).map((row) => ({ name: words.nameOf(row), identity: row.identity, face: row.face, origin: row.nation, rank: GRUNT }))
+  ).map((row) => ({ name: words.nameOf(row), identity: row.identity, face: row.face, origin: row.nation, rank: GRUNT, ...NEW_PIG }))
   return sides.map((one, index) => (index === at ? { ...side, nation: LARD, name: words.team, pigs } : one))
 }

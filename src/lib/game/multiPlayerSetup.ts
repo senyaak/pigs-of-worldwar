@@ -44,7 +44,20 @@ export interface SetUpPig {
    * when CHANGE TEAM gives the side another (`speech/pigs.md`). */
   origin: Player['nation']
   rank: RosterPig['rank']
+  /** What the board prints of it: the missions it has played and its kills.
+   * 0 on a side DONE made: a game of more teams than one always rolls back
+   * (0x482BC2..0x482BF0). The campaign's army after its stop has its own
+   * (lib/game/campaignStop.ts). */
+  missions: RosterPig['missions']
+  score: RosterPig['score']
+  /** Whether the slot holds it, the slot's byte `+0x00`. Only a pig the
+   * campaign lost for good leaves its slot empty (lib/game/campaignStop.ts). */
+  here: boolean
 }
+
+/** What `Pig::Init` (0x482210) and `Team::Create` (0x4826C5) leave in a slot
+ * beside the name and the class: no record, and a pig in it. */
+export const NEW_PIG: Pick<SetUpPig, 'missions' | 'score' | 'here'> = { missions: 0, score: 0, here: true }
 
 export interface SetUpSide {
   playedBy: SidePlayedBy
@@ -114,7 +127,7 @@ export const newSides = (playedBy: readonly SidePlayedBy[], teams: readonly Team
         nation,
         picked: NOBODY,
         name: '',
-        pigs: Array.from({ length: SQUAD_SIZE }, () => ({ name: '', identity: NOBODY, face: NOBODY, origin: nation, rank: 0 })),
+        pigs: Array.from({ length: SQUAD_SIZE }, () => ({ name: '', identity: NOBODY, face: NOBODY, origin: nation, rank: 0, ...NEW_PIG })),
         renamed: Array.from({ length: FIELDED }, () => false),
         visited: false
       },

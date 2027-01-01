@@ -103,7 +103,7 @@ test('#822 R1 WHEN the battle says the exe faulted THEN the app logs why, with t
   bus.emit({ kind: 'fired', skill: 1 })
   expect(did).toEqual([])
   bus.emit({ kind: 'exeFaulted', pig: 3, name: 'ELSIE', fault: RETHINK_NO_TARGET })
-  const line = faultLine(RETHINK_NO_TARGET, 'GUNS', 'ELSIE')
+  const line = faultLine(RETHINK_NO_TARGET, "ELSIE's turn on GUNS")
   expect(did).toEqual([line, 'quit'])
   // What the owner needs to find the reason by: the address, and where it is
   // written up.

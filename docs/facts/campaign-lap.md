@@ -80,10 +80,44 @@ the step picks are [films.md](films.md); the save's fields are
   side count is 0, so no side is built and the loading picture's grunt is
   not the player's own. The army is not saved: nothing on this path reaches
   SAVE TEAM, and a save from before FINAL plays FINAL again.
-  `toLevelSelectStopped` in `src/renderer/src/main.ts`.
-- `[gap]` **What a level picked there does** is not read (`army/campaign-lap.md`
-  § Open; the read is senyaak/pigs-disasm#963). The remake opens no side screen for it and stays on the level
-  select, with a warning in the console.
+  `toStoppedLevelSelect` in `src/renderer/src/main.ts`, the rules in
+  `lib/game/campaignStop.ts`.
+- `[exe]` **The army stays as the battle left it, no DRAFT in it**: the last
+  two to fall get up (0x4509EE..0x4509F5) and every other lost pig's slot is
+  empty, the fill 0x4828A0 being mode 1's alone (0x426A16, 0x426FB1).
+  `finishMission` in `lib/game/save.ts`.
+- `[exe]` **One level of each list is lit and the cursor stays on it**:
+  GRAVEYARD SHIFT, ICE-FLOW, BRIDGE THE GAP and, under DEATH MATCH, ICE-FLOW
+  again. The column read for a count of 0 falls on the row's path
+  (0x4283C8..0x428412, 0x429B19..0x429B39). `offered` in
+  `lib/game/skirmishLevels.ts`.
+- `[exe]` **That level or a generated one opens the PLAYER screen on the
+  campaign's army alone**, and its last action reads START GAME
+  (0x42CA96..0x42CAA6, 0x42A2C8..0x42A2E2, 0x428F18..0x428F58). With no PLAYER
+  screen seen since MULTI-PLAYER was last entered, or since the start, the army
+  is dealt anew as any new side is ([multi-player-setup.md](multi-player-setup.md)):
+  classes, a random nation with its name, new names for the first five
+  (0x42D130..0x42D216). Otherwise it stands as the campaign left it. Its
+  promotion points become 0 either way (0x42D23E).
+- `[exe]` **On that screen** an empty slot has the headstone of the kills count
+  in its portrait's frame and no portrait, badge or name (0x42A63B..0x42A66C, 0x41D33A, 0x41D555), nothing on
+  the board (0x428968) and no answer to SELECT but the click
+  (0x42BC97..0x42BCA6, 0x42BCEA..0x42BCFF); a pig's two counts are its own
+  missions and kills; no arrows blink beside the lit pig (0x427F0E..0x427F1D);
+  CHANGE TEAM passes over the nations the last set-up's sides kept
+  (0x42B914..0x42B92F). `ui/sideScreen.ts`.
+- `[exe]` **START GAME ends the program**, whichever level it is: the
+  multi-player loading picture comes up, its bar makes 15 of its 17 steps, and
+  the exe faults (0x47E905..0x47E983, 0x45F25D..0x45F26A). A defect, built as
+  the exe has it ([exe-fixes.md](exe-fixes.md)): `ui/stoppedLoad.ts` steps the
+  bar, logs the line and quits. Two things are the remake's: a step lasts one
+  drawn frame, and Windows' error box is not shown.
+- `[exe]` **BACK on the level select asks ARE YOU SURE YOU WANT TO QUIT?**; YES
+  is the MAIN MENU, and MULTI-PLAYER works as ever from there
+  (0x42DB68..0x42DB85, 0x42CE22, 0x42CE2E).
+- `[gap]` BACK from that PLAYER screen stores a side number of −1
+  (0x42DA8F..0x42DA97), and what follows is not read (`army/campaign-lap.md`
+  § Open). The remake goes back to the level select as from any side's screen.
 - `[exe]` On the scanner the lap's pigs, skin 6, are the brown blips every Team
   Lard pig shows, and in the targeting view their crosses are blue
   ([exe-fixes.md](exe-fixes.md)).
@@ -93,7 +127,7 @@ the step picks are [films.md](films.md); the save's fields are
 - The squad screen's picture of the team's nation for nation 6 is
   senyaak/pigs-of-worldwar#1364's.
 
-Specs: `unit/campaignLap.spec.ts`, `unit/save.spec.ts`, `unit/films.spec.ts`,
+Specs: `unit/campaignLap.spec.ts`, `unit/campaignStop.spec.ts`, `unit/save.spec.ts`, `unit/films.spec.ts`,
 `unit/finalArmy.spec.ts` (#706 R4), `unit/grunt.spec.ts` (#706 R3); in the
 running build `e2e/002/campaign-lap.spec.ts`, FINAL won into the lap and
-into the stop.
+into the stop, and `e2e/001/campaign-stop.spec.ts`, the stop's screens.
