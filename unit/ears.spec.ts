@@ -43,7 +43,8 @@ const field = (channel?: (play: Play) => number | null): Field => {
   ears.attend({
     listener: () => camera,
     acting: () => 0,
-    where: ({ kind, id }) => (kind === ThingKind.Pig ? (pigs.get(id) ?? null) : { x: 1000, y: 0, z: 0 })
+    where: ({ kind, id }) => (kind === ThingKind.Pig ? (pigs.get(id) ?? null) : { x: 1000, y: 0, z: 0 }),
+    shake: () => {}
   })
   return { ears, told, camera, pigs, speak: (up) => void (speaking = up) }
 }
@@ -278,8 +279,14 @@ test('how each cue stands in the world is its call site\'s own', { tag: '@nodata
       'wetSqueal2',
       'ejected', // 0x46FD3D
       'targetSqueal', // 0x497F06
-      'squeal', // 0x477D87, 0x477B04, 0x477C12, 0x47843F, 0x4779F5, 0x476097
+      'squeal', // 0x477D87, 0x477B04, 0x477C12, 0x47843F, 0x4779F5
       'squeal2',
+      'bladeSqueal', // 0x476097
+      'bladeSqueal2',
+      'dropletSqueal', // 0x477EA5
+      'dropletSqueal2',
+      'knockSqueal', // 0x47612F
+      'knockSqueal2',
       'mad1', // 0x46D3B5
       'mad2',
       'sickDying', // 0x46F920
@@ -319,6 +326,7 @@ test('how each cue stands in the world is its call site\'s own', { tag: '@nodata
       'airburst', // 0x47AF5F
       'artillery', // 0x47B499, 0x47B564
       'jetpack', // 0x47C72A
+      'mineLaid', // 0x47B2F6
       'healHands', // 0x47BE11, 0x47BF68
       'laugh1', // 0x47C4F1
       'laugh2',

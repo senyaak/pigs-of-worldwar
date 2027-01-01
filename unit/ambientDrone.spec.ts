@@ -13,7 +13,7 @@ import type { SceneCore } from '../src/renderer/src/three/battle/core'
 import { soundWorld } from '../src/renderer/src/three/battle/soundWorld'
 
 const field = (snapshot: Pick<BattleSnapshot, 'airships' | 'ambient'>): ReturnType<typeof soundWorld> =>
-  soundWorld({ engine: { snapshot: () => snapshot }, game: { players: [] } } as unknown as SceneCore)
+  soundWorld({ engine: { snapshot: () => snapshot }, game: { players: [] } } as unknown as SceneCore, false)
 
 test('#670 R2: the ambient airship’s drone is placed where it flies, apart from a strike airship’s', { tag: '@nodata' }, () => {
   const ambient = { id: -1, x: 4000, y: -4608, z: -2000, heading: 0, roll: -20 }

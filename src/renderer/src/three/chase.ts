@@ -674,10 +674,11 @@ export interface Chase {
     delta: number | null
   ): void
   /**
-   * A BLAST went off at `at` (game space): shake the camera. The exe's own
-   * reaction to an explosion and the only one it has (lib/game/cameraShake.ts).
+   * A bang has SOUNDED `distance` from the camera (audio/ears.ts): shake it. The
+   * exe's own reaction to an explosion and the only one it has
+   * (lib/game/cameraShake.ts).
    */
-  shake(at: { x: number; y: number; z: number }): void
+  shake(distance: number): void
   /**
    * How far the shake has thrown the camera since this was last asked, height up,
    * while it stands where the ENGINE keeps it (`blast`, `seat`): the engine's place
@@ -1434,11 +1435,7 @@ export function createChase(
       if (now.onCut) return 'cut'
       return subject.fallen ? 'backOff' : 'rest'
     },
-    shake(bang) {
-      shake.bang(
-        Math.hypot(camera.position.x - bang.x, camera.position.y + bang.y, camera.position.z + bang.z)
-      )
-    },
+    shake: shake.bang,
     hold(flung, driving, delta) {
       if (flung) wait = CHASE_DELAY
       else if (driving) wait = 0

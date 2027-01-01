@@ -151,11 +151,9 @@ house pieces are scenery ([scenery-damage.md](scenery-damage.md)).
   the pillbox's, 25 a fire-rain droplet, nothing for the medic dart. No first
   hit counts five-fold, as on a pig. Its number floats over the building
   (0x43F6D1). A grenade, a shell or a missile hurts one by its blast alone.
-- `[exe]` **It is heard as `I_BUILD`, with no clang** (0x438351..0x438371), and
-  the round ends there; a flame has the sound of its own end, and a droplet none.
-  `I_METAL` is the blast's alone.
-- `[gap]` `I_BUILD` plays at 80 with a spread of pitch, not at 100 and 100:
-  [#1333](https://github.com/senyaak/pigs-of-worldwar/issues/1333) R6.
+- `[exe]` **It is heard as `I_BUILD` at 100/100, with no clang** (0x438351..0x438371),
+  and the round ends there; a flame has the sound of its own end, and a droplet none.
+  `I_METAL` is the blast's alone. `unit/soundLevels.spec.ts`, R6.
 - `[exe]` A round or a dart that ends on one leaves its puff, as anywhere else it ends,
   up to a frame's flight past the face it met ([effects.md](effects.md); 0x434D73, 0x434DA2).
 - `[exe]` **Enough rounds break it as a blast does**, on its next update
