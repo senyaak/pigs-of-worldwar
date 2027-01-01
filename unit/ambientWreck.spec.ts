@@ -141,6 +141,7 @@ const fallen = (
       loose: () => [],
       computer: () => false,
       blow: () => {},
+      medals: () => ({ spin: () => {} }),
       rand
     }),
     (event) => heard.push(event)
