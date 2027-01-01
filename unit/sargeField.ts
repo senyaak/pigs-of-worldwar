@@ -36,6 +36,8 @@ interface Options {
   computer?: boolean
   /** What stands on the ground; nothing without it. */
   objects?: MapObject[]
+  /** The points each of the other side's pigs has; 50 without it. */
+  theirHealth?: number
 }
 
 /** The middle of the pond, clear of every pig's spot. */
@@ -75,8 +77,13 @@ export interface Field {
 
 /** Three pigs a side, each side alone in its corner and every pig out of the
  * others' reach: ours British and first to play, theirs French, their first turn on
- * their second pig (docs/facts/turns.md, 0x499370). Every pig on 50 points. */
-export const field = (players: number, seed: number, { selectPig = false, pond = false, computer = false, objects = [] }: Options = {}): Field => {
+ * their second pig (docs/facts/turns.md, 0x499370). Every pig on 50 points, theirs on
+ * `theirHealth`. */
+export const field = (
+  players: number,
+  seed: number,
+  { selectPig = false, pond = false, computer = false, objects = [], theirHealth = 50 }: Options = {}
+): Field => {
   const game = new Game(
     {
       players: [
@@ -104,7 +111,8 @@ export const field = (players: number, seed: number, { selectPig = false, pond =
     query: new TerrainQuery(blocks, buildWaterMask(blocks, [art(false), art(true)]))
   })
   const [ours, theirs] = game.players.map((player) => player.pigs)
-  for (const pig of [...ours, ...theirs]) pig.health = 50
+  for (const pig of ours) pig.health = 50
+  for (const pig of theirs) pig.health = theirHealth
   engine.update(STEP_SECONDS)
   game.cutTurnStart()
   // The first turn is on: its block has run.

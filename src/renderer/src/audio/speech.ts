@@ -15,7 +15,7 @@
 
 import { playHoldable } from './holdable'
 import type { Holdable } from './holdable'
-import { context, lineOut, wakeAudio } from './mixer'
+import { context, lineOut, speechIsOn, wakeAudio } from './mixer'
 import { reportFailure } from '../failures/report'
 
 /** The only speech set the game ships, and the language it ships in. */
@@ -24,7 +24,8 @@ const LANGUAGE = 'en'
 const FOLDER = `Speech/Sku1/Train${SET}`
 
 export interface Speech {
-  /** Say clip 1..28. Silent, and reported, if the install has no Speech.
+  /** Say clip 1..28. Silent, and reported, if the install has no Speech, and
+   * refused with SPEECH off, before anything of it is made or cut (0x43B539).
    * Settles once the line has started or been given up, not at its end. */
   play(clip: number): Promise<void>
   /** Cut whatever is being said, a line the pause holds included. */
@@ -116,7 +117,7 @@ export function createSpeech(): Speech {
 
   return {
     play(clip) {
-      if (disposed || clip <= 0) return Promise.resolve()
+      if (disposed || clip <= 0 || !speechIsOn()) return Promise.resolve()
       heard.push(clip)
       stop()
       saying = clip

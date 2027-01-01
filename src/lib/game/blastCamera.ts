@@ -67,6 +67,7 @@ import {
 } from './blastView'
 import type { BlastPig, BlastView, LatchSlots } from './blastView'
 import { originY } from './body'
+import type { Throw } from './cameraShake'
 import type { Pig } from './game'
 import type { TargetPose } from './homingAim'
 import type { Point } from './pose'
@@ -141,6 +142,10 @@ export interface BlastCamera {
    * has its own. A battle with no screen never tells it, and they start from
    * behind the pig, where a turn is watched from. */
   setLens(pose: TargetPose): void
+  /** A blast's shake has thrown the camera by `by`, height up, with mode 2 up, frozen
+   * or not: the handler goes on from the camera's own place (0x4A1330, 0x49FFFA).
+   * Like the lens it is this screen's alone, and no rule reads where the view stands. */
+  jolt(by: Throw): void
   /** The charge `pig` laid ended with the camera on it: a marker at its place
    * and mode 2, from where the camera stands (0x4357F9..0x435886): `cut` when
    * a pause's end put it there (lib/game/chargeCamera.ts). The entry drops the
@@ -322,6 +327,11 @@ export function createBlastCamera(world: BlastCameraWorld): BlastCamera {
     },
     setLens(pose) {
       lens = pose
+    },
+    jolt(by) {
+      if (view === null) return
+      const { x, y, z } = view.camera
+      view.camera = { x: x + by.x, y: y + by.y, z: z + by.z }
     },
     burst(pig, cut) {
       const from = cut === null ? standing(pig) : cutPose(cut)

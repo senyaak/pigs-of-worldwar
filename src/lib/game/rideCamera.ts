@@ -176,6 +176,14 @@ export const openRide = (from: Pick<RideView, 'camera' | 'look' | 'heading' | 'p
   return ride
 }
 
+/** A blast's shake has thrown the camera by `by` (lib/game/cameraShake.ts): the ride
+ * goes on from there. */
+export const joltRide = (ride: Ride, by: Spot): void => {
+  for (const view of new Set([ride.whole, ride.drawn])) {
+    view.camera = { x: view.camera.x + by.x, y: view.camera.y + by.y, z: view.camera.z + by.z }
+  }
+}
+
 /** `place` swung about `about` by `angle` in the upright plane that runs along
  * `heading` (0x44E800). */
 const swing = (place: Spot, about: Spot, heading: number, angle: number): Spot => {
