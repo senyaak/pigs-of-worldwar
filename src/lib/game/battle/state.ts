@@ -225,7 +225,7 @@ export interface BattleState {
   clockOut: boolean
   /** What a run-out in a mine's clip leaves up through the four seconds after it,
    * the exe's `[game+0x517]` and `[game+0x518]` (0x49004E, 0x4901E3): the end of a
-   * jump in them is the turn's. A door lowers it (0x49432E..0x494340;
+   * jump in them is the turn's, launched or not. A door lowers it (0x49432E..0x494340;
    * lib/game/battle/runOut.ts). */
   endsWithMove: boolean
   /** The mine being laid, from its press to the step after its clip's end, and
