@@ -695,8 +695,10 @@ export type BattleEvent =
   /** The PREGAME CARD's light moved, or FIRE took an item (0x490976..0x490B71,
    * lib/game/battle/pregame.ts): one click each. */
   | { kind: 'pregameClicked' }
-  /** …and PLAY THIS LEVEL closed it: the battle starts. */
-  | { kind: 'pregameClosed' }
+  /** The battle STARTS, once in its life, and off the training ground a sting
+   * plays (0x496C0F..0x496C25): on its first step, or, under the pregame card,
+   * as PLAY THIS LEVEL closes it (lib/game/battle/opening.ts). */
+  | { kind: 'battleOpened' }
   /** …or GENERATE ANOTHER did: this level is thrown away for a new one. */
   | { kind: 'generateAnother' }
   /** SKIP TURN was used — in silence, but for the card put away after it. */
