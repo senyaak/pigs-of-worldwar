@@ -9,15 +9,9 @@
 //   once a turn like the run-out's sound;
 // - with the pig in a clip, or the wait after one running, the end of the turn
 //   is put off to the end of it and no camera moves (0x4900FF..0x4901E3);
-// - otherwise the turn ends there, and `Game::EndTurn` has a camera of its own
-//   (0x494434..0x494466): the follow camera on the pig, unless a weapon in its
-//   hand is put away, which cuts to behind it.
+// - otherwise the turn ends there, with the camera every end of a turn has
+//   (lib/game/battle/endTurnCamera.ts).
 
-import type { Pig } from '../game'
-import { HAND_LOOK } from '../handLook'
-import { HandRow } from '../handRow'
-import { isDead } from '../health'
-import { TakenArm, putAwayStamps, takenArm } from '../inHandSwitch'
 import { PressAfter } from '../pressView'
 import type { BattleCore } from './core'
 
@@ -71,32 +65,4 @@ export const endAfterMove = ({ state }: BattleCore): void => {
  */
 export const doorTaken = ({ state }: BattleCore): void => {
   state.endsWithMove = false
-}
-
-/**
- * `Game::EndTurn`'s camera, for a turn the clock ended with nothing put off.
- * `held` is what the pig had in its hand before the turn's end emptied it.
- *
- * - On a charge, it is left there (0x494456).
- * - It goes to mode 2 on the pig from wherever it stands (0x49445E). With empty
- *   hands that is all.
- * - A weapon in hand is then put away (0x494466), which stamps mode 4's blade
- *   row and asks for mode 4: behind the pig with a cut, or for a skill with a
- *   targeting view, back from there with a glide (0x493CD3..0x493D38;
- *   lib/game/inHandSwitch.ts).
- *
- * Either way the sight the pig was looking down is gone, the aim key held or
- * not: it was the old mode's.
- */
-export const runOutCamera = (core: BattleCore, held: Pig['holding']): void => {
-  const { game, chargeCamera, blastCamera, sights, emit, state } = core
-  if (chargeCamera.view() !== null || isDead(game.currentPig)) return
-  sights.refuse()
-  if (held === null || !putAwayStamps(held)) {
-    blastCamera.follow(game.currentPig)
-    return
-  }
-  state.handRow = HandRow.Blade
-  state.leftLook = HAND_LOOK
-  if (takenArm(held) !== TakenArm.Targeting) emit({ kind: 'cameraReset' })
 }
