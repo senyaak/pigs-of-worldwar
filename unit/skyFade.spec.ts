@@ -53,6 +53,7 @@ const half = (): Model => ({
   normals: new Float32Array(9),
   uvs: new Float32Array(6),
   boneIndices: new Int16Array(3),
+  lightBone: 0,
   groups: [{ start: 0, count: 3, texture: 0 }],
   triangleCount: 1,
   sourceTriangles: 1,

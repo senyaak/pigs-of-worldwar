@@ -6,7 +6,8 @@
 // places in the exe lift a pig as the level opens, and they differ only in
 // how high (`DropLift` below): the object loader's closing pass (exe
 // 0x4a6704) lifts the player's flagged pigs, and the pig constructor's arm
-// (0x466FE4) every other pig that drops. Both call `Pig::StartParachuting`
+// (0x466FE4) every other pig that drops. A generated level's pigs are put back
+// on the ground with the canopy already up (`DropLift.Placed`). All call `Pig::StartParachuting`
 // (0x4716c0) with 0, so no canopy sound, and it zeroes the velocity, takes the
 // FALLING force off the body and puts the parachute one on. The pig update's
 // parachute branch (0x46ed23) then does nothing but advance the clip: no
@@ -47,9 +48,10 @@ export const BUILT_DROP_HEIGHT = 0xa00
 export const DROP_SPREAD = 0x200
 
 /**
- * Which of the exe's two lifts a pig that drops in as the level opens gets.
- * Who gets which is the loader's business (lib/game/muster.ts); this is only
- * the height each one means.
+ * Where a pig that drops in as the level opens starts from: one of the exe's
+ * two lifts, or where it will stand. Who gets which is the loader's business
+ * (lib/game/muster.ts, lib/game/generated/fielding.ts); this is only the height
+ * each one means.
  */
 export enum DropLift {
   /** The loader's closing pass (0x4a6704): a pig on one of the PLAYER's
@@ -59,11 +61,18 @@ export enum DropLift {
    * flagged markers, and every pig of the players' sides in a game of two to
    * four players.
    * `BUILT_DROP_HEIGHT`. */
-  Built = 'built'
+  Built = 'built',
+  /** None: a generated level's drop has put the pig back at its standing height,
+   * its canopy up (0x453ECE..0x453ED7), and the world's first step lands it
+   * (`parachute/generated-drop.md` § The landing). */
+  Placed = 'placed'
 }
 
+/** The two that raise it. */
+export type Raised = Exclude<DropLift, DropLift.Placed>
+
 /** The height a lift starts a pig at, before its own spread. */
-export const liftHeight = (lift: DropLift): number =>
+export const liftHeight = (lift: Raised): number =>
   lift === DropLift.Pass ? DROP_HEIGHT : BUILT_DROP_HEIGHT
 
 /**
@@ -104,7 +113,7 @@ export const hangAt = (y: DropState['y']): DropState => ({ y, vy: 0, move: 0, fr
  * taken, so a spec can drop a whole squad from one height and the scene can
  * stagger it.
  */
-export function createDrop(builtY: number, roll: number, lift: DropLift): DropState {
+export function createDrop(builtY: number, roll: number, lift: Raised): DropState {
   return hangAt(builtY - liftHeight(lift) - roll * DROP_SPREAD)
 }
 

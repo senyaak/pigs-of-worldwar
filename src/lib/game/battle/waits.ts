@@ -244,7 +244,8 @@ const stirring = ({
 /**
  * Whether what comes down is still holding the turn off. The opening's drop: a pig
  * under its canopy, or one that came off it into the air, thrown off a pig it landed
- * on or fallen past a side it hit (lib/game/canopyLanding.ts). What a handover
+ * on or fallen past a side it hit (lib/game/canopyLanding.ts), and the still steps
+ * after it (lib/game/battle/openingWait.ts). What a handover
  * brought: until the start of the turn has waited it out (lib/game/battle/arrival.ts),
  * and not through a missed turn's card. The waits of modes 1 and 4 are for a still
  * world (0x490C50, 0x491198).
@@ -252,4 +253,4 @@ const stirring = ({
 export const dropHolds = (core: BattleCore): boolean =>
   core.state.arriving
     ? arrivalHolds(core)
-    : core.dropIn.running() || (core.state.wasDropping && anyoneAloft(core))
+    : core.dropIn.running() || core.state.openingWaits || (core.state.wasDropping && anyoneAloft(core))

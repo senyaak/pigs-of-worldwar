@@ -31,6 +31,7 @@ import type { EndCode } from './endOfGame'
 import type { Target } from './targets'
 import type { MotorAxis } from './gunMotor'
 import type { Building } from './indoors'
+import type { Slot } from './inventory'
 import type { MenuShut } from './menuGate'
 import type { Pig } from './game'
 import type { ProjectileKind } from './waterContact'
@@ -788,6 +789,9 @@ export type BattleEvent =
   | { kind: 'menuMoved' }
   /** …and ACTION // CANCEL shut it, the skill in hand kept (0x4934B7). */
   | { kind: 'menuCancelled' }
+  /** …and it was built anew while it stood open, every fifty hundredths: what
+   * its pig may choose from now, SKIP TURN left out (lib/game/battle/menuGate.ts). */
+  | { kind: 'menuRebuilt'; offered: Slot[] }
   /** …and it was shut by the battle, not by a key: its pig may no longer have
    * one, or the turn ended under it (lib/game/battle/menuGate.ts). */
   | { kind: 'menuShut'; by: MenuShut }
