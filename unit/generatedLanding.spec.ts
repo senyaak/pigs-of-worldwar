@@ -58,7 +58,7 @@ const fieldedOn = (ground: TerrainQuery, mirrored: boolean, seed: number): Gener
     cellsOf(ground),
     [],
     { sides: newSides([SlotState.Player, SlotState.Player], TEAMS, seeded(1)), pigs: FIRST_FIELD_STATES[FieldRow.Pigs] },
-    mirrored,
+    { mirrored, pickUps: 0 },
     new CrtRand(seed)
   )
 

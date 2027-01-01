@@ -358,6 +358,14 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **In a game of more than one player the sergeant's praise does not take the
+  turn's opening away.** His hint and his goad, a one-player game's, answer yes, and
+  the acting pig then plays no opening (0x48FBC7). The praise raises the other byte,
+  `[game+0x538]`, and answers with the one nobody raised, `[game+0x537]`
+  (0x4982D2, 0x4982D9), so the pig's opening and a computer's sting play under his
+  line. Source: `turns/sarge-turn-start.md`; #1571. Built as the exe has it:
+  `remarkTakesOpening` in `lib/game/battle/handover.ts`, pinned by
+  `unit/sargeOpening.spec.ts`. A patch would answer yes there too. None is written.
 - **After a battle the menus play at eight tenths of the player's levels.** The
   front end's entry hands the sound engine the army's MASTER and SFX times
   EIGHT (0x426E62, 0x426E82), where VOLUME CONTROL and a battle's start hand it
