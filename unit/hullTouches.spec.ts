@@ -249,7 +249,7 @@ test.describe('R2: and what blows up', () => {
       [{ kind: 'whoosh' }, 30],
       [{ kind: 'shot', pig: id, skill: SKILL.TNT }, 30],
       // exe: 0x467ED8 — the pass over every pig between two turns.
-      [{ kind: 'turnBegan', pig: id, player: 0, computer: false, health: 75, voice: 0, origin: 0, poisoned: false, sheltered: true }, 30]
+      [{ kind: 'turnBegan', pig: id, player: 0, computer: false, health: 75, voice: 0, origin: 0, poisoned: false, sheltered: true, opens: true }, 30]
     ]
     for (const [event, points] of between) {
       const one = field([drum2, { ...pickup('DRUM2', 435, null, AHEAD - 500), id: MET + 1 }])
