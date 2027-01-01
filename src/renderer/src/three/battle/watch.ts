@@ -14,7 +14,7 @@ import { drawnAt, drawnStance, pigShot, watchedSpot } from './drawn'
 
 /**
  * The camera onto a pig, wherever it happens to be standing — or
- * hanging: a pig still on its canopy is watched from the front, face on,
+ * hanging: a pig with its canopy over it is watched from the front, face on,
  * and one mid-swing from the side, which is the original's own camera mode
  * for a hand-to-hand attack and the only thing that uses it (three/chase).
  */
@@ -133,7 +133,7 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
       (strike !== null && strike.look === StrikeLook.Pig && strike.pig === soldier.pig.id))
   const view: View = jetting
     ? 'jet'
-    : pigShot(core, soldier.pig.id)?.underCanopy
+    : pigShot(core, soldier.pig.id)?.canopyDrawn
     ? 'face'
     : acting && state.now.swinging
       ? 'melee'

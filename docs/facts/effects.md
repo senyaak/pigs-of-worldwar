@@ -248,18 +248,36 @@
   Six puffs in the burst's own grey on frame 2 and six faintly warm (20,16,16) on frame 3, no
   fireball. `SUB_SHELL_EFFECT` in `lib/game/effects.ts`;
   `unit/mortarBurst.spec.ts`.
-- **A dart's finish is row 17: one small pale-green ring and nothing else.**
-  `[exe]` The darts' destructor arm 0x434D73 spawns effect 0x3F where the dart
-  is, and 0x3F's Init arm 0x489067 reads parameter row 17 (`effects/rows.md`,
-  § Row 17). Its one live stage is F, on frame 1: a flat ring, radius 0 growing
+- **A gun's round or a dart ends in row 17: one small pale-green ring and nothing
+  else.** `[exe]` Skills 6, 7, 8, 9, 12, 17, 18 and 45 share the destructor arm
+  0x434D73 (`weapons/round-arms.md`), which spawns effect 0x3F where the round
+  is (0x434D93..0x434DDB), and 0x3F's Init arm 0x489067 reads parameter row 17
+  (`effects/rows.md`, § Row 17). Its one live stage is F, on frame 1: a flat ring, radius 0 growing
   25 a frame, width 0 growing 7, age step 16, so drawn first at its birth values
-  and gone on its eighth frame (the next bullet), in (16,22,15). `DART_EFFECT` in `lib/game/effects.ts` carries it and
-  `unit/dartGround.spec.ts` holds it to the row. Built for a dart that ends on
-  dry ground ([water.md](water.md)); the same destructor runs for a dart that
-  hits a body or leaves at the map's edge, and those do not put it down yet
-  ([#1016](https://github.com/senyaak/pigs-of-worldwar/issues/1016)). The
-  guns' rounds share the arm and leave no puff yet either
-  ([#1017](https://github.com/senyaak/pigs-of-worldwar/issues/1017)).
+  and gone on its eighth frame (the next bullet), in (16,22,15), magenta for its first
+  two frames, while its figures wrap (§ A young ring's colour wraps, below). `ROUND_EFFECT` in `lib/game/effects.ts` carries it. **Every
+  end but the douse puts it down**: the ground, a body, and the map's edge,
+  there on the x and z the round had a frame before (0x436110..0x43614C;
+  `weapons/fire/past-its-life.md`). A round the water put out goes past the arm
+  (0x4328C9) and leaves only its splash. **It stands where the round's last frame ends,
+  not where it hit**: the step has carried the round its whole frame, 299, before the
+  contact is answered, and nothing puts a point back (`movement/sweep-point-mover.md`
+  § How the fine walk steps it, `weapons/fire/blast-push-projectile.md` § When it runs;
+  0x4A8945, 0x4A8955, 0x4A8990). So on a pig it opens up to a frame's flight behind it,
+  and on the ground up to as much further on, under it. `leftAt` in
+  `lib/game/roundFlight.ts`. 10 MACHINE GUN's and 13 SUPER SHOTGUN's
+  have an arm that makes no effect (0x434DEB). `lib/game/roundPuff.ts`, off
+  `detonated`; `unit/roundPuff.spec.ts`, `unit/dartGround.spec.ts`.
+- **The 11 SNIPER RIFLE's round ends in row 18: three rings in one place, red,
+  orange and pale yellow.** `[exe]` Its arm 0x434DA2 spawns effect 0x40
+  (0x434DCD), whose Init arm 0x489075 reads parameter row 18 (`effects/rows.md`,
+  § Row 18). Stages F, G and H, on frames 1, 3 and 4: each from radius 0 growing
+  40 a frame, width 0 growing 10, age step 8, so twice as long and three times
+  as wide as the other guns' at its end, in (16,0,0), (17,8,0) and (21,20,6), each
+  wrapping for its first three frames.
+  `SNIPER_ROUND_EFFECT` in `lib/game/effects.ts`; `unit/roundPuff.spec.ts`, and
+  `e2e/002/round-puff.spec.ts` reads both guns' rings on the canvas, from below,
+  the one side a ring shows.
 - **Every stage goes off on the tick the effect's counter reads `when + 1`.**
   `[exe]` All twelve take one off the counter before comparing, and the counter,
   0 at birth, has already ticked by then: a `when` byte of 0 is the effect's first
@@ -492,7 +510,8 @@
   leaves out a parent with nothing more to let go, and the last frame of a cloud, a
   burst or a jet that was first stepped a frame late, and everything a pig lets go,
   or a smoking one would hold its turn for seconds, and what hangs on a projectile,
-  which is waited on itself, and a target marker and a dark puff (`waitedOn`,
+  which is waited on itself, and a target marker and a dark puff, and what a
+  round leaves where it ends, or every shot would end its turn later (`waitedOn`,
   `lib/game/effects.ts`). A ring is counted to
   its end, so one stepped on its birth frame is waited for a frame less: a landing's has its puff behind it and holds five
   frames, and only a ring with no puff and nothing else behind it, a clip's thud for
