@@ -47,7 +47,8 @@ export const SKY_ARCHIVES = [
  * first record carrying the sky the player picked (0x41A51D), which is what
  * makes field 0 a KEY as well as a value.
  *
- * The six `GEN*` maps run past the end of the record table and have no entry.
+ * The six `GEN*` maps run past the end of the record table and have no entry:
+ * a generated level goes by the record its sky picks (lib/game/generated/mission.ts).
  */
 export const MAP_SKY: Record<string, number> = {
   ROAD: 6,
@@ -105,8 +106,8 @@ export const MAP_SKY: Record<string, number> = {
   ONEWAY: 1
 }
 
-/** The mood's index, `sunny` for anything the table does not name — the `GEN*`
- * six and any file a player points the remake at. The exe has no such
+/** The mood's index, `sunny` for anything the table does not name — the proving
+ * ground and any file a player points the remake at. The exe has no such
  * fallback: a map with no record cannot be reached from its menus. */
 const moodOf = (map: string): number => MAP_SKY[map.toUpperCase()] ?? 6
 

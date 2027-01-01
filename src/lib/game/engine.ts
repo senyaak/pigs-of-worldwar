@@ -223,6 +223,10 @@ export interface BattleWorld {
   /** Which map this is — the training ground hands out its crates on its own
    * terms (lib/game/pickups.ts). */
   map: string
+  /** The map whose mission record the battle has, when it is not its own: a
+   * generated level's (lib/game/generated/mission.ts). Its mood and no more; the
+   * map's id, its rules and its ground are `map`'s. */
+  mission?: string
   /**
    * Whether a squad has a canopy to come down under.
    *
@@ -487,6 +491,7 @@ export function createEngine(parts: EngineParts): Engine {
 
   const query = parts.query ?? buildQuery(world.blocks, world.terrainArt)
   const training = isTrainingGround(world.map)
+  const mission = world.mission ?? world.map
 
   /** What each pig is playing, how far into it, and whether a committed clip
    * has run out. */
@@ -502,7 +507,7 @@ export function createEngine(parts: EngineParts): Engine {
   const bones = createBonePose({ skeleton: world.skeleton, clips: world.clips, anim })
   const pose: Pose = parts.pose ?? bones
   /** The rings a blow throws, and the numbers that float off it. */
-  const effects = createEffectField(random, nightFor(world.map))
+  const effects = createEffectField(random, nightFor(mission))
   /** …and what hangs on each projectile (lib/game/projectileEffects.ts). */
   const hangs = createProjectileEffects(effects, random)
   const numbers = createDamageNumbers(effects)
@@ -742,7 +747,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the heave, event 22 on the throw, the standing jump, the blade, the
    * heavy weapon's draw and more: a grunt, the fatigue, and on a cold map a
    * breath (lib/game/heave.ts). */
-  const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map), roll }, bus.emit)
+  const heave = createHeave({ pigs, anim, clips: world.clips, pose, cold: idleColdFor(mission), roll }, bus.emit)
   /** …and event 25 on the run cycle and four clips more: a winded pig pants,
    * its pitch rolled off the battle's stream (lib/game/panting.ts). */
   const panting = createPanting({ pigs, anim, clips: world.clips, roll }, bus.emit)
@@ -756,7 +761,7 @@ export function createEngine(parts: EngineParts): Engine {
       anim,
       clips: world.clips,
       pose,
-      cold: idleColdFor(world.map),
+      cold: idleColdFor(mission),
       roll,
       ground: (x, z) => query.height(x, z),
       watchingDying: () => corpses.watching() !== null,
@@ -767,7 +772,7 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and the doorway's clip 7: its snort, its heave and its coin-flip fart,
    * one row a frame (lib/game/doorRows.ts). */
   const doorRows = createDoorRows(
-    { pigs, anim, clips: world.clips, pose, cold: idleColdFor(world.map), random },
+    { pigs, anim, clips: world.clips, pose, cold: idleColdFor(mission), random },
     bus.emit
   )
   /** …and the draw clip's event 45, the weapon out of the holster
@@ -1529,7 +1534,7 @@ export function createEngine(parts: EngineParts): Engine {
     {
       ceiling: query.peak,
       training,
-      cold: idleColdFor(world.map),
+      cold: idleColdFor(mission),
       networkGame: parts.networkGame ?? false,
       fish: objects.filter((object) => isFishRecord(object.name)).map((object) => ({
         ...restingPlaceOf(object),
@@ -2005,7 +2010,7 @@ export function createEngine(parts: EngineParts): Engine {
     random,
     leaveLines: seeded(leaveSeedFor(parts.seed)),
     network: parts.network ?? ONE_MACHINE,
-    idleCold: idleColdFor(world.map),
+    idleCold: idleColdFor(mission),
     afflicted,
     computer: parts.computer,
     brain: parts.brain,
