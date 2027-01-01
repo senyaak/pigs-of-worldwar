@@ -544,7 +544,35 @@
   0x4a11e0). No camera of the remake rises off a subject that comes close:
   the remake's own 640 lift in modes 1, 0x0D and the crate's chase is gone
   (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; specs
-  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`.
+  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`. Only a blast's shake
+  moves it, the next entry.
+- `[exe]` **A BLAST'S SHAKE THROWS THE CAMERA ITSELF, and the view goes on from
+  there.** Once a battle step, after the view has placed and turned the camera, each
+  axis of its place gets a whole random amount below the strength, either way; the
+  strength, 100 beside the blast and less with the square of the distance, loses two
+  a step (0x49FEAA, 0x49FF28..0x4A0018; `weapons/fire/shake-and-tremor.md`). Nothing
+  takes a throw off again, so what is left of it is the view's
+  (`weapons/fire/shake-by-view.md`, handler by handler):
+  - **it glides back** in the views that follow: the weapon in hand, the throw view,
+    hand to hand, the jetpack, the crate, the press view, the ride round a shot, the
+    barrel cam, and the backing off from a dying pig;
+  - **it stays where it was thrown** in the views that stand: a round or an airship
+    looked after, the blast view (which turns to its pig from there), the press view
+    after a pause's cut, and any view left with nothing to look at;
+  - **it is back the step after** where the place is written anew: a living pig
+    looked at, and the scope over the ground, whose height comes a third of the way
+    back a step. The targeting view comes back a third a step over the ground and
+    keeps the height.
+
+  The camera is turned before it is thrown, so the picture slides with it.
+  Between two steps the picture is drawn partway along the throw, at any screen rate.
+  The blast view's place and an airship's seat are the engine's, and the rig tells it
+  how far it was thrown (`jolt` in `lib/game/battle.ts`); no rule reads either place.
+  **The rolls are the screen's own, off no stream of the battle's.** The exe rolls
+  them off the one it has (0x4AE3E0), and in its network game shakes nothing at all
+  (0x4A0520); here a battle plays the same with no window and at any rate, and two
+  screens of one battle each shake by themselves. Code: `lib/game/cameraShake.ts`,
+  `three/chase.ts`; specs `unit/cameraShake.spec.ts`, `unit/shakeByView.spec.ts`.
 - `[exe]` **A BLADE'S HIT TAKES IT, on the pig struck**, dead or alive, from where
   the camera stands; with mode 2 up already it leaves it be
   (`damage/blade-on-corpse.md`, 0x4760A2..0x4760BB). The five blades and the

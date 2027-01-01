@@ -84,8 +84,8 @@ export const listen = (scene: SceneListeners): void => {
       // building it is still listed in breaks (lib/game/revival.ts). The boots
       // stay down.
       stoodUp: ({ pig }) => squad.raise(pig),
-      // A BANG SHAKES THE LENS, and this is the exe's own reaction to an
-      // explosion — the only one it has (three/chase.ts, `SHAKE_REACH`).
+      // A BANG SHAKES THE CAMERA, and this is the exe's own reaction to an
+      // explosion — the only one it has (lib/game/cameraShake.ts).
       // …and the MEDICINE BALL's 0x60 does not: a heal is not a bang — its
       // effect carries no force at all (lib/game/blast.ts, `mend`).
       blasted: ({ at, effect }) => {

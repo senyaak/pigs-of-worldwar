@@ -42,6 +42,7 @@
 import { STRIKE_HEIGHT } from './airship'
 import type { AirshipView } from './airships'
 import type { BlastCamera } from './blastCamera'
+import type { Throw } from './cameraShake'
 import type { Pig } from './game'
 import type { Lobbed } from './grenade'
 import type { Lobs } from './lobs'
@@ -111,6 +112,10 @@ export interface StrikeCamera {
   /** Once a step, after the lobs have moved. The bomb the camera is on having
    * gone off, the child it handed the camera takes it, else mode 2 does. */
   update(lobs: Pick<Lobs, 'all' | 'heir'>): void
+  /** A blast's shake has thrown the camera by `by`, height up, off its seat
+   * (lib/game/battle.ts, `jolt`). Mode 1 writes no place, so that is its seat now
+   * (0x4A11E0..0x4A1318, 0x49FFFA). */
+  jolt(by: Throw): void
   /** What the camera is on, or null when no strike has it — mode 2 after
    * the burst included. */
   view(): StrikeView | null
@@ -176,6 +181,11 @@ export function createStrikeCamera(world: StrikeCameraWorld): StrikeCamera {
       // (0x435FC5), a burst's point give or take its last frame of fall.
       world.blast.marker(now.seat, { x: bomb.x, y: bomb.y, z: bomb.z })
       now = null
+    },
+    jolt(by) {
+      if (now === null || now.look === StrikeLook.Pig) return
+      const { seat } = now
+      now = { ...now, seat: { x: seat.x + by.x, y: seat.y - by.y, z: seat.z + by.z } }
     },
     view: () => now,
     clear() {
