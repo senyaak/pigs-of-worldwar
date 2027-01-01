@@ -327,10 +327,10 @@ export function createScenery(
    * nothing written in it hands over. */
   roll: () => number,
   emit: Emit,
-  /** Whether a line of the sergeant's is still playing, `0x43BB10() == 3` —
-   * the scene's poll, or one asked for this very frame
-   * (lib/game/battle/sargeVoice.ts). */
-  speaking: () => boolean,
+  /** Whether the sergeant says nothing now: a line of his is still playing,
+   * `0x43BB10() == 3`, or SPEECH is off (lib/game/battle/sargeVoice.ts,
+   * `sargeMute`). */
+  mute: () => boolean,
   /** In a death match, the handover a pickup that ends now comes back on
    * (lib/game/crateHandovers.ts, `returnsOn`), one draw of the battle's stream; null in
    * every battle where it is gone for good. */
@@ -393,8 +393,9 @@ export function createScenery(
   const homes = new Map<MapObject['id'], PickupBody>()
   /** The ones ended in a death match and not sent back yet, and what each held. */
   const ended = new Map<MapObject['id'], Pickup | null>()
-  /** The map's own: each comes down onto what its record stands it on. */
-  const recorded = new Set(objects.map((one) => one.id))
+  /** The map's own: each comes down onto what its record stands it on. One the
+   * load made (`MapObject.made`) has no record, and comes down on the ground. */
+  const recorded = new Set(objects.filter((one) => one.made === undefined).map((one) => one.id))
 
   /** Where this pickup's body is, for everything that asks: the art and the camera
    * (`at`), whoever walks into it or weighs walking to it, and the collision world. */
@@ -471,7 +472,8 @@ export function createScenery(
    * **One voice.** The line is said only when no line of his is still playing:
    * `0x43BB10() == 3` jumps past the speech call, roll and all (RunScript's
    * 0x4AA2CE and 0x4AA5DB, `script/notes.md`; the arrival's 0x4A7C82,
-   * `script/move-to-objective.md`).
+   * `script/move-to-objective.md`). With SPEECH off the builder refuses it ahead
+   * of its roll (0x43B856, `speech/sarge-builder.md`).
    */
   const make = (drop: ScriptDrop, hold: MadeHold): MapObject['id'] => {
     const record = crateRecord(drop, nextId++, groundAt(drop.x, drop.z))
@@ -480,7 +482,7 @@ export function createScenery(
     else countdown.hold(record.id, ARRIVAL_COUNT)
     // Not drawn (`[obj+0x30]` = 0, 0x464559) until 0x466010 draws it again.
     emit({ kind: 'shown', id: record.id, visible: false })
-    if (!speaking()) emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
+    if (!mute()) emit({ kind: 'sergeant', section: drop.section, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
     return record.id
   }
 
@@ -591,11 +593,11 @@ export function createScenery(
   /**
    * Medals taken back (lib/game/medalTally.ts): `value` off the tally of the
    * pig whose turn it is, and the sergeant says so — unless a line of his is
-   * still playing (`cmp eax, 3` at 0x4AA3D8), the one voice `make` keeps.
+   * still playing (`cmp eax, 3` at 0x4AA3D8) or SPEECH is off, as in `make`.
    */
   const takeBack = (value: number): void => {
     medalsTakenBack(actingPig(), value)
-    if (speaking()) return
+    if (mute()) return
     emit({ kind: 'sergeant', section: SARGE_TAKE_BACK, line: 1 + Math.floor(roll() * SARGE_DROP_LINES) })
   }
 

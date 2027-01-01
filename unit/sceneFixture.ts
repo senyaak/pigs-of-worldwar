@@ -191,6 +191,7 @@ export const buildScene = async (
     computer: () => false,
     onGameChanged: () => {},
     map: 'BOOM',
+    mission: 'BOOM',
     drop: true,
     onCollected: () => {},
     bus,

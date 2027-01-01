@@ -234,22 +234,21 @@ async function started(block: StartBlock): Promise<Started[]> {
 const TEMPLATE = ['TANK', 'AM_TANK', 'PILLBOX', 'BIG_GUN'].map((name) => objectFromFields(name, new Int16Array(FIELD_COUNT)))
 
 /** The level one machine builds from the start it was handed, to its last
- * draw: the ground's bytes, the large objects, and the pigs dropped off the
- * generator's stream, as a network game drops them (0x45398A..0x4539A2). */
-function built({ start, sides }: Started): unknown {
+ * draw: the ground's bytes, the large objects, and the pigs and the crates off
+ * the generator's stream, as a network game drops them (0x45398A..0x4539A2). */
+function built({ start, sides }: Started) {
   const level = launchFromStart(start.level, start.seed)
   if (level === null) throw new Error('a start with no generated level')
   const settings = SETS[level.parameters.groundSet]
   const ground = generateGround(settings, level.parameters, level.seed, PIGS_ON_FIELD)
-  const objects = largeObjects(ground, settings, TEMPLATE)
-  const { squads, drop } = fieldGenerated(
+  const fielding = fieldGenerated(
     cellsOf(buildQuery(ground.blocks, [])),
-    objects,
+    largeObjects(ground, settings, TEMPLATE),
     { sides, pigs: 0 },
-    level.parameters.mirrored,
+    { mirrored: level.parameters.mirrored, pickUps: level.pickUps },
     ground.rand
   )
-  return { level, pmg: ground.pmg, mines: ground.mines, objects, squads, drop, after: ground.rand.state }
+  return { level, pmg: ground.pmg, mines: ground.mines, ...fielding, after: ground.rand.state }
 }
 
 test.describe('#925 R5 a generated level over the network', () => {
@@ -269,7 +268,10 @@ test.describe('#925 R5 a generated level over the network', () => {
     // exe: 0x41A4CF, 0x41A507 — the level is the code's alone, but PICK-UPS,
     // which no code sets.
     expect(launchFromStart(level, SEED)).toMatchObject({ ...levelFromCode('MUDLEVELCDX'), map: 'GENMUD', pickUps: 2 })
-    expect(built(guest)).toStrictEqual(built(host))
+    const made = built(guest)
+    expect(made).toStrictEqual(built(host))
+    // exe: 0x4534C4..0x4534DA — the host's LOTS of pick-ups, off the one stream.
+    expect(made.objects.filter(({ name }) => name === 'CRATE1')).toHaveLength(10)
   })
 
   test('after a code\'s level the THEME row is the code\'s set on both machines, the other seven the host\'s', { tag: '@nodata' }, async () => {
