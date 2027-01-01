@@ -122,9 +122,21 @@ explosion does to the jetpack's pack and the two missiles, which go off, is in
   `sphereContact` in `lib/game/sphereContact.ts`), by the response the ground
   gives it (0x414010), and only when it is closing on it (0x4141F4). So its
   ball of 64 rolls past a wall it brushes.
-- `[gap]` **Its spring there is its own times the plain ground's**, not the
-  building's or its own twice, and a box that is moving takes no push:
-  senyaak/pigs-of-worldwar#1581.
+- `[exe]` **How much speed it keeps there is the two materials' product**
+  (`movement/projectile-contact.md`; `src/lib/game/lobThing.ts`,
+  `unit/lobThing.spec.ts`). A building has its own, a friction of 0.6 and a
+  restitution of 0.4 (0x43F339..0x43F356): a GRENADE comes back at 0.32 of what it
+  closed at, and its friction is 0.18. Anything else that stands, a prop, a crate, a
+  disguise or a vehicle parked or driven, is a wall of the lob's OWN material
+  (0x413192..0x4131EF, 0x4139E2..0x413A3F), as a pig on its feet is
+  ([lob-pig.md](lob-pig.md)): 0.64 and 0.09 for the GRENADE, and the thing does not
+  move. The ROLLER's own is a thousandth: it stops against either.
+- `[exe]` **One on the move takes its half of the push**, over its own mass and by
+  the two's relative speed, with its own material in the product. A piece knocked
+  loose and a crate in the air turn by it too (0x4131F4..0x413983); a crate coming
+  down loses its canopy and falls on with the push in it
+  (`weapons/jetpack-shove-airborne.md` § 3); a vehicle a pig walking home has thrown
+  takes it in its travel alone (0x413A44..0x413FEB).
 - `[gap]` **A contact round that is not armed yet bursts at once on a
   building, a vehicle or a prop, and passes through a crate until it arms** (`settle` in
   `lib/game/lobs.ts`). The exe's bursts on neither, only state 2 does

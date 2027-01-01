@@ -1348,6 +1348,7 @@ export function createEngine(parts: EngineParts): Engine {
       canopies,
       holds,
       pigBody: (pig, lostCanopy) => battle.pigMetByLob(pig, lostCanopy),
+      thing: (id) => battle.thingMetByLob(id),
       fling,
       spin,
       sight,

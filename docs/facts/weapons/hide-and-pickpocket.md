@@ -66,6 +66,6 @@
   round that is armed, the jetpack's pack and the two missiles go off there (0x438462,
   0x438481), and a laid charge coming down on one is stilled on top of it (0x4384DF). A
   shell over a crate flies on through the place where the pig would be. How much speed a
-  lob keeps is a prop's ([#1581](https://github.com/senyaak/pigs-of-worldwar/issues/1581)).
+  lob keeps is a prop's ([shell-contacts.md](shell-contacts.md)).
   `lib/game/bodyTouch.ts` (`disguisesTouched`), `lib/game/lobs.ts` (`settle`);
   `unit/lobMeetsDisguise.spec.ts`.

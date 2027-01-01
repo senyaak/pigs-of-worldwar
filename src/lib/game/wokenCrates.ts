@@ -52,7 +52,7 @@
 // scenery's (lib/game/scenery.ts); this is its body on the move.
 //
 // `[gap]` Another awake body, a hull in the air among them, is passed through (#1345), a
-// projectile among them (#929); what stands on it when it is woken is not told
+// projectile but a thrown lob among them (#929; lib/game/lobThing.ts); what stands on it when it is woken is not told
 // (0x4A9800, #939); a pig under a canopy is passed by (#1586).
 //
 // Pure, game space (Y-down), stepped in whole exe frames, as a hull's flight is
@@ -168,6 +168,9 @@ export interface WokenCrates extends Pick<SweptPickups, 'swept' | 'push'> {
   drop(id: MapObject['id']): void
   /** Wake one where it lies, from rest (0x4A9720); one awake is left as it is. */
   wake(id: MapObject['id']): void
+  /** The body of one in the air, for a thrown lob to push (lib/game/lobThing.ts); null
+   * for any other. */
+  bodyOf(id: MapObject['id']): PropBody | null
   /** One awake goes this way from now, units a frame, whatever speed it had (0x4A9100). */
   launch(id: MapObject['id'], velocity: Velocity): void
   /** Put the middle of one awake here, its motion left alone; false for any other. */
@@ -329,6 +332,7 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     wake(id) {
       if (!live.some((one) => one.id === id)) wake(id, false)
     },
+    bodyOf: (id) => live.find((one) => one.id === id && one.sinking === 0)?.body ?? null,
     launch(id, { vx, vy, vz }) {
       const one = live.find((each) => each.id === id)
       if (one === undefined) throw new Error(`the pickup ${id} is thrown and is not awake`)

@@ -143,6 +143,9 @@ export interface WokenPieces {
    * for a blast, which is made after every piece (`updateToCome`).
    */
   wake(id: Target['id'], by?: MapObject['id'] | null): PropBody | null
+  /** The body of an awake piece, for a thrown lob to push (lib/game/lobThing.ts); null
+   * for one at rest or done for. */
+  bodyOf(id: Target['id']): PropBody | null
   /** A blow has broken this piece and taken it off the list: its break handler runs
    * on the next frame, and what stood over it is nudged. */
   broke(id: Target['id']): void
@@ -416,6 +419,10 @@ export function createWokenPieces(world: WokenWorld, emit: Emit): WokenPieces {
 
   return {
     wake,
+    bodyOf(id) {
+      const piece = pieces.get(id)
+      return piece === undefined || piece.gone || broken(piece) ? null : piece.body
+    },
     broke(id) {
       counts.forget(id)
       const record = records.get(id)

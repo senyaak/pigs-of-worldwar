@@ -91,7 +91,8 @@ stands is [scenery-damage.md](scenery-damage.md).
   the air passes over a loose piece in its own step (`ObstacleField.setLoose`),
   and does not land on one, which the exe's landing refuses too (0x479AD0).
 - `[gap]` **Any other body that is itself moving is passed through**: another
-  loose piece and a falling crate (#1345), a projectile (#929), a pig under a
+  loose piece and a falling crate (#1345), a projectile but a thrown
+  lob (#929; [shell-contacts.md](weapons/shell-contacts.md)), a pig under a
   canopy (#1586), and a hull a pig walking home has thrown.
 
 ## How long it lasts

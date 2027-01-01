@@ -169,6 +169,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 ## Not built yet
 
 - `[gap]` Another body that is awake is passed through: a loose piece, a second
-  crate or a vehicle in the air (#1345), a projectile (#929).
+  crate or a vehicle in the air (#1345), a projectile but a thrown lob
+  (#929; [shell-contacts.md](weapons/shell-contacts.md)).
 - `[gap]` A pig under a canopy is passed over (#1586).
 - `[gap]` What stood on it when it was woken is not told (0x4A9800): #939.
