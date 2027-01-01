@@ -62,6 +62,7 @@ import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
 import { printBigTitle, titleFont } from './titlePrinter'
 import type { FrontendKind } from './particles/kinds'
+import { Way } from './way'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
 const FRONTEND_SOUNDS = 'FESounds/Fesounds.srl'
@@ -333,8 +334,9 @@ export interface BarScreen {
   load(): Promise<void>
   /** Stop drawing and listening — this is no longer the view. */
   leave(): void
-  /** Come back to it, with the selection back at the top. */
-  enter(): void
+  /** Come to it: forward on the first bar, back on the one it was left on
+   * (ui/way.ts). */
+  enter(way: Way): void
   /** Which bar is lit, for the specs. */
   selected(): number
   /** Whether a bar is still turning over — the machine refuses to move again
@@ -939,8 +941,9 @@ export function initBarScreen(config: {
       visible = false
       run(false)
     },
-    enter() {
+    enter(way) {
       visible = true
+      if (way === Way.Forward) selection = 0
       // Entering CLEARS every widget's frame and builds them again: the
       // plates and title on frame 2 — arriving IS the content change, so they
       // turn over for it — the dial on 0 and the lamps dark, which is why the
