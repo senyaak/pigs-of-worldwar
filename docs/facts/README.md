@@ -46,7 +46,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [bridges-and-ramps.md](bridges-and-ramps.md) — tilted ramps and roofs, walking them, bridges, their sound, CAMP's gap
 - [buildings.md](buildings.md) — the two hospitals among the six buildings, a pillbox's magazine (45 and 46, three rounds each), what a round takes off a building and a blade does not, a building broken by a blast or by rounds: its pigs put out, then its own blast
 - [camera.md](camera.md) — the press view of 35..38 and 51..56, a flight's aim point, which may leave it out of the top of the frame
-- [campaign-lap.md](campaign-lap.md) — after FINAL: the second lap as MARDY PIGS against the former nation, PRYING PIGS after the second, or the stop at 26 on three fallen counted over eight slots
+- [campaign-lap.md](campaign-lap.md) — after FINAL: the second lap as MARDY PIGS against the former nation, PRYING PIGS after the second, or the stop at 26 on three fallen counted over eight slots, where a level started ends the program
 - [chimney-smoke.md](chimney-smoke.md) — the smoke of the windmill's chimney on EYRIE and ROAD: when a puff comes, how it flies, the wind the sails give it, what ends it
 - [class-records.md](class-records.md) — which record of the class table a pig is built from: its class with one player, its family 17..22 with more
 - [clip-sounds.md](clip-sounds.md) — a pig's clips make their own noises: groans, the brush-off, the sneeze, cowering, the cold and hot idles, the itch, a tired pig's sigh, the wall scramble's scrapes and bare steps, flight, death, the clap, the winners' whoop; never the canopy
@@ -85,6 +85,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [loose-scenery.md](loose-scenery.md) — a breakable knocked loose: how it falls, turns and lands, that only the boots come back to rest, what wears it out, its box and its model
 - [map-limit.md](map-limit.md) — who the line holds, a thrown pig's walk home, the turn waiting for it
 - [map-records.md](map-records.md) — player counts, true world coordinates, spawn slots, the squad on its careers' markers, solidity
+- [medal.md](medal.md) — a promotion point turns and bobs 75 without stopping: the cycle, its box with it, when its count stands, one thrown that lands while it should be up
 - [menu-back-keys.md](menu-back-keys.md) — BACKSPACE goes back to where the player came from, ESC to the main menu or the question whether to quit
 - [menu-return-click.md](menu-return-click.md) — RETURN's `click3` after a select that came to something, screen by screen; the pad's select never clicks
 - [menu.md](menu.md) — the bar machine's layout and motion, the mouse, names
@@ -117,10 +118,11 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [sergeant-multiplayer.md](sergeant-multiplayer.md) — what he says in a game of more than one player: the hurry-up pool of files 13 and 14 between ten and six seconds left, and praise or commiseration in the acting side's own nation's file, 15 + its skin
 - [sergeant-promotion-hint.md](sergeant-promotion-hint.md) — what he says on the squad screen, once a launch, to a team with points and no career: file 22, with the light on the first pig and the music stopped; no help box is ever drawn
 - [sergeant-turn-end.md](sergeant-turn-end.md) — what he says as a turn ends: nothing with SPEECH off or while he still talks, else praise for a kill while ahead, file 03, or commiseration for a loss while behind, file 01
-- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad, file 04 when he leads and 02 when he trails
+- [sergeant-turn-start.md](sergeant-turn-start.md) — what he says as the player's turn starts: the two once-a-battle hints when the enemy is down to its last pig, files 11 and 12, then the goad, file 04 when he leads and 02 when he trails; either takes the turn's opening away
 - [shadow.md](shadow.md) — the round spot under a pig, a pickup and a projectile: its size, its shrink, its pieces on the terrain, who casts none
 - [sky.md](sky.md) — the sky dome, its size, snow and rain; the targeting view's fade to black and lifted haze
 - [space-and-scale.md](space-and-scale.md) — Y-down models, rotations, half-size models, height scale, +X facing, +y up
+- [speech-off.md](speech-off.md) — with SPEECH off no spoken line is made and none of the sergeant's rolled for; the instructor's words stay on the bar; VOICES leaves the line in the air
 - [sprites.md](sprites.md) — a sprite TIM is drawn whole, its alignment padding included
 - [strength-strip.md](strength-strip.md) — the bar's tall strip of each side's health at a round's first turn and a death match's comeback, its shrink to the losses, the death match's score lines, the bar cut at every turn
 - [terrain.md](terrain.md) — tile type bits, block placement, baked light, triangles, wall halves, the turn byte
@@ -137,6 +139,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/air-strike.md](weapons/air-strike.md) — the air strike is aimed in the targeting view, and the airship flies in, bombs and flies out
 - [weapons/airburst.md](weapons/airburst.md) — the airburst bursts on contact and throws five sub-shells
 - [weapons/bazooka-on-water.md](weapons/bazooka-on-water.md) — the bazooka's rocket is lifted onto the water by its box, skims it frame after frame, and is doused under 150
+- [weapons/blade-reach.md](weapons/blade-reach.md) — how far each of the five blades strikes, along a map axis and on a diagonal; which frames strike; the bayonet and the prod held level; where the prod throws a pig
 - [weapons/blast.md](weapons/blast.md) — what a blast does to a pig, and where the remake is short of it
 - [weapons/bursts.md](weapons/bursts.md) — the rifle burst, the machine guns, the flame thrower and the pillbox's two guns loose a burst a press
 - [weapons/cluster-air-strike.md](weapons/cluster-air-strike.md) — the cluster air strike is the air strike with three fire bombs that burst in the air into twelve droplets
@@ -163,6 +166,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/projectile-models.md](weapons/projectile-models.md) — a thrown grenade is drawn as `WE_GRE2`, a roller as `WE_ROLL`, a gas grenade as `WE_SMOK2`, a rocket or guided missile as `WE_ROCKT`, an airburst as `WE_SUPAB`, a BIG_GUN's shell as `WE_REMO`, the tank's as `WE_SUPAB` or `WE_BAZZ`, a laid TNT as `WE_TNT2`, all off the map
 - [weapons/reachable.md](weapons/reachable.md) — which skills a player can get, and where: kits, crates, mounts and every drop
 - [weapons/rocket.md](weapons/rocket.md) — the rocket leaves with `L_ROC` at 100/100, goes off on whatever it touches in effect 0x4B, three orange rings, 50 points over a radius of 1024, and its touch hurts nothing
+- [weapons/roller.md](weapons/roller.md) — the roller has no gravity on the ground: it keeps its speed, and floats straight off every edge for nine frames
 - [weapons/round-life.md](weapons/round-life.md) — a gun's round flies straight for its life, then falls until something ends it; a flame goes out at its life, with a soft sound
 - [weapons/scope-zoom.md](weapons/scope-zoom.md) — the scope creeps in to ×4, or to the first body down an 8192 ray, past ×4 if it is farther; the ground alone never stops it
 - [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine

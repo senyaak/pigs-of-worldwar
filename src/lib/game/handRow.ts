@@ -86,8 +86,8 @@ export function switchedRow(
  * A skill FIRED, and what that does to the row before 16 could be chosen.
  *
  * 56 SHOCKWAVE stamps the thrown row (0x493F66, the fire routine's arm for
- * it alone). A mine or a charge keeps the turn and empties the hands, and
- * stamps the blade row on the way: 37 and 38 through their wait
+ * it alone). A mine or a charge keeps the turn and stamps the blade row at its
+ * end, the next mine still in the hand or not: 37 and 38 through their wait
  * (`[game+0x516]`, 0x494614); 35 and 36 at the clip's end with the press
  * flag still up (0x494773) or through the same wait — the second mine of a
  * turn, or under four seconds left (0x4942F6..0x494313).

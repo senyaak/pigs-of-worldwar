@@ -115,7 +115,7 @@ async function endBattle(
     if (!music) throw new Error('the battle put no music on the console')
     // The computer's turn opened on its sting, and it is still sounding.
     const [b] = game.players[1].pigs
-    bus.emit({ kind: 'turnBegan', pig: b.id, player: 1, computer: true, health: b.health, voice: b.voice, origin: AMERICAN, poisoned: false, sheltered: false })
+    bus.emit({ kind: 'turnBegan', pig: b.id, player: 1, computer: true, health: b.health, voice: b.voice, origin: AMERICAN, poisoned: false, sheltered: false, opens: true })
     await music.started()
     expect(music.now().clip, 'the sting is playing').toBe(STING)
 

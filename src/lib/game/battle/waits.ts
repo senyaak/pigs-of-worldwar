@@ -60,6 +60,9 @@ export const doorPlaying = ({ ejects, state }: Pick<BattleCore, 'ejects' | 'stat
  */
 const pressRunning = (core: BattleCore): boolean =>
   core.attack.busy() ||
+  // …and the step after a mine's clip, the last of mode 11 (0x4951DB), which
+  // reads no key (lib/game/battle/mineLay.ts).
+  core.state.mineLay !== null ||
   gesturing(core) ||
   doorPlaying(core) ||
   // THROWN, not planted: a charge lying at the pig's feet is exactly what it
@@ -68,6 +71,14 @@ const pressRunning = (core: BattleCore): boolean =>
   // …and a gun still shooting: a round in the air, or a burst between two
   // rounds (lib/game/bullets.ts `busy`).
   core.shots.busy()
+
+/**
+ * Whether a press is under way: `[game+0x45D]`, up from a shot's press to its
+ * put-away (0x4944F0). A gauge filling has not raised it yet, and a late first mine has
+ * left it up for the next (lib/game/battle/mineLay.ts, `pressStands`).
+ */
+export const pressUp = (core: BattleCore): boolean =>
+  core.state.press !== null || core.state.mineAgainFrom !== null || (core.attack.busy() && !core.attack.charging()) || gesturing(core)
 
 /**
  * Whether the clock running out has to wait for the end of a press: the exe's

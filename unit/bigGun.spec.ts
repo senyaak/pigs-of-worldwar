@@ -46,6 +46,7 @@ import type { MapObject } from '../src/lib/formats/pog'
 import { BARREL_SOUND, BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { Place } from '../src/renderer/src/audio/ears'
 import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
+import { listed } from './menuWalk'
 import { terrain } from './fixture'
 import { press } from './weapons/kit'
 
@@ -107,20 +108,12 @@ function menuOf({ indoors }: Scene, pig: Pig): Slot[] {
   return choosableIn(pig.carrying, inside, inside === null ? 0 : indoors.aboard(inside.id).length)
 }
 
-/** Every cell the menu shows, in its order, read by walking the cursor along
- * it: the list `choosableIn` gives plus the menu's own SKIP TURN. */
-function cellsShown(offered: Slot[]): number[] {
+/** Every cell the menu shows, in its order: the list `choosableIn` gives plus
+ * the menu's own SKIP TURN. */
+function cellsShown(offered: Slot[]): Array<number | null> {
   const menu = createSkillMenu()
   menu.toggle(offered)
-  const cells: number[] = []
-  for (let i = 0; i < 16; i++) {
-    const skill = menu.chosen()
-    if (skill === null) break
-    cells.push(skill)
-    if (skill === SKILL.SKIP_TURN) break
-    menu.move(1, 0)
-  }
-  return cells
+  return listed(menu)
 }
 
 /**

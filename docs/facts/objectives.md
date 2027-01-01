@@ -54,7 +54,8 @@ object is finished.
   arrival's at 0x4A7C82 (`script/move-to-objective.md`). What is made or
   taken is made or taken all the same. `lib/game/scenery.ts` (`make`,
   `takeBack`), on the scene's poll `sargeSpeaking`; `unit/scriptDrop.spec.ts`,
-  `unit/medalTally.spec.ts`. `[exe]`
+  `unit/medalTally.spec.ts`. With SPEECH off it is the same
+  ([speech-off.md](speech-off.md)). `[exe]`
 
 - **So two crates made in one step have one line between them**: the first
   line is up as its builder returns (0x43BCC5, 0x43BAEF). The poll comes once a
@@ -272,8 +273,9 @@ object is finished.
   The maker's settle beat puts the game in mode 13 from any mode under 11
   (0x495420, `turns/crate-turn-camera.md`); the remake has no wait without a
   spot for the camera, so a death no blow and no dying clip opened one for —
-  the map's bound on a walk, a crush under a driven vehicle — leaves its
-  pig's crate held until the next wait's crate turn.
+  the map's bound on a walk, a crush under a driven vehicle, a drowning out of
+  the pig's own turn — leaves its pig's crate held until the next wait's crate
+  turn (senyaak/pigs-of-worldwar#1140).
 
 - `[exe]` **Whether a made crate is watched after a shot** follows from where the
   shot left the camera (`turns/crate-turn-camera.md`,

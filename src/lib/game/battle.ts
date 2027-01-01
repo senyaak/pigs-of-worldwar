@@ -73,7 +73,7 @@ import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
-import { sargeUp } from './battle/sargeVoice'
+import { sargeMute, sargeUp } from './battle/sargeVoice'
 import { clockBeat, plantAfterShot, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
 import { offerTurnStart } from './battle/turnStart'
@@ -112,7 +112,9 @@ import type { AmbientAirships } from './ambientAirships'
 import type { AnimalFlock } from './animalFlock'
 import type { ChargeCamera } from './chargeCamera'
 import type { ShotCamera } from './shotCamera'
+import { StrikeLook } from './strikeCamera'
 import type { StrikeCamera } from './strikeCamera'
+import type { Throw } from './cameraShake'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
 import type { Hulls } from './hullDamage'
@@ -241,6 +243,9 @@ export interface BattleParts {
   wokenCrates: WokenCrates
   /** This crate or drum goes up where it is (lib/game/pickupBlow.ts). */
   blowPickup: (id: MapObject['id']) => void
+  /** A vehicle has touched this pickup: a drum under its parachute is tossed, and rings
+   * (lib/game/drumToss.ts). */
+  tossDrum: (id: MapObject['id']) => void
   /** What the crates and the drums have left, and the fuses burning
    * (lib/game/pickupDamage.ts). */
   pickupDamage: Pick<PickupDamage, 'counting'>
@@ -510,9 +515,11 @@ export interface Battle {
    */
   setSargeSpeaking(saying: boolean): void
   /** …as last told, or asked for in this very frame: a line of his is up,
-   * `0x43BB10() == 3` — what a made crate's line is skipped on
-   * (lib/game/scenery.ts, `make`; lib/game/battle/sargeVoice.ts). */
+   * `0x43BB10() == 3` (lib/game/battle/sargeVoice.ts). */
   sargeSpeaking(): boolean
+  /** …or SPEECH is off: either way he says nothing now, and a made crate's line is
+   * skipped, roll and all (lib/game/scenery.ts, `make`). */
+  sargeMute(): boolean
   /** A frame's steps are about to run, the sound's flags told: what was asked
    * for in the last one is the sound's to answer for now (lib/game/engine.ts,
    * `update`, `advance`). */
@@ -528,6 +535,10 @@ export interface Battle {
    * the turn ends under it (lib/game/blastCamera.ts, `setLens`). Each machine's
    * own, and only ever a place to draw from. */
   setLens(pose: TargetPose): void
+  /** …and how far a blast's shake has thrown that camera off the place kept HERE: a
+   * strike's seat, or else mode 2's (three/chase.ts, `jolted`). The screen's own too:
+   * it rolls off no stream of the battle's. */
+  jolt(by: Throw): void
   /**
    * …and whether the SKILL MENU is up: the exe's mode 10, which the clock's
    * line tells from normal mode (0x491753, lib/game/sargeMultiplayer.ts).
@@ -912,10 +923,16 @@ export function createBattle(parts: BattleParts): Battle {
       state.sargeSpeaking = saying
     },
     sargeSpeaking: () => sargeUp(state),
+    sargeMute: () => sargeMute(state),
     frameBegins() {
       state.sargeAsked = false
     },
     setLens: core.blastCamera.setLens,
+    jolt(by) {
+      const strike = core.strikeCamera.view()
+      if (strike !== null && strike.look !== StrikeLook.Pig) core.strikeCamera.jolt(by)
+      else core.blastCamera.jolt(by)
+    },
     setSpeechOn(on) {
       state.speechOn = on
     },

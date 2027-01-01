@@ -47,7 +47,6 @@ interface Pow {
 
 interface Lens {
   at: Vector
-  facing: Vector
 }
 
 /** Stand one of the other pigs in the burst's reach, in front of the acting
@@ -72,8 +71,8 @@ const standOne = (page: Page): Promise<number> =>
  * Watched in the page every frame from the press view on: the last lens of the
  * press view, every view seen after it, and the lens at rest in the blast view
  * while the thrown pig is up — its drawn node `risen` or more from the height
- * it stood at. The burst shakes the lens first (`SHAKE_REACH`,
- * three/chase.ts), so rest is two frames running with the lens in one place. A
+ * it stood at. The burst shakes the camera first
+ * (lib/game/cameraShake.ts), so rest is two frames running with the lens in one place. A
  * view that is neither, or a pig down again before that, ends it at once.
  */
 const watchThrow = (page: Page, thrown: number, risen: number): Promise<{ pressed: Lens; views: string[]; rested: Lens }> =>
@@ -82,8 +81,7 @@ const watchThrow = (page: Page, thrown: number, risen: number): Promise<{ presse
       const { debug } = (window as unknown as { pow: Pow }).pow
       const lens = (): Lens => {
         const at = debug.camera()
-        const facing = debug.facing()
-        return { at: { x: at.x, y: at.y, z: at.z }, facing: { x: facing.x, y: facing.y, z: facing.z } }
+        return { at: { x: at.x, y: at.y, z: at.z } }
       }
       const height = (): number => {
         const node = debug.nodeAt(thrown)
@@ -156,9 +154,10 @@ const differing = (a: readonly Rgb[], b: readonly Rgb[]): number =>
       Math.abs(pixel[0] - b[index][0]) + Math.abs(pixel[1] - b[index][1]) + Math.abs(pixel[2] - b[index][2]) > SAME
   ).length / a.length
 
-const apart = (a: Vector, b: Vector): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
-const degrees = (a: Vector, b: Vector): number =>
-  (Math.acos(Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)) * 180) / Math.PI
+const apart = (a: Vector, b: Vector): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z))
+/** exe: weapons/fire/shake-and-tremor.md, 0x49FF28..0x4A0018 — the most a blast can
+ * throw the camera along an axis: 99, 97 … 1. */
+const THROWN = 2500
 
 test('R1 SHOCKWAVE holds the press view on the pig that used it while the pig it throws flies', async ({ app }) => {
   const { page } = app
@@ -187,11 +186,11 @@ test('R1 SHOCKWAVE holds the press view on the pig that used it while the pig it
   // new — straight from the press view into mode 2, no other view between — and
   // § Step 6 — the user is the pig followed for three seconds (0x4A0360), inside
   // every distance that would move the camera. So, the burst's shake over, the
-  // lens is where the press view left it, within that view's own 20 of rest
-  // (0x4A0C68), and looks the same way, whoever flies…
+  // lens is where the press view left it but for what the shake threw it by, which
+  // mode 2 never takes off (weapons/fire/shake-by-view.md, 0x4A1330), and looks at
+  // the user from there, whoever flies…
   expect(seen.views).toEqual(['blast'])
-  expect(apart(seen.pressed.at, seen.rested.at), 'the lens left the press view’s place').toBeLessThan(20)
-  expect(degrees(seen.pressed.facing, seen.rested.facing), 'the lens turned off the user').toBeLessThan(1)
+  expect(apart(seen.pressed.at, seen.rested.at), 'the lens left the press view’s place').toBeLessThan(THROWN)
   // …with the pig that used it in the middle of the picture.
   expect(differing(shown, hidden), 'the user is not in the middle of the canvas').toBeGreaterThan(0.5)
 })

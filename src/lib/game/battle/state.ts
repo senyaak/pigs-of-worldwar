@@ -32,6 +32,7 @@ import type { ActionPress } from './actionKey'
 import { ArmsPose } from './armsPose'
 import { noTurnTick } from './clockTick'
 import type { TurnTick } from './clockTick'
+import type { MineLay } from './mineLay'
 
 /** A pig walking home and one it met, or it or a vehicle and a piece of scenery, by
  * their ids. */
@@ -220,12 +221,21 @@ export interface BattleState {
    * first run-out, whichever way the turn goes on, to the handover (0x4901A4,
    * 0x49015F; 0x48F66A), so its sound and its camera come once. */
   clockOut: boolean
-  /** It ran out in a mine's clip, whose end still owes the pig four seconds
-   * (lib/game/battle/runOut.ts). */
-  mineOwed: boolean
+  /** What a run-out in a mine's clip leaves up through the four seconds after it,
+   * the exe's `[game+0x517]` and `[game+0x518]` (0x49004E, 0x4901E3): the end of a
+   * jump in them is the turn's. A door lowers it (0x49432E..0x494340;
+   * lib/game/battle/runOut.ts). */
+  endsWithMove: boolean
+  /** The mine being laid, from its press to the step after its clip's end, and
+   * whether that end owes the pig four seconds (lib/game/battle/mineLay.ts). */
+  mineLay: MineLay | null
+  /** The press flag `[game+0x45D]` a late first mine leaves up with another in the
+   * hand: where `clock` stood as the pig was handed back. The next step presses
+   * by itself (lib/game/battle/mineLay.ts). Null while it is down. */
+  mineAgainFrom: BattleState['clock'] | null
   /** The look above the pig the camera mode the turn ended in left, 4096ths:
-   * mode 4's after a weapon put away by the clock running out or a RIFLE BURST's
-   * hit, else none (lib/game/battle/runOut.ts, lib/game/battle/hitCamera.ts,
+   * mode 4's after a weapon the turn's end put away or a RIFLE BURST's
+   * hit, else none (lib/game/battle/endTurnCamera.ts, lib/game/battle/hitCamera.ts,
    * lib/game/passCamera.ts). */
   leftLook: number
   /** The skill the menu has fired, 53 or 55, until this step's fire answers it
@@ -238,9 +248,9 @@ export interface BattleState {
   /** …and the clock's tick, its last fifteen seconds heard
    * (lib/game/battle/clockTick.ts). */
   clockTick: TurnTick
-  /** Mines laid THIS TURN — the exe's saturating byte at `[game+0x534]`,
-   * zeroed every handover (0x48f539): the budget the mine branch below
-   * spends. */
+  /** Mines laid THIS TURN, the acting pig's `[pig+0x181]` (0x47B2E6, zeroed as the
+   * turn ends, 0x467ED2): what empties the hand on the second, and forces its four
+   * seconds (lib/game/battle/mineLay.ts). */
   minesLaid: number
   /**
    * **A planted charge's wait is running**, the exe's `[game+0x519]`: raised
@@ -360,6 +370,13 @@ export interface BattleState {
    * 56 open their blast's camera from where the press view left it
    * (lib/game/blastCamera.ts). */
   pressCut: PressCut | null
+  /** The press was under way as the pig being played was last hurt, which calls it
+   * off before its blow is heard (lib/game/battle/endTurnCamera.ts). */
+  pressedAtHurt: boolean
+  /** The camera stays on the pig and off the spot a blow's wait is on: the end of this
+   * turn put a weapon away (lib/game/battle/endTurnCamera.ts), or what burst was the
+   * pack of a pilot who had let it go (lib/game/battle/listeners.ts). */
+  spotUnseen: boolean
   /** How many pauses have given the camera back this battle
    * (lib/game/battle/cameraBack.ts). */
   cameraReturns: number
@@ -428,7 +445,9 @@ export const createState = (
   doorstep: null,
   spent: false,
   clockOut: false,
-  mineOwed: false,
+  endsWithMove: false,
+  mineLay: null,
+  mineAgainFrom: null,
   leftLook: 0,
   menuFire: null,
   clockHold: ClockHold.Down,
@@ -458,6 +477,8 @@ export const createState = (
   riding: false,
   press: null,
   pressCut: null,
+  pressedAtHurt: false,
+  spotUnseen: false,
   cameraReturns: 0,
   homeTouches: new Map(),
   clock: 0,

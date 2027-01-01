@@ -308,7 +308,7 @@ export interface HintField extends TurnStartField {
  * flag is up (0x498129), so the stream is touched in the exe's order.
  *
  * Three gates over the WHOLE arm, the goad's included, are the caller's
- * (lib/game/battle/handover.ts, `announceTurn`): the acting side with no pig
+ * (lib/game/battle/handover.ts, `startTurn`): the acting side with no pig
  * on the map (0x497FBD), the sound manager's SPEECH byte clear (`[[0x51BBD4]+0x18]`, 0x497FCE — the pause menu's switch,
  * written at 0x4923E1 and 0x492529) and a sergeant line still playing
  * (`0x43BB10() == 3`, 0x497FDC). Any one and this is not called at all.

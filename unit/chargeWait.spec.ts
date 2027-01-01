@@ -10,6 +10,7 @@ import { expect, test } from '@playwright/test'
 
 import type { BattleCore } from '../src/lib/game/battle/core'
 import { fireButton } from '../src/lib/game/battle/firing'
+import { mineLaid } from '../src/lib/game/battle/mineLay'
 import type { BattleState } from '../src/lib/game/battle/state'
 import { ClockHold } from '../src/lib/game/clockHold'
 import { modeOf, verbOf } from '../src/lib/game/controls'
@@ -37,27 +38,31 @@ const fresh = (): BattleState =>
     weaponUses: 0,
     spent: false,
     minesLaid: 0,
+    mineLay: null,
+    mineAgainFrom: null,
+    clock: 0,
     chargeWait: false,
     ...standing()
   }) as unknown as BattleState
 
-/** Presses FIRE with `skill` in hand on a battle whose press goes off; the
- * seconds the clock was cut to, if it was. */
+/** Presses FIRE with `skill` in hand on a battle whose press goes off, and plays a
+ * mine's clip out; the seconds the clock was cut to, if it was. */
 const press = (state: BattleState, skill: number): number | null => {
   let hurried: number | null = null
-  const acting = { id: 1, holding: skill } as unknown as Pig
+  const acting = { id: 1, holding: skill, carrying: [{ skill, amount: 2 }] } as unknown as Pig
   state.holding = skill
   const core = {
     ...quietGate(),
-    game: { currentPig: acting, hurryTurn: (seconds: number) => (hurried = seconds) },
+    game: { currentPig: acting, timeLeft: 60, hurryTurn: (seconds: number) => (hurried = seconds) },
     emit: () => {},
-    attack: { swallow: () => {}, begin: () => 'used', elsewhere: () => false, striking: () => false },
+    attack: { swallow: () => {}, begin: () => 'used', elsewhere: () => false, striking: () => false, busy: () => false },
     state,
     hiddenBarrel: createHiddenBarrel(),
     skipLadder: { used: () => {} },
     ownAim: createOwnAim()
   } as unknown as BattleCore
   fireButton(core, acting)
+  mineLaid(core)
   return hurried
 }
 
@@ -81,7 +86,7 @@ test('#439: a first mine, a shot or a heal leaves it down; the mine whose wait i
   }
   // exe: turns/mine-four-seconds.md § The time test beside it — the second
   // mine of a turn forces the wait to 400 hundredths and `[game+0x516]` up
-  // (0x494348..0x494359): the same arm.
+  // (0x494348..0x494359): the same arm, at its clip's end.
   const state = fresh()
   press(state, MINE)
   expect(press(state, MINE)).toBe(4)

@@ -242,6 +242,8 @@ export interface BattleSceneParts {
   /** Which map this is — the training ground hands out its crates on its own
    * terms (lib/game/pickups.ts). */
   map: string
+  /** The map whose mission record it is played under (lib/game/generated/mission.ts). */
+  mission: string
   /** Whether the squads come down under canopies, as a level opens. False
    * stands them on their markers at once — a spec that is not about the
    * drop starts from the ground (`pow.open`). */
@@ -332,6 +334,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     computer,
     onGameChanged,
     map,
+    mission,
     drop,
     onCollected,
     bus,
@@ -354,9 +357,9 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
   const sky = assets.sky ? made.keep(buildSky({ root, sky: assets.sky })) : null
   // The mood's fog is a table, not an asset: it is set whether the dome
   // loaded or not, as the exe's `afSetFog` is once every battle (three/fog.ts).
-  const fog = made.keep(buildFog({ scene: host.scene, fog: skyFogFor(map) }))
+  const fog = made.keep(buildFog({ scene: host.scene, fog: skyFogFor(mission) }))
   // …and what the weapons are drawn in, which are read as they are first held.
-  const colours = missionColoursFor(map)
+  const colours = missionColoursFor(mission)
   /** Where the targeting view's sky fade stands, and the time toward its next
    * step (three/skyFade.ts). */
   const skyFade = createSkyFadeClock()
@@ -466,6 +469,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     airDropArt,
     onCollected,
     faces,
+    networkGame: network !== null,
     remainsArt: () => remainsArt
   })
 
@@ -492,6 +496,7 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
       clips: assets.clips,
       skeleton: assets.skeleton,
       map,
+      mission,
       // A map with no canopy art stands its squad on the markers instead: a pig
       // hanging from nothing is worse than one that starts where it was going
       // to end up (three/dropIn.ts).
@@ -702,6 +707,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // Where this screen's camera stands, for the view that goes on from it when
     // the turn ends under it (lib/game/blastCamera.ts, `setLens`).
     battle.setLens(chase.lens())
+    // …and how far a blast has thrown it off a place the engine keeps.
+    battle.jolt(chase.jolted())
     // The GAME, in whole steps — the order of events and everything running
     // with it, the engine's own business from end to end. A step that is about
     // to run leaves behind where the pig stood, which is what the picture is
@@ -790,7 +797,8 @@ export async function buildBattle(parts: BattleSceneParts): Promise<BattleScene>
     // …all but the one the barrel cam looks along (lib/game/hiddenBarrel.ts).
     mountArt.hideBarrel(state.now.hiddenBarrel)
     // …and every sail, pump arm and radar dish as it has turned
-    // (lib/game/turningPieces.ts), and every breakable knocked loose and every
+    // (lib/game/turningPieces.ts), every promotion point as it has turned and
+    // risen (lib/game/medalSpins.ts), and every breakable knocked loose and every
     // crate thrown where its body is, turned as it is (lib/game/wokenPieces.ts,
     // lib/game/wokenCrates.ts).
     for (const one of state.now.turning) props.pose(one.id, one)
