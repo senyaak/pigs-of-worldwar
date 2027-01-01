@@ -31,6 +31,9 @@
 // (0x4A8955), and the falloff is measured then. So one crate sets off the next a frame
 // later, and all those within its reach together.
 //
+// A gas's and the heal's touch come the same way and take nothing (0x4667AA..0x4667C0); what
+// any blast's does to one on its way down is a touch's (0x4665B1; lib/game/sweptPickups.ts).
+//
 // One sinking in water is past its count: its update ends before it (0x4648F2), so a
 // drum that sinks alight never goes up.
 //
@@ -80,7 +83,7 @@ export interface HurtPickupWorld {
   box(id: MapObject['id']): Oriented
   /** Those asleep on the ground, which a nudge finds (0x4A9D30). */
   asleep(): readonly MapObject['id'][]
-  /** Something has touched it (lib/game/scenery.ts, `touched`). */
+  /** A blast has touched it, on the ground or under its canopy. */
   touched(id: MapObject['id']): void
   /** It is sinking in water. */
   sinking(id: MapObject['id']): boolean
@@ -106,8 +109,8 @@ export interface HurtPickupWorld {
 export interface PickupDamage {
   /** A round or a droplet has hit it for this much, in 128ths. */
   hit(id: MapObject['id'], amount: number): void
-  /** A blast has touched it: hurt on the next exe frame. */
-  struck(id: MapObject['id'], blast: HurtfulBlast): void
+  /** A blast has touched it: told, and hurt if it hurts, on the next exe frame. */
+  struck(id: MapObject['id'], blast: HurtfulBlast | null): void
   /** Something under it has broken, woken or dropped away. */
   nudged(mover: Mover): void
   /** Whether any is counting down, which holds the turn's waits. */
@@ -122,7 +125,7 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
   /** `[obj+0x32]` of each. */
   const counts = createCountdowns<MapObject['id']>(rand)
   /** The contacts the next pump hands over. */
-  let queued: { id: MapObject['id']; blast: HurtfulBlast }[] = []
+  let queued: { id: MapObject['id']; blast: HurtfulBlast | null }[] = []
   /** Real time not stepped yet. */
   let carry = 0
 
@@ -146,6 +149,7 @@ export function createPickupDamage(world: HurtPickupWorld, emit: Emit): PickupDa
   const deliver = ({ id, blast }: (typeof queued)[number]): void => {
     if (world.model(id) === null || world.waiting(id)) return
     world.touched(id)
+    if (blast === null) return
     const { centre, half } = world.box(id)
     const away = Math.hypot(centre.x - blast.at.x, centre.y - blast.at.y, centre.z - blast.at.z)
     hit(id, blastFalloff(blast.damage, away, falloffRange(blast.radius, half)))

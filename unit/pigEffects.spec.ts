@@ -96,7 +96,7 @@ test('#807: a step throws the ground\'s puff into the list, where the hoof came 
   expect(at).toEqual(AT)
   if (hoof === null || hoof.cloud === null) throw new Error('no cloud off the sand')
   expect(hoof.id).toBe(0x29)
-  expect(hoof.cloud.colour).toEqual(HOOF_PUFF_COLOURS[0x29])
+  expect(hoof.cloud.colours[0]).toEqual(HOOF_PUFF_COLOURS[0x29])
   // exe: effects/child-first-update.md § The two cases — stepped in the step that made
   // it, whose age step is 0x14 (0x48946f).
   step()

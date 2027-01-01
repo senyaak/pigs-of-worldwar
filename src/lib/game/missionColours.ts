@@ -84,10 +84,9 @@ const MISSION_COLOURS: ReadonlyMap<string, PaletteChange> = new Map([
 /**
  * The change a battle on `map` draws its models, ground and pigs in.
  *
- * A map with no record takes the FIRST record of the mood it wears, which is how
- * the exe finds one for a generated level (0x41A517..0x41A533). The remake gives
- * such a map one mood whatever its SKY row says (`moodOf`, lib/game/sky.ts;
- * senyaak/pigs-of-worldwar#1414).
+ * A generated level is asked for by the map whose record its sky picks
+ * (lib/game/generated/mission.ts). A map with no record, the proving ground or a
+ * player's own, takes the first record of the mood it wears (`moodOf`, lib/game/sky.ts).
  */
 export function missionColoursFor(map: string): PaletteChange {
   const own = MISSION_COLOURS.get(map.toUpperCase())

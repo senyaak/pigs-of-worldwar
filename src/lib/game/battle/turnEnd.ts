@@ -14,7 +14,9 @@ import type { BattleCore } from './core'
 import { stillToMove } from './dropAndShove'
 import { flyOn } from './flight'
 import { turnEndPass } from './hurtWatch'
-import { cameraToCharge, payMine, putOffTheEnd, runOutCamera } from './runOut'
+import { endTurnCamera } from './endTurnCamera'
+import { mineLaid } from './mineLay'
+import { cameraToCharge, putOffTheEnd } from './runOut'
 import { stowsAloud } from './mayAct'
 import { plantFalling } from './plantPass'
 import { beginStillness } from './stillness'
@@ -293,7 +295,7 @@ export const runClock = (core: BattleCore, delta: number, held: boolean): boolea
 /** The turn clock; true when it, or a dead acting pig, ended the turn. */
 export const clockBeat = (core: BattleCore, delta: number): boolean => {
   const { game } = core
-  payMine(core)
+  mineLaid(core)
   // A pig that FELL this turn ends it the same way the clock does — the exe
   // hands the turn on from inside the damage itself (0x467d4f).
   handBack(core)
@@ -305,8 +307,9 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
   // `turns/clock-hold.md`) — the same quiet a spent turn waits for
   // (`spentBeat`), or a mine's own four seconds first
   // (lib/game/battle/runOut.ts). Busy is the pig's clip or a door's (mode 11) or anything
-  // of the blow's still going (modes 13..16; `pressHoldsTurn`).
-  if (ranOut && (pressHoldsTurn(core) || blowRunning(core))) {
+  // of the blow's still going (modes 13..16; `pressHoldsTurn`), and so is a turn
+  // spent already, which is mode 13's.
+  if (ranOut && (core.state.spent || pressHoldsTurn(core) || blowRunning(core))) {
     putOffTheEnd(core)
     return false
   }
@@ -315,7 +318,8 @@ export const clockBeat = (core: BattleCore, delta: number): boolean => {
     // mode 13 first — the beat above, which the next step runs.
     const held = game.currentPig.holding
     endTurnBeat(core)
-    if (ranOut) runOutCamera(core, held)
+    // A dead pig's own end has had its camera (lib/game/battle/endTurnCamera.ts).
+    if (ranOut && !isDead(game.currentPig)) endTurnCamera(core, held)
     return true
   }
   return false

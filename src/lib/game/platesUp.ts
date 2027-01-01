@@ -46,6 +46,7 @@ export type BattleView =
   | 'scope'
   | 'map'
   | 'jet'
+  | 'jetCut'
   | 'rideJet'
   | 'rideBlade'
   | 'rideThrown'
@@ -97,8 +98,9 @@ const CAMERA_OF: Readonly<Record<BattleView, PlateCamera>> = {
   map: PlateCamera.Survey,
   // Mode 9, the targeting view.
   target: PlateCamera.Raises,
-  // Mode 0x0A, the jetpack and the homing missile.
+  // Mode 0x0A, the jetpack, the pig 57's airship let go and the homing missile.
   jet: PlateCamera.Follows,
+  jetCut: PlateCamera.Follows,
   rideJet: PlateCamera.Follows,
   // Mode 0x0D, the ride round a thrown weapon.
   pursue: PlateCamera.Follows,

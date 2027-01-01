@@ -159,6 +159,7 @@ test('R1 refused by the follow camera, the view stops dead where it stands until
     height: () => 0,
     surface: () => 0,
     aloft: () => true,
+    lastMove: () => 24 ** 2 + 36 ** 2,
     motion: () => ({ vx: 600, vy: -900, vz: 0 }),
     walkingHome: () => false,
     inside: () => false,

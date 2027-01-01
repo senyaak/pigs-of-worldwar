@@ -139,8 +139,8 @@ export interface DebugHooks {
   smoke(): number
   /** …and how many sprites its fireball has (three/effects.ts). */
   fire(): number
-  /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
-   * colour and age (three/effects.ts). */
+  /** Each of those sprites as last drawn: WORLD space, with the colour it wears, five
+   * bits a channel, and its cloud's age (three/effects.ts). */
   fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** Show those sprites as last laid out, or hide them, and nothing else
    * (three/effects.ts). */

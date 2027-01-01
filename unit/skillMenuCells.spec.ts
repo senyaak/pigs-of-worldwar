@@ -12,6 +12,7 @@ import type { Slot } from '../src/lib/game/inventory'
 import { SKILL } from '../src/lib/game/skills'
 import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
 import { menuCells } from '../src/renderer/src/ui/skillMenuCells'
+import { walkTo } from './menuWalk'
 
 const THREE: Slot[] = [
   { skill: SKILL.GRENADE, amount: 3 },
@@ -42,7 +43,8 @@ test('R1 WHEN the pig carries nothing, or all it can, THEN SKIP TURN is in cell 
 test('R2 WHEN the cursor is moved on from the last skill THEN it is on SKIP TURN, in cell 15, and SELECT takes it', { tag: '@nodata' }, () => {
   const menu = createSkillMenu()
   menu.toggle(THREE)
-  menu.move(3, 0)
+  walkTo(menu, 2)
+  menu.move(1, 0)
   expect(menu.chosen()).toBe(SKILL.SKIP_TURN)
   expect(menu.selectable()).toBe(true)
   // The cell it stands on is 15 and not 3: with cells 0..14 all filled under
@@ -64,7 +66,7 @@ test('R4 WHEN the cell under the cursor empties THEN SELECT takes nothing there,
   const onMortar = (): void => {
     menu.close()
     menu.toggle(THREE)
-    menu.move(2, 0)
+    walkTo(menu, 2)
     expect(menu.chosen()).toBe(SKILL.MORTAR)
     // exe: 0x468BD0..0x468F43 writes the cells and never the cursor.
     menu.refill(THREE.slice(0, 2))

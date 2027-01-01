@@ -33,6 +33,7 @@ import type { UiCore } from '../src/renderer/src/ui/battle/core'
 import { listenMenu } from '../src/renderer/src/ui/battle/menu'
 import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
 import type { SkillMenu } from '../src/renderer/src/ui/skillMenu'
+import { listed } from './menuWalk'
 import { terrain, terrainBlocks } from './fixture'
 import { quietGate, standing } from './quietGate'
 
@@ -147,17 +148,6 @@ const shown = (): { one: Scene; menu: SkillMenu } => {
   listenMenu({ hud: { skills: menu } } as unknown as UiCore, one.bus)
   menu.toggle(one.pig.carrying)
   return { one, menu }
-}
-
-/** Every skill on the menu, read by walking the cursor round it from where it
- * stands, back to there. */
-const listed = (menu: SkillMenu): Array<number | null> => {
-  const skills = [menu.chosen()]
-  for (menu.move(1, 0); menu.chosen() !== skills[0]; menu.move(1, 0)) {
-    if (skills.length > 16) throw new Error('the cursor never came round')
-    skills.push(menu.chosen())
-  }
-  return skills
 }
 
 /** A pig on its feet: every test passes. */

@@ -46,6 +46,7 @@ game's. After rc1 is played, each is wanted still or not.
 - **A pistol hits a pig right in front of it.** #1583
 - **A slower battle clock**, fifteen steps a second. #412
 - **Pigs walk a third faster.** #388
+- **The bayonet and the cattle prod tilt with the aim keys**, for the look of it. #749
 - **The beats after a blow wait in seconds**, the boots of a dead pig standing one second more. #477, #547
 - **The turn clock stands still for the whole of a blow**, from the button to what it did. #454
 - **The whole battle drops in by parachute** when one pig of it does. #461
