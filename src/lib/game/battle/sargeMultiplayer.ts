@@ -37,7 +37,7 @@ const skin = (core: BattleCore): number => skinOf(core.game.currentPlayer.nation
  * The top of a turn (0x498276): praise in the side's own file when it leads
  * (`value`, the WIN OR LOSE value), one turn in eight — and a line said raises
  * the end-of-turn remark's byte (0x4982D2), so this turn ends without one.
- * The routine's gates are `announceTurn`'s (lib/game/battle/handover.ts).
+ * The routine's gates are `startTurn`'s (lib/game/battle/handover.ts).
  */
 export const nationAtTurnStart = (core: BattleCore, value: number): SargeLine | null => {
   const said = sargeNationAtTurnStart(value, skin(core), linesOf(core), core.random)
