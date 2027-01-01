@@ -183,10 +183,7 @@ export const healsBack = (name: string): boolean => !NO_HEAL_BACK.has(name.toUpp
  * sets' floors (F), roofs (R), walls (W) or stairs (S). The sets share a
  * two-letter prefix and the piece letter follows it, and the pattern is
  * exact over the whole table: STUMP1, SNOWB, CACTUS and BRIDGE_S all fail
- * the piece letter. What it is FOR: play ruled the floating damage number
- * prints only over pigs, buildings and enterable vehicles — not over every
- * bush and fir the blast catches ("дамаг земли показывает урон — надо
- * показывать урон только по свинам и строениям"). `[play]`
+ * the piece letter.
  *
  * They are the kinds 0x6E to 0x15F, all 242 of them and no other, by the name table
  * 0x4D9680: the ones a nudge that wakes them throws as well (0x48E534..0x48E548,
