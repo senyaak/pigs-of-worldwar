@@ -23,7 +23,8 @@ section numbers are the builder's argument; the file is one higher
 
 - **Nor in a game of more than one player**: there the opening plays under his
   praise, a computer's sting too (0x4982D2, 0x4982D9), an oversight listed in
-  [exe-fixes.md](exe-fixes.md). `[exe]`
+  [exe-fixes.md](exe-fixes.md). Only a human pig's spoken line is not heard: no
+  pig speaks over him ([pig-voices.md](pig-voices.md)). `[exe]`
 
 - **Nothing of it on the training ground, over the computer's turn, or in a
   game of more than one player.** The arm leaves on `[game+0x329]` (0x497F96),
