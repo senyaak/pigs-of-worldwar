@@ -28,6 +28,7 @@ import { generateGround } from '../lib/game/generated/ground'
 import { largeObjects } from '../lib/game/generated/largeObjects'
 import type { LevelParameters } from '../lib/game/generated/levelCode'
 import { GROUND_SET_MAPS } from '../lib/game/generated/levelCode'
+import { missionOfSky } from '../lib/game/generated/mission'
 import { missionColoursFor } from '../lib/game/missionColours'
 import { fileIn, loadProps } from './assets'
 import type { LoadedMapObjects, LoadedTerrain } from './assets'
@@ -58,7 +59,7 @@ export async function loadGeneratedLevel(maps: string, request: GeneratedLevelRe
   const settings = parseGen((await fs.readFile(await file('GEN'))).toString('latin1'))
   const ground = generateGround(settings, request.parameters, request.seed, request.pigsOnField)
   const objects = largeObjects(ground, settings, parsePog(await fs.readFile(await file('POG'))))
-  const colours = missionColoursFor(stem)
+  const colours = missionColoursFor(missionOfSky(request.parameters.sky))
   const textures = parsePtg(await fs.readFile(await file('PTG')), groundRepaint(colours))
   const names = objects.map((object) => object.name)
   const props = await loadProps(await file('MAD'), [...names, ...SPAWNED_MODELS, ...barrelModels(names)], colours)

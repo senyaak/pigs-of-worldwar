@@ -5,6 +5,7 @@
 // the ones its pig is picked among (§ Which nation; display-overlay.md
 // § Which skin).
 
+import { missionOf } from '../../../../lib/game/generated/mission'
 import { missionColoursFor } from '../../../../lib/game/missionColours'
 import type { PaletteChange } from '../../../../lib/formats/repaint'
 import { skinOf } from '../../../../lib/game/nations'
@@ -36,5 +37,5 @@ export function captureScreen(core: UiCore): LastScreen | null {
   context.drawImage(view, 0, 0)
   context.drawImage(core.hudCanvas, 0, 0, copy.width, copy.height)
   const skins = core.state.game ? core.state.game.players.map((player) => skinOf(player.nation)) : []
-  return { copy, skins, colours: missionColoursFor(core.state.map) }
+  return { copy, skins, colours: missionColoursFor(missionOf(core.state.map, core.state.generated)) }
 }
