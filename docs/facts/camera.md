@@ -582,6 +582,12 @@
     where the camera stands on arrival (0x4A2AF4..0x4A2D74, 0x4A2C04..0x4A2C16), so a
     blast then moves the point first aimed at; here the way up and the cursor are as
     without a blast. senyaak/pigs-of-worldwar#1947.
+    `[gap]` As a battle opens, the exe's view glides back to a pig watched under its
+    canopy, in height too (mode 3 asked for without a cut, 0x4A1C99..0x4A1E29), and with
+    no pig to look at it stays where it was thrown (0x4A19EE); here both come back a
+    third a step over the ground and keep the height until the first turn. Only a blast
+    while the pigs are still coming down, such as a mine one lands on, shows it.
+    senyaak/pigs-of-worldwar#1206.
 
   The camera is turned before it is thrown, so the picture slides with it.
   Between two steps the picture is drawn partway along the throw, at any screen rate.
