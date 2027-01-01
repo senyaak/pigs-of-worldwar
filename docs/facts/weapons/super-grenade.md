@@ -29,6 +29,14 @@
   the pointer to, the press does nothing. `Lob.fan` in `lib/game/grenade.ts`,
   `lib/game/bulletFan.ts`, `Bullets.release` in `lib/game/bullets.ts`;
   `unit/superGrenadeFan.spec.ts`.
+- `[exe]` **A pig the burst's centre is inside of takes the blast alone.** Nothing tests
+  the spot a round is born at; its first test is its first frame's travel, 299 long, and
+  a round that begins a frame inside a box and ends it outside meets nothing
+  (`weapons/fire/muzzle-in-box.md`, 0x41688B; `movement/sweep-point-mover.md`,
+  0x403ED0). A pig's box is 80 to a side, so all ten are out of it unmet. Outside the
+  box the rounds that go into it hit for 20 each: three of the ten from 160 off its
+  middle, square on, one from 200. `lib/game/frameWay.ts`
+  ([shell-contacts.md](shell-contacts.md)); `unit/superGrenadeFan.spec.ts`.
 - `[exe]` **Its own blast is effect 0x46, the cluster grenade's id, not the
   family's 0x54.** Kind 32's arm makes it at 0x432ECE
   (`weapons/fire/grenade-centre.md` § The burst;

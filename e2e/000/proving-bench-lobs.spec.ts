@@ -653,15 +653,16 @@ test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', a
   expect(flight.bursts).toHaveLength(1)
 
   const core = await atTheCore(SUPER_GRENADE, flight)
-  // exe: weapons/fire/damage.md, 0x48CC33: 3840 is 30 points inside 512 units; then
-  // the ten rounds of 6 PISTOL's row it lets go from its own place (0x432E7C,
-  // lib/game/bulletFan.ts), 2560 each, 20 points, every one born in the body stood
-  // on it: a round is a point, and a point inside a box meets it.
-  expect(core.damage).toEqual([30, ...Array<number>(10).fill(20)])
-  expect(STOUT - core.health).toBe(230)
-  // exe: weapons/fire/phantom-sweep.md, 0x40A500: as 19, the row's 2600 over 1024 —
-  // and each of the ten rounds knocks it again, as any round of a gun does.
-  expect(core.throws).toHaveLength(11)
+  // exe: weapons/fire/damage.md, 0x48CC33: 3840 is 30 points inside 512 units. The ten
+  // rounds of 6 PISTOL's row it lets go from its own place (0x432E7C,
+  // lib/game/bulletFan.ts) take nothing: each is born in the body stood on it and is out
+  // of it a frame later, 299 on, and such a round meets nothing
+  // (weapons/fire/muzzle-in-box.md, 0x41688B; movement/sweep-point-mover.md, 0x403ED0).
+  expect(core.damage).toEqual([30])
+  expect(STOUT - core.health).toBe(30)
+  // exe: weapons/fire/phantom-sweep.md, 0x40A500: as 19, the row's 2600 over 1024, and
+  // no round knocks it again.
+  expect(core.throws).toHaveLength(1)
   expectThrow(core.throws[0], core.from[0], 2600, 1024)
 
   const { inside, outside } = await atTheRim(SUPER_GRENADE, flight, 1104)
