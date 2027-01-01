@@ -581,7 +581,7 @@
     way up the exe's goes on from the shaken place on every axis and puts the cursor
     where the camera stands on arrival (0x4A2AF4..0x4A2D74, 0x4A2C04..0x4A2C16), so a
     blast then moves the point first aimed at; here the way up and the cursor are as
-    without a blast.
+    without a blast. senyaak/pigs-of-worldwar#1947.
 
   The camera is turned before it is thrown, so the picture slides with it.
   Between two steps the picture is drawn partway along the throw, at any screen rate.
