@@ -34,7 +34,6 @@ import type { LocomotionState } from './locomotion'
 import type { BirthPose } from './projectilePose'
 import type { Effect } from './effects'
 import type { GroundMarkShot } from './groundMarks'
-import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
 import type { PieceShot } from './wokenPieces'
 import type { JetpackState } from './jetpack'
@@ -360,8 +359,6 @@ export interface BattleSnapshot {
   /** The marks lying on the ground, the hoofprints and the scorches
    * (lib/game/groundMarks.ts). */
   groundMarks: GroundMarkShot[]
-  /** The damage floating off whatever was hit. */
-  numbers: FloatingDamage[]
   /** The "!" over a laid mine and the countdown over a burning fuse
    * (lib/game/projectileMark.ts). */
   marks: ProjectileMark[]

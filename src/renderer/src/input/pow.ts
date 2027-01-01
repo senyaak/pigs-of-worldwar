@@ -200,6 +200,15 @@ export interface DebugHooks {
   /** Every pig still smoking, by id, and the exe frames it has left
    * (lib/game/hurtSmoke.ts). */
   smoking(): { pig: number; left: number }[]
+  /** Lay the damage numbers and their hearts out as they are, or as if none
+   * were up (three/damageNumbers.ts). */
+  paintNumbers(live: boolean): void
+  /** Each number's point as last drawn: WORLD space, with what it says and its
+   * age… */
+  numbers(): { x: number; y: number; z: number; value: number; style: 'damage' | 'heal'; age: number }[]
+  /** …and each heart, with its age, drawn width and the colour it was drawn in,
+   * 0..1. */
+  hearts(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Lay the target markers out as they are, or as if none were up
    * (three/targetMarkerArt.ts). */
   paintTargetMarker(live: boolean): void

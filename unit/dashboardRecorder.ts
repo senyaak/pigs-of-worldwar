@@ -202,7 +202,6 @@ const quiet = (): HudState => ({
   seconds: 42,
   pigs: [],
   plates: { level: FULLY_IN, spread: true },
-  numbers: [],
   sights: null,
   strings: Array.from({ length: 400 }, (_, at) => `S${at}`),
   dial: { skill: null, place: DialPlace.Foot, aim: 0, local: true },

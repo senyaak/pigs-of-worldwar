@@ -19,3 +19,10 @@ export const PTP0 = 'ptp0'
 /** Entry 1: the grey puff. `[measured]` 64×64, a neutral grey of 7..21 of 31 on
  * a transparent field (`effects/puff-textures.py`). */
 export const PTP1 = 'ptp1'
+
+/** Entry 3: the heart a heal's number lets rise. `[measured]` 32×32, neutral grey. */
+export const HEART = 'heart'
+
+/** Entries 4..13: the digits of a damage number, 0 to 9 (0x489F5E). `[measured]` 32×32,
+ * neutral grey, so a number is in its particle's colour alone. */
+export const NUMBER_DIGITS: readonly string[] = Array.from({ length: 10 }, (_, digit) => `num${digit}`)
