@@ -53,9 +53,10 @@ const CAPTION_FONT = 'SMALL'
 const WHITE: [number, number, number] = [255, 255, 255]
 const GREY: [number, number, number] = [128, 128, 128]
 /** Two pictures loose in `Language/Tims` (`library/dashboard-art.md`): the
- * digits of a cell's count, loaded with no key and so a black box round each
- * (0x457738), and the half-tone over a cell with none left, loaded keyed on its
- * first texel, the black half of its chequer (0x457722). */
+ * digits of a cell's count, loaded keyed on green, which the strip has none
+ * of, and so a black box round each (0x457738, 0x44DA4A), and the half-tone over
+ * a cell with none left, loaded keyed on its first texel, the black half of its
+ * chequer (0x457722). */
 const COUNT_DIGITS = 'smlfont'
 const HALF_TONE = 'smlhalft'
 

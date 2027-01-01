@@ -293,9 +293,10 @@
 - `[exe]` **A cell of the skill menu shows its count as one small digit, and with
   none left its icon is half-toned** (`skills/menu-draw.md` § 0x459550). The digit
   is a 6×10 glyph of `smlfont.bmp`, 9 for anything over 9, its top left 2 px left
-  of the icon's, blitted with no key, so in a black box (0x45982A..0x4598D6,
-  0x457738); an unlimited skill has none. The half-tone is `smlhalft.bmp`, a
-  chequer of dark grey keyed on black and as big as the icon, under the digit,
+  of the icon's, keyed on green, which the strip has none of, so in a black box
+  (0x45982A..0x4598D6, 0x457738, 0x44DA4A); an unlimited skill has none. The
+  half-tone is `smlhalft.bmp`, a chequer of dark grey keyed on black and as big as
+  the icon, under the digit,
   which then is a 0 (0x4597C1..0x459825, 0x457722). A cell with none left is a
   mount's spent shell or an EJECT PIG with nobody to put out: a pig's own emptied
   slot leaves the menu. `countDigit`, `halfToned`,
@@ -303,4 +304,6 @@
   `e2e/002/skill-menu.spec.ts`.
 - `[gap]` **What the skill menu does not draw yet** (`skills/menu-draw.md`): a
   newly chosen skill's icon and the highlight do not fly to the weapon slot as
-  the menu slides away.
+  the menu slides away. And a spent cell that crosses the screen's right edge as
+  the menu slides is half-toned here, where the exe, which copies the half-tone
+  uncut (0x459825), leaves that one picture's icon plain.
