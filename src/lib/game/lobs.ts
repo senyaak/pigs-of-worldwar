@@ -36,7 +36,7 @@ import {
 import { WaterArm, contactSpeed, waterArm } from './waterContact'
 import { sinkFor } from './waterSink'
 import { originY } from './body'
-import { bodied, lobBody, pigBox, pigTouching, touchesPig } from './bodyTouch'
+import { bodied, disguisesTouched, lobBody, pigBox, pigTouching, touchesPig } from './bodyTouch'
 import type { Canopies, HurtCrates } from './bodyTouch'
 import { boxesMet, contactOn, middleBefore } from './boxesMet'
 import type { LaunchHolds } from './launchHold'
@@ -616,8 +616,13 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    */
   type Landing = 'none' | 'settled' | 'burst'
 
-  /** The pigs with a body to touch (lib/game/bodyTouch.ts, `bodied`). */
-  const pigsIn = (): readonly Pig[] => bodied(world.pigs(), world.buildings, world.holds)
+  /** The pigs with a body to touch (lib/game/bodyTouch.ts, `bodied`). A hidden one's is
+   * out of the physics (0x47D3B6): what is met there is its disguise (`disguisesAt`). */
+  const pigsIn = (): readonly Pig[] =>
+    bodied(world.pigs(), world.buildings, world.holds).filter((pig) => !pig.hidden)
+
+  /** The boxes of the disguises `body` touches (lib/game/bodyTouch.ts). */
+  const disguisesAt = (body: ProjectileBody): Oriented[] => disguisesTouched(body, world.pigs(), world.disguises)
 
   /** `shot` has touched something: its thrower is back (0x43828C, 0x437869;
    * lib/game/launchHold.ts). */
@@ -671,7 +676,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
 
   /**
    * What `shot` meets on its way through a frame, tested every `LOB_STEP`: a
-   * box, a pig. The ground and the water it meets only at the frame's end
+   * box, a disguise, a pig. The ground and the water it meets only at the frame's end
    * (`land`, `contactLanding`).
    */
   const settle = (shot: Lobbed, was: Point, answered: Set<Pig>): Landing => {
@@ -698,19 +703,23 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
       shot.y = was.y
       return 'burst'
     }
-    /** What it comes off: the boxes and the crate first… */
+    /** What it comes off: the boxes, the disguises and the crate first… */
     const pair = product(lobBounce(row), lobSurface(0))
     const off = swept.boxes.map((box): Struck => ({ box: orientedOf(box), body: swept.body, pair, awake: null }))
+    const props = disguisesAt(body)
     const crate = world.crates === undefined ? null : world.crates.touching(body)
     if (crate !== null) {
       // The crate's own side of the touch, whatever touches it: one still
       // under its canopy drops (lib/game/bodyTouch.ts, `bodyMet`).
       if (world.crates !== undefined) world.crates.touched(crate.id)
+      props.push(orientedOf(crate.box))
+    }
+    if (props.length > 0) {
       touched(shot)
-      // A contact round goes off on it as on a pig, once it is armed: state 2's
-      // own arm (0x4382EB → 0x438462).
+      // A contact round goes off on a crate or a disguise as on a pig, once it is
+      // armed: state 2's own arm (0x4382EB → 0x438462).
       if (row.contact && armedInFrame(shot, row)) return 'burst'
-      if (!row.contact) off.push({ box: orientedOf(crate.box), body, pair, awake: null })
+      if (!row.contact) off.push(...props.map((box): Struck => ({ box, body, pair, awake: null })))
     }
     const objects = off.length > 0
     // …then the pigs. A contact round goes off on the one it touches, where it
@@ -732,7 +741,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
   }
 
   /**
-   * A thrown lob off a BOX it touches — one of the map's, a crate's or a pig's: the
+   * A thrown lob off a BOX it touches — one of the map's, a crate's, a disguise's or a pig's: the
    * response the ground gives it, on the contact its own collider makes
    * (`contactOn`): along that contact's normal, and only when it is closing
    * (0x4141F4). So a grenade beside a wall is not held up by it, and one on a
@@ -742,7 +751,7 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
    * its height was: the exe has no such step for one so slow
    * (`movement/sweep.md` § The test, 0x406D3C) and leaves it a little deeper.
    *
-   * `[gap]` For a box of the map and a crate the pair is the lob's own times
+   * `[gap]` For a box of the map, a crate and a disguise the pair is the lob's own times
    * the plain ground's, not the building's or its own twice, and one that moves
    * takes no push: senyaak/pigs-of-worldwar#1581.
    */
@@ -857,14 +866,14 @@ export function createLobs(world: LobWorld, emit: Emit): Lobs {
 
   /**
    * A laid thing against a BODY, every `LOB_STEP`: a box the map stands for,
-   * a crate or a pig, each touched by its own box, `body`. `Projectile::OnHit` stills it there with the same three
+   * a disguise, a crate or a pig, each touched by its own box, `body`. `Projectile::OnHit` stills it there with the same three
    * calls the ground arm makes and takes no height (0x4384DF): it stays ON TOP
    * of what it touched, and nothing goes off — the body handler's burst is
-   * state 2's alone (0x438462), and a laid thing is in 0, 1 or 3. A box or a
-   * crate puts it back where the step began, as a box does every lob.
+   * state 2's alone (0x438462), and a laid thing is in 0, 1 or 3. A box, a
+   * disguise or a crate puts it back where the step began, as a box does every lob.
    */
   const stopOnBody = (shot: Lobbed, row: Lob, body: ProjectileBody, from: Point, wasY: number): Landing => {
-    if (boxesMet(world.obstacles, body, from).boxes.length > 0) {
+    if (boxesMet(world.obstacles, body, from).boxes.length > 0 || disguisesAt(body).length > 0) {
       layDown(shot, row, wasY)
       return 'settled'
     }

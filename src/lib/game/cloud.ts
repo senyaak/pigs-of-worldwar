@@ -23,7 +23,7 @@
 // hung off `[+0x70]` being non-null (0x48a637, 0x489c74). `0x489740` fills
 // them and `0x489890` aims each one.
 //
-// Row 0 asks for **seventy of them, twice**: a dark red cloud on frame 1 and a
+// Row 0 asks for **seventy of them, twice**: an orange cloud on frame 1 and a
 // near-black one on frame 2, both fired up and out and pulled back down.
 //
 // Pure, and in the remake's game space (Y-DOWN) — see the note on the launch.
@@ -86,14 +86,39 @@ export const cloudWidth = (cloud: Pick<CloudRecords, 'age' | 'size'>, height: nu
  */
 export const cloudChannel = (c: number): number => (c * 400) >> 6
 
+/** A colour, five bits a channel. */
+export type CloudColour = [number, number, number]
+
+/**
+ * The one colour the array filler does not lay as it is asked: packed it is 0x4000
+ * (0x48974E). A fuse asks for it by that word (0x4892C8), and row 0's first cloud comes
+ * to it by being authored (16,0,0) (0x48C0B9..0x48C0E8).
+ */
+export const FLAME: CloudColour = [16, 0, 0]
+
+/** What a record asked for `FLAME` wears instead: this red, and a green of its own, under
+ * `FLAME_GREENS` (0x489843..0x489855). */
+const FLAME_RED = 15
+const FLAME_GREENS = 15
+
+/**
+ * The colour one record wears, of the one asked for: that colour, and nothing rolled,
+ * but for `FLAME`, which rolls twice a record: one thrown away (0x489839) and the green.
+ */
+export function recordColour(asked: CloudColour, random: () => number): CloudColour {
+  if (!asked.every((c, i) => c === FLAME[i])) return asked
+  random()
+  return [FLAME_RED, Math.floor(random() * FLAME_GREENS), 0]
+}
+
 /** One stage's worth: what `0x48bff0` reads off the row, in order. */
 export interface CloudStage {
   /** The frame of the parent's life it is born on, `param(when) + 1`. */
   at: number
   /** How many sprites — `param(base+0)`, and zero means the stage is off. */
   count: number
-  /** `param(base+1..3)`, five bits each. */
-  colour: [number, number, number]
+  /** `param(base+1..3)`: what its records are asked to wear (`recordColour`). */
+  colour: CloudColour
   /** How fast one leaves along the cone's axis — `param(base+4)`, through
    * `0x489890`'s third argument (0x48997b). */
   up: number
@@ -131,9 +156,10 @@ export interface CloudRecords {
   blobs: Blob[]
 }
 
-/** A stage's cloud in flight: the records and the one colour they all wear. */
+/** An array in flight: the records and what each wears. */
 export interface Cloud extends CloudRecords {
-  colour: [number, number, number]
+  /** Index-aligned with `blobs`, `[rec+0x10]`: laid once, as the array is filled. */
+  colours: CloudColour[]
 }
 
 /** The angle a raw count means, in radians: the engine takes `n * 5 / 2` and
@@ -180,6 +206,9 @@ export function aimBlob(
  * backwards.
  *
  * The remake works Y-down, so both signs flip here, once, and nowhere else.
+ *
+ * Each record is aimed and then given its colour (0x48979C, 0x489839), so a flame's two
+ * rolls come after its aim's three.
  */
 export function spawnCloud(
   stage: CloudStage,
@@ -187,16 +216,18 @@ export function spawnCloud(
   random: () => number = Math.random
 ): Cloud {
   const blobs: Blob[] = []
+  const colours: CloudColour[] = []
   for (let n = 0; n < stage.count; n++) {
     blobs.push({ x: at.x, y: at.y, z: at.z, ...aimBlob(stage, random) })
+    colours.push(recordColour(stage.colour, random))
   }
   return {
     age: 0,
     step: CLOUD_STEP,
     gravity: stage.gravity,
     size: stage.size,
-    colour: stage.colour,
-    blobs
+    blobs,
+    colours
   }
 }
 

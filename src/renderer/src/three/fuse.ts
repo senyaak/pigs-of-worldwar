@@ -40,8 +40,7 @@ export function createFuseArt(parts: SquareParts): FuseArt {
       )
       pool.draw(effects, ({ hung }) => {
         if (hung === null || !('fuse' in hung.art) || fuseOut(hung.art.fuse)) return []
-        const { fuse } = hung.art
-        return [{ records: fuse, colourOf: (nth) => fuse.colours[nth] }]
+        return [hung.art.fuse]
       })
     },
     burning: () => burning,

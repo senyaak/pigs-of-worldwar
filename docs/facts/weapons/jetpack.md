@@ -309,6 +309,6 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   level's opening drop passes 0 and opens in silence
   ([../moment-sounds.md](../moment-sounds.md)). Specs
   `unit/jetpackSounds.spec.ts`, `unit/barrelSounds.spec.ts`.
-- `[gap]` Not built yet: camera mode 2 on the burst (0x434E73..0x434EDE) —
-  the mode itself is built for 51 SUICIDE ([../camera.md](../camera.md)), the
-  burst's call of it is not (senyaak/pigs-of-worldwar#990).
+- `[exe]` **The burst's camera** is the end of the turn's, on the pilot, and none for a
+  pack let go ([../camera.md](../camera.md) § the blast view;
+  `weapons/jetpack-landing-camera.md`, 0x434F81, 0x434EFF).

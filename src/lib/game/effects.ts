@@ -11,7 +11,7 @@
 // scene's job (`three/effects.ts`).
 
 import type { Random } from './random'
-import { CLOUD_DEAD, CLOUD_STEP, advanceCloud, cloudSpent, spawnCloud } from './cloud'
+import { CLOUD_DEAD, CLOUD_STEP, FLAME, advanceCloud, cloudSpent, spawnCloud } from './cloud'
 import type { Blob, Cloud, CloudStage } from './cloud'
 import { spawnJet } from './smokeJets'
 import type { JetStage } from './smokeJets'
@@ -233,24 +233,26 @@ export const hitEffectOf = (skill: number | null): HitEffect | null =>
  *
  * | stage | frame | spawner | |
  * | ----- | ----- | ------- | - |
- * | B | 1 | 0x48bff0 | seventy sprites, dark RED |
+ * | B | 1 | 0x48bff0 | seventy sprites, ORANGE |
  * | A | 2 | 0x48bff0 | seventy more, near black |
  * | I | 2 | 0x48c160 | four grey particles, no gravity |
  * | J | 3 | 0x48c160 | four more, thrown higher and living longer |
  * | K | 3 | 0x48c860 | six grey — the only one that was here |
  *
- * So an explosion is a hundred and forty sprites, not six, and the two colours
- * (16,0,0) and (4,3,0) come out of the draw as roughly (100,0,0) and (25,19,0)
- * — the channel gain is `c * 400 >> 6`, nothing divides by the age, and a
- * cloud does not flash the way a ring does. Dark red over near-black over grey
- * smoke is what a Hogs of War blast is made of.
+ * So an explosion is a hundred and forty sprites, not six. B's (16,0,0) is the
+ * one colour no record wears as authored (`FLAME`, `cloud.ts`): each of its
+ * seventy rolls a green of its own, so they come out of the draw at (93, 0..87, 0),
+ * dark red through orange to yellow-brown, and A's (4,3,0) at (25,18,0) — the
+ * channel gain is `c * 400 >> 6`, nothing divides by the age, and a cloud does not
+ * flash the way a ring does. Orange over near-black over grey smoke is what a
+ * Hogs of War blast is made of.
  */
 export const ROW_ZERO: HitEffect = {
   id: 0x3e,
   kind: 0,
   rings: [],
   clouds: [
-    { at: 1, count: 70, colour: [16, 0, 0], up: 4, out: 3, gravity: 20, size: 4 },
+    { at: 1, count: 70, colour: FLAME, up: 4, out: 3, gravity: 20, size: 4 },
     { at: 2, count: 70, colour: [4, 3, 0], up: 5, out: 4, gravity: 20, size: 4 }
   ],
   bursts: [
@@ -277,7 +279,7 @@ export const BLAST_EFFECT: HitEffect = { ...ROW_ZERO, id: 0x54 }
  * the missiles read the same row under ids of their own, 0x44, 0x45, 0x4D, 0x4E
  * and 0x50..0x52, and come with their weapons.
  *
- * Four live stages, and **no red fireball**: one near-black cloud on frame 1, the
+ * Four live stages, and **no orange fireball**: one near-black cloud on frame 1, the
  * K burst beside it, and on frame 3 the I burst and a five-way fan of grey smoke
  * jets thrown out at 200 a frame, each smoking for fifty frames
  * (`effects/smoke-jets.md`).
@@ -436,7 +438,7 @@ export const FIRE_RAIN_SHELL_EFFECT: HitEffect = { ...BAZOOKA_EFFECT, id: 0x4d }
  *
  * | | a GRENADE (row 0) | a MINE (row 14) |
  * | - | - | - |
- * | fireball | TWO clouds, dark red then near-black | **one**, dim (5,2,0), rising less and falling harder |
+ * | fireball | TWO clouds, orange then near-black | **one**, dim (5,2,0), rising less and falling harder |
  * | ring | none | **one**, and it SLOWS — drift −2, in a warm (13,10,4) |
  * | smoke | 14 puffs thrown outward over frames 2 and 3 | **18 thrown straight up**, out 0 |
  *
