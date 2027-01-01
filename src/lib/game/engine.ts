@@ -58,6 +58,7 @@ import { createDropIn } from './dropIn'
 import { createRespawns } from './respawn'
 import { createRevival } from './revival'
 import { respawnStores } from './respawnPoints'
+import type { RespawnStore } from './respawnPoints'
 import { queueStrip } from './strengthStrip'
 import type { DropIn } from './dropIn'
 import { createStrikes } from './strikes'
@@ -66,6 +67,7 @@ import { createHealing } from './healing'
 import type { Heals } from './healing'
 import { createPockets } from './pickpocket'
 import type { Pockets } from './pickpocket'
+import type { Disguises } from './disguise'
 import { createHide, startsHidden } from './hide'
 import { createSacrifice } from './suicide'
 import { createFirstAid } from './firstAid'
@@ -184,7 +186,7 @@ import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
 import type { Bone } from '../formats/hir'
 import { handling } from './events'
-import type { BattleBus, PigId } from './events'
+import type { BattleBus } from './events'
 import type { ObstacleField } from './obstacles'
 import { boxOf, orientedOf } from './obstacles'
 import { isBodiless } from './bodiless'
@@ -275,6 +277,10 @@ export interface EngineParts {
   /** Whether the battle opens on the PREGAME CARD (lib/game/pregameCard.ts,
    * `opensOnCard`). Left out, it opens at START OF GAME. */
   pregame?: boolean
+  /** Where each side's pigs come back in a death match, on a level whose records
+   * hold no markers: a generated one (lib/game/generated/fielding.ts). Left
+   * out, the map's own player markers. */
+  respawnStores?: RespawnStore[]
   /** What a departure reads of the network object, in a network battle
    * (lib/game/network/netBattle.ts, `leavePortOf`). Left out, a battle of one
    * machine, where nobody leaves (`ONE_MACHINE`). */
@@ -628,12 +634,22 @@ export function createEngine(parts: EngineParts): Engine {
         effects.landingDust(at)
         effects.hoof(surface, at)
       },
+      dropLanded: ({ pig, surface, wet }) => {
+        const at = pigOf(pig)?.position
+        if (at === undefined) console.warn(`engine: pig ${pig} came down and is not on the map`)
+        else if (!wet) {
+          effects.landingDust(at)
+          effects.hoof(surface, at)
+        }
+      },
       // …and so does a clip's thud on the ground, events 44 and 66: the same
       // 0x1E through the same spawner (0x47457A, 0x474E45; lib/game/clipNoises.ts).
       thudDust: ({ at }) => effects.landingDust(at),
       blasted: ({ at, effect }) => effects.blast(at, effect),
-      // …and what a projectile's end leaves on the ground (lib/game/scorch.ts).
+      // …and what a projectile's end leaves: a round's puff where it was
+      // (lib/game/roundPuff.ts), and a mark on the ground (lib/game/scorch.ts).
       detonated: (end) => {
+        effects.roundOver(end.projectile, end.at)
         const scorch = scorchOf(end, query)
         if (scorch !== null) groundMarks.lay(scorch)
       },
@@ -683,9 +699,7 @@ export function createEngine(parts: EngineParts): Engine {
       crateSplashed: ({ at }) => effects.splash(at),
       // A leaping fish falling back: effect 0x1F at its body's point
       // (0x439030..0x439058; lib/game/fishLeap.ts).
-      fishLanded: ({ at }) => effects.fishSplash(at),
-      // A dart ended on dry ground: its destructor's ring (lib/game/dart.ts).
-      dartGrounded: ({ at }) => effects.dart(at)
+      fishLanded: ({ at }) => effects.fishSplash(at)
     })
   )
 
@@ -801,7 +815,7 @@ export function createEngine(parts: EngineParts): Engine {
         blowCrate(
           model,
           at,
-          { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups, cloud: gas.loose },
+          { pigs, targets, present, training, fling, spin, sight, disguises, buildings, wake, loosen, pickups, cloud: gas.loose },
           bus.emit
         )
     })
@@ -958,10 +972,9 @@ export function createEngine(parts: EngineParts): Engine {
     },
     bus.emit
   )
-  /** The decoy's soak, for the rounds, the blasts and the droplets: a hit on
-   * a hidden pig lands on its decoy, which hands the pig only the left-over of
-   * the hit that breaks it (lib/game/hide.ts `absorb`). */
-  const soak = (pig: Pig, amount: number, by: PigId | undefined): void => hides.absorb(pig, amount, by)
+  /** …and what the rounds, the blasts and the droplets meet of a hidden pig
+   * (lib/game/disguise.ts). */
+  const disguises: Disguises = hides
   // **THE ENEMY'S SPIES START HIDDEN** — the exe's own Map::Load tail sweep
   // (0x47D790): every machine-side pig holding the skill takes the disguise
   // before the first turn.
@@ -1052,7 +1065,7 @@ export function createEngine(parts: EngineParts): Engine {
       // credits nobody either.
       blast: (at, charge) => announceBurst(at, charge, bus.emit),
       sweep: (at, charge) =>
-        sweepBurst(at, charge, { pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit),
+        sweepBurst(at, charge, { pigs, targets, present, training, fling, spin, sight, disguises, buildings, wake, loosen, pickups }, bus.emit),
       // …and the crates a land death spills (lib/game/deathSpill.ts) go on the
       // field the way every crate the battle makes does.
       handOut: (skill, amount, at, bearing) => scenery.handOut(skill, amount, at, bearing),
@@ -1112,7 +1125,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       sight,
-      soak,
+      disguises,
       buildings,
       wake,
       loosen,
@@ -1132,8 +1145,8 @@ export function createEngine(parts: EngineParts): Engine {
    * cloud sets and its end releases. */
   const madness = createMadness(bus.emit)
   /** **A DEATH MATCH'S PIGS COME BACK** (lib/game/respawn.ts) at their side's
-   * points, kept off the map's player markers as the map loads
-   * (lib/game/respawnPoints.ts). The picker's sweep meets the pigs on the
+   * points, kept off the map's player markers as the map loads, or a generated
+   * level's drop spots (lib/game/respawnPoints.ts). The picker's sweep meets the pigs on the
    * field that are bodies: neither removed nor inside anything. The poison is
    * built below, and asked only when a pig comes back. */
   const respawns = createRespawns(
@@ -1148,7 +1161,7 @@ export function createEngine(parts: EngineParts): Engine {
       rand: exeRand(random),
       strip: () => queueStrip(training, bus.emit)
     },
-    respawnStores(objects, game.playerCount)
+    parts.respawnStores ?? respawnStores(objects, game.playerCount)
   )
   /** The crates as a flying round meets them: a crate still coming down is
    * met where its descent has it, and told it was touched
@@ -1191,7 +1204,7 @@ export function createEngine(parts: EngineParts): Engine {
       training,
       pose,
       random,
-      soak,
+      disguises,
       freeze,
       canopies,
       holds,
@@ -1300,7 +1313,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       sight,
-      soak,
+      disguises,
       buildings,
       wake,
       loosen,
@@ -1349,7 +1362,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       sight,
-      soak,
+      disguises,
       buildings,
       wake,
       loosen,
@@ -1383,7 +1396,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       sight,
-      soak,
+      disguises,
       buildings,
       wake,
       loosen,
@@ -1460,7 +1473,7 @@ export function createEngine(parts: EngineParts): Engine {
             fling,
             spin,
             sight,
-            soak,
+            disguises,
             buildings,
             wake,
             loosen,
@@ -1572,7 +1585,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       sight,
-      soak,
+      disguises,
       buildings,
       wake,
       loosen,
@@ -1661,7 +1674,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       sight,
-      soak,
+      disguises,
       buildings,
       wake,
       loosen,
@@ -1693,7 +1706,7 @@ export function createEngine(parts: EngineParts): Engine {
       fling,
       spin,
       sight,
-      soak,
+      disguises,
       buildings,
       wake,
       loosen,
@@ -2098,10 +2111,10 @@ export function createEngine(parts: EngineParts): Engine {
     // update: its pigs out, and its own blast after them (lib/game/hullWreck.ts).
     // Water's last point goes in the same update (0x49ABB9 follows 0x49C430).
     // Before the tumbles, so the pigs it throws fly on this step.
-    wreckHulls({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit)
+    wreckHulls({ pigs, targets, present, training, fling, spin, sight, disguises, buildings, wake, loosen, pickups }, bus.emit)
     // …and every building its rounds left with nothing, the same way
     // (lib/game/buildingWreck.ts).
-    wreckBuildings({ pigs, targets, present, training, fling, spin, sight, soak, buildings, wake, loosen, pickups }, bus.emit)
+    wreckBuildings({ pigs, targets, present, training, fling, spin, sight, disguises, buildings, wake, loosen, pickups }, bus.emit)
     // …and every pig a blast threw, which is a flight of its own for each of them
     // (lib/game/tumble.ts). After the mines, because a mine going off this step is
     // what launched them.
@@ -2230,6 +2243,7 @@ export function createEngine(parts: EngineParts): Engine {
       overlay: over.index,
       overlayPhase: over.phase,
       underCanopy: dropIn.underCanopy(pig),
+      canopyDrawn: dropIn.canopyDrawn(pig),
       sheltered: indoors.holdsBody(pig),
       housing: housingOf(pig),
       seat: indoors.inside(pig) === null ? null : indoors.seatedAt(pig),

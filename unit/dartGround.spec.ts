@@ -1,7 +1,8 @@
 // PHASE 002 (domain) — a DART (17 MEDIC, 18 TRANQUILLISER) that ends on dry
 // ground: the landscape handler plays I_BULIT1 at 100/100 on the spot, and the
 // destructor puts down effect 0x3F, parameter row 17 — one small pale-green
-// ring. Not the `hitHard` pick of every other round. Pure, no Electron.
+// ring. Not the `hitHard` pick of every other round. Pure, no Electron. A dart's
+// other ends are unit/roundPuff.spec.ts's.
 //
 // `weapons/fire/water-skip.md` § What ends it, ground: state 2 → 6 (0x437F31),
 // the second per-kind switch (map 0x4381C4) to the arm 0x43806C..0x4380FC, the
@@ -12,10 +13,11 @@ import { createLaunchHolds } from '../src/lib/game/launchHold'
 import { test, expect } from '@playwright/test'
 
 import { createBullets } from '../src/lib/game/bullets'
+import { burstPoint } from '../src/lib/game/burstPoint'
 import { FRAME_SECONDS } from '../src/lib/game/ballistics'
 import { NO_BODY } from '../src/lib/game/body'
 import { createEffectField } from '../src/lib/game/effectField'
-import { DART_EFFECT } from '../src/lib/game/effects'
+import { ROUND_EFFECT } from '../src/lib/game/effects'
 import type { BattleEvent } from '../src/lib/game/events'
 import type { Pig } from '../src/lib/game/game'
 import { ObstacleField } from '../src/lib/game/obstacles'
@@ -126,26 +128,26 @@ test('R2: effect 0x3F is row 17 — one ring, stage F, to the number', { tag: '@
   // exe: weapons/medic.md and effects/rows.md § Row 17 — the darts' destructor
   // 0x434D73 spawns id 0x3F; its slot byte 0x4896BE = 0x2A gives the Init arm
   // 0x489067, `push 11h` → row 17.
-  expect(DART_EFFECT).toMatchObject({ id: 0x3f, kind: 17 })
+  expect(ROUND_EFFECT).toMatchObject({ id: 0x3f, kind: 17 })
   // exe: effects/rows.md § Row 17 — F: when 0 (so frame 1), radius 0, growth 25,
   // drift 0, width 0, spread 7, step 16, colour (16,22,15), lift 0.
-  expect(DART_EFFECT.rings).toEqual([
+  expect(ROUND_EFFECT.rings).toEqual([
     { at: 1, radius: 0, growth: 25, drift: 0, width: 0, spread: 7, step: 16, colour: [16, 22, 15], lift: 0 }
   ])
   // exe: effects/rows.md § Row 17 — A, B, G, H, K and L are authored with their
   // enable bytes at 0; D, E, C, I and J hold nothing.
-  expect(DART_EFFECT.clouds).toBeUndefined()
-  expect(DART_EFFECT.bursts).toBeUndefined()
-  expect(DART_EFFECT.jets).toBeUndefined()
+  expect(ROUND_EFFECT.clouds).toBeUndefined()
+  expect(ROUND_EFFECT.bursts).toBeUndefined()
+  expect(ROUND_EFFECT.jets).toBeUndefined()
 })
 
 test('R2: the dart on dry ground leaves that ring where it stopped, gone on its eighth frame', { tag: '@nodata' }, () => {
   const events = fieldShot(MEDIC_DART)
   const effects = createEffectField(() => 0)
-  // The engine's wiring: `dartGrounded` → the field's `dart` (lib/game/engine.ts).
-  for (const one of of(events, 'dartGrounded')) effects.dart(one.at)
-  const spot = of(events, 'dartGrounded')[0].at
-  expect(effects.busy()).toBe(true)
+  // The engine's wiring: `detonated` → the field's `roundOver` (lib/game/engine.ts).
+  for (const one of of(events, 'detonated')) effects.roundOver(one.projectile, one.at)
+  // exe: 0x432862, 0x432889, 0x4328A8 — Detonate reads the place as whole numbers.
+  const spot = burstPoint(of(events, 'dartGrounded')[0].at)
   // exe: effects/stages.md — a stage of `when` 0 goes off on the effect's first tick.
   effects.update(FRAME_SECONDS)
   expect(effects.rings()).toBe(1)

@@ -13,6 +13,9 @@ import type { EffectField } from '../src/lib/game/effectField'
 import type { Effect } from '../src/lib/game/effects'
 import { seeded } from '../src/lib/game/random'
 
+/** exe: weapons/round-arms.md — 17 MEDIC DART's kind, whose end is effect 0x3F. */
+const MEDIC_DART_KIND = 36
+
 const HERE = { x: 0, y: -100_000, z: 0 }
 
 /** Every number is kept, so with so many up the rest have `50 − kept` slots. */
@@ -87,7 +90,7 @@ test('#807 R5: an F or a G ring is gone in the step it is made in', { tag: '@nod
   for (const effect of ['dart', 0x4b]) {
     const field = createEffectField(seeded(1))
     if (typeof effect === 'number') field.blast(HERE, effect)
-    else field.dart(HERE)
+    else field.roundOver(MEDIC_DART_KIND, HERE)
     for (let n = 0; n < 49; n++) field.number(HERE, 10, 'damage')
     frames(field, 1)
     // exe: age steps 110 and 92 — the first out in the parent's particle pass, the second

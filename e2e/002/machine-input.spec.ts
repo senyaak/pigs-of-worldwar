@@ -53,6 +53,7 @@ const shutMenu: SkillMenu = {
   load: async () => {},
   open: () => false,
   toggle: () => false,
+  refill: () => {},
   close: () => {},
   move: () => {},
   chosen: () => null,
