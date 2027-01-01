@@ -238,7 +238,7 @@ export type BattleEvent =
    * carries (audio/pigVoice.ts). `poisoned` is the gas's bit, still up on the
    * body: the dying arm tests it (0x46F881) and a poisoned pig makes the
    * `P_SICK` noise in place of its line (audio/pigNoise.ts). `unwatched` is a pig
-   * drowning unseen in a mount, which the camera does not go to
+   * drowning unseen in a mount, or out of its own turn: the camera does not go to it
    * (lib/game/corpses.ts, `Corpse.unwatched`). */
   | { kind: 'dying'; pig: PigId; player: number; voice: Pig['voice']; origin: Pig['origin']; wet: boolean; poisoned: boolean; unwatched?: true }
   /** …and its body is DONE: the corpse has blown up (or been overkilled away)
