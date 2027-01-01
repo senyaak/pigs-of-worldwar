@@ -254,7 +254,9 @@ test('R1: a bullet of the fan that meets a pig hits it as the pistol’s does, c
   expect(victim?.health).toBeLessThanOrEqual(0)
 })
 
-// #1956 — what the ten do to a pig right where the 27 bursts.
+// #1956 — what the ten do to a body the blast does not throw (the lobs here see no pig).
+// A pig in play is thrown first, and the rounds pass under it:
+// docs/facts/weapons/super-grenade.md.
 // exe: weapons/fire/grenade-centre.md § The burst, 0x432F3C..0x432FF1 — each is born at
 // the burst's centre, and weapons/fire/muzzle-in-box.md § Nothing tests the spot before
 // the first step, 0x41688B — its first test is its first frame's travel, 299 long.
@@ -268,7 +270,7 @@ for (const { from, rounds } of [
   { from: 200, rounds: 1 }
 ]) {
   for (const step of [STEP, FRAME_SECONDS]) {
-    const where = `${from} from the middle of a pig, in steps of ${step.toFixed(3)} s`
+    const where = `${from} from the middle of a pig that stays put, in steps of ${step.toFixed(3)} s`
     test(`#1956 R1: a 27 that bursts ${where}, lands ${rounds} of its ten rounds`, { tag: '@nodata' }, () => {
       const stout = 1000
       const { bullets, victim, shotEvents } = burstOne(from, stout)

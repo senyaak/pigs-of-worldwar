@@ -658,6 +658,9 @@ test('27 SUPER GRENADE: 300 a frame, 30 points at the core over a 1024 field', a
   // lib/game/bulletFan.ts) take nothing: each is born in the body stood on it and is out
   // of it a frame later, 299 on, and such a round meets nothing
   // (weapons/fire/muzzle-in-box.md, 0x41688B; movement/sweep-point-mover.md, 0x403ED0).
+  // And by the time the ten are first tested the exe's pig has been thrown some 161 up
+  // and its box is over them: the blast pushes in the step of the burst (0x48A587), and
+  // the next step moves every body (0x4167E8) before it sweeps any.
   expect(core.damage).toEqual([30])
   expect(STOUT - core.health).toBe(30)
   // exe: weapons/fire/phantom-sweep.md, 0x40A500: as 19, the row's 2600 over 1024, and
