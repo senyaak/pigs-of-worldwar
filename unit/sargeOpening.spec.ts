@@ -102,7 +102,7 @@ test('#1571 R1 the pig says no opening line on such a turn, and its next is not 
   const bus = createBus()
   const sound = createBattleSound(bus, { instructor: () => false })
   const here = { x: 0, y: 0, z: 0 }
-  sound.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => 1, where: () => here })
+  sound.attend({ listener: () => ({ at: here, yaw: 0 }), acting: () => 1, where: () => here, shake: () => {} })
   try {
     const turn: TurnBegan = {
       kind: 'turnBegan', pig: 1, player: 0, computer: false, health: 50, voice: 0, origin: 0, poisoned: false, sheltered: false, opens: false
