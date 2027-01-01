@@ -18,16 +18,16 @@
 // NETWORK goes to record 47, NETWORK: CONNECT (action 1,
 // `frontend/multi-player-rows.md`; ui/network/connectScreen.ts).
 //
-// What is not built, with the issue that owns it:
-//
-// - **Record 16's own furniture** — the four team slots' art and the sine
-//   wobble the furniture arm draws from 0x41D099, on the four slot springs
-//   the update steps (0x4242AD..0x42432F): senyaak/pigs-disasm#643.
+// At the left stand the four slots' plates, this record's alone: a gamepad for
+// PLAYER, a chip for CPU, none for OFF (ui/slotPlates.ts).
 
 import { byId } from './dom'
 import { feText } from './barScreen'
 import { initKindTwo } from './kindTwo'
 import type { FrontendSound, KindTwoScreen } from './kindTwo'
+import { slotPlates } from './slotPlates'
+import type { PlateBlit } from './slotPlates'
+import type { SpriteSet } from './sprites'
 import { MULTI_PLAYER_TITLE, MultiPlayerRow, ROW_COUNT, multiPlayerRows } from '../../../lib/game/multiPlayerRows'
 import type { RowWords } from '../../../lib/game/multiPlayerRows'
 import { DEFAULT_SLOTS, packSlots, sidesOf, startable, stepSlot } from '../../../lib/game/multiPlayerSlots'
@@ -43,6 +43,14 @@ const STEP: readonly FrontendSound[] = [
 ]
 /** DONE refused: entry 0x15 at 100 (0x42C095..0x42C099). */
 const REFUSED: FrontendSound = { name: 'CRUNCH', gain: 1 }
+
+/** The plates drawn, each blit stretched into its box. */
+function drawPlates(context: CanvasRenderingContext2D, art: SpriteSet, blits: readonly PlateBlit[]): void {
+  for (const { art: name, inset, x, y, width, height } of blits) {
+    const { image, width: across, height: down } = art.get(name)
+    context.drawImage(image, inset, inset, across - inset, down - inset, x, y, width, height)
+  }
+}
 
 export type MultiPlayerScreen = KindTwoScreen
 
@@ -69,6 +77,7 @@ export function initMultiPlayer(handlers: {
   onEscape: () => void
 }): MultiPlayerScreen {
   let slots: Slots = DEFAULT_SLOTS
+  const plates = slotPlates()
   return initKindTwo({
     canvas: byId<HTMLCanvasElement>('mp-screen'),
     title: MULTI_PLAYER_TITLE,
@@ -82,7 +91,12 @@ export function initMultiPlayer(handlers: {
       })),
     // Record 3's pig and turntable are not on this record — see the header.
     pig: false,
-    underlay: () => {},
+    underlay: (context, art) => drawPlates(context, art, plates.blits()),
+    onEnter: plates.enter,
+    onTick: (leaving) => {
+      if (leaving) plates.leave()
+      else plates.tick(slots)
+    },
     onStep: () => {},
     choose: (row, play) => {
       const slot = slotOf(row)
