@@ -92,7 +92,7 @@ const campQuery = (): TerrainQuery =>
 /**
  * A spot to fire from: dry and walkable, with dry, open ground for a long way
  * ahead along +z (heading 0) and no dummy anywhere near that line — a dummy coming
- * apart throws row 0, which is red, and water takes the shell without a blast.
+ * apart throws row 0, which is orange, and water takes the shell without a blast.
  */
 const clearRange = (): { x: number; z: number } => {
   const query = campQuery()
