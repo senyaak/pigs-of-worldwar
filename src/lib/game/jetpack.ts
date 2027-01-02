@@ -381,7 +381,6 @@ export function createJetpack(world: JetpackWorld, emit: Emit): Jetpack {
   const douse = (one: Pack): void => {
     const level = world.query.surface(one.x, one.z)
     const on = { x: one.x, y: level, z: one.z }
-    emit({ kind: 'splashed', at: on })
     emit({ kind: 'doused', at: on })
     one.vx = 0
     one.vy = 0

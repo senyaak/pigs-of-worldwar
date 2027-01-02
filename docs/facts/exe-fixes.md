@@ -1604,3 +1604,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/keyFrames.ts`, pinned by `unit/burstSweep.spec.ts`
   ([weapons/bursts.md](weapons/bursts.md)). A patch would take the direction from the
   step. None is written.
+- **A round in a pig is heard as a rumble.** The impact sound `I_BULIT1` is asked for at
+  volume 100 and a pitch of `rand & 7` (0x478925..0x478939), where every other call passes
+  a pitch near 100: a few hundredths of its recorded speed, never under 100 Hz
+  (0x43CB73..0x43CB86). Source: `weapons/fire/hit-by-projectile.md` § The sounds; #1563.
+  Built as the exe has it: `roundInPig` in `audio/battle.ts`, pinned by
+  `unit/roundSounds.spec.ts` R3 and `unit/voice.spec.ts`. A patch would ask for a pitch of
+  100 with the spread on it. None is written.

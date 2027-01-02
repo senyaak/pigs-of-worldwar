@@ -302,16 +302,14 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
    */
   const touch = (one: Missile, from: Point, way: FrameWay): boolean => {
     // WATER first: the water arm douses a2 3 and 4 whatever the speed
-    // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The splash
-    // comes first either way, as every projectile's does (lib/game/lobs.ts).
-    // The douse stops it dead where it touched, on the line (0x4A9EE0), and
+    // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The
+    // douse stops it dead where it touched, on the line (0x4A9EE0), and
     // sets the sink going (0x437D3B) — every kind the arm takes sinks, the
     // update's one kind test before the sink belonging to the height clamp
     // (`weapons/jetpack-doused.md` § The pack sinks and is gone, 0x435F6E).
     const { query } = world
     if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
       const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
-      emit({ kind: 'splashed', at: on })
       emit({ kind: 'doused', at: on })
       one.y = on.y
       one.vx = 0

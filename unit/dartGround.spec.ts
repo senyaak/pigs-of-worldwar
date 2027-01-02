@@ -1,7 +1,7 @@
 // PHASE 002 (domain) — a DART (17 MEDIC, 18 TRANQUILLISER) that ends on dry
 // ground: the landscape handler plays I_BULIT1 at 100/100 on the spot, and the
 // destructor puts down effect 0x3F, parameter row 17 — one small pale-green
-// ring. Not the `hitHard` pick of every other round. Pure, no Electron. A dart's
+// ring. Not the `hitHard` of a round on a building. Pure, no Electron. A dart's
 // other ends are unit/roundPuff.spec.ts's.
 //
 // `weapons/fire/water-skip.md` § What ends it, ground: state 2 → 6 (0x437F31),
@@ -100,7 +100,7 @@ for (const [skill, name] of [
     const events = fieldShot(skill)
     // exe: water-skip.md, 0x437BED..0x437BF5 and 0x437C7B — a dry tile ends it
     // (state 6, 0x437F31): once, where it stopped, with no water contact.
-    const grounded = of(events, 'dartGrounded')
+    const grounded = of(events, 'roundGrounded')
     expect(grounded).toHaveLength(1)
     expect(of(events, 'skimmed')).toHaveLength(0)
     expect(of(events, 'doused')).toHaveLength(0)
@@ -148,7 +148,7 @@ test('R2: the dart on dry ground leaves that ring where it stopped, gone on its 
   // The engine's wiring: `detonated` → the field's `roundOver` (lib/game/engine.ts).
   for (const one of of(events, 'detonated')) effects.roundOver(one.projectile, one.at)
   // exe: 0x432862, 0x432889, 0x4328A8 — Detonate reads the place as whole numbers.
-  const spot = burstPoint(of(events, 'dartGrounded')[0].at)
+  const spot = burstPoint(of(events, 'roundGrounded')[0].at)
   // exe: effects/stages.md — a stage of `when` 0 goes off on the effect's first tick.
   effects.update(FRAME_SECONDS)
   expect(effects.rings()).toBe(1)

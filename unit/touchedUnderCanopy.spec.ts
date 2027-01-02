@@ -264,6 +264,36 @@ test.describe('#1851 a drum touched under its parachute', () => {
   })
 })
 
+test.describe('#1696 R7 what a first touch under the canopy leaves', () => {
+  for (const [what, objects, met] of [
+    ['the ground', [pickup('CRATE1')], false],
+    ['a pig', [pickup('CRATE1')], true],
+    ['a hull', [tank, pickup('CRATE1')], false]
+  ] as const) {
+    test(`WHEN a crate meets ${what} THEN effect 6 puffs there, once`, { tag: '@nodata' }, () => {
+      const one = field([...objects])
+      if (met) stand(one.other)
+      send(one, 900)
+      const puffs: { x: number; y: number; z: number }[] = []
+      const known = new Set<object>()
+      one.until(() => {
+        for (const effect of one.engine.effects.all()) {
+          if (effect.dark.length === 0 || known.has(effect)) continue
+          known.add(effect)
+          puffs.push({ ...effect.at })
+        }
+        return one.engine.airDrops.falling() === 0 && puffs.length > 0
+      }, 'down')
+      const thud = one.heard.find((event) => event.kind === 'crateThud')
+      if (thud?.kind !== 'crateThud') throw new Error('no first touch')
+      // exe: 0x4663A0 → 0x4663CD on the ground, 0x4665F5 → 0x46661E on any body, whatever
+      // it is: effect 6 at the crate's own point.
+      expect(puffs).toEqual([thud.at])
+      expect(one.heard.filter((event) => event.kind === 'crateThud')).toHaveLength(1)
+    })
+  }
+})
+
 test.describe('#1631 a blast that reaches a pickup under its canopy', () => {
   interface Sweeper {
     what: string

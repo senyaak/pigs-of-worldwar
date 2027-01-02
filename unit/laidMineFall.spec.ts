@@ -356,7 +356,6 @@ for (const skill of [MINE, AP_MINE]) {
     for (let i = 0; i < 4; i++) frame(one)
     // exe: 0x437C8C → 0x437CCE — slower than 150 a frame: the douse
     expect(mine.doused).toBe(true)
-    expect(count(one.heard, 'splashed')).toBe(1)
     expect(count(one.heard, 'doused')).toBe(1)
     // exe: 0x435F8E..0x43600C — 25 frames of sinking, and its update returns
     // before the state machine that would arm it; then a destructor that skips
