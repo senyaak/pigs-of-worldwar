@@ -12,7 +12,7 @@
 // engine's own cursor stands — the same tween everything else on screen gets
 // (three/tween.ts).
 
-import { poseTurns, rootAt } from '../../../lib/game/clipPose'
+import { clipPose, rootAt } from '../../../lib/game/clipPose'
 import type { ClipFrames } from '../../../lib/game/clipPose'
 import { clipSeconds, loopedAt } from '../../../lib/game/clips'
 import { STEP_SECONDS } from '../../../lib/game/engine'
@@ -46,7 +46,7 @@ export function createWear(squad: Squad, clips: ClipFrames[]): Wear {
         // measure).
         const at = one.clipOnce || runs <= 0 ? Math.max(0, seconds) : loopedAt(seconds, runs)
         soldier.pose(
-          poseTurns({
+          clipPose({
             clip,
             seconds: at,
             overlay: framesOf(one.overlay),
