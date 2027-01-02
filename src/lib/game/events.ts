@@ -354,6 +354,9 @@ export type BattleEvent =
    * state machine (0x43699d), before it beds into the ground
    * (lib/game/mines.ts). */
   | { kind: 'mineArmed'; at: Point }
+  /** …and BEDDED into it, at the turn's end: `at` is its middle, where a dark puff
+   * goes up (0x437385, lib/game/mines.ts). One the pass refuses is `mineTripped`. */
+  | { kind: 'minePlanted'; at: Point }
   /** …and a pig has just LAID one, 35 or 36: `at` is the pig, whose place the
    * laying arm gives the sound (0x47B2F6, lib/game/lobs.ts). */
   | { kind: 'mineLaid'; at: Point }
@@ -677,7 +680,11 @@ export type BattleEvent =
    * lost on something, or an airship's drop touching its first thing. Only `Pig::Land`
    * asks after who it left on nothing (lib/game/battle/dropAndShove.ts). */
   | { kind: 'landed'; pig: PigId; at: Point; surface: number; dropped: boolean }
-  /** …or met WATER fast and flat, and skipped off it: the 0x0E spray and
+  /** A pig has gone into the WATER here, by a step, a fall, a flight, a canopy or a way
+   * out, or stepped out of it, `at` on the water line or the ground it is now on
+   * (0x470223, 0x46BDB6, 0x46BF2A; lib/game/waterCrossings.ts). */
+  | { kind: 'waterCrossed'; pig: PigId; at: Point }
+  /** …or a flying one met WATER fast and flat, and skipped off it: the 0x0E spray and
    * FT_MUD (lib/game/landing.ts `answerWater`; 0x470f1d, 0x470f42). */
   | { kind: 'pigSkipped'; pig: PigId; at: Point }
   /** …or met it slow or plunging, and went in with a squeal (0x470fb9). */

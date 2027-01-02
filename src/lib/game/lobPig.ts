@@ -17,8 +17,9 @@ import { answerContact } from './grenade'
 import type { Lobbed } from './grenade'
 import { PIG_MASS } from './pigContact'
 
-/** A pig in the air: jumping, falling, thrown, or just out of its canopy. */
-export interface AwakePig {
+/** A body of the pig's class in the air, which has no spin: a pig jumping, falling,
+ * thrown or just out of its canopy, or a vehicle thrown (lib/game/battle/lobbedThing.ts). */
+export interface AwakeMover {
   velocity(): Velocity
   /** Its pair, as its touches so far have left it. */
   material(): Bounciness
@@ -28,11 +29,13 @@ export interface AwakePig {
 
 /** A pig whose body is in the physics; `awake` null for one on its feet. */
 export interface PigBody {
-  awake: AwakePig | null
+  awake: AwakeMover | null
 }
 
-/** The contact of `shot` with `pig`: the lob's half answered, the pig's handed over. */
-export function givePig(shot: Lobbed, touch: Touch, pair: Bounciness, pig: AwakePig): void {
+/** The contact of `shot` with `pig`: the lob's half answered, the pig's handed over. A
+ * vehicle's mass is a pig's (`movement/projectile-contact.md` § The pairs a projectile
+ * meets). */
+export function givePig(shot: Lobbed, touch: Touch, pair: Bounciness, pig: AwakeMover): void {
   const velocity = pig.velocity()
   const before = { x: shot.vx, y: shot.vy, z: shot.vz }
   answerContact(shot, touch, pair, { velocity, mass: PIG_MASS })
