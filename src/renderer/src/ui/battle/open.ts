@@ -7,7 +7,7 @@ import { BodyModel } from '../../../../lib/game/detailLevel'
 import { buildQuery } from '../../../../lib/game/engine'
 import { createBus } from '../../../../lib/game/events'
 import type { PigId } from '../../../../lib/game/events'
-import { EXPLTIMS_ARCHIVE, PTP0, PTP1 } from '../../../../lib/game/explTims'
+import { EXPLTIMS_ARCHIVE, HEART, NUMBER_DIGITS, PTP0, PTP1 } from '../../../../lib/game/explTims'
 import { finalNames } from '../../../../lib/game/finalArmy'
 import { SHIPPED_PATCHES } from '../../../../lib/game/patches'
 import { opensOnCard } from '../../../../lib/game/pregameCard'
@@ -405,7 +405,8 @@ const open = async (
   if (!waterResult.ok) reportFailure(`opening ${name} without its water`, waterResult.error)
 
   // …and the spot laid under every pig, pickup and projectile (lib/game/shadow.ts),
-  // the flame and the grey puff the effects are made of, the prints the hooves leave
+  // the flame and the grey puff the effects are made of, the digits of a damage number
+  // and a heal's heart (lib/game/numberDigits.ts), the prints the hooves leave
   // (lib/game/hoofprint.ts) and the scorches of the projectiles
   // (lib/game/scorch.ts), out of one archive (lib/game/explTims.ts). Failing
   // an image costs what wears it and nothing else.
@@ -415,7 +416,7 @@ const open = async (
     LoadStage.Shadows,
     Promise.all([window.api.loadTims(EXPLTIMS_ARCHIVE), window.api.loadTims(CROSS_ARCHIVE)])
   )
-  if (!explTims.ok) reportFailure(`opening ${name} without shadows, its flames and puffs, hoofprints or scorches`, explTims.error)
+  if (!explTims.ok) reportFailure(`opening ${name} without shadows, its flames and puffs, damage numbers, hoofprints or scorches`, explTims.error)
   const explTim = (image: string, wearer: string): TimImage | null => {
     if (!explTims.ok) return null
     const found = explTims.images.find((one) => one.name === image)
@@ -431,6 +432,10 @@ const open = async (
   const shadow = explTim(SHADOW_IMAGE, 'shadows')
   const ptp0 = explTim(PTP0, 'the fire rain\'s flames, the flame throwers\' trail or a drum\'s sparks')
   const ptp1 = explTim(PTP1, 'a target marker, a chimney\'s smoke, gas or the coloured puffs')
+  const numbers = {
+    digits: NUMBER_DIGITS.map((image) => explTim(image, 'a digit of the damage numbers')),
+    heart: explTim(HEART, 'the hearts of a heal')
+  }
   const groundMarks = new Map(
     [...HOOFPRINT_IMAGES.map((image) => ({ image, wearer: 'some hoofprints' })), { image: SCORCH_IMAGE, wearer: 'scorches' }].flatMap(
       ({ image, wearer }) => {
@@ -504,7 +509,8 @@ const open = async (
   // announces, sound listens, the scene listens and draws. Built here rather
   // than inside any of them, because the moment one builds another they stop
   // being separable — which is what `npm run boundaries` checks.
-  state.sound?.dispose()
+  if (state.sound !== null) state.sound.dispose()
+  freeSound(core)
   const bus = createBus()
   // The training ground says so, because its end of mission is the sergeant's
   // rather than the closing track.
@@ -562,6 +568,7 @@ const open = async (
       shadow,
       ptp0,
       ptp1,
+      numbers,
       cross,
       groundMarks,
       soldiers,
@@ -671,10 +678,24 @@ export const putAway = (core: UiCore): void => {
   clear(core)
 }
 
-/** The view left with no battle in it. */
+/** The music the last battle left behind it, let go with the rest of its sound
+ * (lib/game/frontMusic.ts, `endsBattleMusic`). */
+export const freeSound = ({ state }: UiCore): void => {
+  if (state.soundLeft !== null) state.soundLeft.dispose()
+  state.soundLeft = null
+}
+
+/** The view left with no battle in it, and quiet but for the music
+ * (audio/battleSound.ts, `left`). */
 const clear = (core: UiCore): void => {
   const { hud, speech, state } = core
   unlink(core)
+  if (state.sound !== null) {
+    freeSound(core)
+    state.sound.left()
+    state.soundLeft = state.sound
+    state.sound = null
+  }
   state.scene?.dispose()
   state.scene = null
   state.game = null

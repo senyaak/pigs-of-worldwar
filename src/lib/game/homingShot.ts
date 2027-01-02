@@ -31,5 +31,6 @@ export const homingShot = (one: HomingState['missile']): HomingShot | null =>
         vz: fromExeSpeed(one.vz),
         // Doused, it sinks (lib/game/homing.ts `touch`, lib/game/waterSink.ts).
         sinking: one.sinking,
+        alpha: one.alpha,
         heading: headingOfYaw(one.yaw)
       }

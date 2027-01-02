@@ -79,7 +79,7 @@ test('a step on each ground asks for its own id, and its own cloud or none', { t
     }
     expect(cloud, `type ${type} throws a cloud`).not.toBeNull()
     if (cloud === null) continue
-    expect(cloud.colour, `type ${type}'s colour`).toEqual(colour)
+    expect(cloud.colours, `type ${type}'s colour`).toEqual(Array(20).fill(colour))
   }
   // exe: effects/hoof-puff.md, 0x475195 — anything past type 11 takes the
   // default arm, which is stone's, 0x2D.
@@ -196,7 +196,7 @@ test('#763 R2: at night only the water throws a cloud, and the rest roll nothing
     const [{ hoof }] = field.all()
     if (hoof === null) throw new Error('no hoof puff in the list')
     expect(hoof.id, `type ${type}'s id at night`).toBe(id)
-    expect(hoof.cloud === null ? null : hoof.cloud.colour, `type ${type} at night`).toEqual(id === 0x27 ? colour : null)
+    expect(hoof.cloud === null ? null : hoof.cloud.colours[0], `type ${type} at night`).toEqual(id === 0x27 ? colour : null)
     expect(rolls(), `type ${type}'s rolls at night`).toBe(id === 0x27 ? 60 : 0)
     // exe: 0x4890be — five updates, cloud or none.
     frames(field, 4)

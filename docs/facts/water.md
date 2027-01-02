@@ -82,6 +82,22 @@
   `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-douse.md § Step by
   step, 0x4A8955, 0x4A895A, 0x435FC5.
 
+- **A doused projectile fades out as it sinks**, from nearly solid. In flight
+  its alpha is 255. Once doused, its draw asks for five times the sink's count,
+  120 on the douse's own frame down to 0 on the 25th, and what is drawn goes a
+  sixth of the way there each frame, the fraction dropped: 232 of 255 on the
+  douse's own frame, 165 on the 5th, 114 on the 10th, 49 on the 20th, 24 on the
+  25th, and gone on the 26th. The draw asks no kind, so a round, a lob, a
+  missile and the jetpack's pack all fade; the figure over a lob does not.
+  `sinkAlpha` in `lib/game/sinkFade.ts`, a step of the sink at a time and not a
+  screen refresh, drawn by `three/meshFade.ts` on the sinking mesh's own copies
+  of its materials. `[exe]` weapons/fire/water-douse.md § Step by step,
+  0x45E1D2, 0x45E1DD..0x45E1F7; frontend/overlay-draw.md § The alpha is eased,
+  dll 0x1000D571..0x1000D597.
+- `[gap]` **A fading model shows its own far parts through its near ones**, a
+  missile's body through its fin: `three/meshFade.ts` writes no depth, where the
+  exe's library keeps its depth write on for everything (dll 0x1000638C).
+
 - **What was over it goes down with it**, a figure or a "!" as it stood at the
   splash, for 24 frames or until the water grid covers it
   ([weapons/projectile-mark.md](weapons/projectile-mark.md)). `[exe]`
@@ -121,12 +137,11 @@
   0x4368F5..0x436917, 0x436044..0x43614C.
 
 - **A dart that ends on dry ground plays I_BULIT1 at full volume and leaves a
-  small pale-green ring.** Not the impact noise of the other rounds: the
-  landscape handler sends both darts' kinds to an arm of their own, sound 0x1C
-  at 100/100 on the spot, and their destructor puts down effect 0x3F, parameter
+  small pale-green ring.** The sound is every gun's there, 0x1C
+  at 100/100 on the spot ([battle-sound.md](battle-sound.md) § A round arriving), and their destructor puts down effect 0x3F, parameter
   row 17, as it does however a dart ends but in water
-  ([effects.md](effects.md)). `lib/game/dart.ts` (`dartGrounded`, the sound),
-  `lib/game/roundPuff.ts` (the ring), `audio/battle.ts` (`dartGround`). `[exe]` weapons/fire/water-skip.md § What
+  ([effects.md](effects.md)). `lib/game/dart.ts` (`roundGrounded`, the sound),
+  `lib/game/roundPuff.ts` (the ring), `audio/battle.ts` (`roundGround`). `[exe]` weapons/fire/water-skip.md § What
   ends it, map 0x4381C4, 0x43806C..0x4380FC, 0x434D73. The ring goes down in
   the world update that finds the contact, where its step left the dart: the
   contact pump (0x4A8955) sets state 6 before the object loop, whose update

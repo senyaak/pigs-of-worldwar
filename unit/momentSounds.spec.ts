@@ -54,6 +54,11 @@ test('R1 a skill chosen clicks twice on the right: S_OPEN, then S_SELECT, both 9
   ])
 })
 
+test('#1333 R3 the menu driving in is one S_OPEN at 90/130 on the right', { tag: '@nodata' }, () => {
+  // exe: 0x492A5F — 0x43A780(96 S_OPEN, volume 90, pan 100, pitch 130)
+  expect(heard({ kind: 'menuOpened', first: 7 })).toEqual([{ name: 'S_OPEN', gain: 0.9, rate: 1.3, pan: 100 }])
+})
+
 test('a move of the cursor is one S_SELECT at 90/100 on the right', { tag: '@nodata' }, () => {
   // exe: 0x4930BF, 0x493164, 0x4931EB, 0x49328E — each of the four arms plays
   // 97 S_SELECT at volume 90, pan 100, pitch 100 (anim/moment-sounds.md § A skill chosen)

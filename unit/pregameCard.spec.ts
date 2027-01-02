@@ -25,6 +25,7 @@ import { DropLift } from '../src/lib/game/parachute'
 import { EMPTY_WORD, PREGAME_BAND_ALPHA, PREGAME_GREY, PregameItem, codeShown, opensOnCard, pregamePass } from '../src/lib/game/pregameCard'
 import type { PregameInput, PregameWord } from '../src/lib/game/pregameCard'
 import type { Action } from '../src/renderer/src/input/actions'
+import type { PigPlate } from '../src/renderer/src/contracts/overlay'
 import type { HudState } from '../src/renderer/src/ui/hud'
 import { dashboardAt, standInForTheBrowser } from './dashboardRecorder'
 import type { Drawn } from './dashboardRecorder'
@@ -242,7 +243,7 @@ test.describe('R6 PLAY THIS LEVEL', () => {
     heard.length = 0
     engine.battle.pregamePass(FIRE)
     // exe: 0x49695C..0x496C25 — the click, then the second StartGame.
-    expect(kinds()).toEqual(['pregameClicked', 'cameraReset', 'pregameClosed'])
+    expect(kinds()).toEqual(['pregameClicked', 'cameraReset', 'battleOpened'])
     expect(engine.snapshot().pregame).toBeNull()
     // exe: 0x496A19..0x496BAF — ten each of birds, bees and butterflies.
     const species = engine.animals.all().map((animal) => animal.species)
@@ -310,7 +311,7 @@ test.describe('R4, R5 the keys', () => {
     keys.controller.press('fire')
     // exe: 0x48F1A8 — the waiting player's last word opens at 0; 0x490429..0x490491.
     keys.poll()
-    expect(at.kinds()).toContain('pregameClosed')
+    expect(at.kinds()).toContain('battleOpened')
     // …and it is spent there: the canopies stay.
     at.step()
     keys.poll()
@@ -456,7 +457,7 @@ test.describe('R1, R6 the sound', () => {
       expect(clicks('pregameClicked')).toEqual([{ rate: 1 }])
       // exe: 0x496C58 — the empty range: nothing plays.
       expect(music.now().played).toEqual([])
-      bus.emit({ kind: 'pregameClosed' })
+      bus.emit({ kind: 'battleOpened' })
       await music.started()
       // exe: 0x496C25 — `rand() & 3 + 24`, clips 24..27.
       const { played } = music.now()
@@ -498,6 +499,18 @@ test.describe('R3 on the screen', () => {
     })
   }
 
+  const PLATED: PigPlate = {
+    x: 0,
+    y: 0,
+    depth: 4000,
+    name: 'NOBBY',
+    health: 50,
+    colour: [10, 20, 30],
+    poisoned: false,
+    frozen: false,
+    swimming: false
+  }
+
   const OVER_THE_BAND: Partial<HudState> = {
     pregame: { lit: PregameItem.Play, code: 'ABCDEFGHIJK' },
     eye: { x: 0, z: 0, heading: 0 },
@@ -514,6 +527,24 @@ test.describe('R3 on the screen', () => {
     expect(arts.slice(1)).toEqual(expect.arrayContaining(['clock01', 'clock04', 'iconpig']))
     // dll: 0x10008F5F — the words' bucket is nearer.
     expect(arts.indexOf('SMALL')).toBeGreaterThan(Math.max(arts.lastIndexOf('clock04'), arts.lastIndexOf('iconpig')))
+  })
+
+  test('a name plate is cut off at the band: behind it, and whole over its top edge', { tag: '@nodata' }, async () => {
+    const [mode] = DISPLAY_MODES
+    const top = mode.height - 115
+    const pigs = [{ ...PLATED, x: mode.width / 2, y: top + 40 }]
+    const plateOf = (drawn: Drawn[]): Drawn[] => drawn.slice(drawn.findIndex((one) => one.art === 'iconhart'))
+    const [heart] = plateOf(await dashboardAt(mode, { ...OVER_THE_BAND, pigs }))
+    expect(heart.y, 'the plate reaches into the band').toBeLessThan(top + 95)
+    // exe: 0x45BAF8, dll 0x1000F3DA — the band is drawn first at depth 0; dll
+    // 0x1000DF00, 0x1000F3EF — a plate is behind it, so cut out of its 95 lines.
+    expect(heart.within).toEqual([
+      { x: 0, y: 0, width: mode.width, height: top },
+      { x: 0, y: top + 95, width: mode.width, height: 20 }
+    ])
+    // exe: 0x45B959, 0x45BEC5 — the pause draws no band, and nothing is cut.
+    const [paused] = plateOf(await dashboardAt(mode, { ...OVER_THE_BAND, pigs, paused: true }))
+    expect(paused.within).toBeUndefined()
   })
 
   test('nothing of the card is drawn while the pause is up', { tag: '@nodata' }, async () => {

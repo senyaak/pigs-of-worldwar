@@ -100,15 +100,13 @@
     than the pig's own feet. Walking up a bank at something level with the crest
     the two differ by the slope times the pig's radius, and CAMP's abutment came
     out 65 against an envelope of 64 — a wall by one unit.
-  - **what holds a pig up is its own BODY resting on something** — half its
-    length, 196 (`PIG_HOLD` in `lib/game/obstacles.ts`), where the exe's is its
-    box's 80: #1301 — so it is held while any part of it is over the edge,
-    the way a box on a ledge is. That was tried the other way, by the feet
-    alone, and the TUTORIAL says no: the gap is 512, a running jump carries 493,
-    and by the feet the step is impossible at any launch the exe gives, while by
-    its length it is 512 less 196 either side (the box's 80 would do too). The cost is that a pig stands up to
-    196 out over a drop before it falls, which is what a box on a ledge does in
-    a solver that cannot tip it. A tilted piece holds it by the exe's box (above).
+  - `[exe]` **what holds a pig up is its own BOX over something**, 80 each way along the
+    world's axes (`movement/walk-off.md`, 0x47956F, 0x4795B2;
+    `movement/collision-box.md`): its middle stands at most 80 past an edge square to
+    the world, and a turned box holds it by the corner, 113 out. `heldAt` in
+    `lib/game/obstacles.ts` answers for the walk, the landing, the turn's end and the
+    computer's water test alike; `unit/edgeHold.spec.ts`. By the feet alone CAMP's gap could
+    not be jumped: it is 512, and a running jump carries 493.
   - **whether a pig is IN the water is the ENGINE's to say**, not the tile's.
     Two other domains were asking the landscape and both got it wrong the moment
     CAMP's deck crossed the water line: the bank played a SPLASH and the camera
@@ -140,7 +138,10 @@
   JUMPABLE.** Nothing covers x −1536..−1024 between its two deck sections, so
   the walk ends in the air — which is what the tutorial's own JUMP THE GAP line
   is for (`gtext` clip 18, `tutorial/notes.md`). It has to be taken from the
-  lip: the spec walks to −1172, jumps, and lands at −1665 on the far deck.
+  lip, x −1024, and asked for a step before nothing holds the pig: its box holds it to
+  −1104, the frame the jump is asked on still walks its 52, and a step past the edge is
+  a fall with no jump ([movement.md](movement.md)). Asked for at −1042 it leaves at
+  −1094 and comes down at −1587, on the far deck (`e2e/002/ramp.spec.ts`).
 
   **The jump's own numbers are not the problem and were re-read to be sure.**
   The forward impulse fires ONCE, at a count of three exactly — `[esi+0x20C]` counts

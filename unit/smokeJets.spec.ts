@@ -1,5 +1,5 @@
 // PHASE 002 (domain) — the BAZOOKA's blast is parameter row 1: a near-black cloud,
-// two grey bursts and a five-way fan of smoke jets, and no red fireball. Pure, no
+// two grey bursts and a five-way fan of smoke jets, and no orange fireball. Pure, no
 // Electron.
 //
 // Every number is out of the original's effect table (0x4D61E8, scaled by
@@ -65,15 +65,16 @@ test('a bazooka round goes off as effect 0x53, which reads row 1', { tag: '@noda
   field.blast(AT, 0x53)
   for (let i = 0; i < 3; i++) field.update(FRAME_SECONDS)
   const effect = carried(field.all())
-  expect(effect.clouds.map((one) => one.colour)).toEqual([[3, 2, 0]])
+  expect(effect.clouds.map((one) => one.colours[0])).toEqual([[3, 2, 0]])
   expect(effect.jets).toHaveLength(5)
   expect(heads(effect)).toHaveLength(15)
-  // …and 0x54 is still the grenade's red fireball, with no jets at all.
+  // …and 0x54 is still the grenade's orange fireball, with no jets at all. Its green is
+  // the middle roll of 0 to 14 here (exe: effects/cloud.md, 0x489843..0x489855).
   const grenade = createEffectField(() => 0.5)
   grenade.blast(AT, 0x54)
   for (let i = 0; i < 3; i++) grenade.update(FRAME_SECONDS)
-  expect(carried(grenade.all()).clouds.map((one) => one.colour)).toEqual([
-    [16, 0, 0],
+  expect(carried(grenade.all()).clouds.map((one) => one.colours[0])).toEqual([
+    [15, 7, 0],
     [4, 3, 0]
   ])
   expect(carried(grenade.all()).jets).toHaveLength(0)

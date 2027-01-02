@@ -287,6 +287,14 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
   is drawn after every bucket (dll 0x10004AEE). The words, in a nearer one, lie
   over the band (dll 0x10008F5F). While the pause is up neither band nor words are
   drawn: it is another arm of the same switch (0x45B959, 0x45BEC5).
+- `[exe]` **A name plate is cut off at the band's top edge**
+  (`turns/pregame-card.md` § What lies over what). The plates are up for the
+  whole flight (0x4A0E78..0x4A0E9B). The band is drawn before them at depth 0
+  (0x45BAF8; dll 0x1000F3DA) and a plate's lines and arrow are behind it (dll
+  0x1000DF00, 0x1000F3EF), so nothing of one shows in the band's 95 lines, not
+  even darkened, and the part over the edge shows whole.
+  `behindPregameBand` in `ui/hud/pregameCard.ts`; `unit/pregameCard.spec.ts`,
+  `e2e/002/plates-under-paint.spec.ts`.
 - `[exe]` **The keys** (0x490976..0x490B71): LEFT and RIGHT move the light with
   the pause menu's click, stop at the ends, and do nothing held together; FIRE
   takes the lit item with the same click. They are read

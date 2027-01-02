@@ -45,13 +45,14 @@ import { HEIGHT_SCALE, TerrainQuery } from '../../src/lib/game/terrain'
 import { boxOf, isSolid } from '../../src/lib/game/obstacles'
 import { isTilted } from '../../src/lib/game/ramps'
 import {
+  NEAR_SIDE,
   crossedBy,
   crossedTowards,
   crosses,
   sightBlockers,
   silhouetteOf
 } from '../../src/lib/game/seeThrough'
-import { PIG_HEIGHT, PIG_HOLD } from '../../src/lib/game/obstacles'
+import { PIG_HEIGHT } from '../../src/lib/game/obstacles'
 import { advance, advanceUntil, holdClock } from '../heldClock'
 import { openBattle } from '../load'
 
@@ -200,7 +201,7 @@ test('R1 (#1342): a wall, a tree or a piece of scenery before the pig is drawn w
     const between = crossedTowards(
       blockers,
       eye,
-      silhouetteOf(eye, { x, y: query.height(x, z), z }, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2)
+      silhouetteOf(eye, { x, y: query.height(x, z), z }, PIG_HEIGHT, PIG_SIDE, NEAR_SIDE)
     )
     const names = between.map((id) => CAMP.find((one) => one.id === id)!.name)
     expect(names.some((name) => hider.test(name)), `${what} is before the pig, not ${names.join(', ')}`).toBe(true)
@@ -266,7 +267,7 @@ test('R3 (#1342): with the patch on the app fades the house round a pig inside i
   const down = (at: { x: number; y: number; z: number }): typeof at => ({ x: at.x, y: -at.y, z: -at.z })
   const query = new TerrainQuery(parsePmg(mapFile('CAMP.PMG')))
   const body = { x: INDOORS.x, y: query.height(INDOORS.x, INDOORS.z), z: INDOORS.z }
-  const faded = crossedTowards(blockers, down(camera), silhouetteOf(down(camera), body, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2))
+  const faded = crossedTowards(blockers, down(camera), silhouetteOf(down(camera), body, PIG_HEIGHT, PIG_SIDE, NEAR_SIDE))
   const around = Array.from({ length: 32 }, (_, i) => (i * Math.PI) / 16)
   const eyes = [0, 100, 300, 600, 1000]
     .flatMap((up) =>
@@ -344,7 +345,7 @@ test('a RAMP is never in the way, and only what COVERS the pig fades', () => {
     return crossedTowards(
       blockers,
       eye,
-      silhouetteOf(eye, body, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2)
+      silhouetteOf(eye, body, PIG_HEIGHT, PIG_SIDE, NEAR_SIDE)
     )
   }
 
@@ -357,7 +358,7 @@ test('a RAMP is never in the way, and only what COVERS the pig fades', () => {
   // very same box counts as being in front of him.
   const { eye, body } = look(beside)
   expect(
-    crossedTowards(blockers, eye, silhouetteOf(eye, body, PIG_HEIGHT, PIG_SIDE, PIG_HOLD / 2), 256),
+    crossedTowards(blockers, eye, silhouetteOf(eye, body, PIG_HEIGHT, PIG_SIDE, NEAR_SIDE), 256),
     'the old margin is what faded it'
   ).toContain(dummy.id)
 })

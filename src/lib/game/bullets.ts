@@ -377,6 +377,14 @@ export interface Bullets {
   clear(): void
 }
 
+/** Dry ground is a round's end apart from every other hard one, by its own noise
+ * (`roundGrounded`). */
+type RoundOver = ShotEnd | 'ground'
+
+/** The two shotguns' kinds, whose pellets are heard in a pig for the first of the shot
+ * alone (0x4788CF..0x4788EA). Every other kind is heard each time it lands. */
+const FIRST_PELLET_HEARD: ReadonlySet<Projectile['kind']> = new Set([18, 19])
+
 export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   const flying: Shot[] = []
   /** The DARTS among them, by the shot's name: what their frame step keeps
@@ -433,7 +441,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
 
   /** The ground and the water under a round that is not a dart: at its middle, or as
    * its own `body` touches them where the sweep put it back. */
-  const landscape = (shot: Shot, body: SolidBody | null): ShotEnd | null => {
+  const landscape = (shot: Shot, body: SolidBody | null): 'ground' | 'water' | null => {
     // **WATER PUTS A ROUND OUT.** The landscape handler's water arm is the
     // same one a grenade meets (0x437bfb, lib/game/waterContact.ts), and
     // every gun's round but the two darts' (17, 18) is a kind it douses
@@ -469,7 +477,13 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
       if (world.mines.tread(shot.x, shot.z, TrippedBy.Round)) {
         emit({ kind: 'mineTripped', at: { x: shot.x, y: ground, z: shot.z } })
       }
-      return 'hard'
+      // …and its noise there, which a flame and the ROCKET have none of (bytes 11, 33
+      // and 34 of 0x4381C4).
+      const row = projectileOf(shot.skill)
+      if (row !== null && !isFlame(row.kind) && !goesOffOnTouch(row.kind)) {
+        emit({ kind: 'roundGrounded', at: { x: shot.x, y: shot.y, z: shot.z } })
+      }
+      return 'ground'
     }
     return null
   }
@@ -662,6 +676,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, round: true })
         if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by: shot.owner, gibbed: true })
       }
+      // …and what is heard of the round in the pig, an absorbed one's too: only a
+      // shotgun's pellets are silent behind the first (0x4788CF..0x4788EA).
+      if (struck === 0 || row === null || !FIRST_PELLET_HEARD.has(row.kind)) {
+        emit({ kind: 'roundInPig', at: { x: shot.x, y: shot.y, z: shot.z } })
+      }
       // A TRANQUILLISER DART's round leaves the pig FROZEN: its arm ORs bit 2
       // in after the damage is paid (0x47893E, past `TakeDamage` at
       // 0x478835), so a pig it kills is frozen as it dies (`weapons/medic.md`
@@ -735,10 +754,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
 
   /** Resolve one bullet where it now is: WHAT it ended in, or null for
    * still flying — 'flesh' is a pig, 'water' a round the water put out,
-   * 'hard' everything else that stops a round, and the difference is a
-   * different impact noise (audio/battleAudio.ts). A DART meets the landscape in
+   * 'ground' dry ground, 'hard' everything else that stops a round. A DART meets the landscape in
    * lib/game/dart.ts, and only `meets` here. */
-  const land = (shot: Shot, from: Point, way: FrameWay): RoundEnd | null => {
+  const land = (shot: Shot, from: Point, way: FrameWay): RoundEnd<RoundOver> | null => {
     const shape = shapeOf(shot)
     if ('point' in shape) {
       const over = answered(shot, null, pointMeets(shot, from, way, standingBy(shot, shot, SUBSTEP)))
@@ -769,9 +787,9 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * whatever the body is: the mine in the tile, the noise, the water's splash. Dry ground
    * spends the round (0x437F31), and then only a pig is hurt; water does not (0x437CCE),
    * and whatever it touched is (`weapons/fire/body-and-ground.md`). */
-  const answered = (shot: Shot, own: SolidBody | null, reached: readonly Standing[]): RoundEnd | null => {
+  const answered = (shot: Shot, own: SolidBody | null, reached: readonly Standing[]): RoundEnd<RoundOver> | null => {
     const ground = landscape(shot, own)
-    const body = meets(shot, reached, () => ground === 'hard')
+    const body = meets(shot, reached, () => ground === 'ground')
     const left = { x: shot.x, y: shot.y, z: shot.z }
     if (ground !== null) return { end: ground, body, left }
     return body && { end: body, body: null, left }
@@ -844,7 +862,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
    * a laid mine or a droplet (0x43845C), while neither contact handler has a
    * sound for it (bytes 11 and 33 of 0x4381C4 and 0x43856C are 6). On a PIG it
    * is heard beside the round's own noise in the body, which is the pig's
-   * (0x478939). The water's douse goes past the arm (0x4328C9).
+   * (`roundInPig`). The water's douse goes past the arm (0x4328C9).
    *
    * `body` is what the same step's sweep met beside the ground or the water that ended
    * it, and its noise is heard after theirs, as it would be alone: the ROCKET's touch
@@ -1054,12 +1072,11 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
         let body: Struck | null = null
         /** Where its destructor finds it, when something stopped it. */
         let left: Point | null = null
-        /** Whether the arm that ended it played its own sound. */
+        /** Whether the arm that ended it has answered for its sound: dry ground has
+         * (`roundGrounded`), and for the rest it is a hard end. */
         let ownSound = false
         if (flight) {
-          // A DART flies the exe's frames, and its life never ends it. Dry
-          // ground ends it with a sound of its own, told by
-          // `dartGrounded` (lib/game/dart.ts); for the rest it is a hard end.
+          // A DART flies the exe's frames, and its life never ends it.
           const ended = flyDart(shot, flight, delta, dartWorld, emit)
           ownSound = ended?.end === 'ground'
           done = ended === null ? null : ended.end === 'ground' ? 'hard' : ended.end
@@ -1073,7 +1090,8 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
           // is 160 across. Its life does not end it, a flame's aside
           // (lib/game/roundFlight.ts).
           const ended = flyRound(shot, row.kind, delta, SUBSTEP, (from, way) => land(shot, from, way))
-          done = ended === 'air' || ended === null ? ended : ended.end
+          ownSound = ended !== 'air' && ended?.end === 'ground'
+          done = ended === 'air' || ended === null ? ended : ended.end === 'ground' ? 'hard' : ended.end
           body = ended === 'air' || ended === null ? null : ended.body
           left = ended === 'air' || ended === null ? null : ended.left
         }

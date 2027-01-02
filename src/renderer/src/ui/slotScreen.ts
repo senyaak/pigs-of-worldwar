@@ -283,17 +283,19 @@ function initSlotScreen(
   const advance = (): void => {
     if (phase === 'leaving') {
       walkRecord(true)
-      // The panel rolls shut and the plates park mid-shade; only once the
-      // panel is home does the screen drop back out the bottom (0x42639C).
-      panel.goTo(0)
+      // The panel rolls shut, once whatever it was walking to is reached
+      // (0x426410), and the plates park mid-shade; only from the tick that
+      // finds the panel home does the screen drop back out the bottom
+      // (0x42639C, 0x426427), the widgets walking after it.
+      if (!panel.walking()) panel.goTo(0)
       plates.forEach((plate) => plate.goTo(1))
-      panel.tick()
-      plates.forEach((plate) => plate.tick())
       if (panel.frame() === 0 && launch(y, START.y, LEAVING) && leavingTo) {
         const go = leavingTo
         leavingTo = null
         queueMicrotask(go)
       }
+      panel.tick()
+      plates.forEach((plate) => plate.tick())
       return
     }
 

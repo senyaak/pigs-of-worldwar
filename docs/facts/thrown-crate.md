@@ -61,7 +61,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   0x489AAA). Any other blast wakes it, one with no force too. What a blast takes off
   it is [pickup-damage.md](pickup-damage.md)'s.
 - `[exe]` **A wreck's crate is passed by until it has touched something**
-  (0x49AFDC, cleared at 0x466530 and 0x4662E5).
+  (0x49AFDC, cleared at 0x466530 and 0x4662E5), a thrown lob among the rest.
 
 ## How it flies and where it ends
 
@@ -94,6 +94,10 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   (0x4651A9..0x4651BF): a defect of the exe ([exe-fixes.md](exe-fixes.md)). A wreck's
   crate too. Past ±15871 it goes up instead
   ([pickup-damage.md](pickup-damage.md) § Past the outer line).
+- `[exe]` **A thrown lob pushes it**, whatever woke it and for as long as it is in the air,
+  and comes off it itself (0x413160; [shell-contacts.md](weapons/shell-contacts.md)). A crate
+  or a drum still under its canopy loses that first (0x4665B1..0x466649). `pickupsMetByLob` in
+  `lib/game/battle/lobbedThing.ts`, `unit/lobThing.spec.ts`.
 - `[exe]` **The turn waits for it**, flying (0x415428) and sinking (0x4648F2).
 - Wherever it lies is where everything else has it: what a pig walks into, the
   computer's search and its collision copy (`ObstacleField.changes`), the
@@ -169,6 +173,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 ## Not built yet
 
 - `[gap]` Another body that is awake is passed through: a loose piece, a second
-  crate or a vehicle in the air (#1345), a projectile (#929).
+  crate or a vehicle in the air (#1345), a projectile but a thrown lob
+  (#929; [shell-contacts.md](weapons/shell-contacts.md)).
 - `[gap]` A pig under a canopy is passed over (#1586).
 - `[gap]` What stood on it when it was woken is not told (0x4A9800): #939.

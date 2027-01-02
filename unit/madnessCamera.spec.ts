@@ -98,7 +98,10 @@ test.describe('R1 at the pop, a pig caught', () => {
 
   test('a pig in the air is followed first, and the mad one once that has come down', { tag: '@nodata' }, () => {
     const one = caught()
-    const [, last, flyer] = one.others
+    const [first, last, flyer] = one.others
+    // The other mad pig is healed: on a hop of its own when the flyer is let go, it
+    // would be the next pig in the air to be followed (0x4A0258..0x4A0307).
+    one.engine.madness.cure(first.id)
     const canister = one.engine.grenades.all()[0]
     one.until('the last of the fuse', () => one.engine.grenades.at()[0].fuse < 0.3)
     expect(canister.sink).toBeNull()
@@ -174,6 +177,7 @@ test('R1 ground up to 7500 from the pig on the camera\'s side makes the view cli
     height: ridge,
     surface: ridge,
     aloft: () => false,
+    lastMove: () => 0,
     motion: () => ({ vx: 0, vy: 0, vz: 0 }),
     walkingHome: () => false,
     inside: () => false,

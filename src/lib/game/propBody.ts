@@ -28,8 +28,9 @@
 // the impulse as well (`AwakeBody`).
 //
 // `[gap]` Another body that is itself awake is not met: another loose piece or
-// pickup (#1345), a projectile (0x40F180's awake arm, #929), a pig under a canopy
-// (#1586), a hull a pig walking home has thrown.
+// pickup (#1345), a projectile (0x40F180's awake arm, #929; a thrown lob meets the body
+// by its own step, lib/game/lobThing.ts), a pig under a canopy (#1586), a hull a pig
+// walking home has thrown.
 //
 // Pure, game space, Y-down, world units one to one; units a FRAME.
 
@@ -139,6 +140,15 @@ export function inertiaOf(box: Oriented, mass = PROP_MASS): Inertia {
       return out
     }
   }
+}
+
+/** The impulse taken by one of these, at `lever` from its centre (slot +0x2C, 0x4104E0):
+ * whole in its travel, by its share in its spin, the share going down a step first. */
+export function pushProp(body: PropBody, lever: Vec, impulse: Velocity, inertia: Inertia): void {
+  if (body.share > SHARE_LEAST) body.share = Math.fround(body.share - SHARE_STEP)
+  const after = takeImpulse(body, lever, impulse, inertia, body.share)
+  body.velocity = after.velocity
+  body.spin = after.spin
 }
 
 /** The turn one frame of `spin` makes (0x4147D0). */
@@ -259,11 +269,7 @@ export function stepProp(body: PropBody, bodies: readonly NearBody[], ground: Fl
       const after = { x: v.x - took.x / PIG_MASS, y: v.y - took.y / PIG_MASS, z: v.z - took.z / PIG_MASS }
       awake.struck(after, Math.hypot(closing.x, closing.y, closing.z), approachOf(closing))
     }
-    if (impulse === null) continue
-    if (body.share > SHARE_LEAST) body.share = Math.fround(body.share - SHARE_STEP)
-    const after = takeImpulse(body, lever, impulse, inertia, body.share)
-    body.velocity = after.velocity
-    body.spin = after.spin
+    if (impulse !== null) pushProp(body, lever, impulse, inertia)
   }
   return { bodies: bumped, ground: down === null ? null : down.point, speeds: speeds.reverse() }
 }

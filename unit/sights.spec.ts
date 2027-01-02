@@ -1,12 +1,11 @@
-// PHASE 002 (domain) - down the SIGHTS: the zoom, and the sights holding still.
+// PHASE 002 (domain) - down the SIGHTS: the zoom, the layers and the view key.
 //
 // The ZOOM is the exe's: 0x20 a frame, for skills 11 and 64 only, to the limit the
 // scope's ray sets (0x1000 with nothing down the sights; unit/scopeZoom.spec.ts), and
 // the aim STEP is divided by `(0x1000 - zoom) >> 12` on the way out of
 // `[game+0x300]` so the sights get finer as they close in (0x495ecc, 0x495bc1).
 //
-// There is NO TREMOR: with no key and no stick the sights do not move. The stick
-// down the sights is unit/scopeStick.spec.ts.
+// The stick down the sights is unit/scopeStick.spec.ts, the sway unit/sway.spec.ts.
 
 import { test, expect } from '@playwright/test'
 
@@ -34,24 +33,6 @@ test('only the two zooming skills zoom, and they creep to the cap', { tag: '@nod
   // Letting the sights go winds it back out.
   updateZoom(zoom, 1000, false, NOTHING_HIT)
   expect(zoom.value).toBe(0)
-})
-
-test('with no key and no stick the sights hold still: there is no tremor', { tag: '@nodata' }, () => {
-  // exe: weapons/fire/aim-view-input.md § What ELSE that handler does - `Pig::Aim`
-  // (0x46a7f0), the shot's angle (0x47a2b6), the rifle cam (0x4a2e30), the
-  // camera's shake (0x4a0520) and the engine's random walk (0x49e030) searched
-  // and cleared; and a stick at rest reads 0 on the PC, its dead centre wide
-  // (frontend/analog-input.md, 0x44C81B, 0x45D953..0x45D981).
-  const sights = createSights()
-  sights.rearm(SKILL.RIFLE)
-  sights.setHeld(true)
-  const frame = { holding: SKILL.RIFLE, mayAct: true, firing: false, turning: 0, walkKeys: false, pairs: NO_PAIRS, stick: STILL_STICK, delta: 1 / 25, ray: NOTHING_HIT }
-  const at = sights.angle()
-  for (let step = 0; step < 250; step++) {
-    expect(sights.turnStep(frame)).toEqual([])
-    sights.advance(frame)
-  }
-  expect(sights.angle()).toBe(at)
 })
 
 test('a weapon brings its own LAYER, and only two of them have an aim view', { tag: '@nodata' }, () => {

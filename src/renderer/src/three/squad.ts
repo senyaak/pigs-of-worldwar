@@ -15,7 +15,8 @@ import type { Pig } from '../../../lib/game/game'
 import { restingY } from '../../../lib/game/locomotion'
 import type { TerrainQuery } from '../../../lib/game/terrain'
 import type { Pig as PigMesh } from './pig'
-import type { Quat } from '../../../lib/game/quaternion'
+import { createPoseBones } from './poseBones'
+import type { ClipPose } from '../../../lib/game/clipPose'
 import { buildWholePig } from './pigBodies'
 import type { BodyArt, BodyArts, PigBodies } from './pigBodies'
 import { bodyNames, classArt } from './soldiers'
@@ -70,14 +71,14 @@ export interface Soldier {
    * turn it is (lib/game/scanner.ts, HIDDEN_CLASSES). */
   readonly side: number
   /**
-   * Wear this pose: one parent-relative turn per bone, in HIR order.
+   * Wear this pose, its `root` the body's own offset (three/poseBones.ts).
    *
    * The ENGINE works it out — which clip, how far into it, the weapon channel
    * laid over the top and every convention behind them (lib/game/bonePose.ts)
    * — because where a bone ends up is what a blade sweeps through and where a
    * muzzle points. This writes it onto three's bones and lets the GPU skin.
    */
-  pose(turns: readonly Quat[], root: { x: number; y: number; z: number }): void
+  pose(pose: ClipPose, root: { x: number; y: number; z: number }): void
   /**
    * DRAW it standing here — the drop-in's height mid-air, the acting pig's off
    * the locomotion state, or a point interpolated between two steps of it.
@@ -196,10 +197,6 @@ export function fieldSquad(
     // already, so only the mesh moves across.
     const node = mesh.group.children[0]
     root.add(node)
-    /** Where the ROOT bone sits in the bind pose — the body's own per-frame
-     * offset is added to this rather than replacing it (pig.HIR gives the pig's
-     * own root (0,0,0), but nothing here should depend on that). */
-    const bind0 = mesh.bones[0]?.position.clone() ?? new THREE.Vector3()
     const soldier: Soldier = {
       pig,
       mesh,
@@ -210,19 +207,7 @@ export function fieldSquad(
       nation: art.nation,
       hat: hat !== null,
       side: sideOf.get(pig.id) ?? 0,
-      pose(turns, root) {
-        const count = Math.min(turns.length, mesh.bones.length)
-        for (let bone = 0; bone < count; bone++) {
-          const { x, y, z, w } = turns[bone]
-          mesh.bones[bone].quaternion.set(x, y, z, w)
-        }
-        // The body's own offset goes on the ROOT bone, on top of its bind place,
-        // which is what the library does with it (`_d3d.dll` 0x1001223f writes
-        // the primary channel's own root record beside the bones). Every bone is
-        // its child, so the whole pig carries it.
-        const root0 = mesh.bones[0]
-        if (root0) root0.position.set(bind0.x + root.x, bind0.y + root.y, bind0.z + root.z)
-      },
+      pose: createPoseBones(mesh.bones),
       place(x, y, z, heading) {
         // DRAWING, and only that. The pig's own position is the engine's and
         // is written by the rules that move it — this used to write it back
