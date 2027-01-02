@@ -44,9 +44,9 @@
 // exe another pig's plain landing throws the rider, whose body is out of the physics
 // (0x47C877), and a canopy in the air is lost with its pig thrown (0x470C70)
 // (#1777).
-// `[gap]` A pig stands up to 196 past an edge here, the exe's 80 (`PIG_HOLD`,
-// lib/game/obstacles.ts, #1301): what holds it up there holds it up here too, or it
-// would be thrown and put back for ever.
+// What a pig stands on holds it up here too, by the walk's own test (`standOn`,
+// lib/game/obstacles.ts), which takes a box whose side only touches: or a pig right on
+// that line would be thrown and put back for ever.
 
 import type { GroundUnder } from '../boxGround'
 import { originY } from '../body'
