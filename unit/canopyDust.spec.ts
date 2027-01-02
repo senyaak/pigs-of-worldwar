@@ -167,7 +167,10 @@ test("UNCHANGED a canopy lost on a side raises that routine's own one ring", { t
   // A wall as tall as the drop, its side 5 into the pig's.
   const wall = standing(1, { x: AT.x + 80 - 5 + 256, z: AT.z }, { across: 512, tall: 9000 })
   const one = rig({ objects: [wall] })
-  stepUntil(one, () => rings(one).length > 0)
+  // The canopy's loss, not any ring: the thrown pig's hard landing raises one of its own.
+  const lost = (): boolean =>
+    one.heard.some((event) => event.kind === 'landed' && event.pig === one.pig.id && event.dropped)
+  stepUntil(one, lost)
   // exe: 0x471B35, in 0x471A10.
   expect(rings(one)).toHaveLength(1)
   expect(one.heard).toContainEqual(expect.objectContaining({ kind: 'landed', pig: one.pig.id, dropped: true }))

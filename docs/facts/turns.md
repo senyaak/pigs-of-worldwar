@@ -568,7 +568,8 @@
   `unit/canopyLanding.spec.ts`, `e2e/002/canopy-on-deck.spec.ts`.
 - `[exe]` **A canopy's dry landing raises one ring of dust at the feet**, effect
   0x1E (0x4719B9), at any speed and on any surface: an opening drop, an arrival and
-  a let-go jetpack's pilot, on the ground, on an object and on a pig, where it
+  a let-go jetpack's pilot (57 SPECIAL OPS's pig too, whose canopy is not built:
+  senyaak/pigs-of-worldwar#828), on the ground, on an object and on a pig, where it
   landed and before it is thrown off (`parachute/object-landing.md` § Landed). A plain
   landing's ring does not follow it: the landscape's callback takes one arm or the
   other (0x4770D0..0x477246). In water there is none (0x471BE0). `dropLanded` in
