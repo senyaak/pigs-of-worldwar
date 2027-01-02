@@ -264,7 +264,8 @@
   SHOCKWAVE's (0x47CCDA), whatever force and reach each has. All on its first frame: two
   clouds of a hundred in (6,2,0), eight pale blue-grey (10,12,14) particles thrown up and
   four rust (17,6,0). Each sprite of the clouds is a dim red-brown, and two hundred of
-  them added at one point burn to white, amber at the edge, until they part.
+  them added at one point come to amber and yellow until they part;
+  the white in the middle is the eight pale puffs over them.
   `DEATH_BLAST` in `lib/game/effects.ts`; `unit/deathBlast.spec.ts`.
 - **A death in the water is row 8.** `[exe]` Effect 0x5B, which alone reads it (0x4688F4;
   `effects/rows.md`, § Row 8): twenty (12,12,12) particles that rise and eight grey ones on

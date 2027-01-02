@@ -380,7 +380,7 @@ export const ROCKET_EFFECT: HitEffect = {
  *
  * Four live stages, all on the first frame: **two clouds of a hundred** and two
  * bursts, a pale blue-grey one thrown up and a rust one, no ring. A sprite of the clouds
- * is a dim red-brown, and two hundred added at one point burn to white before they part.
+ * is a dim red-brown, and two hundred added at one point come to yellow before they part.
  *
  * | stage | frame | |
  * | ----- | ----- | - |
