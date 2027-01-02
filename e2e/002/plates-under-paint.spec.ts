@@ -143,7 +143,7 @@ test('MISSION ACCOMPLISHED! is over the plate of the pig it meets', async ({ app
 
   // The tour's cut to the front of the next survivor (0x490F7F), nearer and so
   // higher on the screen, its plate across the words.
-  const watching = (): Promise<number | undefined> => page.evaluate(() => window.pow?.debug?.ending()?.watching)
+  const watching = (): Promise<number | null | undefined> => page.evaluate(() => window.pow?.debug?.ending()?.watching)
   const first = await watching()
   await advanceUntil(page, 'the next survivor', async () => (await watching()) !== first, 2_200)
   await advanceUntil(page, 'the plates in', async () => (await hud(page)).plates === FULLY_IN, 1_000)

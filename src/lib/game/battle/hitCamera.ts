@@ -58,6 +58,8 @@ export const createHitCamera = (core: BattleCore): HitCamera => {
       state.visited = pig
     },
     respawned(pig) {
+      // …the ending's tour too: with no pig it goes on from the list's head.
+      if (state.ending?.watching === pig.id) state.ending.watching = null
       if (state.visited !== pig || state.hurtWatch !== null) return
       state.visited = null
       shotCamera.letGo()

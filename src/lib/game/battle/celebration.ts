@@ -42,7 +42,6 @@ export const celebrate = (core: BattleCore): void => {
     pig.holding = null
     anim.overlay(pig, -1, 0)
   }
-  state.endingPig = game.pigAtTheEnd()
   for (const side of winners(core)) {
     for (const pig of side.pigs) {
       if (pig.gone || game.waiting(pig)) continue
