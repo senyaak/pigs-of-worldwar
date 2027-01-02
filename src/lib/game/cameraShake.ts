@@ -19,8 +19,11 @@
 // has the one stream for everything (`rand`, 0x4AE3E0). Here a camera is a screen's: a
 // battle with no window has none, and two screens draw at their own rates.
 //
-// **A network battle shakes nothing** (0x4A0520..0x4A0527): its scene hands no blast
-// here (three/battle/listeners.ts).
+// **It is a bang's SOUND that asks for it**, the one caller (0x43AE06): `E_1` or
+// `E_1000P` as it is placed (audio/ears.ts), and no blast by itself.
+//
+// **A network battle shakes nothing** (0x4A0520..0x4A0527): its scene hands no bang
+// here (three/battle/soundWorld.ts).
 //
 // **A picture falls between two steps**, so what is drawn is a throw partway: it
 // grows over the step after it, as everything that moves in steps is drawn

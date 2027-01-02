@@ -25,7 +25,7 @@ const HIGH = { x: 0, y: -100_000, z: 0 }
 /** What an entry is, by what it carries: a parent draws nothing of its own. */
 const kindOf = (one: Effect): string => {
   const carried = [
-    ...one.clouds.map((cloud) => `cloud ${cloud.colour.join(',')}`),
+    ...one.clouds.map((cloud) => `cloud ${cloud.colours[0].join(',')}`),
     ...one.jets.map(() => 'jet'),
     ...one.rings.map((ring) => `ring ${ring.colour.join(',')}`),
     ...(one.smoke.length > 0 ? [`burst ${one.smoke.length}`] : []),

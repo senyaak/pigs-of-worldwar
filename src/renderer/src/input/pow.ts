@@ -139,8 +139,8 @@ export interface DebugHooks {
   smoke(): number
   /** …and how many sprites its fireball has (three/effects.ts). */
   fire(): number
-  /** Each of those sprites as last drawn: WORLD space, with its cloud's authored
-   * colour and age (three/effects.ts). */
+  /** Each of those sprites as last drawn: WORLD space, with the colour it wears, five
+   * bits a channel, and its cloud's age (three/effects.ts). */
   fireball(): { x: number; y: number; z: number; colour: [number, number, number]; age: number }[]
   /** Show those sprites as last laid out, or hide them, and nothing else
    * (three/effects.ts). */
@@ -200,6 +200,15 @@ export interface DebugHooks {
   /** Every pig still smoking, by id, and the exe frames it has left
    * (lib/game/hurtSmoke.ts). */
   smoking(): { pig: number; left: number }[]
+  /** Lay the damage numbers and their hearts out as they are, or as if none
+   * were up (three/damageNumbers.ts). */
+  paintNumbers(live: boolean): void
+  /** Each number's point as last drawn: WORLD space, with what it says and its
+   * age… */
+  numbers(): { x: number; y: number; z: number; value: number; style: 'damage' | 'heal'; age: number }[]
+  /** …and each heart, with its age, drawn width and the colour it was drawn in,
+   * 0..1. */
+  hearts(): { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Lay the target markers out as they are, or as if none were up
    * (three/targetMarkerArt.ts). */
   paintTargetMarker(live: boolean): void
@@ -799,11 +808,11 @@ declare global {
         close(): void
       }
       /** BATTLE RESULTS after a battle that is not the campaign, put up
-       * directly over `results` (ui/battleResults.ts): `paint` draws it at
-       * once, `drawn` is what it says, `exits` the ways it was left since it
+       * directly over `results` (ui/battleResults.ts), as after a battle on
+       * one machine unless `network`: `paint` draws it at once, `drawn` is what it says, `exits` the ways it was left since it
        * was opened, `close` goes to the menu. */
       results?: {
-        open(page: ResultsPage, results: BattleResults): Promise<void>
+        open(page: ResultsPage, results: BattleResults, network?: boolean): Promise<void>
         paint(): void
         drawn(): ResultsDrawn | null
         exits(): PageExit[]
@@ -862,8 +871,7 @@ declare global {
       teamScreen?: BarScreenView & { machinery(): KindTwoMachinery }
       /** PLEASE NAME YOUR TEAM (ui/nameScreen.ts). `selected` is the exe's own
        * cursor — an index into the alphabet, or one of the three keys past its
-       * end — and `type` is the remake's keyboard, which the original has no
-       * way to offer. */
+       * end — and `type` is a letter or SPACE of the keyboard. */
       nameScreen?: BarScreenView & { typed(): string; type(character: string): void }
       /** The PLAYER screen — the eight pigs and START MISSION
        * (ui/playerScreen.ts). `selected` is 0..7 a pig, then START. */

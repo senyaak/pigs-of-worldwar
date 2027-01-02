@@ -24,6 +24,7 @@ import type { Lobs } from '../src/lib/game/lobs'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { terrain } from './fixture'
+import { waterSounds } from './listening'
 
 /** 19 GRENADE: kind 24, a sphere of 64 (lib/game/grenade.ts). */
 const GRENADE = 19
@@ -89,6 +90,8 @@ test('R1, R2: a grenade skimming at 200 along and 60 down is kicked up 41 and ke
   bounceLob(responded, FLAT, 4, lobBounce(ROW))
   firstFrame(lobs)
   expect(count(heard, 'skimmed')).toBe(1)
+  // exe: 0x437E5D — FT_MUD, and no other sound of the water (#1252).
+  expect(waterSounds(heard)).toEqual(['FT_MUD'])
   // R1 — exe: weapons/fire/water-skip.md, 0x437ed6..0x437f0b: 208.8 in all,
   // `ftol` 208, divided by five as integers, 41 — ADDED up (Y-down here).
   expect(shot.vy).toBeCloseTo(responded.vy - fromExeSpeed(41), 6)
@@ -107,6 +110,8 @@ test('R3: a grenade meeting water while RISING gets no sound, no spray and no ki
   firstFrame(lobs)
   expect(count(heard, 'skimmed')).toBe(0)
   expect(count(heard, 'doused')).toBe(0)
+  // exe: 0x437E68 — past every sound of the water's (#1252).
+  expect(waterSounds(heard)).toEqual([])
   expect(shot.doused).toBe(false)
   // No kick of 80 (a fifth of its 402): the climb is the arrival's, and the
   // response does nothing to a contact already leaving (0x4141F4..0x414203).

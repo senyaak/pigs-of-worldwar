@@ -7,7 +7,8 @@ key events in a spec** — that tests a parallel path, and a broken keybinding
 would still pass. Use `e2e/controller.ts`. The one exception is a spec whose
 SUBJECT is the keyboard, and there are two: `e2e/001/mapchain.spec.ts`, and
 `e2e/001/controls.spec.ts`, whose capture binds a physical key; each says so
-in its own words.
+in its own words. With no window, `unit/nameKeys.spec.ts` is another: the
+letters typed on NAME ENTRY are keys and no action (`input/nameKeys.ts`).
 
 **ONE keydown is ONE action, and one action reaches ONE view.** Every view
 binds its own map on the same `window` gated on being the view that is up, and
@@ -265,10 +266,9 @@ the stick letting go never lets go of a key.
   and 64, which scales the step by what is left of it and holds it to at
   least 1 (0x495EF3..0x495F2B, 0x496178..0x4961F9). Any walk key down, a
   cancelling pair included, and the stick is not read (0x495E7A).
-- `[exe]` **There is no tremor down the sights**: with no key and no stick
-  nothing moves the aim (`weapons/fire/aim-view-input.md`), and a PC stick at
-  rest reads 0 (0x44C81B). The remake's old tremor, a stand-in for a stick
-  that was never at zero, is gone.
+- `[exe]` **Down the rifle cam the sights sway by themselves**
+  ([weapons/sights-sway.md](weapons/sights-sway.md)); a PC stick at rest adds
+  nothing to it, reading 0 (0x44C81B).
 - `[exe]` **In the targeting view the stick moves the cursor**, after the
   keys and while no walk key is down: three times X halved across, three
   times Y halved and negated along the view's yaw, 189 a frame at a full

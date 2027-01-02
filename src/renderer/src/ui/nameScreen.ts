@@ -49,6 +49,7 @@ import type { Font } from './font'
 import { NamePhase, REST, nameMotion } from './nameMotion'
 import { controller } from '../input/controller'
 import { MENU_BINDINGS } from '../input/actions'
+import { listenNameKeys } from '../input/nameKeys'
 import { trackRows } from './mouseRows'
 import { loadSprites } from './sprites'
 import type { SpriteSet } from './sprites'
@@ -202,8 +203,8 @@ export interface NameScreen {
   labels(): string[]
   values(): (string | null)[]
   flipping(): boolean
-  /** The remake's own keyboard — `[deliberate]`, like the mouse on the menu.
-   * The original has only the grid. */
+  /** A letter or SPACE of the keyboard: its cell pressed, and the cursor on OK
+   * (0x42E440..0x42E4F8). Any other character types nothing. */
   type(character: string): void
   layout: NameLayout
 }
@@ -319,6 +320,17 @@ export function initNameScreen(handlers: {
     else if (action === 'menuEscape') navigate(handlers.onEscape)
   })
   controller.bindKeyboard(() => visible, MENU_BINDINGS)
+
+  /** A key that types. Its route asks nothing of the entrance: the cell's press
+   * wants only the record shown to be the current one (0x42AF61..0x42AF69). */
+  const type = (character: string): void => {
+    if (!visible || motion.phase() === NamePhase.Leaving || motion.phase() === NamePhase.Gone) return
+    const next = typeCharacter(entry, grid, nameMax(), character)
+    if (next === null) return
+    entry = next
+    bank.play(KEYPRESS.name, { gain: KEYPRESS.gain })
+  }
+  listenNameKeys(() => visible, type)
 
   /** The keyboard's cells as mouse boxes, in CURSOR order, box index = cursor
    * index, the three keys after the alphabet exactly as the cursor space has
@@ -591,13 +603,7 @@ export function initNameScreen(handlers: {
     labels: () => [feText(TITLES[naming])],
     values: () => [entry.name],
     flipping: () => motion.phase() !== NamePhase.Here,
-    type(character) {
-      if (!visible || motion.phase() !== NamePhase.Here) return
-      const next = typeCharacter(entry, grid, nameMax(), character)
-      if (next === entry) return
-      entry = next
-      bank.play(KEYPRESS.name, { gain: KEYPRESS.gain })
-    },
+    type,
     layout
   }
 }

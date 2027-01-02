@@ -58,6 +58,27 @@ export function drawPregameBand(context: CanvasRenderingContext2D, width: number
   context.fillRect(0, height - band.up, width, band.height)
 }
 
+/** What `draw` paints, cut off at the band's edges: the name plates lie behind
+ * the band, drawn before them at depth 0, and nothing of one shows through it
+ * (0x45BAF8; dll 0x1000F3DA, 0x1000DF00, 0x1000F3EF). */
+export function behindPregameBand(
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  draw: () => void
+): void {
+  const { band } = PREGAME_LAYOUT
+  const top = height - band.up
+  const under = top + band.height
+  context.save()
+  context.beginPath()
+  context.rect(0, 0, width, top)
+  context.rect(0, under, width, height - under)
+  context.clip()
+  draw()
+  context.restore()
+}
+
 /** The words over it, whose bucket is nearer than the band's (0x10008F5F). */
 export function drawPregameWords(
   context: CanvasRenderingContext2D,

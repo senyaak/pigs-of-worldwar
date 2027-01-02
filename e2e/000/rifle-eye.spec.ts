@@ -8,7 +8,7 @@
 
 import { expect, test } from '@playwright/test'
 
-import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, standAt } from '../bench'
+import { OFF_THE_LINE_Z, benchInstalled, inHand, openBench, pressFire, standAt, stepUntil } from '../bench'
 import type { Bench } from '../bench'
 import { GAME_DIR } from '../launch'
 import { STEP_SECONDS } from '../../src/lib/game/engine'
@@ -23,9 +23,10 @@ test.skip(!benchInstalled(), `no game at ${GAME_DIR}`)
 
 const aimOf = ({ engine }: Bench): number => engine.battle.view().aimAngle
 
-/** The rifle out and the sights up, aimed at `aim` and held there. */
+/** The rifle out and the sights up, aimed at `aim` and held there: in a network
+ * game, where the sway does not take them off it (0x47FC21). */
 async function sightsAt(aim: number): Promise<Bench> {
-  const bench = await openBench()
+  const bench = await openBench({ networkGame: true })
   const { engine } = bench
   inHand(bench, SKILL.RIFLE)
   engine.battle.setSighting(true)
@@ -71,9 +72,9 @@ function breathOf(bench: Bench): Eye[] {
   })
 }
 
-/** Where the breath starts from, its hip unturned and its body lowest. */
+/** At the top of the breath, where its clip starts and the exe's table is taken. */
 const restedEye = (bench: Bench): Eye =>
-  breathOf(bench).reduce((least, eye) => (Math.abs(eye.aside) > Math.abs(least.aside) ? eye : least))
+  breathOf(bench).reduce((top, eye) => (eye.up > top.up ? eye : top))
 
 /** DIFFERS: every pig's body stands this much higher over its feet than the exe's,
  * which puts the model's origin 65 and half the clip's own offset over them
@@ -110,15 +111,44 @@ test('R2: the sniper’s zoom stops at the distance from that same eye', async (
   expect(at(limit - 115)).toBeLessThan(at(limit))
 })
 
-test('R3: a breath lifts the view by no more than 1.5', async () => {
+for (const skill of [SKILL.RIFLE, SKILL.SNIPER_RIFLE]) {
+  test(`#1862 R5: the round of ${skill} flies to what the cross was on, however the sights have swayed`, async () => {
+    const bench = await openBench()
+    const { engine, pig, dummies } = bench
+    for (const dummy of dummies) standAt(bench, dummy, dummy.position.x, OFF_THE_LINE_Z)
+    inHand(bench, skill)
+    const from = pig.heading
+    engine.battle.setSighting(true)
+    for (let step = 0; step < 4 / STEP_SECONDS; step++) engine.update(STEP_SECONDS)
+    const { eye, aimAngle } = engine.battle.view()
+    if (eye === null) throw new Error('the sights are not up')
+    const [pitch, yaw] = [(aimAngle * 2 * Math.PI) / 4096, pig.heading]
+    expect(aimAngle, 'the aim swayed').not.toBe(0)
+    expect(yaw, 'the heading swayed').not.toBe(from)
+    pressFire(bench)
+    stepUntil(bench, () => engine.shots.live().length > 0, 'the round leaves')
+    const [round] = engine.shots.live()
+    // Carried on to 3000 in front of the eye, and how far it is there from the middle
+    // of the view. exe: weapons/fire/sights-sway.md § The shot goes where the picture
+    // showed, 0x47A2B6 — along the view's own line, from the gun and not from the eye.
+    const way = { x: Math.sin(yaw) * Math.cos(pitch), y: -Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) }
+    const out = (at: Point): number => (at.x - eye.x) * way.x + (at.y - eye.y) * way.y + (at.z - eye.z) * way.z
+    const speed = Math.hypot(round.vx, round.vy, round.vz)
+    const on = 3000 - out(round)
+    const at = { x: round.x + (round.vx / speed) * on, y: round.y + (round.vy / speed) * on, z: round.z + (round.vz / speed) * on }
+    const off = Math.hypot(at.x - eye.x - way.x * 3000, at.y - eye.y - way.y * 3000, at.z - eye.z - way.z * 3000)
+    // Within the breath and the firing clip's own hand: under half of a pig's half width.
+    expect(off, 'off the cross at 3000').toBeLessThan(40)
+  })
+}
+
+test('R3: a breath lifts the view by no more than 1.5 and moves it no other way', async () => {
   const seen = breathOf(await sightsAt(0))
   const swing = (of: (eye: Eye) => number): number => Math.max(...seen.map(of)) - Math.min(...seen.map(of))
   // exe: _d3d.dll 0x10011A80 — of the standing clip only where the root is, up and down alone.
   expect(swing((eye) => eye.up)).toBeLessThanOrEqual(1.5)
   expect(swing((eye) => eye.up), 'it does breathe').toBeGreaterThan(0)
-  // KNOWN SHORT: the exe's goes 0 forward and 0 to the side. Ours turns the arms by
-  // the standing clip's hip as well (lib/game/clipPose.ts), which #1918 owns;
-  // the exe takes the aim clip's alone (0x10011ABA).
-  expect(Math.round(swing((eye) => eye.ahead))).toBe(3)
-  expect(Math.round(swing((eye) => eye.aside))).toBe(5)
+  // exe: _d3d.dll 0x10011ABA — the arms' angles are the aim clip's alone.
+  expect(swing((eye) => eye.ahead)).toBeLessThan(0.1)
+  expect(swing((eye) => eye.aside)).toBeLessThan(0.1)
 })

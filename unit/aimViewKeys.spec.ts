@@ -94,6 +94,8 @@ async function scene(skill: number): Promise<Scene> {
     bus: createBus(),
     onChanged: () => {},
     query: terrain(flat),
+    // Nobody's sights sway in a network game (0x47FC21): what moves is the keys'.
+    networkGame: true,
     computer: () => false
   })
   const skills = { open: () => false } as unknown as SkillMenu

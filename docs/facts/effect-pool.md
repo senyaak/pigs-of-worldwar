@@ -99,10 +99,32 @@ Every effect of a battle, drawn or not, lives in one of fifty slots
   (0x489DDE..0x489E06). `lib/game/damage.ts`, `unit/damageNumbers.spec.ts`.
 - `[exe]` **A heal lays a heart round it on every sixth of its first sixty frames**:
   type 5, 100 over it and −50..+49 from it on x and on z, two rolls for the place
-  (0x48B92D..0x48B9B2, setter 0x486CF3). `[gap]` They are laid and rolled, and not
-  drawn: the dashboard draws one heart beside the number (`ui/hud/numbers.ts`). Its
-  letters and their size are the remake's too; the exe's are `expltims`' digits,
-  sized by its age and the distance (0x489CCB..0x489D16, 0x489E7A..0x489EA5)
-  ([#1710](https://github.com/senyaak/pigs-of-worldwar/issues/1710)).
+  (0x48B92D..0x48B9B2, setter 0x486CF3). Each is up for twenty, climbs the faster the
+  longer it is up, swells from nothing and wears `heart`, a square of the world like any
+  particle's ([effects.md](effects.md)). Its red asks for more than a byte at the ages 5,
+  10 and 15 and keeps the byte alone, 31, 15 and 0, so it is all but dark for its first
+  three frames and brightest at the fourth, 242 (0x489D75..0x489D90).
+- `[exe]` **A hit's number is in the hurt pig's colour**, the record of its skin that its
+  name is in too ([nations.md](nations.md)), five bits a channel (0x487C33..0x487C73);
+  what is no pig, a target, a building or a vehicle, has the first, green (0x48DA59,
+  0x43F75D, 0x49A2A5); a heal's is red, (25, 0, 5) of 31, whoever the pig is (0x487C19).
+  It says the whole points and no sign. A hit of under one point has no number
+  (0x467B4B), a heal of any has (0x46806E).
+- `[exe]` **Its digits are `expltims`' `num0`..`num9`, in pixels round its point's pixel**
+  (`effects/damage-number-draw.md`). A digit is `(10 + age/10) × 6000` over twice the
+  depth, whatever the screen and the lens, and never under 10 (0x489CCB..0x489D16,
+  0x489E7A..0x489EA5). The row stands half a digit to the left of the point and half a
+  digit over it (0x489EAA..0x489EBE, `_d3d.dll` 0x1000F292). Each digit is added three
+  times over (0x489F01..0x489F75), so a young number is full in every channel that is 14
+  of 31 or more: the first record's green comes to (150, 255, 150) over black, a pale
+  green.
+- `[exe]` **It is drawn through everything of the world farther than 76 units from the
+  eye, and the dashboard hides it**: a digit has one depth, 76 from the eye (`_d3d.dll`
+  0x1000F3EF). `lib/game/numberDigits.ts`, `three/damageNumbers.ts`;
+  `unit/numberDigits.spec.ts`, `e2e/002/damage-number.spec.ts` on the canvas.
+- `[gap]` **Over the black bars of the barrel view it does not show.** In the exe it
+  shines over them, since they are at its own depth (`library/sights-art.md` § The overlay
+  among the dashboard's pieces); here the dashboard's canvas covers it.
+  [#1936](https://github.com/senyaak/pigs-of-worldwar/issues/1936).
 - The beat after a blow waits a second for a number, `NUMBER_WAIT`: the remake's own,
   until #1189 says what the exe waits on. No other wait counts one.

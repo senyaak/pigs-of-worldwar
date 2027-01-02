@@ -36,8 +36,8 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   (0x42D88C..0x42D948), in the exe with the entry's lock still set (§ Not built
   yet). IPX, or an address
   confirmed, goes on to NETWORK: GAMES. `lib/game/network/address.ts`.
-- `[exe]` **The games**: up to seven, each `<user>'s Game`, then
-  `- HOST GAME -` (0x429876..0x4298B5). The search runs on entry and then
+- `[exe]` **The games**: up to seven, each `<user>'s Game` in capitals, then
+  `- HOST GAME -` (0x42976A..0x429792, 0x429835). The search runs on entry and then
   every 5 s, or every hour once a TCP/IP address was confirmed
   (0x42F00B..0x42F01C). The menu stands still while a search runs (0x4605F9).
 - `[exe]` **Joining and hosting.** A game chosen is joined, and the PLAYER
@@ -68,7 +68,11 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   of the four slots has a lamp, `light1` when out and `light3` when lit, 38
   tall, drawn once straight and once mirrored. A slot a player holds also has a
   22 × 17 nation tab. The players' names go in kind 22's four boxes, cut at 16
-  characters (0x460CBF..0x460D29). `ui/network/playersScreen.ts`.
+  characters (0x460CBF..0x460D29) and in capitals (0x429759..0x429765,
+  0x429835). `ui/network/playersScreen.ts`.
+- `[exe]` **The capitals are the print's alone**: a to z only, an accented
+  letter staying as it is (0x431DA1..0x431DA9). The name is sent and kept as
+  it was. `lib/game/network/capitals.ts`, `unit/networkLobby.spec.ts`.
 - `[exe]` **Read each second** (0x42EF05..0x42F002). A lamp is lit while its
   player is on this screen: READY lights the sender's slot, NOT READY puts it
   out (0x461006..0x46103A). Two players with the same nation: the newcomer
@@ -124,6 +128,17 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 - `[exe]` **After a battle** the host returns to the level list and the
   others to their PLAYER screen. The game opens to newcomers again
   (0x47E49F..0x47E4A1).
+- `[exe]` **BATTLE RESULTS offers no RETRY after a network battle**, and ESC
+  there does what SPACE does: the page closes, the host is on MULTI-PLAYER
+  SELECT LEVEL and a joiner on the PLAYER screen, the game still held, and no
+  battle starts (`frontend/network-results-esc.md`, 0x4845B4, 0x485208,
+  0x427207). The pad's ACTION the same (0x4852AB). It goes by the battle having
+  been a network game's, not by the game still being held. The survival page's
+  backdrop is `multipl2`, whose right-hand key box is empty (0x483D2B); the
+  death match page has `overlay` over `[ESCAPE] RETRY` at (457, 441)
+  (0x484FBD). The other machines are told nothing. `ui/battleResults.ts`,
+  `ui/resultsRoad.ts`; `unit/networkResults.spec.ts`,
+  `e2e/001/battle-results.spec.ts`.
 
 ## Not built yet
 
@@ -139,5 +154,3 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
 - `[gap]` **What a joiner sees when the host leaves** was not measured
   (`frontend/network-lobby.md`, the open question). Here the joiner's game is
   lost. The read is senyaak/pigs-disasm#975.
-- `[gap]` **ESC (replay) on the results page of a network game** is not read.
-  Here it replays the battle on this machine alone. The read is senyaak/pigs-disasm#976.

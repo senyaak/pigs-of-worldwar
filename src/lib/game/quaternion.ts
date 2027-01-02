@@ -51,6 +51,9 @@ export function multiply(a: Quat, b: Quat): Quat {
   }
 }
 
+/** The turn that takes a unit quaternion's back. */
+export const inverse = (q: Quat): Quat => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
+
 /** The short way round, which is what an animation between two keyframes is. */
 export function slerp(a: Quat, b: Quat, t: number): Quat {
   if (t <= 0) return a

@@ -289,9 +289,13 @@ test('#457 R1 R2 the computer\'s turn opens on a hum and the MUSIC; the player\'
   const heard = (): Promise<string[]> => page.evaluate(() => window.pow!.debug!.sounds())
   await expect.poll(() => bankArrived(page)).toBe(true)
 
-  // The player's turn: no music asked, and no hum (its pig speaks instead).
+  // The player's turn: no music of its own, and no hum (its pig speaks instead).
   await expect.poll(() => hud(page)).toMatchObject({ turn: 1, side: "TOMMY'S TROTTERS" })
-  expect((await music()).played, 'no music on the player\'s turn').toEqual([])
+  // What has played is the battle's opening, one of the event stings
+  // (exe: turns/pregame-card.md, 0x496C25).
+  const { played: opening } = await music()
+  expect(opening, 'no music of the player\'s turn\'s own').toHaveLength(1)
+  expect([24, 25, 26, 27]).toContain(opening[0])
   const beforeMachine = (await heard()).length
   await skipTurn(page)
 
@@ -303,14 +307,13 @@ test('#457 R1 R2 the computer\'s turn opens on a hum and the MUSIC; the player\'
     .toContain(BATTLE_SOUNDS.ready.sound)
   // …and its side's music steps. The track is fetched and decoded before it
   // sounds, so it lands a beat into the turn it belongs to.
-  await expect.poll(async () => (await music()).clip !== null, { timeout: 15_000 }).toBe(true)
+  await expect.poll(async () => (await music()).clip, { timeout: 15_000 }).toBe(8)
   const first = await music()
   // exe: speech/pigs.md § The MUSIC — the set is the skin: LIBERATE's enemy
   // is the French (e2e/002/battle.spec.ts), skin 2, set 8..11; a side's first
   // turn opens on the first of its four, since the exe plays the counter's
   // clip and THEN steps it.
-  expect(first.played, 'the French computer\'s first of four, and nothing before it').toEqual([8])
-  expect(first.clip).toBe(8)
+  expect(first.played, 'the French computer\'s first of four, and nothing but the opening before it').toEqual([...opening, 8])
   // Clip N is the MCI pair (N+3, N+4), so the file is Track{N+3} (0x43b4c0).
   expect(first.track).toBe('MUSIC/Track11.ogg')
 
@@ -320,7 +323,7 @@ test('#457 R1 R2 the computer\'s turn opens on a hum and the MUSIC; the player\'
   await expect
     .poll(() => hud(page), { timeout: machineTurn, message: 'the machine plays its own turn' })
     .toMatchObject({ turn: 2, side: "TOMMY'S TROTTERS" })
-  expect((await music()).played, 'no music on the player\'s second turn').toEqual([8])
+  expect((await music()).played, 'no music on the player\'s second turn').toEqual([...opening, 8])
 
   expect(app.errors()).toEqual([])
 })

@@ -31,6 +31,7 @@ import type { HoofPuffArt } from '../hoofPuffs'
 import type { ColouredPuffArt } from '../colouredPuffArt'
 import type { HurtSmokeArt } from '../hurtSmokeArt'
 import type { TargetMarkerArt } from '../targetMarkerArt'
+import type { NumberArt } from '../damageNumbers'
 import type { ChimneySmokeArt } from '../chimneySmokeArt'
 import type { MineArt } from '../mineArt'
 import type { MarkArt } from '../projectileMarks'
@@ -97,6 +98,7 @@ export interface SceneCore {
   colouredPuffArt: ColouredPuffArt
   /** …and the marker a placed target leaves (three/targetMarkerArt.ts). */
   targetMarkerArt: TargetMarkerArt
+  numberArt: NumberArt
   /** …and the smoke of a chimney (three/chimneySmokeArt.ts). */
   chimneySmokeArt: ChimneySmokeArt
   airDrops: Engine['airDrops']

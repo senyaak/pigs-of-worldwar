@@ -63,6 +63,9 @@ const flat = (place: Place): boolean =>
  * cuts (0x43A61F). */
 const positional = (place: Place): boolean => POOL[place] !== Pool.Ring
 
+/** The two sounds that shake the camera, 12 and 13 of the bank. */
+const BANGS: ReadonlySet<Ask['sound']> = new Set(['E_1', 'E_1000P'])
+
 /** One sound asked for, every roll already made, on the exe's scales. */
 export interface Ask {
   sound: string
@@ -201,8 +204,8 @@ export function createEars(
       const kept = ducked(ask.volume, parts.speaking())
       let volume = kept
       let pan = ask.pan ?? 0
+      const at = flat(ask.place) ? null : aside(from)
       if (!flat(ask.place)) {
-        const at = aside(from)
         if (at === null) {
           console.warn(`${ask.sound} was played from nowhere and is not heard`)
           return NOT_SOUNDING
@@ -238,6 +241,10 @@ export function createEars(
           free(from)
           held.push(from)
         }
+        // …and one of the two bangs shakes the camera, by how far off it is alone:
+        // how loud it was asked for makes no difference, and one past the
+        // falloff's end shakes it too (0x43ADDD..0x43AE06).
+        if (at !== null && world !== null && BANGS.has(ask.sound)) world.shake(at.distance)
       }
       return {
         tune(to, pitch) {

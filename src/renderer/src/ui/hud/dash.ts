@@ -9,10 +9,6 @@ import type { CardFonts } from './pregameCard'
 import type { ScreenTriangle } from './sights'
 
 export interface DashState {
-  /** The same letters painted the heal's own colour — the pink a heal's number
-   * comes up in (lib/game/damage.ts) — and the heart beside it. */
-  healFont: Font | null
-  healHeart: Sprite | null
   /** The battle's big letters as its text object draws them, 45 tall
    * (`BATTLE_STRETCH`, ui/font.ts), for the chat line. */
   lineFont: Font | null
@@ -52,8 +48,6 @@ export interface DashState {
 }
 
 export const createDashState = (): DashState => ({
-  healFont: null,
-  healHeart: null,
   lineFont: null,
   plateFont: null,
   plateOutline: null,

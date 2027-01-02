@@ -120,6 +120,8 @@ export interface BattleState {
    * up in `handOver`, or, on a turn something comes down on, the frame
    * `arriving` falls. */
   wasDropping: boolean
+  /** The battle has started (lib/game/battle/opening.ts). */
+  opened: boolean
   /** START OF GAME waits for a still world before the first turn's card goes up:
    * the battle started with a generated level's pigs not landed yet
    * (lib/game/battle/openingWait.ts). */
@@ -223,7 +225,7 @@ export interface BattleState {
   clockOut: boolean
   /** What a run-out in a mine's clip leaves up through the four seconds after it,
    * the exe's `[game+0x517]` and `[game+0x518]` (0x49004E, 0x4901E3): the end of a
-   * jump in them is the turn's. A door lowers it (0x49432E..0x494340;
+   * jump in them is the turn's, launched or not. A door lowers it (0x49432E..0x494340;
    * lib/game/battle/runOut.ts). */
   endsWithMove: boolean
   /** The mine being laid, from its press to the step after its clip's end, and
@@ -418,6 +420,7 @@ export const createState = (
   askedOn: null,
   faulted: false,
   wasDropping: true,
+  opened: false,
   openingWaits: false,
   pregame: null,
   arriving: false,

@@ -140,7 +140,8 @@ export interface ScorchWorld {
  * 3. Out, when the pig is in state 5, 6, 7 or 8, or its burst flag is up
  *    (0x477E1A..0x477E4B). The damage of step 1 has just cleared that flag on
  *    any pig it reached (0x467BEE, `damage/hit-cancels-attack.md`), so it
- *    turns nobody away here.
+ *    turns nobody away here. The squeal (0x477E7C..0x477EA5) is past this: a pig in
+ *    the air makes none.
  * 4. Otherwise the body is lifted `TOSS_LIFT` and thrown `tossVelocity` along
  *    the bearing from the droplet to the pig (0x44E8E0 at 0x477F7E), and
  *    knocked down — state 5, clip 38 (0x470C70 at 0x477FDF).
@@ -160,9 +161,10 @@ export function scorch(
   by: Pig['id'] | undefined
 ): void {
   const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+  const aloft = world.aloft !== undefined && world.aloft(pig)
   const hurt = (amount: number): void => {
     const outcome = hurtPig(pig, amount, world.training, emit)
-    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true })
+    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, droplet: true, ...(aloft && { ownSound: true }) })
     if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by, gibbed: true })
   }
   const points = row.damage / DAMAGE_UNIT
@@ -174,7 +176,7 @@ export function scorch(
   if (!down) hurt(points)
   emit({ kind: 'scorched', pig: pig.id, frames: ROUND_SMOKE })
   if (down || pig.gone) return
-  if (world.aloft !== undefined && world.aloft(pig)) return
+  if (aloft) return
   if (world.toss === undefined) return
   const bearing = Math.atan2(pig.position.x - from.x, pig.position.z - from.z)
   // Up is −y in game space.

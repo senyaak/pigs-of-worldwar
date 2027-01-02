@@ -14,6 +14,8 @@
 // Game space (Y-down) out; VTX units in, so the model scale rides here.
 
 import type { Bone } from '../formats/hir'
+import { SPINE } from './clipPose'
+import type { ClipPose } from './clipPose'
 import { MODEL_SCALE } from './scale'
 import { aboutY, multiply, turn } from './quaternion'
 import type { Quat } from './quaternion'
@@ -36,14 +38,14 @@ export interface Joint {
 }
 
 /**
- * Every joint of the skeleton, given each bone's own turn (lib/game/clipPose).
+ * Every joint of the skeleton, given the pose of the moment (lib/game/clipPose).
  *
  * Parents come before children in the file (verified: pig.HIR), so one pass
  * down the list is enough — the root's parent is the model itself.
  */
 export function poseSkeleton(
   bones: Bone[],
-  turns: Quat[],
+  { turns, waist }: ClipPose,
   /** The body's own offset this frame, model units — the keyframe head, which is
    * the gait's bob (lib/game/clipPose.ts, `rootAt`). It lands on the ROOT, so
    * every joint carries it. */
@@ -57,7 +59,8 @@ export function poseSkeleton(
       return
     }
     const parent = joints[bone.parentIndex]
-    const step = turn(parent.facing, { x: bone.x, y: bone.y, z: bone.z })
+    const off = { x: bone.x, y: bone.y, z: bone.z }
+    const step = turn(parent.facing, index === SPINE ? turn(waist, off) : off)
     joints.push({
       at: { x: parent.at.x + step.x, y: parent.at.y + step.y, z: parent.at.z + step.z },
       facing: multiply(parent.facing, own)
