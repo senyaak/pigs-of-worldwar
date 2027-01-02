@@ -1,19 +1,20 @@
 // Pointing the weapon, and looking down it.
 //
-// One state with five pieces that only ever move together: whether the aim
+// One state with six pieces that only ever move together: whether the aim
 // view is held, the angle itself, the sniper's zoom, the walk keys' two ramps
-// down the sights, and the joystick's stick there. Split
+// down the sights, the joystick's stick there, and the sway. Split
 // up they were variables in the battle's frame with the ordering between them
 // written out by hand; together they are one thing the frame asks once.
 //
 // `aim.ts` is the angle's own rules, `zoom.ts` the magnification, `scopeKeys.ts`
-// the walk keys' arm and `scopeStick.ts` the stick's. This is where they meet.
+// the walk keys' arm, `scopeStick.ts` the stick's and `sway.ts` the sway's. This
+// is where they meet.
 //
-// **There is no tremor.** The sights hold still with no stick, and with one
-// at rest: the stick's dead centre is wide on the PC, so a resting stick
-// reads 0 (`frontend/analog-input.md` § The local player's controller), and
-// every other place a tremor could live was searched and cleared
-// (`weapons/fire/aim-view-input.md` § What ELSE that handler does).
+// `[exe]` **Down the rifle cam the sights never stand still**: the aim and the
+// pig's heading each take a random step 25 times a second, larger the longer the
+// view is up, and nothing takes them back (`weapons/fire/sights-sway.md`,
+// 0x495470). The barrel cam and the throw camera have none, and a stick at rest
+// reads 0 (`frontend/analog-input.md` § The local player's controller).
 
 import { SIGHT_RAMP, clampAim, createAim, readyAim, updateAim } from './aim'
 import type { AimState } from './aim'
@@ -21,13 +22,17 @@ import type { KeyPairs } from './controls'
 import { NOTHING_HIT } from './scopeRay'
 import { createZoom, magnification, updateZoom, zoomFraction, zoomedStep, zoomsIn } from './zoom'
 import { FRAME_SECONDS } from './ballistics'
+import { barrelCamFor } from './barrelCam'
 import { isGun } from './projectile'
+import type { Rand } from './random'
 import { freeKeys, scopeKeys, total } from './scopeKeys'
 import type { KeyHold, Request } from './scopeKeys'
 import { scopeStick } from './scopeStick'
 import type { ScopeRamps } from './scopeStick'
 import { STILL_STICK } from './stick'
 import type { StickBytes } from './stick'
+import { createSway } from './sway'
+import type { SwayStep } from './sway'
 import { weaponOf } from './weapons'
 
 export interface SightsFrame {
@@ -92,7 +97,8 @@ export interface Sights {
    */
   nudge(units: number): void
   /** The aim moved up by `units` at once, through the same clamps: the kick of
-   * 8 RIFLE BURST (0x479CBD). Who may be moved is the caller's to ask. */
+   * 8 RIFLE BURST (0x479CBD), and the sway. Who may be moved is the caller's to
+   * ask. */
   kick(units: number, holding: number | null): void
   /** A new weapon is in hand: it comes up pointing where its own record says —
    * a rifle level, a grenade already lobbing at 45°, and on foot one whose
@@ -123,6 +129,16 @@ export interface Sights {
   turnStep(frame: Omit<SightsFrame, 'ray' | 'walkKeys' | 'stick'>): Request[]
   /** The end of the frame: the aim itself, the zoom, and the stick's pass. */
   advance(frame: SightsFrame): void
+  /**
+   * The end of the whole battle step, after everything else in it has rolled: what
+   * the sway asks of the aim and of the heading (lib/game/sway.ts), for the caller
+   * to lay on. Null when the step's own `advance` left no rifle cam up, or there
+   * was none: the view is down, and the next one starts afresh.
+   */
+  sway(delta: number, rand: Rand): SwayStep | null
+  /** The view has been taken from the rifle cam and is given back: the sway starts
+   * from its smallest again (0x492ECF). */
+  steady(): void
   /** Where the weapon points, engine units. One number, read by the camera,
    * the barrel and the dial alike. */
   angle(): number
@@ -182,6 +198,10 @@ export function createSights(): Sights {
   /** What the stick asked of the turn in the last `advance`, paid out by
    * the next `turnStep`. */
   let stickTurned: Request[] = []
+  const sway = createSway()
+  /** What is aimed down the rifle cam, as the last `advance` left it, until the
+   * step's own `sway` takes it: a step that never gets to the hands has none. */
+  let swaying: SightsFrame['holding'] = null
 
   /** A pass's step under the zoom of a scope that has one. */
   const zoomed = (holding: number | null, units: number): number =>
@@ -287,6 +307,7 @@ export function createSights(): Sights {
       // on a pass no walk key is down (0x495E7A), it aims and turns by its
       // own rule (lib/game/scopeStick.ts), on the ramps the keys left.
       const scoping = sighted && !firing
+      swaying = scoping && !inside && !barrelCamFor(holding) ? holding : null
       owed += frames
       for (; owed >= 1; owed -= 1) {
         const last = lastStick
@@ -298,6 +319,16 @@ export function createSights(): Sights {
         if (step.turn !== 0) stickTurned.push({ units: step.turn, passes: 1 })
       }
     },
+    sway(delta, rand) {
+      const holding = swaying
+      swaying = null
+      if (holding === null) {
+        sway.rest()
+        return null
+      }
+      return sway.step({ holding, zoom: zoom.value }, delta / FRAME_SECONDS, rand)
+    },
+    steady: () => sway.rest(),
     angle: () => aim.angle,
     handed: () => handed,
     scoped: (holding, mayAct) => held && mayAct && isGun(holding),

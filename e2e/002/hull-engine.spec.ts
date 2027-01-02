@@ -37,7 +37,7 @@ const shelter = (page: Page): Promise<{ inside: number | null; doorway: number |
 const heard = (page: Page): Promise<HeardSound[]> =>
   page.evaluate(() => (window as unknown as { pow: { debug: EngineDebug } }).pow.debug.heard())
 
-/** The hull's splash: I_SPLASH asked at 60 (0x49DC6D) — a pig's own splash is
+/** The hull's splash: I_SPLASH asked at 60 (0x49DC6D) — a projectile's is
  * another call at 100 (audio/battle.ts, `splash`). */
 const hullSplashes = async (page: Page): Promise<HeardSound[]> =>
   (await heard(page)).filter((one) => one.sound === 'I_SPLASH' && one.asked === 60)

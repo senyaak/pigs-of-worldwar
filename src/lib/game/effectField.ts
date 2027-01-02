@@ -66,7 +66,7 @@ import type { Point } from './pose'
 import type { Random } from './random'
 import { roundPuffOf } from './roundPuff'
 import { SPRAY_ROOM } from './skipSpray'
-import { NUMBER_ROOM, beginNumber } from './damage'
+import { NO_PIGS_SKIN, NUMBER_ROOM, beginNumber } from './damage'
 import type { NumberStyle } from './damage'
 import { DARK_MOTES } from './darkPuff'
 import { GasCloud } from './gasCloud'
@@ -183,8 +183,9 @@ export interface EffectField {
    * it, a burst's round's too. */
   muzzle(id: MuzzleId, muzzle: Muzzle): void
   /** …and a NUMBER floats off here, `value` points taken or given back: effect 0x35, which
-   * the pool keeps (lib/game/damage.ts). Stepped as a marker is. */
-  number(at: Point, value: number, style: NumberStyle): void
+   * the pool keeps, in the colour of `skin` or of no pig's (lib/game/damage.ts). Stepped as
+   * a marker is. */
+  number(at: Point, value: number, style: NumberStyle, skin?: number): void
   /** …and a CHIMNEY starts to smoke here, in a wind of heading `wind`: effect 0x3B, which the
    * pool keeps and which goes on until whoever has it (lib/game/chimneys.ts) says it is
    * `finished`. Null when there is no slot to have. */
@@ -339,8 +340,8 @@ export function createEffectField(random: Random = Math.random, night = false): 
       const at = muzzleSpot(muzzle)
       make(MUZZLE_ROOM[id], (berth) => muzzleEffect(id, at, muzzleDirection(muzzle), berth))
     },
-    number: (at, value, style) =>
-      void make(NUMBER_ROOM, (berth) => numberEffect(beginNumber(at, value, style, berth.particles), at, berth)),
+    number: (at, value, style, skin = NO_PIGS_SKIN) =>
+      void make(NUMBER_ROOM, (berth) => numberEffect(beginNumber(at, value, style, skin, berth.particles), at, berth)),
     chimney: (at, wind) => make(CHIMNEY_ROOM, (berth) => chimneyEffect(at, wind, berth)),
     hang(room, art, seat) {
       const made = make(room, (berth) =>

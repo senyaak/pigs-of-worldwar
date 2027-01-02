@@ -17,7 +17,8 @@
   on the canvas.
 - `[exe]` **Every particle and every cloud record is one kind of square**, handed to
   the library by the same call with the same flags, 0x5A (`effects/particle-sprite.md`,
-  0x489DA4; `effects/cloud.md`, 0x48A092). A ring and a damage number go other ways. So
+  0x489DA4; `effects/cloud.md`, 0x48A092). A ring goes another way, and so
+  does a damage number ([effect-pool.md](effect-pool.md) § The damage number, effect 0x35). So
   they all have the same laws:
   - **Its size is over the depth alone.** The library divides it by nothing else, while
     a position goes through the focal length too, which is the screen's height; so in the
@@ -279,6 +280,9 @@
   0x3E. `BOG_EFFECT_ID` in `lib/game/breakable.ts`; `unit/deathBlast.spec.ts`.
 - `[gap]` **The outhouse's 0x4B hurts nobody here.** In the exe it is a blast: reach 0x800,
   force 0x2580, damage 0x1900, fifty points (0x48D887). senyaak/pigs-of-worldwar#1958.
+- `[gap]` **Whatever breaks does so at its exact middle here.** In the exe the effect, the
+  outhouse's too, stands off it by −32..31 on x, y and z, a roll each
+  (0x48D7B4..0x48D833). senyaak/pigs-of-worldwar#1449.
 - **A gun's round or a dart ends in row 17: one small pale-green ring and nothing
   else.** `[exe]` Skills 6, 7, 8, 9, 12, 17, 18 and 45 share the destructor arm
   0x434D73 (`weapons/round-arms.md`), which spawns effect 0x3F where the round

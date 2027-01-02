@@ -66,7 +66,7 @@ site's arguments.
 | place | channels | what |
 | ----- | -------- | ---- |
 | at a point, once | the ring | most: steps, thuds, grunts, hits, a machine gun's rounds, the wreck's bang, a driven hull's splash |
-| at a point, once | 4..11 | a projectile's explosion, a report that fires once, the healing hands, the laugh, the airlift's whistle, a hull's clang, a drowned corpse's splash |
+| at a point, once | 4..11 | a projectile's explosion, a report that fires once, the healing hands, the laugh, the airlift's whistle, a hull's clang, a drowned corpse's splash, a mine laid |
 | riding the pig | 4..11 | the jump, the landings, the turn's hum, a sick pig, the slip, every pain squeal but a bullet's, the mad shriek, the flame burst, the homing target's squeal |
 | riding its maker | 4..11 | the gun's motor, a vehicle's engine and its turret's motor |
 | riding its maker | 0..3 | the airship's drone, a canister's hiss |
@@ -74,12 +74,39 @@ site's arguments.
 | nowhere, its own pan | 4..11 | the weapon menu, all of it at 100, hard right |
 | nowhere, its own pan | 0..3 | the clock's tick, pan 50 |
 
-`[gap]` A pig's `splash` in and out of the water is `I_SPLASH`, where the exe
-plays `FT_WATER` at 100/100 (0x46BE16, 0x46BF86); it is placed as the exe's is, at
-a point on the ring (#1333).
-
 `unit/ears.spec.ts`, `unit/channels.spec.ts`, `unit/voice.spec.ts`,
 `unit/soundPlacing.spec.ts`, `e2e/002/audio.spec.ts`.
+
+## A bang shakes the camera
+
+`[exe]` It is the sound that shakes it, `E_1` or `E_1000P` and no other, as it is
+placed, by how far off it is (0x43ADDD..0x43AE06, the one caller of 0x4A0520). The
+volume asked for makes no difference. A bang dropped for want of a channel does not
+(0x43AAF5); nor does a blast that plays neither. How hard, and what each view makes
+of it, is [camera.md](camera.md)'s. `audio/ears.ts`, `three/battle/soundWorld.ts`;
+`unit/soundLevels.spec.ts`, R7.
+
+## The squeal, by what struck
+
+One of `P_SQUEA1` and `P_SQUEA2` on a coin. A bullet, a blade and a hull get it out of a corpse too; a droplet does not (0x477E37..0x477E4B). `[gap]` In the exe a blast gets it out of a corpse still lying (0x477CE2..0x477D87); here that corpse is thrown in silence.
+
+| what struck | volume | pitch |
+| ----------- | ------ | ----- |
+| a bullet | 100 | 100 (0x478885) |
+| a blade | 90 | 100 to 115 (0x476097) |
+| a fire-rain droplet | 100 | 100 (0x477EA5) |
+| a blast, gas, poison, madness, a hull | 70 | 100 (0x477D87, 0x4779F5, 0x477B04, 0x477C12, 0x47843F) |
+| a blade knocking on a disguise, beside the wood | 40 | 90 to 121 (0x47612F) |
+
+`[exe]` all of them. `audio/battle.ts`, `audio/battleAudio.ts`;
+`unit/soundLevels.spec.ts`, R4 and R5.
+
+## In and out of the water
+
+`[exe]` The acting pig going into the water and coming out of it is `FT_WATER` at
+100/100, at the pig (in, 0x470272; the step ashore 0x46BE16 and the lift off
+0x46BF86; `water/splash.md`). `waded`, `audio/battle.ts`; `unit/soundLevels.spec.ts`,
+R2. `[gap]` A projectile meeting the water still plays `I_SPLASH` (#1252).
 
 ## The turn clock's tick
 

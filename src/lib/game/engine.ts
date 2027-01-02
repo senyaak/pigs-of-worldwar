@@ -149,7 +149,7 @@ import { NO_DRIFT, PuffId } from './hurtPuff'
 import { createHurtSmoke } from './hurtSmoke'
 import type { HurtSmoke } from './hurtSmoke'
 import type { EffectField } from './effectField'
-import { createDamageNumbers } from './damage'
+import { NO_PIGS_SKIN, createDamageNumbers } from './damage'
 import { projectileMarks } from './projectileMark'
 import { createDrowning } from './drowning'
 import { createWalkHome } from './walkHome'
@@ -191,7 +191,8 @@ import type { ClipFrames } from './clipPose'
 import type { Point, Pose } from './pose'
 import type { Bone } from '../formats/hir'
 import { handling } from './events'
-import type { BattleBus } from './events'
+import type { BattleBus, PigId } from './events'
+import { skinOf } from './nations'
 import type { ObstacleField } from './obstacles'
 import { boxOf, orientedOf } from './obstacles'
 import { isBodiless } from './bodiless'
@@ -513,6 +514,11 @@ export function createEngine(parts: EngineParts): Engine {
   /** …and what hangs on each projectile (lib/game/projectileEffects.ts). */
   const hangs = createProjectileEffects(effects, random)
   const numbers = createDamageNumbers(effects)
+  /** Whose colour a hit's number is in: the pig's, or what is no pig's. */
+  const skinOver = (id: PigId | undefined): number => {
+    const pig = id === undefined ? undefined : pigOf(id)
+    return pig === undefined ? NO_PIGS_SKIN : skinOf(pig.nation)
+  }
   /** …and the smoke a hurt pig gives off, on the same stream: the exe rolls its
    * gate and its spot from its one `rand` (lib/game/hurtSmoke.ts). */
   const hurtSmoke = createHurtSmoke({ pigs, random, seatedAt: (pig) => indoors.seatedAt(pig) }, bus.emit)
@@ -581,7 +587,7 @@ export function createEngine(parts: EngineParts): Engine {
       // A bush, a fir or a building set's wall takes its points with no number
       // (0x48D9C2..0x48D9D4): `structure` names what prints one beside a pig.
       damaged: ({ at, amount, pig, structure }) => {
-        if (pig !== undefined || structure) numbers.show(at, amount)
+        if (pig !== undefined || structure) numbers.show(at, amount, 'damage', skinOver(pig))
         // Any damage REVEALS — the tail of `Pig::TakeDamage` (0x47863D,
         // lib/game/hide.ts). A hit on a hidden pig lands on its decoy first
         // (`absorb`), which has revealed it by the time a left-over arrives.
@@ -2207,6 +2213,9 @@ export function createEngine(parts: EngineParts): Engine {
     // …and the shooters' counts go down, everything having moved (0x46D17F).
     holds.end()
     groundMarks.walk()
+    // …and last of all the sights sway, every roll of the step made
+    // (lib/game/battle/swaySights.ts).
+    battle.sway(STEP_SECONDS)
   }
 
   /** Real time that has arrived and not been stepped yet. */
@@ -2424,7 +2433,6 @@ export function createEngine(parts: EngineParts): Engine {
         loose: [...woken.drawn(), ...wokenCrates.drawn()],
         effects: [...effects.all()],
         groundMarks: groundMarks.all(),
-        numbers: numbers.all(),
         marks: projectileMarks(grenades.all(), mines.laid(), mines.at())
       }
     },
