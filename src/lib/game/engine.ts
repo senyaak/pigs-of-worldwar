@@ -1216,8 +1216,9 @@ export function createEngine(parts: EngineParts): Engine {
     standing: () => cratesStanding(scenery.remaining(), (id) => descending(id) ?? 0),
     touched: (id) => {
       airDrops.touched(id)
-      // The contact slot's head, for any toucher (0x46651C).
+      // The contact slot's head, for any toucher (0x46651C, 0x466530).
       scenery.touched(id)
+      wokenCrates.touched(id)
     },
     hurt: pickupDamage.hit
   }
@@ -1355,6 +1356,8 @@ export function createEngine(parts: EngineParts): Engine {
       canopies,
       holds,
       pigBody: (pig, lostCanopy) => battle.pigMetByLob(pig, lostCanopy),
+      thing: (id) => battle.thingMetByLob(id),
+      aloftMet: (body) => battle.pickupsMetByLob(body),
       fling,
       spin,
       sight,
