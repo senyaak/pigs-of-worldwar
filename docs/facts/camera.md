@@ -145,17 +145,26 @@
   took the turn, or its side's first left when that one is gone. With nobody
   left to react the camera stays where it stands and touches the plates no more
   than it moves (0x4A19EE). And on **each survivor the ending's tour comes to**
-  (0x490F70, 0x490F7F): the tour first moves two seconds into the ending, and
-  until then the view is the turn's own, mode 4 (0x48FB51). It passes over the
-  pig the camera is on (0x490F6B), so a lone survivor keeps the turn's view to
-  the end when it is the acting pig; when the acting pig is another, a dead one
-  (nothing asks its state, 0x48FB43), the survivor is cut to at the first two
-  seconds and stayed on. `turns/end-of-game.md`, `turns/camera-give-back.md`. Code: `speak` in `lib/game/battle/sargeBeat.ts`,
+  (0x490F70, 0x490F7F), below. `turns/end-of-game.md`, `turns/camera-give-back.md`. Code: `speak` in `lib/game/battle/sargeBeat.ts`,
   `lib/game/battle/ending.ts`, `three/battle/passWatch.ts` (the `cut` and `rest`
   views); specs `unit/livingCut.spec.ts`, `e2e/002/tour-camera.spec.ts`.
-- `[gap]` **The tour starts on the first survivor and stops after one lap.** The
-  exe's starts on the acting pig, fallen or not (0x48FB43;
-  senyaak/pigs-of-worldwar#1698), and goes round until the mode is left (0x490F04). `lib/game/endOfGame.ts`.
+- `[exe]` **The ending's tour: the first two seconds are the acting pig's**, in
+  the turn's own view, mode 4 on the blade row behind it (0x48FB2E, 0x48FB43,
+  0x48FB51). It is the last of the winners' side to have played, or whoever just
+  played in a score game, and nothing asks its state: one whose body is gone is
+  looked at where it lay. Then every two seconds (0x490EFF) the camera goes on to
+  the next pig of the one list every side's pigs are on, and from the tail to the
+  head (0x490F0C..0x490FA5), **round and round until the ending is left**
+  (0x490F04): by a key after three seconds, or by itself at 19.98. Passed over
+  are the removed, those off the field (0x490F46..0x490F53) and the pig the
+  camera is on (0x490F6B). **One in a building or a vehicle is shown**, which is
+  the mount, and so is one still dying, which the camera backs off from. With
+  nobody else to show the camera stays as it is, so a lone survivor that is the
+  acting pig keeps the turn's view to the end. On no pig, its own taken off the
+  field to come back, it stands still and goes on from the list's head
+  (0x46724A, 0x490F33). `turns/end-of-game.md`. Code: `lib/game/endOfGame.ts`,
+  `lib/game/battle/ending.ts`, `three/battle/endingWatch.ts`; spec
+  `unit/endingTour.spec.ts`.
 - `[exe]` **What mode 3 looks at is the pig's body**, alive or dying: the
   middle of its box, 160 over the ground a pig stands or swims on (0x479860;
   `damage/dying-camera.md` § The cut, `movement/collision-box.md` § Where the
@@ -363,9 +372,9 @@
   - `clearHeading`: the camera that watches what a blow left tries headings up to
     96° each way until it can see it (`lib/game/sightline.ts`, `ride` in
     `three/chase.ts`). Pinned by `unit/hiddenSubject.spec.ts` R3.
-- **The `chase` view** is left only for a pig the turn is not given to, such
-  as the first survivor of an ending until the tour moves on; the exe has that
-  pig in mode 4 (0x48FB51), and this view draws no look.
+- **The `chase` view** is left only for a pig the turn is not given to, and
+  draws no look. The pig an ending starts on is not one of those: its two
+  seconds are in mode 4, as in the exe (0x48FB51).
 
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from

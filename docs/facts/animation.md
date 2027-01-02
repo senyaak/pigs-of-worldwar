@@ -13,6 +13,17 @@
   (`afGetKeyFrameList`, 0x1002c778 + clip*88), which is where footsteps, the
   grenade release, the blade's strikes and the doorway's glide all come from.
   `lib/game/footsteps.ts`, `lib/game/melee.ts`. `[exe]`
+- **A pig that aims wears two clips, and neither turns the other's half.** The
+  torso, the head and both arms (bones 1..8) go by the aim's clip, its hip's turn
+  included; the hip that is drawn and the legs (0, 9..14) by the clip the legs play.
+  Of that one the torso takes only where the body stands, so a breath or a stride
+  lifts the gun and does not swing it, and a round is born at the same place beside
+  the hand all through it. `clipPose` in `lib/game/clipPose.ts`, walked by the rules
+  in `lib/game/skeleton.ts` and drawn by `three/poseBones.ts`; specs
+  `unit/aimTorso.spec.ts`, `e2e/000/birth-spots.spec.ts`,
+  `e2e/000/rifle-eye.spec.ts`, `e2e/002/armed-breath.spec.ts` (the canvas).
+  `[exe]` `anim/bone-point.md`, `_d3d.dll` 0x10011A80..0x10011DDE;
+  `weapons/fire/muzzle-in-box.md`.
 - **The pump fires ONE row a frame**: it compares the clip's cursor with the
   next row, dispatches it once the cursor has reached it, and steps the row
   index, which only putting the clip on again sets back to 0 (0x473467..0x473498,
@@ -36,8 +47,8 @@
   still. A hurt one rolls its brushoff at the pass and shows none. `Anim.held` in
   `lib/game/anim.ts`, `step` in `lib/game/engine.ts`, `idle` in
   `lib/game/battle/dress.ts`, `lib/game/reaction.ts`; specs
-  `unit/insideClip.spec.ts`, `unit/keyFrames.spec.ts`, `unit/reaction.spec.ts`,
-  `unit/airshipBoarding.spec.ts`. `[exe]`
+  `unit/insideClip.spec.ts`, `unit/insideWinner.spec.ts`, `unit/keyFrames.spec.ts`,
+  `unit/reaction.spec.ts`, `unit/airshipBoarding.spec.ts`. `[exe]`
 - `[gap]` The other families — the footsteps, the heave, the draw — each keep a
   cursor that fires every row crossed in the frame (`createKeyCursor`), the
   same as the pump wherever their rows come a frame apart from a clip played

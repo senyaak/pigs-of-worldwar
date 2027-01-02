@@ -53,6 +53,29 @@
   the flip at that moment already, from play's word alone, and this replaced
   a 0.3-second timer with the mechanism.
 
+  `[exe]` **The walk, and what waits for it.** A widget asked for a frame shows
+  every one between, one a tick, and stops on it (0x41FF5A, 0x41FF74). It is
+  busy (0x420030) until the tick after it has arrived, since the landing step
+  loads the counter again (0x41FF0C, 0x41FF8C), and a screen's update runs
+  before the walk (0x42791C), so it sees an arrival a tick later. A builder
+  that clicks does it on the frame asked for and on no other (0x41F1A8 the
+  needle, 0x41F36C the reel, 0x41F511 the confirm box's dial, 0x41F55B its
+  box). What waits:
+  - the confirm box's leave: the words hide, then the dial parks on frame 3,
+    three ticks from either answer, and only then do the box turn back and the
+    pieces launch (0x425A9F..0x425B43); its band goes on round to frame -3,
+    `name5`, `name4`, `name3` (0x425A8D);
+  - LOAD ARMY and SAVE ARMY: the screen falls once the panel has rolled shut,
+    four ticks (0x426427);
+  - VOLUME CONTROL: the panel sinks once both knobs are home, a tick a step of
+    the louder (0x426228, 0x426234);
+  - CONTROLLER SETUP: the poster slides in from its third frame on (0x42518E)
+    and the leave is not over before it has rolled up, six ticks (0x426381).
+
+  Each of those asks is refused while the widget walks, so a leave that starts
+  in the middle of an arrival sees the arrival's walk out first.
+  `unit/widgetWalk.spec.ts`.
+
   **The dial's needle points at the lit row**, and that is the exe's: the
   selection handler (0x427C90) aims widget 4 at frames 0, 4, 7 and 11 for the
   four rows, and the widget walks there one frame a tick. Spreading twelve
@@ -732,18 +755,28 @@
   [#1805](https://github.com/senyaak/pigs-of-worldwar/issues/1805). It waits
   on what a screen coming in does with a key,
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
+- `[exe]` **A to Z and SPACE of the keyboard type** on all three NAME ENTRY
+  screens (0x47EBDC..0x47EBFA; `frontend/name-entry-back.md` § A key of the
+  keyboard). The key is pressed as its cell is, with the same click, a full
+  name included, and the cursor then stands on OK, so RETURN accepts
+  (0x42E440..0x42E4F8). The level code looks its letter up in its own alphabet
+  (0x42E475..0x42E48C). Digits and the other marks type nothing and are the
+  grid's alone; BACKSPACE is BACK. A key held down types once, and one pressed
+  while another is down types nothing (0x47EB68..0x47EB7B). The letters are
+  taken while the screen still comes in: their press asks only that the
+  current record is the one shown (0x42AF61..0x42AF69). `type` in
+  `lib/game/nameEntry.ts`, `input/nameKeys.ts`; `unit/nameEntry.spec.ts`,
+  `unit/nameKeys.spec.ts`, `e2e/001/name.spec.ts`.
 - `[gap]` **BACK is refused until NAME ENTRY stands**, where the exe refuses it
   only while its settled flag is down (0x42D791..0x42D7A7):
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
-- `[gap]` **The keyboard's letters type nothing.** In the exe one is pressed as
-  its cell is, and the cursor then stands on OK (0x42E4E8..0x42E4F8):
-  [#1317](https://github.com/senyaak/pigs-of-worldwar/issues/1317).
 - `[exe]` **A name is judged and kept as typed.** After a key ENTER refuses only
   an empty buffer and otherwise copies the buffer whole to its destination (0x42AF50:
   0x42B03B..0x42B050, 0x42B052..0x42B083; `frontend/name-entry.md`
   § The alphabet, `frontend/level-code.md`). SPACE is byte 1, not 0, so a
   name of one SPACE passes, and spaces at either end are kept: `press` in
-  `lib/game/nameEntry.ts`.
+  `lib/game/nameEntry.ts`, and for a pig of the squad `renamePig` in
+  `lib/game/promotion.ts`.
 - `[deliberate]` **The mouse works the menu, and the original's does not.**
   Hovering lights a bar, clicking chooses it. The original is keyboard and pad
   only (it even ships `nomouse.com`); this is the remake's convenience, and so

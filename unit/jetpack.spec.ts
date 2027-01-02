@@ -60,6 +60,7 @@ import { bodiesOf, canopyOver, standing } from './canopyFixture'
 import { block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import type { Extent } from './roundWorld'
 import { terrain } from './fixture'
+import { waterSounds } from './listening'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
 
 /** Half a pig's box along x and z: 160 halved (exe: movement/collision-box.md,
@@ -683,9 +684,9 @@ test('doused R1 the pilot is lifted 180 and dropped in, with no blast', { tag: '
   expect(jetpack.state().pack?.doused).toBe(true)
   expect(jetpack.state().pack?.sinking).toBe(SINK_FRAMES - 1)
   // exe: 0x437CF3, 0x437D26 — FT_WATER and the splash, on the surface.
-  const kinds = events.map((event) => event.kind)
-  expect(kinds).toContain('splashed')
-  expect(kinds).toContain('doused')
+  expect(events.map((event) => event.kind)).toContain('doused')
+  // …and no other sound of the contact (#1252).
+  expect(waterSounds(events)).toEqual(['FT_WATER'])
   // exe: 0x437D98 — the pilot lifted 180
   // from where the pack seated it a frame before the contact (0x4A8930 runs
   // the physics before the object update)…
@@ -704,7 +705,7 @@ test('doused R1 the pilot is lifted 180 and dropped in, with no blast', { tag: '
   expect(jetpack.state().pilot).toBeNull()
   // exe: 0x4328C9 — the quiet flag sends Detonate past the landing's arm:
   // no burst, no twenty points…
-  expect(kinds).not.toContain('blasted')
+  expect(events.map((event) => event.kind)).not.toContain('blasted')
   expect(pig.health).toBe(health)
   // …and no `Game::EndTurn` (0x434F81 is the landing's alone): the battle is
   // told the pilot keeps the turn (lib/game/battle/wade.ts).

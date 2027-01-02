@@ -19,7 +19,9 @@
   a pistol, a rifle or a tranquilliser dart, 40 for the sniper rifle, 15, 8, 4,
   3 or 6 for the rapid guns and the shotguns, nothing for the medic dart — with
   its number and no clang (0x43831E..0x43832D, `objects/vehicle-wreck.md` § A
-  bullet). A grenade, a shell, a rocket or a missile hurts it only by its blast.
+  bullet). A fire-rain droplet takes its 25 the same way
+  ([../weapons/fire-rain-droplet.md](../weapons/fire-rain-droplet.md)). A grenade, a
+  shell, a rocket or a missile hurts it only by its blast.
 - `[exe]` **Nothing else hurts it**: no blade, no fall, no ram, no bump from
   another vehicle (0x49C663), and nothing heals it (`objects/vehicle-wreck.md`
   § What does not hurt a hull).

@@ -96,6 +96,7 @@ import { createGuided, guidedBody } from './guided'
 import type { Guided, GuidedState } from './guided'
 import { createHoming, homingBody } from './homing'
 import { createLastMoves } from './lastMoves'
+import { createWaterCrossings } from './waterCrossings'
 import { createLaunchHolds } from './launchHold'
 import { UNTURNED, bodyOf, flightAxes } from './projectileBody'
 import type { ProjectileBody } from './projectileBody'
@@ -112,6 +113,7 @@ import { dropletBodies } from './droplet'
 import type { Lobs } from './lobs'
 import { lobOf } from './grenade'
 import type { Lobbed } from './grenade'
+import { sinkAlpha } from './sinkFade'
 import type { Sink } from './waterSink'
 import { lobPose } from './projectilePose'
 import { createMines } from './mines'
@@ -158,6 +160,7 @@ import { createIndoors } from './indoors'
 import type { Building, Indoors } from './indoors'
 import { createWrecks } from './wreck'
 import { createHulls } from './hullDamage'
+import type { Hulls } from './hullDamage'
 import { wreckHulls } from './hullWreck'
 import { wreckBuildings } from './buildingWreck'
 import { createHullWater } from './hullWater'
@@ -701,9 +704,14 @@ export function createEngine(parts: EngineParts): Engine {
       },
       // …whose time runs on the clock this restarts (0x48F4E5).
       nextTurn: () => groundMarks.nextTurn(),
-      // The splash is drawn on the WATER LINE however deep it gets, because
-      // effect 0x0E snaps its own y there (0x488c19).
-      skimmed: ({ at }) => effects.splash(at),
+      // A laid mine going into the ground puffs as it goes (0x437385).
+      minePlanted: ({ at }) => effects.dark(at),
+      // A projectile's skip sprays where it touched (0x437EA8)…
+      skimmed: ({ at }) => effects.spray(at),
+      // …and a pig that crosses the water's edge splashes. The splash is drawn on
+      // the WATER LINE however deep it gets, because effect 0x0E snaps its own y
+      // there (0x488c19).
+      waterCrossed: ({ at }) => effects.splash(at),
       // A flying pig skipping off the water makes the same 0x0E (0x470f1d).
       pigSkipped: ({ at }) => effects.splash(at),
       doused: ({ at }) => effects.splash(at),
@@ -1216,8 +1224,9 @@ export function createEngine(parts: EngineParts): Engine {
     standing: () => cratesStanding(scenery.remaining(), (id) => descending(id) ?? 0),
     touched: (id) => {
       airDrops.touched(id)
-      // The contact slot's head, for any toucher (0x46651C).
+      // The contact slot's head, for any toucher (0x46651C, 0x466530).
       scenery.touched(id)
+      wokenCrates.touched(id)
     },
     hurt: pickupDamage.hit
   }
@@ -1228,6 +1237,19 @@ export function createEngine(parts: EngineParts): Engine {
    * senyaak/pigs-of-worldwar#776. */
   const canopies: Canopies = {
     touched: (pig) => dropIn.touched(pig) || jetpack.touched(pig)
+  }
+  /** What a round or a fire-rain droplet stopped in a vehicle's box hurts: the
+   * ground hulls (lib/game/hullDamage.ts) and the ambient airship
+   * (lib/game/ambientAirships.ts), which is built further down. */
+  const hulls: Pick<Hulls, 'shot' | 'hurt'> = {
+    shot: (id, skill) => {
+      buildings.hulls.shot(id, skill)
+      ambient.shot(id, skill)
+    },
+    hurt: (id, amount) => {
+      buildings.hulls.hurt(id, amount)
+      ambient.hurt(id, amount)
+    }
   }
   /** What a GUN does: the flight, the substepping and every verdict about what
    * was hit (lib/game/bullets.ts). */
@@ -1254,15 +1276,7 @@ export function createEngine(parts: EngineParts): Engine {
       canopies,
       holds,
       dead: revival,
-      // A round stopped in a hull's box hurts it (lib/game/hullDamage.ts), and
-      // one stopped in the ambient airship's downs it
-      // (lib/game/ambientAirships.ts, built further down).
-      hulls: {
-        shot: (id, skill) => {
-          buildings.hulls.shot(id, skill)
-          ambient.shot(id, skill)
-        }
-      },
+      hulls,
       // …and one stopped in a building's hurts that (lib/game/wreck.ts).
       buildings,
       // A bullet shoves the body it hits (SHOT_SHOVE, lib/game/bullets.ts),
@@ -1355,6 +1369,8 @@ export function createEngine(parts: EngineParts): Engine {
       canopies,
       holds,
       pigBody: (pig, lostCanopy) => battle.pigMetByLob(pig, lostCanopy),
+      thing: (id) => battle.thingMetByLob(id),
+      aloftMet: (body) => battle.pickupsMetByLob(body),
       fling,
       spin,
       sight,
@@ -1366,6 +1382,7 @@ export function createEngine(parts: EngineParts): Engine {
       // The medicine ball's zero-amount cure gate: a pig at its ceiling is
       // healed anyway when a status is on it (lib/game/blast.ts, `mend`).
       afflicted,
+      hulls,
       // A fire-rain droplet's touch throws a pig that is not in the air
       // already (lib/game/droplet.ts, `scorch`): lifted to `from` and thrown,
       // knocked down on the flying clip 38 (0x470C70).
@@ -1580,6 +1597,8 @@ export function createEngine(parts: EngineParts): Engine {
   const inPhysics = (pig: Pig): boolean => offTheGround(pig) && !jetpack.rides(pig)
   /** How far each moved in its last step there (lib/game/lastMoves.ts). */
   const lastMoves = createLastMoves({ pigs, awake: inPhysics })
+  /** …and who has come into the water or out of it (lib/game/waterCrossings.ts). */
+  const waterCrossings = createWaterCrossings({ pigs, query, offTheGround, inside: (pig) => indoors.holdsBody(pig) }, bus.emit)
   /** Whether this pig's body is out of the physics: nothing coming down meets it. */
   const bodiless = (pig: Pig): boolean =>
     pig.gone ||
@@ -2092,6 +2111,10 @@ export function createEngine(parts: EngineParts): Engine {
     // its rolls and its puff come before theirs (lib/game/hurtSmoke.ts).
     hurtSmoke.update(STEP_SECONDS)
     battle.update(STEP_SECONDS)
+    // The splash of whoever's feet that took over the water's edge: in the pig's own
+    // update (0x46BC87..0x46BF2A). One a flight brought down after the last look
+    // splashes here too.
+    waterCrossings.update()
     // A frame whose beat dressed nobody has the flinch cleared (lib/game/flinch.ts).
     flinch.settle()
     // A pig inside a building or a vehicle plays an attack's clip and no other: its
@@ -2235,7 +2258,8 @@ export function createEngine(parts: EngineParts): Engine {
       // Its velocity's (vx, vz) is (cos, sin) of the yaw times a length its
       // pitch never makes nought (lib/game/guided.ts `aim`, `pitchBy`).
       heading: Math.atan2(Math.cos(yaw), Math.sin(yaw)),
-      sinking: one.sinking
+      sinking: one.sinking,
+      alpha: one.alpha
     }
   }
 
@@ -2265,7 +2289,8 @@ export function createEngine(parts: EngineParts): Engine {
     vx: one.vx,
     vy: one.vy,
     vz: one.vz,
-    sinking: one.sink !== null
+    sinking: one.sink !== null,
+    alpha: sinkAlpha(one.sink)
   })
 
   /** …and a lob's, with the pose its model wears now (lib/game/projectilePose.ts). */

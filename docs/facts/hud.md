@@ -67,6 +67,16 @@
   over the pig even half off the edge. `lib/game/plateSpread.ts`,
   `ui/hud/plates.ts`; `unit/plateSpread.spec.ts`, `unit/plates.spec.ts`.
 
+- `[exe]` **The words of a centred card lie over the plates**
+  (`turns/end-of-game.md` § The words lie over the name plates). MISSION
+  ACCOMPLISHED!, MISSION FAILED! and the other lines of that drawer are printed in
+  the big letters at depth 0 (0x45BE97..0x45BEBE, 0x480D8E, 0x431205; dll
+  0x1000DEE5), a plate behind them (dll 0x1000DF00, 0x1000F3EF): a pixel of a
+  letter is the letter's, and the plate shows between and round the letters.
+  `ui/hud.ts`; `unit/titleOverPlates.spec.ts`,
+  `e2e/002/plates-under-paint.spec.ts`. Under the pregame card's band a plate is
+  cut off ([generated-level.md](generated-level.md)).
+
 - `[exe]` **A swimming pig's own plate is up at full strength on every picture**,
   whatever the rest are (0x440D50 → 0x45A705..0x45A727): in clips 5, 6 and 74,
   where any other pig has its shadow ([shadow.md](shadow.md)).

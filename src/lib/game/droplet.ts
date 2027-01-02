@@ -39,13 +39,16 @@ import { lobOf } from './grenade'
 import type { Lob, Lobbed } from './grenade'
 import { hurtPig, isDead } from './health'
 import type { Pig } from './game'
+import type { Hulls } from './hullDamage'
 import type { Point } from './pose'
+import { hitPiece } from './pieceHit'
 import { DAMAGE_UNIT } from './projectile'
 import type { Mines } from './mines'
 import type { Obstruction } from './obstacles'
 import { meetsSphere } from './projectileBody'
 import type { ProjectileBody, SphereBody } from './projectileBody'
 import { ROUND_SMOKE } from './hurtSmoke'
+import type { Target } from './targets'
 import { flingVelocity } from './tumble'
 import type { Velocity } from './tumble'
 import type { ProjectileKind } from './waterContact'
@@ -140,7 +143,8 @@ export interface ScorchWorld {
  * 3. Out, when the pig is in state 5, 6, 7 or 8, or its burst flag is up
  *    (0x477E1A..0x477E4B). The damage of step 1 has just cleared that flag on
  *    any pig it reached (0x467BEE, `damage/hit-cancels-attack.md`), so it
- *    turns nobody away here.
+ *    turns nobody away here. The squeal (0x477E7C..0x477EA5) is past this: a pig in
+ *    the air makes none.
  * 4. Otherwise the body is lifted `TOSS_LIFT` and thrown `tossVelocity` along
  *    the bearing from the droplet to the pig (0x44E8E0 at 0x477F7E), and
  *    knocked down — state 5, clip 38 (0x470C70 at 0x477FDF).
@@ -160,9 +164,10 @@ export function scorch(
   by: Pig['id'] | undefined
 ): void {
   const body = { x: pig.position.x, y: originY(pig.position.y, pig.body), z: pig.position.z }
+  const aloft = world.aloft !== undefined && world.aloft(pig)
   const hurt = (amount: number): void => {
     const outcome = hurtPig(pig, amount, world.training, emit)
-    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, droplet: true })
+    emit({ kind: 'damaged', at: body, amount, pig: pig.id, blow: true, droplet: true, ...(aloft && { ownSound: true }) })
     if (outcome === 'gibbed') emit({ kind: 'killed', pig: pig.id, by, gibbed: true })
   }
   const points = row.damage / DAMAGE_UNIT
@@ -174,7 +179,7 @@ export function scorch(
   if (!down) hurt(points)
   emit({ kind: 'scorched', pig: pig.id, frames: ROUND_SMOKE })
   if (down || pig.gone) return
-  if (world.aloft !== undefined && world.aloft(pig)) return
+  if (aloft) return
   if (world.toss === undefined) return
   const bearing = Math.atan2(pig.position.x - from.x, pig.position.z - from.z)
   // Up is −y in game space.
@@ -199,6 +204,13 @@ export interface DropletWorld extends ScorchWorld {
    * Optional the way `BlastWorld.buildings` is. */
   buildings?: Pick<Wrecks, 'sheltered' | 'hurt'>
   holds?: Held
+  /** The vehicles, which it hurts the same way (lib/game/hullDamage.ts).
+   * Optional the way `buildings` is. */
+  hulls?: Pick<Hulls, 'hurt'>
+  /** The breakable pieces, and whether the map SCRIPT has placed one yet
+   * (lib/game/targets.ts, lib/game/script.ts). */
+  targets: Target[]
+  present: (id: Target['id']) => boolean
   /** The map's boxes, met by the droplet's own sphere of 128 (0x432232). */
   obstacles: Obstruction
   /** The crates, out of this engine's collision world (lib/game/bodyTouch.ts).
@@ -214,9 +226,12 @@ export interface DropletWorld extends ScorchWorld {
  * handler, 0x4381F0, read whole:
  *
  * - a BOX the map stands for, or a CRATE — a body that is neither a projectile
- *   nor an effect — ends it (0x4384AD → 0x43853F). A building, a crate or a drum
- *   takes its row's whole damage first (0x43832D, lib/game/wreck.ts,
- *   lib/game/pickupDamage.ts), and the crate is told it was touched (lib/game/bodyTouch.ts, `bodyMet`);
+ *   nor an effect — ends it (0x4384AD → 0x43853F). A building, a vehicle, a
+ *   breakable piece, a crate or a drum takes its row's whole damage first
+ *   (0x43832D; lib/game/wreck.ts, lib/game/hullDamage.ts, lib/game/pieceHit.ts,
+ *   lib/game/pickupDamage.ts), with no sound of the touch's own (the droplet's
+ *   byte of the map 0x43856C), and the crate is told it was touched
+ *   (lib/game/bodyTouch.ts, `bodyMet`);
  * - a PIG is scorched (`scorch`) and the droplet goes the same frame
  *   (0x477FEE, and 0x4384AD for its own side), one whose own shot is still
  *   leaving aside (lib/game/launchHold.ts);
@@ -242,6 +257,9 @@ export function dropletMeets(
   const [box] = boxesMet(world.obstacles, body, middleBefore(body, shot, from)).boxes
   if (box !== undefined) {
     world.buildings?.hurt(box.id, row.damage)
+    world.hulls?.hurt(box.id, row.damage)
+    const piece = world.targets.findIndex((one) => one.id === box.id)
+    if (piece >= 0 && world.present(box.id)) hitPiece(world.targets, piece, row.damage / DAMAGE_UNIT, false, emit)
     world.crates?.hurt(box.id, row.damage)
     return true
   }

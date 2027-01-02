@@ -270,23 +270,25 @@ test('#1583 WHEN a dart skims off the water into a dummy in one step THEN it ski
 })
 
 test('#1583 WHEN a round goes into a body and the ground at once THEN both noises are heard, the ground\'s first', { tag: '@nodata' }, () => {
+  const ROUND: readonly BattleEvent['kind'][] = ['shotLanded', 'roundGrounded', 'roundInPig', 'flameOut']
   /** What the bank is asked for, but for the mine's click and the pig's squeal. */
   const noises = (range: Range): string[] => {
     const played: string[] = []
     const audio = createBattleAudio(earsThat((ask) => void played.push(noted(ask).name)))
-    for (const event of shoot(range).heard) if (event.kind === 'shotLanded' || event.kind === 'dartGrounded' || event.kind === 'flameOut') audio.listen(event)
+    for (const event of shoot(range).heard) if (ROUND.includes(event.kind)) audio.listen(event)
     return played
   }
   for (const step of STEPS) {
-    // exe: 0x4380FC, 0x478939 — the ground's noise, then the round's in the pig.
-    expect(noises({ skill: RIFLE, thing: 'pig', step })).toEqual(['I_BUILD', 'I_BULIT1'])
-    expect(noises({ skill: MEDIC_DART, thing: 'pig', step })).toEqual(['I_BULIT1', 'I_BULIT1'])
+    // exe: 0x4380FC, 0x47890C, 0x478939 — the ground's noise, then the round's two in the
+    // pig; 0x47880C — none of a medic dart's.
+    expect(noises({ skill: RIFLE, thing: 'pig', step })).toEqual(['I_BULIT1', 'P_SNORT1', 'I_BULIT1'])
+    expect(noises({ skill: MEDIC_DART, thing: 'pig', step })).toEqual(['I_BULIT1'])
     // exe: 0x4381C4 — a flame has none in the ground; it is heard going out (0x434E1E).
-    expect(noises({ skill: FLAME_THROWER, thing: 'pig', step }).sort()).toEqual(['FT_GRASS', 'I_BULIT1'])
-    // exe: 0x4382C2 — the building's 0x43834A is not reached by a spent round, and is by
-    // one the water put out.
-    expect(noises({ skill: RIFLE, thing: 'building', step })).toEqual(['I_BUILD'])
+    expect(noises({ skill: FLAME_THROWER, thing: 'pig', step }).sort()).toEqual(['FT_GRASS', 'I_BULIT1', 'P_SNORT1'])
+    // exe: 0x4382C2 — the building's 0x43834A is not reached by a spent round, which is
+    // heard on the ground alone, and is by one the water put out.
+    expect(noises({ skill: RIFLE, thing: 'building', step })).toEqual(['I_BULIT1'])
     expect(noises({ skill: RIFLE, thing: 'building', step, wet: true })).toEqual(['I_BUILD'])
-    expect(noises({ skill: RIFLE, thing: 'pig', step, wet: true })).toEqual(['I_BULIT1'])
+    expect(noises({ skill: RIFLE, thing: 'pig', step, wet: true })).toEqual(['P_SNORT1', 'I_BULIT1'])
   }
 })

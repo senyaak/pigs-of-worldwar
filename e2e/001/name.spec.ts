@@ -542,9 +542,18 @@ test('the grid types, deletes and accepts', async ({ app }) => {
   expect((await heard(page)).slice(before)).toEqual(['CLICK1', 'CRUNCH'])
   await expect(page.locator('#name')).toBeVisible()
 
+  // The keyboard types from wherever the cursor is, each key with its cell's
+  // click, and leaves the cursor on OK (exe: 0x42E440..0x42E4F8); a fourteenth
+  // letter clicks and is not taken (0x42AF71, 0x42AFF8..0x42AFFA).
+  await walkTo(page, 20)
+  const quiet = (await heard(page)).length
+  await type(page, 'THE PIGS OF WAR')
+  expect(await typed(page)).toBe('THE PIGS OF W')
+  expect((await heard(page)).slice(quiet)).toEqual(Array<string>(15).fill('CLICK1'))
+  expect(await selection(page, 'nameScreen')).toBe(OK)
+  await picture(page, 'typed-on-keyboard')
+
   // With a name it goes through, and the squad is raised on the far side.
-  await type(page, 'PIGS')
-  await expect.poll(() => typed(page)).toBe('PIGS')
   await tap(page, 'menuSelect')
   await expect(page.locator('#player')).toBeVisible()
   await startMission(page)

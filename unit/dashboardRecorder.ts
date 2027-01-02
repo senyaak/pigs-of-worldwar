@@ -10,13 +10,19 @@ import { SKILL_ICON } from '../src/lib/game/skills'
 import { createHud } from '../src/renderer/src/ui/hud'
 import type { Hud, HudState } from '../src/renderer/src/ui/hud'
 
-/** One picture put on the screen: the box it covers, screen pixels. */
-export interface Drawn {
-  art: string
+/** A box on the screen, pixels. */
+export interface Box {
   x: number
   y: number
   width: number
   height: number
+}
+
+/** One picture put on the screen: the box it covers. */
+export interface Drawn extends Box {
+  art: string
+  /** The boxes it was cut to, where a clip of plain boxes stood. */
+  within?: readonly Box[]
 }
 
 /** A picture as the stand-ins pass it along. */
@@ -110,8 +116,11 @@ const times = ([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix =
 /** A context that writes down each picture and each filled box. */
 function recorder(drawn: Drawn[]): CanvasRenderingContext2D {
   let at: Matrix = [1, 0, 0, 1, 0, 0]
-  const kept: Matrix[] = []
-  const put = (art: string, x: number, y: number, width: number, height: number): void => {
+  /** The boxes of the path being made, and the ones a clip has cut to. */
+  let path: Box[] = []
+  let within: readonly Box[] | undefined
+  const kept: { at: Matrix; within: readonly Box[] | undefined }[] = []
+  const boxOf = (x: number, y: number, width: number, height: number): Box => {
     const corners = [
       [x, y],
       [x + width, y],
@@ -122,16 +131,18 @@ function recorder(drawn: Drawn[]): CanvasRenderingContext2D {
     const down = corners.map(([, py]) => py)
     const left = Math.min(...across)
     const top = Math.min(...down)
-    drawn.push({ art, x: left, y: top, width: Math.max(...across) - left, height: Math.max(...down) - top })
+    return { x: left, y: top, width: Math.max(...across) - left, height: Math.max(...down) - top }
   }
+  const put = (art: string, x: number, y: number, width: number, height: number): void =>
+    void drawn.push({ art, ...boxOf(x, y, width, height), ...(within && { within }) })
   const nothing = (): void => undefined
   const context = {
     globalAlpha: 1,
-    save: () => void kept.push(at),
+    save: () => void kept.push({ at, within }),
     restore: () => {
       const back = kept.pop()
       if (back === undefined) throw new Error('a restore with nothing saved')
-      at = back
+      ;({ at, within } = back)
     },
     scale: (x: number, y: number) => void (at = times(at, [x, 0, 0, y, 0, 0])),
     translate: (x: number, y: number) => void (at = times(at, [1, 0, 0, 1, x, y])),
@@ -145,12 +156,14 @@ function recorder(drawn: Drawn[]): CanvasRenderingContext2D {
     fillRect: (x: number, y: number, width: number, height: number) => put('fill', x, y, width, height),
     createLinearGradient: () => ({ addColorStop: nothing }),
     clearRect: nothing,
-    beginPath: nothing,
+    beginPath: () => void (path = []),
     closePath: nothing,
     moveTo: nothing,
     lineTo: nothing,
-    rect: nothing,
-    clip: nothing
+    rect: (x: number, y: number, width: number, height: number) => void path.push(boxOf(x, y, width, height)),
+    clip: () => {
+      if (path.length > 0) within = path
+    }
   }
   return context as unknown as CanvasRenderingContext2D
 }

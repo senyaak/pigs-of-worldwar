@@ -46,6 +46,16 @@ setter does. Code: `src/lib/game/clipNoiseRows.ts` (the rows),
   or, the acting pig gone, from the ordinary stand's next wrap. One rule for
   every family of rows: `keepRows` of `src/lib/game/anim.ts`, read by
   `src/lib/game/keyFrames.ts`; `unit/flinch.spec.ts`, `unit/keyFrames.spec.ts`.
+- `[exe]` **A pig inside a building or a vehicle makes none of them outside an
+  attack.** Its arm of the update leaves before the clip's cursor is moved
+  (0x46E12E), and a row fires only as the cursor moves: no noise, pant, grunt,
+  step, breath or dust, and nothing drawn from the battle's stream. One hanging
+  from a flying airship is the same. In an attack the clip runs and its rows fire
+  (0x46E127, 0x46E266; `objects/inside-update.md`); a door's clip counts as one
+  ([animation.md](animation.md) has the code). Out again, it stands about as any
+  pig. A winner inside draws its celebration with the others, and that stands
+  still too: not a hiss, a grunt, a step or a puff on any lap.
+  `unit/insideClip.spec.ts`, `unit/insideWinner.spec.ts`.
 
 ## What is heard
 

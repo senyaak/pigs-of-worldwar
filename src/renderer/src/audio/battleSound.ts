@@ -146,6 +146,7 @@ export function createBattleSound(
   const sounds = createBattleSounds(ears)
   const audio = createBattleAudio(ears)
   bus.on(audio.listen)
+  bus.on(sounds.listen)
   /** The pigs' own barks. `Pig::Fire` says one every shot and every swing,
    * walking twelve lines in rotation (audio/pigVoice.ts) — and a pig DIES on
    * a line too: the exe speaks category 04/05 the moment the dying clip

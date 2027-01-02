@@ -2,14 +2,14 @@
 // physics, on its feet, or in the air with a flight to push.
 
 import type { Pig } from '../game'
-import type { AwakePig, PigBody } from '../lobPig'
+import type { AwakeMover, PigBody } from '../lobPig'
 import type { LocomotionState } from '../locomotion'
 import { outOfPhysics } from './bodies'
 import type { BattleCore } from './core'
 import { flightOf } from './flight'
 import { touchProjectile } from './flightTouch'
 
-const inTheAir = (flight: LocomotionState, lostCanopy: boolean): AwakePig => ({
+const inTheAir = (flight: LocomotionState, lostCanopy: boolean): AwakeMover => ({
   velocity() {
     const { airborne } = flight
     return airborne === null ? { x: 0, y: 0, z: 0 } : { x: airborne.vx, y: airborne.vy, z: airborne.vz }

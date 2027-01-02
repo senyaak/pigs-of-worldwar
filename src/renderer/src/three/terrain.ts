@@ -16,6 +16,7 @@ import type { TerrainBlock, TerrainTexture } from '../api'
 import { HEIGHT_SCALE } from '../../../lib/game/terrain'
 import { WATER_KIND, textureKind, texelIsWater } from '../../../lib/game/watermask'
 import { tileUvs } from '../../../lib/formats/pmg'
+import { TOP_SIDE } from './topSide'
 
 const TILE_STEP = 512
 const TILES = 4
@@ -46,8 +47,8 @@ const SHADE_TO_LINEAR = Float32Array.from({ length: 256 }, (_, i) => {
  * `0x1000A910` emits the quad it is handed as A B C, C D A, and the draw loop
  * hands it the far record first and the low one third (0x10003877,
  * 0x1000396D..0x10003975; the records' own x and z, `afSetMap` 0x100024FD..
- * 0x10002514), `terrain/notes.md`. Counter-clockwise when seen from up (-Y in
- * the game's Y-down space), matching the models' convention. */
+ * 0x10002514), `terrain/notes.md`. Each goes clockwise as seen from above, the
+ * way the library's own do (three/topSide.ts). */
 export const TILE_TRIANGLES = [0, 2, 3, 0, 3, 1]
 
 /** Where one tile is DRAWN: its four corners in game space, in `TILE_CORNERS`'
@@ -216,7 +217,7 @@ export function dressGround({ blocks, positions, uvs, colors, groups }: LaidGrou
   const geometry = new THREE.BufferGeometry()
   const fallback = new THREE.MeshBasicMaterial({
     color: 0x777777,
-    side: THREE.DoubleSide,
+    side: TOP_SIDE,
     vertexColors: true
   })
   const materials = groups.map(({ start, count, texture: number }, i): THREE.Material => {
@@ -227,7 +228,7 @@ export function dressGround({ blocks, positions, uvs, colors, groups }: LaidGrou
     const art = uploadedArt(texture)
     return new THREE.MeshBasicMaterial({
       map: groundMap(art.rgba, texture.width, texture.height),
-      side: THREE.DoubleSide,
+      side: TOP_SIDE,
       vertexColors: true,
       ...(art.punched ? { alphaTest: 0.5 } : {})
     })

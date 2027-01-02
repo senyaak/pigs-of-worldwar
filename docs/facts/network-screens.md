@@ -36,8 +36,8 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   (0x42D88C..0x42D948), in the exe with the entry's lock still set (§ Not built
   yet). IPX, or an address
   confirmed, goes on to NETWORK: GAMES. `lib/game/network/address.ts`.
-- `[exe]` **The games**: up to seven, each `<user>'s Game`, then
-  `- HOST GAME -` (0x429876..0x4298B5). The search runs on entry and then
+- `[exe]` **The games**: up to seven, each `<user>'s Game` in capitals, then
+  `- HOST GAME -` (0x42976A..0x429792, 0x429835). The search runs on entry and then
   every 5 s, or every hour once a TCP/IP address was confirmed
   (0x42F00B..0x42F01C). The menu stands still while a search runs (0x4605F9).
 - `[exe]` **Joining and hosting.** A game chosen is joined, and the PLAYER
@@ -68,7 +68,11 @@ is the remake's own: [../netplay.md](../netplay.md) § Transport. Code:
   of the four slots has a lamp, `light1` when out and `light3` when lit, 38
   tall, drawn once straight and once mirrored. A slot a player holds also has a
   22 × 17 nation tab. The players' names go in kind 22's four boxes, cut at 16
-  characters (0x460CBF..0x460D29). `ui/network/playersScreen.ts`.
+  characters (0x460CBF..0x460D29) and in capitals (0x429759..0x429765,
+  0x429835). `ui/network/playersScreen.ts`.
+- `[exe]` **The capitals are the print's alone**: a to z only, an accented
+  letter staying as it is (0x431DA1..0x431DA9). The name is sent and kept as
+  it was. `lib/game/network/capitals.ts`, `unit/networkLobby.spec.ts`.
 - `[exe]` **Read each second** (0x42EF05..0x42F002). A lamp is lit while its
   player is on this screen: READY lights the sender's slot, NOT READY puts it
   out (0x461006..0x46103A). Two players with the same nation: the newcomer

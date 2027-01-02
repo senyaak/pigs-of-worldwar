@@ -18,6 +18,7 @@ import { tileUvs } from '../../../lib/formats/pmg'
 import type { TerrainTexture } from '../api'
 import { TILE_CORNERS, TILE_TRIANGLES, groundMap } from './terrain'
 import type { Terrain } from './terrain'
+import { TOP_SIDE } from './topSide'
 
 /** A tile by its place on the map. */
 export interface TilePlace {
@@ -53,7 +54,7 @@ export function createMineGround(
   const material = map
     ? new THREE.MeshBasicMaterial({
         map,
-        side: THREE.DoubleSide,
+        side: TOP_SIDE,
         vertexColors: true,
         polygonOffset: true,
         polygonOffsetFactor: -1,

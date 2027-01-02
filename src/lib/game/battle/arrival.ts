@@ -112,7 +112,7 @@ const hop = (core: BattleCore, delta: number): void => {
   if (state.arrivalHop <= HOP_SECONDS + ROUNDING) return
   state.arrivalHop -= HOP_SECONDS
   if (state.crateLook !== null || core.shotCamera.view() !== null) return
-  const next = game.nextOnList(state.visited ?? game.currentPig, (pig) => dropIn.underCanopy(pig))
+  const next = game.nextOnList((state.visited ?? game.currentPig).id, (pig) => dropIn.underCanopy(pig))
   if (next !== null) state.visited = next
 }
 

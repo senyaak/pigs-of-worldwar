@@ -828,7 +828,8 @@ export function initPlayerScreen(handlers: {
     // Each action's lamp: blinking while its row is lit, dark otherwise.
     actionLamps.forEach((lamp, row) => {
       if (selection === SQUAD_SIZE + row) {
-        if (!lamp.walking()) lamp.play(LAMP_BLINK)
+        // Lit in the middle of its dimming, it blinks at once (0x41F837).
+        if (!lamp.scripted()) lamp.play(LAMP_BLINK)
       } else if (lamp.frame() !== 0) lamp.goTo(0)
       lamp.tick()
     })
