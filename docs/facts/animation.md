@@ -47,8 +47,8 @@
   still. A hurt one rolls its brushoff at the pass and shows none. `Anim.held` in
   `lib/game/anim.ts`, `step` in `lib/game/engine.ts`, `idle` in
   `lib/game/battle/dress.ts`, `lib/game/reaction.ts`; specs
-  `unit/insideClip.spec.ts`, `unit/keyFrames.spec.ts`, `unit/reaction.spec.ts`,
-  `unit/airshipBoarding.spec.ts`. `[exe]`
+  `unit/insideClip.spec.ts`, `unit/insideWinner.spec.ts`, `unit/keyFrames.spec.ts`,
+  `unit/reaction.spec.ts`, `unit/airshipBoarding.spec.ts`. `[exe]`
 - `[gap]` The other families — the footsteps, the heave, the draw — each keep a
   cursor that fires every row crossed in the frame (`createKeyCursor`), the
   same as the pump wherever their rows come a frame apart from a clip played
