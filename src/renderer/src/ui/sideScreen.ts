@@ -366,7 +366,8 @@ export function initSideScreen(handlers: {
     pulse += PULSE_STEP
     lamps.forEach((lamp, row) => {
       if (row === selection) {
-        if (!lamp.walking()) lamp.play(LAMP_BLINK)
+        // Lit in the middle of its dimming, it blinks at once (0x41F837).
+        if (!lamp.scripted()) lamp.play(LAMP_BLINK)
       } else if (lamp.frame() !== 0) lamp.goTo(0)
       lamp.tick()
     })

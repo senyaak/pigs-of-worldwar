@@ -51,12 +51,12 @@ test('#794 R1 a widget asked for another frame clears the flag, for that tick', 
 test('#794 R1 it is the request, not the travel', { tag: '@nodata' }, () => {
   // exe: 0x423F63..0x423F75 - the menu's plates are asked once, while they do
   // not walk (0x420030), so the ticks they are still on their way after it are
-  // settled. A step of three ticks here, to have them on their way.
+  // settled.
   const plates = widget(0)
   const once: { walking: boolean; settled: boolean }[] = []
   for (let tick = 0; tick < 3; tick++) {
     walkRecord(false)
-    if (!plates.walking() && plates.frame() !== 3) plates.goTo(3, 3)
+    if (!plates.walking() && plates.frame() !== 3) plates.goTo(3)
     once.push({ walking: plates.walking(), settled: settled() })
     plates.tick()
   }
