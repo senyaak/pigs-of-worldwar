@@ -105,6 +105,10 @@ const DIAL_FRAMES = [1, 2, 3, 4, 5, 6, 7].map((i) => `yesdial${i}`)
 const BAND_FRAMES = ['name0', 'name1', 'name2', 'name3', 'name4', 'name5']
 /** The band enters ON the short plate and walks to the long one (0x41B9D9). */
 const BAND_SHORT = 3
+/** And leaves on round to it, by `name5` and `name4` (0x425A8D). */
+const BAND_SHUT = BAND_SHORT - BAND_FRAMES.length
+/** Where the leave parks the dial, between the two answers (0x425AC1). */
+const DIAL_PARKED = 3
 
 const ART = [
   'pigbkpc1',
@@ -117,7 +121,9 @@ const ART = [
 ]
 
 /** The box lands with `Indu008` at 50 (0x41F55F); the dial arrives with
- * `click1` at 60 (0x41F515). Nothing else on the screen makes a sound. */
+ * `click1` at 60 (0x41F515). Both are the builder's, on any frame asked for,
+ * so the leave's own two walks are heard too. Nothing else on the screen makes
+ * a sound. */
 const BOX_LANDS = { name: 'INDU008', gain: 0.5 }
 const DIAL_LANDS = { name: 'CLICK1', gain: 0.6 }
 
@@ -303,45 +309,57 @@ export function initConfirmBox(
     }
   )
 
+  /** The widgets' walk, after the update that asks them (0x42791C). */
+  const walkWidgets = (): void => {
+    band.tick()
+    if (box.tick()) bank.play(BOX_LANDS.name, { gain: BOX_LANDS.gain })
+    if (dial.tick()) bank.play(DIAL_LANDS.name, { gain: DIAL_LANDS.gain })
+  }
+
+  /** The leave, a gate at a time (0x425971), each ask refused while its widget
+   * walks. */
+  const leaveStep = (): void => {
+    // The words hide FIRST and nothing else is asked until they have
+    // (0x425A50).
+    if (fade < FADE_HIDDEN) {
+      fade = Math.min(FADE_HIDDEN, fade + FADE_OUT)
+      return
+    }
+    if (!band.walking() && band.frame() !== BAND_SHUT) band.goTo(BAND_SHUT)
+    // Then the dial parks in the middle, and the rest waits for it
+    // (0x425A9F..0x425AB3).
+    if (dial.frame() !== DIAL_PARKED) {
+      if (!dial.walking()) dial.goTo(DIAL_PARKED)
+      return
+    }
+    // And the box turns back over while the pieces launch out the way they
+    // came in (0x425B2C).
+    if (!box.walking()) box.goTo(0)
+    const xDone = launch(x, START.x, X_LEAVE)
+    launch(y, START.y, Y_LEAVE)
+    if (xDone && leavingTo) {
+      const go = leavingTo
+      leavingTo = null
+      queueMicrotask(go)
+    }
+  }
+
   /** One frontend tick — springs, walks, the fade, and the leave's gates. */
   const advance = (): void => {
     walkRecord(phase === 'leaving')
     if (phase === 'leaving') {
-      // The words hide FIRST and nothing else moves until they have
-      // (0x425A50); then the furniture parks — the band on its short plate,
-      // the dial in the middle, the box turned back over — and the pieces
-      // launch out the way they came in.
-      if (fade < FADE_HIDDEN) {
-        fade = Math.min(FADE_HIDDEN, fade + FADE_OUT)
-        return
-      }
-      band.goTo(BAND_SHORT)
-      dial.goTo(3)
-      box.goTo(0)
-      band.tick()
-      dial.tick()
-      box.tick()
-      const xDone = launch(x, START.x, X_LEAVE)
-      launch(y, START.y, Y_LEAVE)
-      if (xDone && leavingTo) {
-        const go = leavingTo
-        leavingTo = null
-        queueMicrotask(go)
-      }
+      leaveStep()
+      walkWidgets()
       return
     }
 
     const xHome = spring(x, 0, X_SPRING)
     const yHome = spring(y, 0, Y_SPRING)
 
-    // The update arm asks every tick and the walk refuses while busy — which
-    // is exactly `goTo` on an already-walking widget being re-aimed at the
-    // same place (0x42469D, 0x4246E0).
+    // Asked while it is not walking (0x42469D, 0x4246E0).
     if (!box.walking() && box.frame() !== BOX_LANDED) box.goTo(BOX_LANDED)
     if (!band.walking() && band.frame() !== 0) band.goTo(0)
-    if (box.tick() && box.frame() === BOX_LANDED) bank.play(BOX_LANDS.name, { gain: BOX_LANDS.gain })
-    if (dial.tick() && !dial.walking()) bank.play(DIAL_LANDS.name, { gain: DIAL_LANDS.gain })
-    band.tick()
+    walkWidgets()
 
     // The words: pinned hidden while anything is still moving, then counted
     // down; `phase` follows the box, which is the screen's own gate. The
