@@ -125,6 +125,22 @@
   `e2e/002/tile-diagonal-paint.spec.ts` (the picture). The remake cut the other
   way until #491: the world had been mirrored when the split was chosen.
   `[exe]`
+- **The ground has one side: an eye under it does not see it, and the sky stands
+  in its place.** Its triangles go clockwise as seen from above, and the library
+  drops what turns the other way on the screen. So do a shadow's, a print's and
+  a scorch's, the tile that shows a mine, and the water grid under the map.
+  The throw view is the one the exe does not hold 768 over the ground, so it is
+  there this shows: at the foot of a steep hill, or in a vehicle at the foot of a
+  milder one. `library/ground-from-below.md`, `_d3d.dll` 0x10006404, 0x1000A910,
+  0x100042D6, 0x1000B6B9; the camera 0x4A0BD4. `TOP_SIDE` in `three/topSide.ts`;
+  specs `unit/groundFromAbove.spec.ts`, `e2e/002/ground-from-below.spec.ts`.
+  `[exe]`
+- `[gap]` **Looking down from close under the ground, the exe still shows some of
+  it.** It does not divide by a depth of 937 or less (`_d3d.dll` 0x10013BC9), which
+  turns some of the nearest cells round to the side that is drawn
+  (`library/ground-from-below.md` § The near ground is bent, and that can turn a
+  cell over). Here an eye under the ground sees none of it, whichever way it looks.
+  The throw view was not found in that place. senyaak/pigs-of-worldwar#1955.
 - **`MapTileSlip` is not slip**: it is which half or diagonal of a wall tile is
   solid, read by `Map::IsBlocked` (0x4a7000) and by no other reader of that
   byte. `[exe]`
