@@ -3,13 +3,9 @@
 // These two shapes are the ONLY thing the scene and the HUD have in common:
 // the scene owns the camera, so only it can say where a point in the world
 // lands on the screen, and the HUD owns the letters, so only it can draw the
-// result. Before this module they said so by importing each other — the HUD
-// took `FloatingNumber` out of `three/damageNumbers.ts` while `three/squad.ts`
-// took `PigPlate` and the plate's own `lift` out of `ui/hud.ts` — which is a
-// cycle between two domains that are supposed to be swappable.
-//
-// So the contract lives on its own, imports nobody, and both sides depend on
-// it instead of on each other. The scene projects and does not decide where by
+// result. So the contract lives on its own, imports nobody, and both sides
+// depend on it instead of on each other, which would be a cycle between two
+// domains that are supposed to be swappable. The scene projects and does not decide where by
 // its pig a name stands.
 
 /** One pig with a name plate, and where its body is on the screen. */
@@ -44,20 +40,6 @@ export interface PlatesFade {
   level: number
   /** Whether those that would cover each other are spread apart. */
   spread: boolean
-}
-
-/** One damage number floating off whatever was just hurt. */
-export interface FloatingNumber {
-  /** Screen position, CSS pixels. */
-  x: number
-  y: number
-  /** The damage, in points — what the exe puts on the effect. */
-  value: number
-  /** 0 at the moment of the hit, 1 as it goes out. */
-  age: number
-  /** Which of the exe's two number STYLES it is: a hit takes its colour from the
-   * team, a heal a fixed pink and a heart beside it (lib/game/damage.ts). */
-  style: 'damage' | 'heal'
 }
 
 /**

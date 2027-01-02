@@ -50,7 +50,7 @@ const rig = () => {
     chase,
     stands: (): Place => ({ x: camera.position.x, up: camera.position.y, z: -camera.position.z }),
     /** Right at the lens, where it is strongest. */
-    bang: (): void => chase.shake({ x: camera.position.x, y: -camera.position.y, z: -camera.position.z })
+    bang: (): void => chase.shake(0)
   }
 }
 

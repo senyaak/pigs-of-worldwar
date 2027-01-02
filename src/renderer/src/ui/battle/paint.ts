@@ -69,7 +69,6 @@ export const paint = (core: UiCore, now: number): void => {
     // (lib/game/battle/vehicleBlow.ts).
     seconds: state.paused ? state.game.timeLeft : clockShown,
     pigs: state.scene.plates(hudCanvas.width, hudCanvas.height),
-    numbers: state.scene.numbers(hudCanvas.width, hudCanvas.height),
     plates: state.scene.platesFade(),
     strings: state.battleText,
     // The aim dial reads the skill in hand, where the pig sits, and the aim

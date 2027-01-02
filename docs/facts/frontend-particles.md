@@ -47,10 +47,6 @@
   ARMY ask for their panel every tick (0x425262), so it stays down until the
   panel is open, four ticks for its four frames. The level lists, the pig
   menu and CAREER PATH ask for nothing.
-- `[gap]` **LOAD ARMY's and SAVE ARMY's flag is down for one tick, not four**,
-  until [#1612](https://github.com/senyaak/pigs-of-worldwar/issues/1612): the
-  remake's widgets reach any frame in a single step (`ui/frames.ts`), so the
-  panel is open after the first ask.
 - `[gap]` **The squad's own asks are missing.** Its update asks for two pieces
   of the furniture as they come in (0x424C06, 0x424C4F); the remake's squad
   screen does not move them, so its flag stays up on those ticks.

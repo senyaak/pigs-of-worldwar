@@ -51,7 +51,8 @@ const field = (): Field => {
   ears.attend({
     listener: () => camera,
     acting: () => 0,
-    where: ({ kind, id }) => (kind === ThingKind.Pig ? (pigs.get(id) ?? null) : null)
+    where: ({ kind, id }) => (kind === ThingKind.Pig ? (pigs.get(id) ?? null) : null),
+    shake: () => {}
   })
   return { ears, told, pigs }
 }

@@ -45,7 +45,7 @@ The no-cheating guarantee is structural, not disciplinary. The stack:
    order out through the SAME five verbs the player's input calls —
    `setIntent`, `setAim`, `setFiring`, `jump`, `action` — under the
    same walk speed, the same aim rate, the same gauge-by-held-time, the same
-   sights tremor, the same turn clock.
+   turn clock.
 
 So the machine physically cannot out-drive a player, and what the brain
 DECIDES and what the engine RESOLVES are two different things — the brain

@@ -11,7 +11,7 @@
 // play through `pow.sfx`; this file is only the wiring.
 
 import { handling } from '../../../lib/game/events'
-import type { Emit, PigId, Struck } from '../../../lib/game/events'
+import type { BattleEvent, Emit, Struck } from '../../../lib/game/events'
 import type { Point } from '../../../lib/game/pose'
 import { meleeOf } from '../../../lib/game/melee'
 import { isGun } from '../../../lib/game/projectile'
@@ -36,10 +36,13 @@ import {
   underlayCue
 } from './battle'
 import type { Cue } from './battle'
-import { Place, ofPig } from './ears'
+import { ofPig } from './ears'
 import type { Ears, From, Sounding } from './ears'
 import { clipNoiseCue } from './clipNoiseSounds'
 import { deathNoise } from './pigNoise'
+
+/** What a pain squeal goes by: where, whose, and the arm that struck. */
+type Squealing = Omit<Extract<BattleEvent, { kind: 'squealed' }>, 'kind'>
 
 export interface BattleAudio {
   /** Subscribe this to the battle's bus. */
@@ -105,13 +108,17 @@ export function createBattleAudio(ears: Ears): BattleAudio {
    * (0x4345B9..0x4345CD). */
   const fireRainEffect = lobOf(SKILL.FIRE_RAIN_SHELL)?.effect
 
-  /** The pain squeal, one of the pair. It goes with the pig, thrown as it may be —
-   * but for a ROUND's, which stays where the pig was hit (0x478885; every other
-   * arm's passes the pig, 0x477D87, 0x476097 and the rest). */
-  const squealAt = (at: Point, pig: PigId, round: boolean): void => {
-    const squeal = Math.random() < 0.5 ? BATTLE_SOUNDS.squeal : BATTLE_SOUNDS.squeal2
-    if (round) play({ ...squeal, place: Place.Point }, at)
-    else play(squeal, ofPig(pig))
+  /** One of a squeal pair, `rand() & 1`. */
+  const oneOf = (first: Cue, second: Cue): Cue => (Math.random() < 0.5 ? first : second)
+
+  /** The pain squeal of the arm that struck (audio/battle.ts). It goes with the
+   * pig, thrown as it may be — but for a ROUND's, which stays where the pig was hit
+   * (0x478885; every other arm's passes the pig, 0x477D87, 0x476097 and the rest). */
+  const squealOf = ({ at, pig, round, blade, droplet }: Squealing): void => {
+    if (round) play(oneOf(BATTLE_SOUNDS.roundSqueal, BATTLE_SOUNDS.roundSqueal2), at)
+    else if (blade) play(oneOf(BATTLE_SOUNDS.bladeSqueal, BATTLE_SOUNDS.bladeSqueal2), ofPig(pig))
+    else if (droplet) play(oneOf(BATTLE_SOUNDS.dropletSqueal, BATTLE_SOUNDS.dropletSqueal2), ofPig(pig))
+    else play(oneOf(BATTLE_SOUNDS.squeal, BATTLE_SOUNDS.squeal2), ofPig(pig))
   }
 
   return {
@@ -269,13 +276,13 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       flameOut: ({ at }) => play(BATTLE_SOUNDS.flameOut, at),
       // A PIG hurting: `pig` is only on the event when the body is one — a
       // dummy takes its points in silence.
-      // …with the SQUEAL, `0x59 + (rand & 1)` — the exe's one pain noise,
-      // played by every damage arm at volume 70 (audio/battle.ts says where
-      // all thirteen sites are). Random between the two like the exe's own,
-      // which is fine out here: sound is presentation, not the battle.
+      // …with the SQUEAL, `0x59 + (rand & 1)` — the exe's one pain noise, at the
+      // volume and the pitch of the arm that struck (audio/battle.ts). Random
+      // between the two like the exe's own, which is fine out here: sound is
+      // presentation, not the battle.
       // A death adds NOTHING at the blow — the kill's hit still squeals
       // through this same event, and the words come later, with the clip.
-      damaged: ({ at, pig, metal, round, ownSound }) => {
+      damaged: ({ at, pig, metal, round, blade, droplet, ownSound }) => {
         // …and a thing of METAL rings instead of squealing: a gun, a
         // machine, a drum (lib/game/breakable.ts, `isMetal`). Play's own
         // reading of I_METAL — "взрыв по танку, пушке и прочему".
@@ -286,10 +293,10 @@ export function createBattleAudio(ears: Ears): BattleAudio {
         // …unless the arm that hurt it makes a noise of its own: the gun's bat
         // is P_SQUEA2 at full volume, heard off `batted`.
         if (ownSound === true) return
-        squealAt(at, pig, round === true)
+        squealOf({ at, pig, round, blade, droplet })
       },
       // …and a dead pig struck squeals the same, though it takes nothing.
-      squealed: ({ at, pig, round }) => squealAt(at, pig, round === true),
+      squealed: squealOf,
       // A corpse GOING OFF: the death dispatcher's arm for its kind plays its
       // own sounds, and the blast it raises none (audio/battle.ts).
       remains: ({ pig, at, death }) => {
@@ -337,6 +344,8 @@ export function createBattleAudio(ears: Ears): BattleAudio {
       // A laid mine finishing its arming makes the same trigger click — the
       // exe's own L_MINETR off the projectile state machine (lib/game/mines.ts).
       mineArmed: ({ at }) => play(BATTLE_SOUNDS.mine, at),
+      // …and so does the laying of it, at the pig that lays it (0x47B2F6).
+      mineLaid: ({ at }) => play(BATTLE_SOUNDS.mineLaid, at),
       // Every water contact splashes before the engine looks at the speed at
       // all, and then it is either a skip or a dousing.
       splashed: ({ at }) => play(BATTLE_SOUNDS.splash, at),
@@ -444,9 +453,12 @@ export function createBattleAudio(ears: Ears): BattleAudio {
         const pick = Math.floor(Math.random() * 4)
         play(pick === 0 ? BATTLE_SOUNDS.madFart1 : pick === 1 ? BATTLE_SOUNDS.madFart2 : BATTLE_SOUNDS.madFart3, at)
       },
-      // A blade on a disguise: the knock on wood, and nothing else — no
-      // squeal, because no damage rides it (lib/game/strikes.ts).
-      struckWood: ({ at }) => play(BATTLE_SOUNDS.knockWood, at),
+      // A blade on a disguise: the knock on wood, and the pig under it squeals,
+      // low (0x4760F1..0x47612F), though no damage rides it (lib/game/strikes.ts).
+      struckWood: ({ at, pig }) => {
+        play(BATTLE_SOUNDS.knockWood, at)
+        play(oneOf(BATTLE_SOUNDS.knockSqueal, BATTLE_SOUNDS.knockSqueal2), ofPig(pig))
+      },
       // 34's target put down on a pig: the pig squeals (0x497F06).
       targetPlaced: ({ pig }) => {
         if (pig !== null) play(BATTLE_SOUNDS.targetSqueal, ofPig(pig))
