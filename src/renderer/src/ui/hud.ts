@@ -55,7 +55,7 @@ import { markLettersOf } from './hud/markLetters'
 import { drawPlates } from './hud/plates'
 import { SIGHT_ARCHIVE, SIGHT_MODEL, drawSights, maskTriangles } from './hud/sights'
 import type { SightsOverlay } from './hud/sights'
-import { drawPregameBand, drawPregameWords, loadCardFonts } from './hud/pregameCard'
+import { behindPregameBand, drawPregameBand, drawPregameWords, loadCardFonts } from './hud/pregameCard'
 import type { PregameShown } from './hud/pregameCard'
 import { createPauseMenu } from './pauseMenu'
 import { createSkillMenu } from './skillMenu'
@@ -321,7 +321,6 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       const frame: DashFrame = { context, viewWidth, viewHeight, delta, state, art, font, heart, blit }
 
       drawSights(core, frame)
-      if (state.title) drawTitleCard(context, font, state.title, viewWidth)
       drawClock(core, frame)
       drawGauge(core, frame)
       drawDial(core, frame)
@@ -366,7 +365,16 @@ export function createHud(canvas: HTMLCanvasElement, mode: DisplayMode): Hud {
       // noises, and nothing was ever painted, because the plates being down
       // took the whole rest of the frame with them.
       // Play saw exactly that.
-      if (dash.plateFont) drawPlates(core, frame, dash.plateFont, heart)
+      const { plateFont } = dash
+      if (plateFont) {
+        const plates = (): void => drawPlates(core, frame, plateFont, frame.heart)
+        if (card === null) plates()
+        else behindPregameBand(context, viewWidth, viewHeight, plates)
+      }
+
+      // The centred card's words are nearer than a plate, which shows between
+      // and round their letters (0x45BE97..0x45BEBE, 0x480D8E; dll 0x1000DEE5).
+      if (state.title) drawTitleCard(context, font, state.title, viewWidth)
 
       // …AND THE PAUSE OVER ALL OF IT. Last, because it is the only modal
       // thing the dashboard carries: the exe draws it over the live frame too
