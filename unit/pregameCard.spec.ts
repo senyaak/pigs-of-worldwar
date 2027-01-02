@@ -25,6 +25,7 @@ import { DropLift } from '../src/lib/game/parachute'
 import { EMPTY_WORD, PREGAME_BAND_ALPHA, PREGAME_GREY, PregameItem, codeShown, opensOnCard, pregamePass } from '../src/lib/game/pregameCard'
 import type { PregameInput, PregameWord } from '../src/lib/game/pregameCard'
 import type { Action } from '../src/renderer/src/input/actions'
+import type { PigPlate } from '../src/renderer/src/contracts/overlay'
 import type { HudState } from '../src/renderer/src/ui/hud'
 import { dashboardAt, standInForTheBrowser } from './dashboardRecorder'
 import type { Drawn } from './dashboardRecorder'
@@ -498,6 +499,18 @@ test.describe('R3 on the screen', () => {
     })
   }
 
+  const PLATED: PigPlate = {
+    x: 0,
+    y: 0,
+    depth: 4000,
+    name: 'NOBBY',
+    health: 50,
+    colour: [10, 20, 30],
+    poisoned: false,
+    frozen: false,
+    swimming: false
+  }
+
   const OVER_THE_BAND: Partial<HudState> = {
     pregame: { lit: PregameItem.Play, code: 'ABCDEFGHIJK' },
     eye: { x: 0, z: 0, heading: 0 },
@@ -514,6 +527,24 @@ test.describe('R3 on the screen', () => {
     expect(arts.slice(1)).toEqual(expect.arrayContaining(['clock01', 'clock04', 'iconpig']))
     // dll: 0x10008F5F — the words' bucket is nearer.
     expect(arts.indexOf('SMALL')).toBeGreaterThan(Math.max(arts.lastIndexOf('clock04'), arts.lastIndexOf('iconpig')))
+  })
+
+  test('a name plate is cut off at the band: behind it, and whole over its top edge', { tag: '@nodata' }, async () => {
+    const [mode] = DISPLAY_MODES
+    const top = mode.height - 115
+    const pigs = [{ ...PLATED, x: mode.width / 2, y: top + 40 }]
+    const plateOf = (drawn: Drawn[]): Drawn[] => drawn.slice(drawn.findIndex((one) => one.art === 'iconhart'))
+    const [heart] = plateOf(await dashboardAt(mode, { ...OVER_THE_BAND, pigs }))
+    expect(heart.y, 'the plate reaches into the band').toBeLessThan(top + 95)
+    // exe: 0x45BAF8, dll 0x1000F3DA — the band is drawn first at depth 0; dll
+    // 0x1000DF00, 0x1000F3EF — a plate is behind it, so cut out of its 95 lines.
+    expect(heart.within).toEqual([
+      { x: 0, y: 0, width: mode.width, height: top },
+      { x: 0, y: top + 95, width: mode.width, height: 20 }
+    ])
+    // exe: 0x45B959, 0x45BEC5 — the pause draws no band, and nothing is cut.
+    const [paused] = plateOf(await dashboardAt(mode, { ...OVER_THE_BAND, pigs, paused: true }))
+    expect(paused.within).toBeUndefined()
   })
 
   test('nothing of the card is drawn while the pause is up', { tag: '@nodata' }, async () => {

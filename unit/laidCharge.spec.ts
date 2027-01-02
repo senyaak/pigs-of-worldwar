@@ -278,7 +278,6 @@ test('R1: dropped into water it splashes, sinks and never goes off', { tag: '@no
   // exe: weapons/laid-charge-rest.md § Water — slower than 150 a frame
   // (0x437C8C) it is the douse at 0x437CCE: the splash, 25 frames of sinking,
   // and a destructor that skips the blast (0x4328C1 → 0x4357F9)
-  expect(count(heard, 'splashed')).toBe(1)
   expect(count(heard, 'doused')).toBe(1)
   expect(count(heard, 'blasted')).toBe(0)
   expect(lobs.all()).toHaveLength(0)

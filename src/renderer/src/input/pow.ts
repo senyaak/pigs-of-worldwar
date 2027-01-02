@@ -494,7 +494,7 @@ export interface DebugHooks {
   /** The MISSION being over — the exe's mode 2, END OF GAME: whether it was won,
    * which pig the camera's tour is on and how long the beat has run. Null while
    * there is a game to play (lib/game/endOfGame.ts). */
-  ending(): { won: boolean; watching: number; elapsed: number } | null
+  ending(): { won: boolean; watching: number | null; elapsed: number } | null
   /** How many of the map's mission targets are still standing: every dummy the
    * map carries, whether its script has placed it yet or not. */
   targetsLeft(): number
@@ -871,8 +871,7 @@ declare global {
       teamScreen?: BarScreenView & { machinery(): KindTwoMachinery }
       /** PLEASE NAME YOUR TEAM (ui/nameScreen.ts). `selected` is the exe's own
        * cursor — an index into the alphabet, or one of the three keys past its
-       * end — and `type` is the remake's keyboard, which the original has no
-       * way to offer. */
+       * end — and `type` is a letter or SPACE of the keyboard. */
       nameScreen?: BarScreenView & { typed(): string; type(character: string): void }
       /** The PLAYER screen — the eight pigs and START MISSION
        * (ui/playerScreen.ts). `selected` is 0..7 a pig, then START. */

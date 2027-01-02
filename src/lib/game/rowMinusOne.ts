@@ -56,6 +56,8 @@ const ROWS: ReadonlyMap<HitEffect['kind'], RowLetters> = new Map([
   [4, row([], [F], [K, L])],
   [5, row([], [F], [])],
   [6, row([], [], [I, K])],
+  [7, row([A, B], [], [K, L])],
+  [8, row([B], [F, G], [K, L])],
   [9, row([], [F, G, H], [K])],
   [10, row([], [F, G], [])],
   [11, row([], [F, G], [])],

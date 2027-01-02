@@ -7,6 +7,7 @@
 
 import type { Player } from '../game'
 import { NATIONS } from '../nations'
+import { capitals } from './capitals'
 import type { NetPlayer } from './wire'
 
 /** The screens of the network branch, by their records. */
@@ -45,9 +46,10 @@ export const MOST_PLAYERS = 4
 export const gameName = (user: string): string => `${user}'s Game`
 
 /** The lobby shows a name's first 16 characters: the entry has 16 bytes before
- * the player's type is written over the 17th (0x460CBF..0x460D29). */
+ * the player's type is written over the 17th (0x460CBF..0x460D29). They are
+ * printed in capitals (0x429835). */
 export const NAME_SHOWN = 16
-export const shownName = (name: string): string => name.slice(0, NAME_SHOWN)
+export const shownName = (name: string): string => capitals(name.slice(0, NAME_SHOWN))
 
 /** The games list's rows: the games, then `- HOST GAME -`; a light past the
  * last row is pulled onto it (0x42F028..0x42F06F). */

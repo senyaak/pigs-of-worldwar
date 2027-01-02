@@ -28,7 +28,6 @@ import { handleLeavers } from './departure'
 import { handoversCounted, nextTurnBegins, roundStrip } from './roundStrip'
 import type { BattleCore } from './core'
 import { answerContact, anyoneAloft, flyOn } from './flight'
-import { watchable } from './ending'
 import { hintField, sideCount } from './hintField'
 import { enterMissedTurn } from './missedTurn'
 import { standing } from './sargeBeat'
@@ -323,7 +322,9 @@ const endGame = (core: BattleCore, won: boolean, end: EndCode): void => {
   // The turn that has just been played is the count the closer is picked by —
   // the exe's `[gameMode+0x40C]`, which its own `NextPlayer` has just
   // incremented (lib/game/tutorial.ts).
-  state.ending = beginEndOfGame(won, watchable(core))
+  const acting = game.pigAtTheEnd()
+  state.ending = beginEndOfGame(won, acting.id)
+  state.endingPig = acting
   // The spot a spent turn's camera was left on (see the aftermath block):
   // the tour owns the camera from here, and only `focus` would otherwise
   // clear it — which a battle that is over never reaches.
@@ -333,6 +334,8 @@ const endGame = (core: BattleCore, won: boolean, end: EndCode): void => {
   // (0x48FB43, 0x48FB51), and the tour asks for mode 3 again
   // (lib/game/battle/ending.ts).
   state.visited = null
+  // …on the row every turn opens on (0x48FB2E).
+  state.handRow = TURN_ROW
   core.shotCamera.clear()
   emit({ kind: 'cameraReset' })
   celebrate(core)

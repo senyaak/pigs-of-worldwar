@@ -253,7 +253,7 @@ test('R2: it ends on dry ground, and at the map\'s edge', { tag: '@nodata' }, ()
   expect(frame(ground)).toBe('ground')
   // …telling it where it stopped, for its sound (#558: map 0x4381C4,
   // 0x43806C..0x4380FC).
-  expect(ground.events).toEqual([{ kind: 'dartGrounded', at: { x: ground.shot.x, y: ground.shot.y, z: ground.shot.z } }])
+  expect(ground.events).toEqual([{ kind: 'roundGrounded', at: { x: ground.shot.x, y: ground.shot.y, z: ground.shot.z } }])
   const edge = dart(FIELD, { x: 15700, y: -500, z: 100 }, 299, 0, 3)
   expect(frame(edge)).toBe('air')
   // exe: 0x436110..0x43613E — put back on its stored x and z, and no height is.

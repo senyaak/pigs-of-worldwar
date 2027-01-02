@@ -151,8 +151,8 @@ function heard(events: BattleEvent[]): Noted[] {
 /** exe: weapons/fire/past-its-life.md, 0x434E1E — sound 14 at 100, pitch 100;
  * index 14 of Audio/sfxday.srl is FT_GRASS. */
 const GOING_OUT: Noted = { name: 'FT_GRASS', gain: 1, rate: 1 }
-/** exe: weapons/medic.md, 0x478939 — a round in a pig sounds I_BULIT1. */
-const IN_A_PIG = 'I_BULIT1'
+/** exe: 0x47890C, 0x478939 — what a round in a pig sounds. */
+const IN_A_PIG = ['P_SNORT1', 'I_BULIT1']
 
 test('R1: a rifle fired straight up does not vanish at its life: it falls back to the ground', { tag: '@nodata' }, () => {
   const range = rig(FIELD)
@@ -166,7 +166,7 @@ test('R1: a rifle fired straight up does not vanish at its life: it falls back t
   const [end, ...rest] = of(range.events, 'shotLanded')
   expect(rest).toHaveLength(0)
   // It ends on the ground it was fired from, the way any round ends there.
-  expect(end).toMatchObject({ hit: 'hard', ownSound: false })
+  expect(end).toMatchObject({ hit: 'hard', ownSound: true })
   expect(end.at.x).toBeCloseTo(0, 6)
   expect(end.at.z).toBeCloseTo(0, 6)
   expect(end.at.y).toBeGreaterThanOrEqual(0)
@@ -363,10 +363,10 @@ for (const skill of FLAMES) {
     expect(end).toMatchObject({ hit: 'flesh', ownSound: false })
     // exe: 0x43847B — a pig ends it in the same arm 0x434E1E.
     expect(of(range.events, 'flameOut')).toEqual([{ kind: 'flameOut', at: end.at }])
-    // exe: weapons/medic.md, 0x478939 — the pig's own routine sounds I_BULIT1
-    // for every round that lands in it, a flame's included.
-    const told = heard(range.events.filter((one) => one.kind === 'shotLanded' || one.kind === 'flameOut'))
-    expect(told.map((one) => one.name)).toEqual([IN_A_PIG, GOING_OUT.name])
+    // exe: 0x47890C, 0x478939 — the pig's own routine sounds every round that lands
+    // in it, a flame's included.
+    const told = heard(range.events.filter((one) => one.kind === 'shotLanded' || one.kind === 'roundInPig' || one.kind === 'flameOut'))
+    expect(told.map((one) => one.name)).toEqual([...IN_A_PIG, GOING_OUT.name])
     // It still burns the pig.
     expect(of(range.events, 'scorched').map((one) => one.pig)).toEqual([victim.id])
   })

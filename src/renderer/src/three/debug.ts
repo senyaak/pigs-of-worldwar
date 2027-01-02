@@ -631,7 +631,7 @@ export interface DebugParts {
    * how long it has been running (lib/game/endOfGame.ts). Null while there is a
    * game to play — and the only thing on this surface that says the training
    * ground ever finishes, since the ending is a camera and a voice. */
-  ending: () => { won: boolean; watching: number; elapsed: number } | null
+  ending: () => { won: boolean; watching: number | null; elapsed: number } | null
   /** How many of the map's mission targets are still standing — every dummy it
    * carries, placed or not. What the ending is measured by. */
   targetsLeft: () => number

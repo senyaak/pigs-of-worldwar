@@ -11,7 +11,7 @@ import type { Bone } from '../src/lib/formats/hir'
 import { createAnim } from '../src/lib/game/anim'
 import { createBonePose } from '../src/lib/game/bonePose'
 import { BONE_COUNT } from '../src/lib/game/clipPose'
-import type { ClipFrames } from '../src/lib/game/clipPose'
+import type { ClipFrames, ClipPose } from '../src/lib/game/clipPose'
 import { CLIP_FPS } from '../src/lib/game/clips'
 import { FACE_FILES } from '../src/lib/game/face/art'
 import { Game } from '../src/lib/game/game'
@@ -64,7 +64,7 @@ const shotOf = (anim: ReturnType<typeof createAnim>, pig: Pig): PigShot => {
 test('…and so it is drawn', { tag: '@nodata' }, () => {
   const [back, on, pig] = bothWays(5)
   const drawn: { turns: Quat[]; lift: { x: number; y: number; z: number } }[] = []
-  const squad = { of: () => ({ pose: (turns: Quat[], lift: { x: number; y: number; z: number }) => void drawn.push({ turns, lift }) }) } as unknown as Squad
+  const squad = { of: () => ({ pose: ({ turns }: ClipPose, lift: { x: number; y: number; z: number }) => void drawn.push({ turns, lift }) }) } as unknown as Squad
   const wear = createWear(squad, [CLIP])
   for (const anim of [back, on]) wear.apply([shotOf(anim, pig)], 0)
   expect(drawn[0].lift.y).toBeCloseTo(drawn[1].lift.y, 6)
