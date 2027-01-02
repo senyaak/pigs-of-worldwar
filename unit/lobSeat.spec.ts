@@ -42,6 +42,7 @@ const laid = (pose: LobShot['pose']): LobShot => ({
   vy: 0,
   vz: 0,
   sinking: false,
+  alpha: 0xff,
   pose
 })
 

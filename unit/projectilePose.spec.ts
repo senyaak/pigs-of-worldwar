@@ -65,6 +65,7 @@ const shotOf = (skill: number, v: { x: number; y: number; z: number }, pose: { p
   vy: v.y,
   vz: v.z,
   sinking: false,
+  alpha: 0xff,
   pose
 })
 

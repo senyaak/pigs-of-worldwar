@@ -24,7 +24,7 @@ import type { PaletteChange } from '../../../lib/formats/repaint'
 import type { BattleSnapshot, FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { PilotPhase } from '../../../lib/game/jetpack'
-import { SOLID_ALPHA, packLook } from '../../../lib/game/packLook'
+import { packLook } from '../../../lib/game/packLook'
 import { SKILL } from '../../../lib/game/skills'
 import { SPINE, createHeldWeapons } from './heldWeapon'
 import { createRocketArt } from './rocketArt'
@@ -94,10 +94,9 @@ export function createJetpackArt(
       // stilled it (0x4A9EE0), fading as it sinks.
       const loose: FlightShot | null =
         pack !== null && look !== null && look.drawn && packAt !== null
-          ? { id: PACK_ID, skill: SKILL.JETPACK, fuse: -1, x: packAt.x, y: packAt.y, z: packAt.z, vx: pack.vx, vy: pack.vy, vz: pack.vz, sinking: pack.doused }
+          ? { id: PACK_ID, skill: SKILL.JETPACK, fuse: -1, x: packAt.x, y: packAt.y, z: packAt.z, vx: pack.vx, vy: pack.vy, vz: pack.vz, sinking: pack.doused, alpha: look.alpha }
           : null
       flying.draw(loose === null ? [] : [loose], (one) => one)
-      if (loose !== null && look !== null) flying.fade(PACK_ID, look.alpha / SOLID_ALPHA)
     },
     drawn(squad, pig) {
       const soldier = squad.of(pig)
