@@ -66,7 +66,7 @@ const standing = (id: number, at: Point, health: number): Pig =>
  * burst, at the burst's height, the moment the blast is announced — out of
  * the blast's own reach (the lobs see no pigs at all), in a bullet's.
  */
-function burstOne(victimAt: number | null = null): {
+function burstOne(victimAt: number | null = null, health = GIB_BELOW): {
   bullets: Bullets
   thrower: Pig
   at: Point
@@ -109,7 +109,7 @@ function burstOne(victimAt: number | null = null): {
       if (event.kind !== 'blasted') return
       blasts.push({ ...event, at: { ...event.at } })
       if (victimAt !== null && victim === null) {
-        victim = standing(77, { x: event.at.x, y: event.at.y, z: event.at.z + victimAt }, GIB_BELOW)
+        victim = standing(77, { x: event.at.x, y: event.at.y, z: event.at.z + victimAt }, health)
       }
     }
   )
@@ -253,6 +253,39 @@ test('R1: a bullet of the fan that meets a pig hits it as the pistol’s does, c
   expect(shotEvents).toContainEqual(expect.objectContaining({ kind: 'killed', pig: 77, by: thrower.id }))
   expect(victim?.health).toBeLessThanOrEqual(0)
 })
+
+// #1956 — what the ten do to a body the blast does not throw (the lobs here see no pig).
+// A pig in play is thrown first, and the rounds pass under it:
+// docs/facts/weapons/super-grenade.md.
+// exe: weapons/fire/grenade-centre.md § The burst, 0x432F3C..0x432FF1 — each is born at
+// the burst's centre, and weapons/fire/muzzle-in-box.md § Nothing tests the spot before
+// the first step, 0x41688B — its first test is its first frame's travel, 299 long.
+// movement/sweep-point-mover.md § What the candidate makes of it: a point is met where it
+// goes into the box, 80 to a side, and one that begins inside and ends outside is not.
+// Which of the ten are met from each place is the exe's own sweep 0x406AD0 run on them.
+for (const { from, rounds } of [
+  { from: 0, rounds: 0 },
+  { from: 40, rounds: 0 },
+  { from: 160, rounds: 3 },
+  { from: 200, rounds: 1 }
+]) {
+  for (const step of [STEP, FRAME_SECONDS]) {
+    const where = `${from} from the middle of a pig that stays put, in steps of ${step.toFixed(3)} s`
+    test(`#1956 R1: a 27 that bursts ${where}, lands ${rounds} of its ten rounds`, { tag: '@nodata' }, () => {
+      const stout = 1000
+      const { bullets, victim, shotEvents } = burstOne(from, stout)
+      expect(bullets.live()).toHaveLength(10)
+      for (let at = 0; at < 2; at += step) bullets.update(step)
+      expect(bullets.busy()).toBe(false)
+      const hurt = shotEvents.flatMap((event) =>
+        event.kind === 'damaged' && event.pig === 77 ? [event.amount] : []
+      )
+      // exe: weapons/fire/damage.md, row 12 of 0x4C2030 +0x0C = 2560 — twenty points each
+      expect(hurt).toEqual(Array<number>(rounds).fill(20))
+      expect(victim?.health).toBe(stout - 20 * rounds)
+    })
+  }
+}
 
 test('R1: FIRE pressed after the burst sets off no bullet of the fan', { tag: '@nodata' }, () => {
   const { bullets, blasts, press, shotEvents } = burstOne()

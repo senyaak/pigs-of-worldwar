@@ -18,7 +18,10 @@
 // the clip says when a hoof lands (lib/game/footsteps.ts) and the ground says
 // what it lands on.
 
+import { handling } from '../../../lib/game/events'
+import type { Emit } from '../../../lib/game/events'
 import type { LocomotionState } from '../../../lib/game/locomotion'
+import { ThingKind } from '../contracts/sound'
 import { CLIP_NOISE_SOUNDS } from './clipNoiseSounds'
 import { Place } from './ears'
 import type { Ask, Ears, From, Sounding } from './ears'
@@ -86,10 +89,10 @@ export interface Cue {
  * 12 E_1      1.48  (wired: the blast)
  * 13 E_1000P  2.05  a blast with echo
  * 27 I_BUILD  0.80  a round hitting a WALL
- * 28 I_BULIT1 0.36  a round hitting MEAT
+ * 28 I_BULIT1 0.36  a round hitting MEAT (wired: a round on the ground, and slowed in a pig)
  * 29 I_METAL  1.11  a blast inside a bunker, a tank, a machine
  * 30 I_PICKUP 0.29  (wired: landing, a grenade's bounce)
- * 31 I_SPLASH 1.80  (wired: water, a driven hull at the water's edge)
+ * 31 I_SPLASH 1.80  (wired: a wet death, a driven hull at the water's edge)
  * 32 I_STAB   0.66  into meat
  * 33 I_SWMISS 0.30  a swing that MISSED (wired: every swing, hit or miss)
  * 34 I_SWORD  0.65  (wired: the blade)
@@ -167,8 +170,8 @@ export interface Cue {
  * (`weapons/laid-charge-rest.md`, 0x4369E3, 0x436A62).
  *
  * The work list that used to sit here is nearly spent. WIRED since:
- * `I_BUILD`/`I_BULIT1` (a round on a wall against a round in meat,
- * `shotLanded`), `S_UNHOLS` (a weapon put away), `S_CLOCK` over the turn
+ * `I_BUILD`/`I_BULIT1` (a round on a wall, `shotLanded`, against one on the
+ * ground and in meat, `roundGrounded` and `roundInPig`), `S_UNHOLS` (a weapon put away), `S_CLOCK` over the turn
  * clock's last fifteen seconds (audio/clockTick.ts), and
  * `BATT_L1..3`/`BATT_S1..3`/`AMB_1D`/`AMB_2D` as the war beyond the map's
  * edge (audio/ambience.ts).
@@ -315,8 +318,6 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   /** The acting pig going into the water (0x470272) and coming out of it, stepping
    * ashore or lifting off (0x46BE16, 0x46BF86): 25 FT_WATER (`water/splash.md`). */
   waded: { sound: 'FT_WATER', volume: 100, pitch: 100, place: Place.Point },
-  /** A projectile meeting the water. `[gap]` A NAME pick, #1252. */
-  splash: { sound: 'I_SPLASH', volume: 100, pitch: 100, place: Place.Point },
   /** Putting the weapon AWAY (`holstered`, lib/game/events.ts): event 45's
    * stowing arm plays 98 S_UNHOLS at volume 60, pitch 100 (0x4746AC;
    * `anim/audio-events.md`, id 45), the draw's own sound at its own pitch. */
@@ -562,23 +563,27 @@ export const BATTLE_SOUNDS: Record<string, Cue> = {
   sword: { sound: 'I_SWORD', volume: 100, pitch: 100, place: Place.Point },
   punch: { sound: 'P_PUNCH', volume: 100, pitch: 100, place: Place.Point },
   /**
-   * **A ROUND ARRIVING** — the pair `docs/todo.md` asked for by name: "a
-   * round hitting a WALL against a round hitting MEAT. The engine already
-   * knows which it hit and plays neither." Now it plays both: `shotLanded`
-   * carries the verdict (lib/game/bullets.ts). `hitHard` on a building, a
-   * vehicle or a thing of the map is the exe's, 27 `I_BUILD` at 100/100
-   * (0x438371); on the ground it is a stand-in, and so is `hitFlesh` (#1563).
+   * A ROUND ENDING on a building, a vehicle or a thing of the map: 27 `I_BUILD` at
+   * 100/100 (0x438371; `shotLanded`, lib/game/bullets.ts).
    */
-  hitFlesh: { sound: 'I_BULIT1', volume: 100, pitch: 100, place: Place.Point },
   hitHard: { sound: 'I_BUILD', volume: 100, pitch: 100, place: Place.Point },
   /**
-   * A DART ending on dry ground. DECODED with its mix: the landscape handler's
-   * second per-kind switch sends both darts' kinds to the arm that plays index
-   * **0x1C** at volume **100**, pitch **100**, on the spot (map 0x4381C4,
-   * 0x43806C..0x4380FC; `weapons/fire/water-skip.md` § What ends it), and index
-   * 28 of `Audio/sfxday.srl` is `I_BULIT1`.
+   * …on dry GROUND, a gun's or a dart's: the landscape handler's second per-kind
+   * switch sends kinds 12..19, 36, 44 and 54 to the arm that plays index **0x1C** at
+   * volume **100**, pitch **100**, on the spot (map 0x4381C4, 0x4380FC;
+   * `anim/moment-sounds.md` § The grenade's bounce), and index 28 of
+   * `Audio/sfxday.srl` is `I_BULIT1`.
    */
-  dartGround: { sound: 'I_BULIT1', volume: 100, pitch: 100, place: Place.Point },
+  roundGround: { sound: 'I_BULIT1', volume: 100, pitch: 100, place: Place.Point },
+  /**
+   * …and in a PIG: 87 `P_SNORT1` at 100/100 (0x47890C), then 28 `I_BULIT1` at volume
+   * 100 and a PITCH of `rand & 7` (0x478925..0x478939), so a few hundredths of its
+   * recorded speed, held at 100 Hz (audio/voice.ts): a low rumble. The exe's defect,
+   * kept (docs/facts/exe-fixes.md). Neither has an object: they stay where the pig was
+   * hit (`weapons/fire/hit-by-projectile.md` § The sounds).
+   */
+  roundSnort: { sound: 'P_SNORT1', volume: 100, pitch: 100, place: Place.Point },
+  roundInPig: { sound: 'I_BULIT1', volume: 100, pitch: 0, jitter: 7, place: Place.Point },
   /**
    * A FLAME THROWER's flame going out, 14's and the pillbox's 46's: at its life,
    * at the map's edge and on whatever it meets but water. DECODED with its mix:
@@ -1269,6 +1274,9 @@ export const scuffCues = (surface: number, volume: number = SCUFF_VOLUME): Cue[]
 ]
 
 export interface BattleSounds {
+  /** Subscribe this to the battle's bus: a canopy's own landing in the water is heard
+   * off its event (audio/battleAudio.ts), and not again here. */
+  listen: Emit
   /** Call once per frame with the acting pig's state: every noise of it is
    * that pig's. */
   follow(state: LocomotionState, swimming: boolean): void
@@ -1281,10 +1289,20 @@ export function createBattleSounds(ears: Ears): BattleSounds {
   let ejected = false
   let wet = false
   let fresh = true
+  /** The acting pig came down in the water under a canopy, and was heard: the exe
+   * plays the one sound for it (0x471C19, 0x470272). */
+  let landedWet = false
 
   return {
+    listen: handling({
+      dropLanded: (landing) => {
+        const { kind, id } = ears.acting()
+        if (landing.wet && kind === ThingKind.Pig && id === landing.pig) landedWet = true
+      }
+    }),
     reset() {
       fresh = true
+      landedWet = false
     },
     follow(state, swimming) {
       const flying = state.airborne !== null
@@ -1299,8 +1317,9 @@ export function createBattleSounds(ears: Ears): BattleSounds {
         // Coming to rest plays nothing here: a FLYING body settles through
         // 0x471350, which plays nothing, and a plain landing's sound is the
         // engine's `landed` (audio/battleAudio.ts), every pig's and not only this one.
-        if (swimming !== wet) playCue(ears, BATTLE_SOUNDS.waded, ears.acting())
+        if (swimming !== wet && !(swimming && landedWet)) playCue(ears, BATTLE_SOUNDS.waded, ears.acting())
       }
+      if (swimming) landedWet = false
 
       airborne = flying
       ejected = thrown

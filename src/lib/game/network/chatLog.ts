@@ -13,6 +13,7 @@
 //
 // Pure: a log and a message in, a log out; a log and a line in, the text out.
 
+import { capitals } from './capitals'
 import type { NetPlayer } from './wire'
 import { NAME_SHOWN } from './lobby'
 
@@ -62,9 +63,6 @@ export function addMessage(log: ChatLog, name: string, text: string): ChatLog {
   } while (at < text.length)
   return [...log, ...lines].slice(-LOG_MOST)
 }
-
-/** Capitals as 0x431D90 makes them: a to z and nothing else. */
-const capitals = (text: string): string => text.replace(/[a-z]/g, (letter) => letter.toUpperCase())
 
 /** What the box holds besides its log. */
 export interface ChatBox {

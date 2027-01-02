@@ -92,6 +92,7 @@
 //
 // Pure, seconds and game space (Y-DOWN), like the rest of lib/game.
 
+import { chargeCentre } from './laidCharge'
 import { MineStep, TrippedBy, blow, fuseOf, laidBody, laidKind, lyingMine, stepTripped, trippedMine } from './trippedMine'
 import type { MineBlastWorld, Tripped } from './trippedMine'
 import type { FallingMine } from './fallingMine'
@@ -510,6 +511,8 @@ export function createMines(world: MineWorld, emit: Emit): Mines {
           continue
         }
         gone()
+        // The puff first, at the mine's own middle (0x4385C0, 0x437385), and then the bit.
+        emit({ kind: 'minePlanted', at: chargeCentre(mine, laidKind(mine.skill)) })
         world.camera?.planted(mine.id)
         // …and one that CAN plant becomes the ground: a spent map tile is
         // live again under a fresh mine.

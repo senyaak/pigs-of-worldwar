@@ -24,7 +24,8 @@ How long a round flies straight, and what becomes of it then. The flight is
   (0x437F31), a wall or a pig (0x43847B), a laid mine or a fire-rain droplet
   (0x43845C) and the map's edge (0x436110). Neither contact handler plays
   anything for the two kinds (0x4381C4, 0x43856C). In a pig the pig's own
-  `I_BULIT1` is heard beside it (0x478939). Water is the exception: the douse is
+  two are heard beside it (0x47890C, 0x478939; [../battle-sound.md](../battle-sound.md)
+  § A round arriving). Water is the exception: the douse is
   quiet of it (0x4328C1). Built as `flameOut`.
 - `[exe]` **The knock is along the line the round was sent on**, not the way it
   is falling: the constructor's pitch and bearing, which nothing writes again

@@ -65,6 +65,16 @@ test('R6 a volume is (v − 100) × 35 hundredths of a decibel: 50 is 17.5 dB do
   expect(newest().playing).toBe(true)
 })
 
+test('#1563 R3 a pitch of 0 to 7 is that many hundredths of the recorded speed, and never under 100 Hz', { tag: '@nodata' }, async () => {
+  const bank = await stocked()
+  const rates = [0, 1, 7].map((pitch) => {
+    bank.play('E_1000P', { rate: pitch / 100 })
+    return newest().playbackRate.value * 22050
+  })
+  // exe: 0x43CB73..0x43CB86 — 22050 Hz by the pitch by 0.01, held at 100 Hz or more.
+  expect(rates.map((rate) => Math.round(rate * 10) / 10)).toEqual([100, 220.5, 1543.5])
+})
+
 test('R6 both knobs are taken in BEFORE the curve, and a sound in the air follows them', { tag: '@nodata' }, async () => {
   const bank = await stocked()
   bank.play('S_CLOCK', { loop: true })

@@ -148,6 +148,9 @@ export interface FlightShot {
    * `[proj+0x84]` (`weapons/fire/water-douse.md`, 0x437D34), which the draw
    * asks before it lays the shadow (lib/game/shadow.ts). */
   sinking: boolean
+  /** How solid its model is drawn, 0..255: whole in flight, fading out as it
+   * sinks (lib/game/sinkFade.ts). */
+  alpha: number
 }
 
 /** A LOB in the air: a flight, and the pose the draw turns its model by
