@@ -169,7 +169,7 @@ of the form `weapons/fire.md` are in the **disasm repo**, never in this tree.
 - [weapons/roller.md](weapons/roller.md) — the roller has no gravity on the ground: it keeps its speed, and floats straight off every edge for nine frames
 - [weapons/round-life.md](weapons/round-life.md) — a gun's round flies straight for its life, then falls until something ends it; a flame goes out at its life, with a soft sound
 - [weapons/scope-zoom.md](weapons/scope-zoom.md) — the scope creeps in to ×4, or to the first body down an 8192 ray, past ×4 if it is farther; the ground alone never stops it
-- [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine
+- [weapons/shell-contacts.md](weapons/shell-contacts.md) — an explosion shoves the rocket and the grenades in flight, never the airburst's shells; a round ends on a laid mine; how much speed a thrown lob keeps off a building, a prop, a crate or a vehicle, and its push on one that moves
 - [weapons/shockwave.md](weapons/shockwave.md) — the ace's shockwave throws every pig near it, never the ace
 - [weapons/shot-camera.md](weapons/shot-camera.md) — where the camera goes as the shot it rides ends: the follow camera, a piece, or nowhere
 - [weapons/shotgun.md](weapons/shotgun.md) — ten pellets, capped and multiplied
