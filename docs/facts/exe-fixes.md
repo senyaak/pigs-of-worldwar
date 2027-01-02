@@ -358,6 +358,14 @@ and a mistake in it stops it. The remake handles every defect the same way
 
 ## Defects built as the exe has them
 
+- **In a game of more than one player the sergeant's praise does not take the
+  turn's opening away.** His hint and his goad, a one-player game's, answer yes, and
+  the acting pig then plays no opening (0x48FBC7). The praise raises the other byte,
+  `[game+0x538]`, and answers with the one nobody raised, `[game+0x537]`
+  (0x4982D2, 0x4982D9), so the pig's opening and a computer's sting play under his
+  line. Source: `turns/sarge-turn-start.md`; #1571. Built as the exe has it:
+  `remarkTakesOpening` in `lib/game/battle/handover.ts`, pinned by
+  `unit/sargeOpening.spec.ts`. A patch would answer yes there too. None is written.
 - **After a battle the menus play at eight tenths of the player's levels.** The
   front end's entry hands the sound engine the army's MASTER and SFX times
   EIGHT (0x426E62, 0x426E82), where VOLUME CONTROL and a battle's start hand it
@@ -1172,6 +1180,18 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/targetPick.ts`; pinned by `unit/lostTurnCorpse.spec.ts` and
   `e2e/002/freeze.spec.ts` ([computer-target.md](computer-target.md),
   [remains.md](remains.md)). No patch is written.
+- **A first mine laid late lays a second by itself.** With four seconds or less
+  left, or the clock out during the laying, the turn's first mine gets the forced
+  four seconds (0x4942FF..0x494313), whose arm expects the empty hand a charge or a
+  second mine leaves. The first mine empties it only by the count of mines laid
+  (0x47B374), so with another left it stays in the hand, and the press flag
+  `[game+0x45D]` the shot left up, which the put-away or the plain hand-back would
+  have lowered, is taken for a press on the next step (0x493B57): the pig lays the
+  next mine where it stands, FIRE not touched. Source: `turns/mine-four-seconds.md`
+  § Case 3 with another mine; #933. Built as the exe has it: `pressStands` in
+  `lib/game/battle/mineLay.ts`, pinned by `unit/secondMine.spec.ts`. A patch would
+  put the mine away with the forced four seconds, as the last mine's are. None is
+  written.
 - **A poisoned pig on more than ten points and less than eleven gets its card
   and then dies.** The handover takes the turn from a poisoned pig on ten
   points or fewer, 0x500 (0x48F8FB), but a pig is dead under one point
@@ -1485,6 +1505,15 @@ and a mistake in it stops it. The remake handles every defect the same way
   `objects/pickup-bounds.md`; #813. Built as the exe has it: `hold` in
   `lib/game/wokenCrates.ts`, pinned by `unit/thrownCrate.spec.ts`
   ([thrown-crate.md](thrown-crate.md)). A patch would write +12288. None is written.
+- **A promotion point that lands while it should be up sinks into the ground.** Its bob
+  adds to the height it finds (0x464D82, 0x464DEB), and nothing but the bob writes its
+  count. So one a blast has thrown that comes down between its rise and its fall lies on
+  the ground, then sinks the 75 it still owes and goes on between there and the ground;
+  one a death match lifts back to its spot at that time does the same. The end of its cycle puts up only a centre under the ground
+  (0x464E72..0x464EB9), and this one's is still some 115 over it. Source:
+  `objects/pickup-height.md` § The medal's count is the arm's alone; #1654. Built as the exe has it:
+  `lib/game/medalSpins.ts`, pinned by `unit/medalSpins.spec.ts` ([medal.md](medal.md)). A
+  patch would start the count again when it lands. None is written.
 - **A drum that burns out under its canopy leaves the canopy hanging.** In a death match a
   drum driven into, sunk or thrown off the map while it burned comes back with the rest of
   its fuse ([death-match.md](death-match.md) § The pickups). That is 40 frames at most and
@@ -1575,3 +1604,10 @@ and a mistake in it stops it. The remake handles every defect the same way
   `lib/game/keyFrames.ts`, pinned by `unit/burstSweep.spec.ts`
   ([weapons/bursts.md](weapons/bursts.md)). A patch would take the direction from the
   step. None is written.
+- **A round in a pig is heard as a rumble.** The impact sound `I_BULIT1` is asked for at
+  volume 100 and a pitch of `rand & 7` (0x478925..0x478939), where every other call passes
+  a pitch near 100: a few hundredths of its recorded speed, never under 100 Hz
+  (0x43CB73..0x43CB86). Source: `weapons/fire/hit-by-projectile.md` § The sounds; #1563.
+  Built as the exe has it: `roundInPig` in `audio/battle.ts`, pinned by
+  `unit/roundSounds.spec.ts` R3 and `unit/voice.spec.ts`. A patch would ask for a pitch of
+  100 with the spread on it. None is written.

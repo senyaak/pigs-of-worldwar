@@ -62,6 +62,7 @@ import { ItemKind, itemBoxes } from './itemBox'
 import { TitledKind, titleBox } from './titleBox'
 import { printBigTitle, titleFont } from './titlePrinter'
 import type { FrontendKind } from './particles/kinds'
+import { Way } from './way'
 
 /** The frontend's own bank — 27 sounds, the menu's clicks among them. */
 const FRONTEND_SOUNDS = 'FESounds/Fesounds.srl'
@@ -333,8 +334,9 @@ export interface BarScreen {
   load(): Promise<void>
   /** Stop drawing and listening — this is no longer the view. */
   leave(): void
-  /** Come back to it, with the selection back at the top. */
-  enter(): void
+  /** Come to it: forward on the first bar, back on the one it was left on
+   * (ui/way.ts). */
+  enter(way: Way): void
   /** Which bar is lit, for the specs. */
   selected(): number
   /** Whether a bar is still turning over — the machine refuses to move again
@@ -408,7 +410,8 @@ export function initBarScreen(config: {
   bars: Bar[]
   /** Where this screen's ROWS go, when its own boxes have been read off the
    * exe — `MENU_TEXT` is screen 1's. Left out, a label is centred on its
-   * plate and hidden while the plate turns, which is the remake's own. */
+   * plate, which is the remake's own, and folds with it all the same: the turn
+   * is the kind's and not the record's (0x41F289). */
   text?: typeof MENU_TEXT
   /** Whether the rows carry the MAIN MENU's own stagger (`LAYOUT.stagger`).
    * It is read off that screen's draw arm and belongs to no other. */
@@ -594,20 +597,6 @@ export function initBarScreen(config: {
     () => {}
   )
 
-  const centred = (
-    context: CanvasRenderingContext2D,
-    font: Font,
-    text: string,
-    box: { x: number; y: number; width: number; height: number }
-  ): void => {
-    font.draw(
-      context,
-      text,
-      Math.round(box.x + (box.width - font.measure(text)) / 2),
-      Math.round(box.y + (box.height - font.height) / 2)
-    )
-  }
-
   /**
    * One line of words in one of the exe's own boxes: centred across it, its
    * TOP at the box's y (0x430ED0's alignment mode 2, which every frontend box
@@ -746,7 +735,6 @@ export function initBarScreen(config: {
     // The plates and the title are one widget and turn together; which frame
     // they are on is walked in `advance` on the exe's own guards.
     const face = plates[plate.frame() % plates.length]
-    const turning = plate.walking()
 
     const title = titles[plate.frame() % titles.length]
     drawPlate(title, layout.title.x, layout.title.y + arrivalOffset, layout.title.seam)
@@ -780,11 +768,12 @@ export function initBarScreen(config: {
         words(context, font, bar.label(), text.rows[i] ?? text.rows[0], ROW_TURN[frame])
         continue
       }
-      if (turning) continue
       if (value === null) {
-        centred(context, font, bar.label(), { ...row, height: face.height })
+        const top = Math.round(row.y + (face.height - font.height) / 2) - arrivalOffset
+        words(context, font, bar.label(), { x: row.x, y: top, width: row.width }, ROW_TURN[frame])
         continue
       }
+      if (ROW_TURN[frame] !== 0) continue
       // A setting reads left to right: what it is, then what it is set to.
       const top = Math.round(row.y + (face.height - font.height) / 2)
       font.draw(context, bar.label(), row.x + layout.setting.labelInset, top)
@@ -856,7 +845,7 @@ export function initBarScreen(config: {
     plate.tick()
     // The needle clicks when it LANDS, not once per row it passes: the dial's
     // builder plays it on the step that reaches the frame it was aimed at.
-    if (dial.tick() && !dial.walking()) bank.play(NEEDLE.name, { gain: NEEDLE.gain })
+    if (dial.tick()) bank.play(NEEDLE.name, { gain: NEEDLE.gain })
     for (const lamp of rowLamps) lamp.tick()
 
     // The mouse is the remake's own convenience, and it moves the light the
@@ -939,8 +928,9 @@ export function initBarScreen(config: {
       visible = false
       run(false)
     },
-    enter() {
+    enter(way) {
       visible = true
+      if (way === Way.Forward) selection = 0
       // Entering CLEARS every widget's frame and builds them again: the
       // plates and title on frame 2 — arriving IS the content change, so they
       // turn over for it — the dial on 0 and the lamps dark, which is why the

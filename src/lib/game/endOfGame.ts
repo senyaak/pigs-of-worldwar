@@ -34,7 +34,7 @@
 // handed.
 
 import type { MapObject } from '../formats/pog'
-import type { Game } from './game'
+import type { Game, Pig } from './game'
 
 /**
  * The models whose loss ENDS a training mission — kinds 0x43..0x47 and 0x4B of
@@ -155,38 +155,29 @@ export interface EndOfGame {
   /** Whether the mission was WON — what decides whether the sergeant has
    * anything to say (lib/game/tutorial.ts). */
   readonly won: boolean
-  /** The pig the camera is on. */
-  watching: number
+  /** The pig the camera is on: the acting pig, fallen or not, until the tour
+   * first moves (0x48FB43). Null once that pig is taken off the field to come
+   * back (0x46724A). */
+  watching: Pig['id'] | null
   /** Seconds since the mission ended. */
   elapsed: number
-  /** …and since the tour last moved. */
+  /** …and since the tour last looked for the next pig. */
   sinceTour: number
-  /** How many survivors the tour has shown. It goes round the list ONCE and
-   * stops; the exe's goes on until the mode is left, its guard of the wrap
-   * zeroed at every stamp (0x490F04; docs/facts/camera.md). */
-  visited: number
 }
 
-/**
- * `survivors` is who is worth watching, in the list's own order — alive and not
- * shut inside a building, which is the exe's own pair of skips (`[pig+0x2EC]` of
- * 1 or 8, 0x490F46). An empty list is allowed: everybody being dead is one of the
- * ways a battle ends.
- */
-export function beginEndOfGame(won: boolean, survivors: number[]): EndOfGame {
-  return {
-    won,
-    watching: survivors[0] ?? -1,
-    elapsed: 0,
-    sinceTour: 0,
-    visited: Math.min(1, survivors.length)
-  }
+/** `acting` is the ending's acting pig (lib/game/game.ts, `pigAtTheEnd`). */
+export function beginEndOfGame(won: boolean, acting: Pig['id']): EndOfGame {
+  return { won, watching: acting, elapsed: 0, sinceTour: 0 }
 }
 
 /**
  * One frame of it. True when the beat is over and whoever is presenting the
  * battle should put it away — the exe goes to mode 18, QUIT, which every other
  * part of it reads as "not playing any more" (`turns/notes.md`).
+ *
+ * `after` is the next pig of the tour, or null when there is no other to show:
+ * the camera stays where it is. It is asked every two seconds until the ending
+ * is left, so the tour goes round and round (0x490F04).
  *
  * `pressed` is any input at all, the same "press any key" the beat at the top of
  * a turn takes (lib/game/controls.ts, `wakes`) — and it does nothing for the
@@ -196,16 +187,14 @@ export function beginEndOfGame(won: boolean, survivors: number[]): EndOfGame {
 export function advanceEndOfGame(
   state: EndOfGame,
   delta: number,
-  survivors: number[],
+  after: (watching: EndOfGame['watching']) => EndOfGame['watching'],
   pressed: boolean
 ): boolean {
   state.elapsed += delta
   state.sinceTour += delta
-  while (state.sinceTour >= TOUR_SECONDS && state.visited < survivors.length) {
+  while (state.sinceTour >= TOUR_SECONDS) {
     state.sinceTour -= TOUR_SECONDS
-    const at = survivors.indexOf(state.watching)
-    state.watching = survivors[(at + 1) % survivors.length]
-    state.visited++
+    state.watching = after(state.watching) ?? state.watching
   }
   if (state.elapsed < HOLD_SECONDS) return false
   return pressed || state.elapsed >= LEAVE_SECONDS

@@ -63,29 +63,34 @@ export const BLINK_1006: Script = {
 export interface Widget {
   /** The frame it is on. */
   frame(): number
-  /** Walk to `target`, `step` frames at a time, a step every tick. It
-   * re-aims whatever the widget was doing, script included — 0x423E10 asks
-   * no questions. A frame other than the one it is on clears the front end's
-   * settled flag for the tick (0x423E60, ui/settled.ts). Where the exe wants a request REFUSED mid-walk it tests
-   * `0x420030(widget)` at the call site, and so does this file's caller. */
-  goTo(target: number, step?: number): void
+  /** Walk to `target`, a frame a tick. It re-aims whatever the widget was
+   * doing, script included — 0x423E10 asks no questions. A frame other than
+   * the one it is on clears the front end's settled flag for the tick
+   * (0x423E60, ui/settled.ts). Where the exe wants a request REFUSED mid-walk
+   * it tests `0x420030(widget)` at the call site, and so does this file's
+   * caller. */
+  goTo(target: number): void
   /** Put it on a frame at once, with nothing running. */
   set(frame: number): void
   /** Run a script from its first beat (exe 0x41FFF0). */
   play(script: Script): void
-  /** One frontend tick of 0x41FEC0. Answers the frame it ends up on, and
-   * whether it CHANGED — the exe rebuilds the sprite on exactly those ticks,
-   * and the dial clicks on the one that lands it. */
+  /** One frontend tick of 0x41FEC0. Answers whether this is the one that put
+   * it ON the frame it was asked for, which is when a builder that clicks
+   * does (the frame it builds against 0x4200A0, as at 0x41F1A8). */
   tick(): boolean
-  /** Whether it is still on its way. */
+  /** Whether it is busy, 0x420030: on a script, or asked for a frame and not
+   * yet at rest on it. The counter is loaded again on the step that lands it
+   * (0x41FF0C) and cleared on the tick after (0x41FF8C), so a widget is busy
+   * one tick longer than it moves. */
   walking(): boolean
+  /** Whether it is running a script. */
+  scripted(): boolean
 }
 
 /** A widget sitting on `from`. */
 export function widget(from: number): Widget {
   let current = from
   let target = from
-  let step = 1
   /** Ticks left before the next step; zero is "not animating", which is the
    * exe's own test for whether a widget is busy. */
   let counter = 0
@@ -101,16 +106,11 @@ export function widget(from: number): Widget {
 
   return {
     frame: () => current,
-    goTo(to, by = 1) {
+    goTo(to) {
       script = null
-      if (current === to) {
-        counter = 0
-        return
-      }
-      unsettle()
       target = to
-      step = Math.abs(by)
-      counter = step
+      counter = 1
+      if (current !== to) unsettle()
     },
     set(frame) {
       script = null
@@ -137,13 +137,14 @@ export function widget(from: number): Widget {
           beat = 0
         }
         startBeat()
-        return true
+        return false
       }
-      current += current < target ? step : -step
-      if ((current - target) * (current < target ? -1 : 1) > 0) current = target
-      counter = current === target ? 0 : step
-      return true
+      if (current === target) return false
+      current += Math.sign(target - current)
+      counter = 1
+      return current === target
     },
-    walking: () => counter !== 0
+    walking: () => counter !== 0,
+    scripted: () => script !== null
   }
 }

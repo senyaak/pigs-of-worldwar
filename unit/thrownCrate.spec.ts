@@ -228,7 +228,7 @@ test('#1075 R2: the blast that throws a crate leaves the one under its canopy be
   one.until(() => blasts(one.events).length > 0)
   const [descent] = one.engine.airDrops.live()
   expect(descent).toMatchObject({ id: HUNG, drop: { chute: true, landed: false } })
-  one.until(() => one.events.some((event) => event.kind === 'crateLanded'))
+  one.until(() => one.events.some((event) => event.kind === 'crateLanded') && one.engine.wokenCrates.awake() === 0)
   // exe: 0x40A2C8 — `[obj+0x89]`, not 0 under a canopy: neither woken nor pushed
   // (0x40A2D5), so it comes down on its own spot.
   expect(placeOf(one, HUNG)).toEqual({ x: 0, y: -HALF, z: 400 })

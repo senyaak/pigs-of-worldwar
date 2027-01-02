@@ -12,7 +12,7 @@
 //   to the speed it has;
 // - the **wreck** of an ambient airship, whose crate is made awake and at rest
 //   (0x49AFE0, `objects/airship-crate-fall.md`). Blasts pass that one by until its
-//   first touch of anything (0x49AFDC; 0x466530, 0x4662E5).
+//   first touch of anything, a thrown lob among them (0x49AFDC; 0x466530, 0x4662E5).
 //
 // The world step moves it from then on as it moves any body of its class
 // (lib/game/propBody.ts), and its class's contact slots say what a touch makes:
@@ -52,7 +52,7 @@
 // scenery's (lib/game/scenery.ts); this is its body on the move.
 //
 // `[gap]` Another awake body, a hull in the air among them, is passed through (#1345), a
-// projectile among them (#929); what stands on it when it is woken is not told
+// projectile but a thrown lob among them (#929; lib/game/lobThing.ts); what stands on it when it is woken is not told
 // (0x4A9800, #939); a pig under a canopy is passed by (#1586).
 //
 // Pure, game space (Y-down), stepped in whole exe frames, as a hull's flight is
@@ -72,6 +72,7 @@ import type { Rand } from './random'
 import { QUIET_MOVE, QUIET_STEPS, QUIET_TURN } from './restRule'
 import type { SweptPickup, SweptPickups } from './sweptPickups'
 import { THROWN_LIMIT, WATER_TYPES } from './terrain'
+import type { Velocity } from './tumble'
 import type { PieceShot, PigNear } from './wokenPieces'
 
 /** What every pickup's body is made of: mass 60 (0x3C pushed at 0x46438B,
@@ -154,6 +155,9 @@ export interface WokenCrateWorld {
   sank(id: MapObject['id']): void
   /** It goes up where it is (lib/game/pickupBlow.ts). */
   blow(id: MapObject['id']): void
+  /** The tail of a frame of one still in the air, its own update's: a promotion point
+   * turns and bobs there too (lib/game/medalSpins.ts). */
+  spin(id: MapObject['id'], body: PropBody): void
   /** The battle's stream as the exe's `rand()`, which the splash's pitch draws
    * from (0x4AE3E0 at 0x46646E). */
   rand: Rand
@@ -164,6 +168,14 @@ export interface WokenCrates extends Pick<SweptPickups, 'swept' | 'push'> {
   drop(id: MapObject['id']): void
   /** Wake one where it lies, from rest (0x4A9720); one awake is left as it is. */
   wake(id: MapObject['id']): void
+  /** The body of one in the air, for a thrown lob to push (lib/game/lobThing.ts); null
+   * for any other. */
+  bodyOf(id: MapObject['id']): PropBody | null
+  /** A projectile has touched one: a wreck's crate is passed by no longer (0x466530).
+   * Nothing for any other. */
+  touched(id: MapObject['id']): void
+  /** One awake goes this way from now, units a frame, whatever speed it had (0x4A9100). */
+  launch(id: MapObject['id'], velocity: Velocity): void
   /** Put the middle of one awake here, its motion left alone; false for any other. */
   shift(id: MapObject['id'], to: Vec): boolean
   /** One has come down under its canopy where it was to rest: over water it sinks, as
@@ -307,6 +319,7 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
       return true
     }
     hold(body)
+    world.spin(id, body)
     return false
   }
 
@@ -321,6 +334,16 @@ export function createWokenCrates(world: WokenCrateWorld, emit: Emit): WokenCrat
     },
     wake(id) {
       if (!live.some((one) => one.id === id)) wake(id, false)
+    },
+    bodyOf: (id) => live.find((one) => one.id === id && one.sinking === 0)?.body ?? null,
+    touched(id) {
+      const one = live.find((each) => each.id === id)
+      if (one !== undefined) one.unswept = false
+    },
+    launch(id, { vx, vy, vz }) {
+      const one = live.find((each) => each.id === id)
+      if (one === undefined) throw new Error(`the pickup ${id} is thrown and is not awake`)
+      one.body.velocity = { x: vx, y: vy, z: vz }
     },
     shift(id, to) {
       const one = live.find((each) => each.id === id)

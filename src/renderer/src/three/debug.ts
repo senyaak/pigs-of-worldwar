@@ -251,6 +251,14 @@ export interface DebugParts {
   hurtSmoke: () => { x: number; y: number; z: number; colour: [number, number, number]; age: number; width: number }[]
   /** Every pig still smoking, and the exe frames it has left (lib/game/hurtSmoke.ts). */
   smoking: () => { pig: number; left: number }[]
+  /** Lay the damage numbers and their hearts out as they are, or as if none were up
+   * (three/damageNumbers.ts). */
+  paintNumbers: (live: boolean) => void
+  /** …and where each number's point was last drawn, WORLD space, with what it says and its
+   * age, and each heart, with its age, drawn width and colour
+   * (e2e/002/damage-number.spec.ts). */
+  numbers: () => { x: number; y: number; z: number; value: number; style: 'damage' | 'heal'; age: number }[]
+  hearts: () => { x: number; y: number; z: number; age: number; width: number; colour: [number, number, number] }[]
   /** Lay the target markers out as they are, or as if none were up: in a
    * pause, the same frozen world with them and without them
    * (three/targetMarkerArt.ts). */
@@ -623,7 +631,7 @@ export interface DebugParts {
    * how long it has been running (lib/game/endOfGame.ts). Null while there is a
    * game to play — and the only thing on this surface that says the training
    * ground ever finishes, since the ending is a camera and a voice. */
-  ending: () => { won: boolean; watching: number; elapsed: number } | null
+  ending: () => { won: boolean; watching: number | null; elapsed: number } | null
   /** How many of the map's mission targets are still standing — every dummy it
    * carries, placed or not. What the ending is measured by. */
   targetsLeft: () => number
@@ -835,6 +843,11 @@ export function exposeBattleDebug(parts: DebugParts): void {
       paintHurtSmoke: (live) => parts.paintHurtSmoke(live),
       hurtSmoke: () => parts.hurtSmoke(),
       smoking: () => parts.smoking(),
+      /** The damage numbers, effect 0x35, and the hearts a heal's lets rise
+       * (lib/game/damage.ts). */
+      paintNumbers: (live) => parts.paintNumbers(live),
+      numbers: () => parts.numbers(),
+      hearts: () => parts.hearts(),
       /** The marker a placed target leaves, effect 5: five rings of forty
        * puffs (lib/game/targetMarker.ts). */
       paintTargetMarker: (live) => parts.paintTargetMarker(live),

@@ -8,7 +8,8 @@
 // player sees (§ What the player sees):
 //
 // - the view does not cut or pull back: it stays where it was;
-// - a thrown pig: the camera takes whichever pig is flying fastest, either
+// - a thrown pig: the camera takes the one whose last step off the ground was the
+//   longest (lib/game/lastMoves.ts), either
 //   side, swings its view onto it a sixth of the remaining turn a frame and
 //   keeps it centred, never more than 67.5° down; it does not move while the
 //   pig is within 7000 on the flat, past that it glides a ninth of the extra a
@@ -149,8 +150,8 @@ export interface BlastPig {
   /** On the physics' awake list with the moving class (`[body+0x46]` 0x2000,
    * `[body+0x84]`, 0x4A029F). */
   awake: boolean
-  /** The square of how far its body moved in the last step (`[body+0x88]`,
-   * 0x4A02B2). */
+  /** The square of how far its body moved in its last step awake (`[body+0x88]`,
+   * 0x4A02B2; lib/game/lastMoves.ts). */
   moved: number
   /** How fast its body moves, a frame, truncated (0x4A9F60). */
   speed: number

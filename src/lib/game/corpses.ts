@@ -77,8 +77,8 @@ export const WET_DEATH_FORCE = 2600
  * the swamp's (`damage/remains.md`, 0x468A5F). */
 export const GIB_FORCE = 0xfa0
 /** The effect ids the arms name: 0x56 on land and for a gib (parameter row
- * 7), 0x5B in the water (row 8). Neither row is transcribed, so the picture
- * falls back on the grenade's (lib/game/effectField.ts). */
+ * 7), 0x5B in the water (row 8), each with a look of its own
+ * (lib/game/effects.ts, `DEATH_BLAST` and `WET_DEATH_BLAST`). */
 export const DEATH_EFFECT = 0x56
 export const WET_DEATH_EFFECT = 0x5b
 
@@ -316,7 +316,7 @@ interface Corpse {
    * camera to a corpse (0x497791..0x4977A7), and in the water it marks itself, so
    * no pass finds it (0x46F60D; `damage/dying-body.md` § The camera on a dying pig,
    * `damage/dying-inside.md` § How it ends). The acting pig's own drowning ends its
-   * turn, whose camera is senyaak/pigs-of-worldwar#1614's. */
+   * turn, which has its own camera (lib/game/battle/endTurnCamera.ts). */
   unwatched: boolean
 }
 
@@ -533,13 +533,11 @@ export function createCorpses(
    * returns at once for states 6, 7 and 8 (`0x467ac9`), and `burst` deals
    * them nothing; a corpse still lying is only woken and thrown (`wake`).
    *
-   * Two things are NOT the exe's and both are already this engine's rule.
-   * The exe's corpse blast writes no impulse at all — neither velocity
-   * primitive is called anywhere in `0x4680E0..0x468B70` or in the blast arm
-   * — but in this remake every blast throws, which is `[play]`'s own
-   * override (lib/game/blast.ts says where it came from). And the PICTURE
-   * stays the grenade's row: 0x56 reads parameter row 7 and 0x5B row 8,
-   * neither transcribed, so `effectField` falls back on row 0.
+   * One thing is NOT the exe's and is already this engine's rule. The exe's
+   * corpse blast writes no impulse at all — neither velocity primitive is
+   * called anywhere in `0x4680E0..0x468B70` or in the blast arm — but in this
+   * remake every blast throws, which is `[play]`'s own override
+   * (lib/game/blast.ts says where it came from).
    */
   const finish = (pig: Pig, kind: DeathKind, unwatched = false): void => {
     const charge: Charge = unwatched ? { ...DEATH_CHARGES[kind], unwatched: true } : DEATH_CHARGES[kind]

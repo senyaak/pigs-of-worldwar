@@ -19,13 +19,15 @@ import * as THREE from 'three'
 import type { SquarePiece } from '../../../lib/game/groundSquare'
 import type { Point } from '../../../lib/game/pose'
 import type { TimImage } from '../api'
+import { TOP_SIDE } from './topSide'
 
 /** The library's alpha test, which drops a fragment under 8 of 255 — an image's
  * filtered rim among it (`library/notes.md` § Sprite TIM transparency,
  * 0x10006540). */
 const ALPHA_CUT = 8 / 255
 
-/** The fan from a piece's first corner (0x100042D6): (0,1,2) and (0,2,3). */
+/** The fan from a piece's first corner (0x100042D6): (0,1,2) and (0,2,3), both
+ * clockwise as seen from above (three/topSide.ts). */
 const FAN = [0, 1, 2, 0, 2, 3]
 
 /** The most a square cut once an axis comes to. */
@@ -50,7 +52,7 @@ export const groundMaterial = (map: THREE.Texture, opacity: number): THREE.MeshB
     opacity,
     alphaTest: ALPHA_CUT,
     depthWrite: true,
-    side: THREE.DoubleSide,
+    side: TOP_SIDE,
     // The pieces sit 5 up, but a piece's fan need not split its tile along
     // the ground's own diagonal; the bias keeps the two from fighting where
     // they meet.

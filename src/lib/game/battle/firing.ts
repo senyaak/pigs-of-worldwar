@@ -8,7 +8,8 @@
 // turn before its switch, 0x493E40..0x493E9C). What stops a second blow is
 // elsewhere: a skill that ends the turn ends it (`spent`, the beat swallows the
 // press), a planted charge empties the hand (lib/game/attack.ts) and shuts the
-// skill menu for the rest of the turn (`chargeWait`, lib/game/battle/view.ts).
+// skill menu for the rest of the turn (`chargeWait`, lib/game/battle/view.ts); a
+// mine does both from the turn's second on (lib/game/battle/mineLay.ts).
 
 import { STRIKE_CARGO } from '../airStrike'
 import { ClockHold } from '../clockHold'
@@ -16,10 +17,11 @@ import type { Pig } from '../game'
 import { firedRow } from '../handRow'
 import { isMine } from '../mines'
 import { pressBegins } from '../pressView'
-import { PLANTED_SECONDS, endsTurn, hurryFor } from '../spend'
+import { endsTurn, hurryFor } from '../spend'
 import { VEHICLE_BLOW } from '../weapons'
 import type { BattleCore } from './core'
 import { pigMayAct } from './mayAct'
+import { layMine, pressStands } from './mineLay'
 import { endTurnBeat } from './turnEnd'
 import { blowAgain, blowFromVehicle } from './vehicleBlow'
 import { doorPlaying } from './waits'
@@ -77,20 +79,9 @@ export const useWeapon = (core: BattleCore, acting: Pig, pressed: Pig['holding']
   // fire routine's tail copies (0x494315..0x494340): the hand is empty by now
   // when the press spent its last slot, as 57's does.
   if (endsTurn(pressed)) state.spent = true
-  // A MINE keeps the turn, and the fire routine counts the mines laid this
-  // turn, `[game+0x534]` (0x493ED9): from the SECOND on — or on any mine
-  // laid with under four seconds left, which is #933's — the tail forces
-  // the wait to 400 hundredths and `[game+0x516]` up (0x4942E6..0x494359):
-  // four seconds, and the turn runs out at their end
-  // (`turns/mine-four-seconds.md`).
-  else if (isMine(pressed)) {
-    state.minesLaid++
-    if (state.minesLaid >= 2) {
-      game.hurryTurn(PLANTED_SECONDS)
-      // …the wait forced, and with it `[game+0x519]` (0x494627).
-      state.chargeWait = true
-    }
-  }
+  // A MINE keeps the turn, and what it leaves comes at its clip's end
+  // (lib/game/battle/mineLay.ts).
+  else if (isMine(pressed)) layMine(core)
   // A PLANTED charge keeps the turn and takes the clock down to four seconds
   // instead: enough to get clear of the thing, and not enough to do anything
   // else with. TNT's own fuse is nearer six, so it goes off in the beat the
@@ -122,12 +113,18 @@ export const fireButton = (core: BattleCore, acting: Pig): boolean => {
   // The skill pressed, asked BEFORE the press is answered: a heal can spend
   // the last charge and empty the hand inside it.
   const pressed = acting.holding
-  const answered = attack.begin(acting, state.holding)
+  let answered = attack.begin(acting, state.holding)
   // …and a press that went anywhere stops the turn clock: the press raises
   // the hold the moment its charge is above nought (0x493B50) — at once for a
   // skill with no gauge (0x493A98), from the first frame of the charge for
   // one with a gauge. Only the shot lets it go again (lib/game/clockHold.ts).
   if (answered !== 'none') state.clockHold = ClockHold.Up
+  // …and with no press, the flag a late mine left up is one: the next mine goes
+  // down by itself. Its charge is nought, so the clock is not stopped (0x493B4E).
+  else if (pressStands(core, acting)) {
+    attack.press()
+    answered = attack.begin(acting, state.holding)
+  }
   if (answered === 'skip') {
     // One more pass in a row (0x469610; lib/game/skipLadder.ts).
     core.skipLadder.used(acting.id, pressed)

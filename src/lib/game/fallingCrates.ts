@@ -11,7 +11,8 @@
 // - at its first touch since it was sent no kit is asked, and the crate is gone; one a
 //   round or a blast has touched before is asked for as on the ground (0x4665B1);
 // - a vehicle takes it for the acting pig if that one is aboard, and otherwise the crate
-//   blows up (0x46669F..0x4666C7; lib/game/battle/hullCrates.ts).
+//   blows up (0x46669F..0x4666C7; lib/game/battle/hullCrates.ts);
+// - a drum is tossed by either, and by a vehicle blown up (lib/game/drumToss.ts).
 //
 // The descent itself is lib/game/airDrop.ts's. A pig under a canopy of its own answers for
 // both (lib/game/canopyLanding.ts).

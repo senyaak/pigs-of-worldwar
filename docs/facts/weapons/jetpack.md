@@ -287,9 +287,9 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   `e2e/002/jetpack-doused.spec.ts`.
 - `[exe]` **A pack let go and then doused is drawn sinking**: as `RPACK`,
   sliding straight down in the pose of its last move (the sinking frames
-  return before the turn to its movement, 0x435FEA), its alpha the sink
-  counter times five — 120 in the first picture, the douse's step having
-  counted one off, to nothing in the last — and no shadow
+  return before the turn to its movement, 0x435FEA), fading as every doused
+  projectile does, 232 of 255 in the first picture to 24 in the last
+  ([../water.md](../water.md)), and no shadow
   (0x45E1DD..0x45E1F7, 0x45E343). The douse finishes its dark smoke 0x22
   (the let-go already took 0x21), so **the whole dark trail it laid along
   the flight vanishes in the splash's step** (0x437E0B..0x437E29,
@@ -309,6 +309,6 @@ Skill 50, in the COMMANDO's, the HERO's and both later kits
   level's opening drop passes 0 and opens in silence
   ([../moment-sounds.md](../moment-sounds.md)). Specs
   `unit/jetpackSounds.spec.ts`, `unit/barrelSounds.spec.ts`.
-- `[gap]` Not built yet: camera mode 2 on the burst (0x434E73..0x434EDE) —
-  the mode itself is built for 51 SUICIDE ([../camera.md](../camera.md)), the
-  burst's call of it is not (senyaak/pigs-of-worldwar#990).
+- `[exe]` **The burst's camera** is the end of the turn's, on the pilot, and none for a
+  pack let go ([../camera.md](../camera.md) § the blast view;
+  `weapons/jetpack-landing-camera.md`, 0x434F81, 0x434EFF).

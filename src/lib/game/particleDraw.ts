@@ -25,6 +25,10 @@ export const particleWidthOn = (size: number, height: number): number => (size *
  * (0x489CD7..0x489D90 — the brightness a10 times what is left of the life, over
  * 16, then the five-bit channel times that, over 16). So it fades linearly to
  * nothing over the hundred ticks.
+ *
+ * Nothing holds it at 255: what is over goes into the next byte of the packed colour
+ * (0x489D75..0x489D90), red's into the alpha, which adds nothing to the picture. One
+ * particle seen is that bright, a heal's heart (lib/game/damage.ts), and it is in its red.
  */
 export const particleChannel = (c: number, brightness: number, age: number): number =>
-  Math.trunc((c * Math.trunc((brightness * (PARTICLE_DEAD - age)) / 16)) / 16)
+  Math.trunc((c * Math.trunc((brightness * (PARTICLE_DEAD - age)) / 16)) / 16) & 0xff

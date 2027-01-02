@@ -20,7 +20,12 @@ import { drawnAt, drawnStance, pigShot, watchedSpot } from './drawn'
  */
 export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): void => {
   const { dropInArt, chase, state } = core
-  const acting = soldier.pig.id === state.now.acting
+  // The ending asks for mode 4 on its own acting pig, which need not be the last
+  // one to have played, and nothing the turn left up has the camera any more
+  // (0x48FB51; three/battle/endingWatch.ts).
+  const ending = state.now.ending !== null
+  const acting = !ending && soldier.pig.id === state.now.acting
+  const inMode4 = acting || ending
   // THE GUIDED MISSILE is RIDDEN: the fire arm hands the camera the missile
   // in mode 4 (0x47ABF3, `weapons/missiles.md`), the weapon-in-hand chase, on
   // the missile rather than the pig — behind it along its own heading, from
@@ -124,14 +129,13 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
   // is watched in mode 0x0A: the fire arm asks for it on the pig (0x47C857)
   // and the let-go asks for nothing else (lib/game/jetCamera.ts). So is the
   // pig 57 SPECIAL OPS's airship lets go: its cargo arm asks for the same
-  // mode on it (0x49B1B6..0x49B1C5, lib/game/strikeCamera.ts).
+  // mode on it, with a cut (0x49B1B6..0x49B1C5, lib/game/strikeCamera.ts).
   const pilot = state.now.jetpack.pilot
   const strike = state.now.strike
-  const jetting =
-    acting &&
-    ((pilot !== null && pilot.pig === soldier.pig.id) ||
-      (strike !== null && strike.look === StrikeLook.Pig && strike.pig === soldier.pig.id))
-  const view: View = jetting
+  const dropped = acting && strike !== null && strike.look === StrikeLook.Pig && strike.pig === soldier.pig.id
+  const view: View = dropped
+    ? 'jetCut'
+    : acting && pilot !== null && pilot.pig === soldier.pig.id
     ? 'jet'
     : pigShot(core, soldier.pig.id)?.canopyDrawn
     ? 'face'
@@ -147,17 +151,17 @@ export const watch = (core: SceneCore, soldier: Soldier, delta: number | null): 
           // (lib/game/sights.ts `sighting`).
           acting && state.now.sighting
           ? 'throw'
-          : acting
+          : inMode4
             ? HAND_VIEW[state.now.handRow]
             : 'chase'
   state.lastView = view
   const shot = pigShot(core, soldier.pig.id)
   chase.follow(
-    { ...drawnStance(core, soldier), carried: acting && state.now.carried },
+    { ...drawnStance(core, soldier), carried: inMode4 && state.now.carried },
     soldier.node.position.y,
     // Mode 0x0A frames by its own row alone: the canopy over a let-go pilot
     // moves nothing (lib/game/jetCamera.ts).
-    view === 'jet' ? 0 : dropInArt.riseOver(soldier.pig.id),
+    view === 'jet' || view === 'jetCut' ? 0 : dropInArt.riseOver(soldier.pig.id),
     delta,
     view,
     // The camera looks along the AIM, stick and all — the picture FOLLOWS the

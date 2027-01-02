@@ -84,10 +84,11 @@
   `frontend/pause-camera.md`); here the camera goes on from where it stood
   when the pause began. The weapon in hand, mode 4, which the aim views come
   back as too (0x49204C), would be cut straight behind the pig and glide on
-  (0x4A2121..0x4A2272); mode 0 likewise (0x4A0FDC); the ride round a thrown
-  weapon, 0x0D, would start over (0x49F912, 0x4A0C1F); the jetpack and the
-  homing missile, 0x0A, would be rigid behind their subject from then on
-  (0x4A43C0, 0x4A0C1F); hand to hand, 0x13, would stand still, as the press
+  (0x4A2121..0x4A2272); the ride round a thrown
+  weapon, 0x0D, would start over (0x49F912, 0x4A0C1F); a crate's view, mode 0,
+  and the jetpack's and the homing missile's, 0x0A, would be rigid on their
+  subject from then on (0x4A0FDC..0x4A10CF, 0x4A43C0, 0x4A0C1F;
+  `frontend/pause-snap-modes.md`); hand to hand, 0x13, would stand still, as the press
   view does (0x4A49E0..0x4A4BAA); the blast view, 2, would pick its pig again
   (0x49F8F3..0x49F908). senyaak/pigs-of-worldwar#1617. The targeting view, 9, refuses the map view
   (0x49F75B..0x49F763; senyaak/pigs-of-worldwar#1214).
@@ -144,17 +145,26 @@
   took the turn, or its side's first left when that one is gone. With nobody
   left to react the camera stays where it stands and touches the plates no more
   than it moves (0x4A19EE). And on **each survivor the ending's tour comes to**
-  (0x490F70, 0x490F7F): the tour first moves two seconds into the ending, and
-  until then the view is the turn's own, mode 4 (0x48FB51). It passes over the
-  pig the camera is on (0x490F6B), so a lone survivor keeps the turn's view to
-  the end when it is the acting pig; when the acting pig is another, a dead one
-  (nothing asks its state, 0x48FB43), the survivor is cut to at the first two
-  seconds and stayed on. `turns/end-of-game.md`, `turns/camera-give-back.md`. Code: `speak` in `lib/game/battle/sargeBeat.ts`,
+  (0x490F70, 0x490F7F), below. `turns/end-of-game.md`, `turns/camera-give-back.md`. Code: `speak` in `lib/game/battle/sargeBeat.ts`,
   `lib/game/battle/ending.ts`, `three/battle/passWatch.ts` (the `cut` and `rest`
   views); specs `unit/livingCut.spec.ts`, `e2e/002/tour-camera.spec.ts`.
-- `[gap]` **The tour starts on the first survivor and stops after one lap.** The
-  exe's starts on the acting pig, fallen or not (0x48FB43;
-  senyaak/pigs-of-worldwar#1698), and goes round until the mode is left (0x490F04). `lib/game/endOfGame.ts`.
+- `[exe]` **The ending's tour: the first two seconds are the acting pig's**, in
+  the turn's own view, mode 4 on the blade row behind it (0x48FB2E, 0x48FB43,
+  0x48FB51). It is the last of the winners' side to have played, or whoever just
+  played in a score game, and nothing asks its state: one whose body is gone is
+  looked at where it lay. Then every two seconds (0x490EFF) the camera goes on to
+  the next pig of the one list every side's pigs are on, and from the tail to the
+  head (0x490F0C..0x490FA5), **round and round until the ending is left**
+  (0x490F04): by a key after three seconds, or by itself at 19.98. Passed over
+  are the removed, those off the field (0x490F46..0x490F53) and the pig the
+  camera is on (0x490F6B). **One in a building or a vehicle is shown**, which is
+  the mount, and so is one still dying, which the camera backs off from. With
+  nobody else to show the camera stays as it is, so a lone survivor that is the
+  acting pig keeps the turn's view to the end. On no pig, its own taken off the
+  field to come back, it stands still and goes on from the list's head
+  (0x46724A, 0x490F33). `turns/end-of-game.md`. Code: `lib/game/endOfGame.ts`,
+  `lib/game/battle/ending.ts`, `three/battle/endingWatch.ts`; spec
+  `unit/endingTour.spec.ts`.
 - `[exe]` **What mode 3 looks at is the pig's body**, alive or dying: the
   middle of its box, 160 over the ground a pig stands or swims on (0x479860;
   `damage/dying-camera.md` § The cut, `movement/collision-box.md` § Where the
@@ -187,7 +197,7 @@
   waits for the body (0x46FA64). So too one drowned with no shore in reach
   (0x468AD4). `unwatched` in `lib/game/corpses.ts`; spec
   `unit/drownedCamera.spec.ts`. The played pig's own drowning ends its turn, and
-  the remake still watches the body there (senyaak/pigs-of-worldwar#1614).
+  the turn's end has a camera for it (below, **The end of a turn**).
   `damage/dying-camera.md`,
   `damage/dying-body.md` § The camera on a dying pig. Code:
   `lib/game/passCamera.ts`, `lib/game/cameraProbe.ts`,
@@ -196,12 +206,12 @@
   specs `unit/passCamera.spec.ts`, `unit/deathAtTurnEnd.spec.ts`,
   `e2e/002/death-at-turn-end.spec.ts`. No key moves it: the camera's hand keys
   in the wait after a death (0x49540A) have no arm for mode 3
-  (0x49572E..0x49574B, the byte map at 0x496514). When the clock ran
-  out with a weapon in hand, mode 4's look above the pig is left over
+  (0x49572E..0x49574B, the byte map at 0x496514). When the turn
+  ended with a weapon in hand, mode 4's look above the pig is left over
   (0x494466, 0x49F78C): the cut aims without it, and as the camera backs off
   the picture is lifted by it, 115, 77, 52 … of 4096ths, down to 3, where it
   rests (0x4A0DC7..0x4A0E35). It goes on from one dying pig to the next
-  (0x49F755). `lib/game/battle/runOut.ts` (`leftLook`).
+  (0x49F755). `lib/game/battle/endTurnCamera.ts` (`leftLook`).
 
 - `[exe]` **THE BARREL CAM, mode 0x11.** Holding the aim view with a
   pillbox's 45 HEAVY M-GUN or 46 FLAME THROWER takes the camera off the
@@ -362,9 +372,9 @@
   - `clearHeading`: the camera that watches what a blow left tries headings up to
     96° each way until it can see it (`lib/game/sightline.ts`, `ride` in
     `three/chase.ts`). Pinned by `unit/hiddenSubject.spec.ts` R3.
-- **The `chase` view** is left only for a pig the turn is not given to, such
-  as the first survivor of an ending until the tour moves on; the exe has that
-  pig in mode 4 (0x48FB51), and this view draws no look.
+- **The `chase` view** is left only for a pig the turn is not given to, and
+  draws no look. The pig an ending starts on is not one of those: its two
+  seconds are in mode 4, as in the exe (0x48FB51).
 
 - `[exe]` **THE TARGETING VIEW, mode 9**, which 34 HOMING MISSILE opens
   the moment it comes into the trotters. The camera pulls back and up from
@@ -395,8 +405,8 @@
   blast is made. The camera does not cut, pull back or turn: it stays where
   the press view left it, close and low behind where the pig stood, looking at
   what the press view looked at, the middle of the pig (0x4A139B, 0x4A13A1).
-  When the blast throws pigs it takes whichever is flying fastest, either side —
-  from the frame after the blast, when they have first moved — and swings
+  When the blast throws pigs it takes one of them, either side, by how far each moved
+  in its last step off the ground (below), and swings
   its view onto it a sixth of the remaining turn a frame, the short way
   round, never more than 67.5° down; it does not move while the pig is
   within 7000 on the flat, past that it glides a ninth of the extra a frame
@@ -450,25 +460,50 @@
   ([weapons/air-strike.md](weapons/air-strike.md);
   `objects/airship-camera.md`, 0x434212..0x434221, 0x435878..0x435886).
   `lib/game/blastCamera.ts` (`marker`), `unit/strikeCamera.spec.ts`.
-- `[exe]` **The clock running out with empty hands asks for it on the acting
+- `[exe]` **The end of a turn with empty hands asks for it on the acting
   pig**, from where the camera stands, with no cut (`Game::EndTurn`,
   0x49445E): the view stays put and turns onto the pig, whatever view was up,
   and the player's keys turn it through the wait. With a weapon in hand the
   turn's end puts it away, and mode 4 comes straight after (0x494466,
   0x493D38): the view cuts to behind the pig on the blade row, or for a skill with a
-  targeting view goes back there with a glide. Either way a sight is left at
-  once, the aim key held or not. The latch's two stale slots hold what the
-  run-out's sound left there, the machine's own; this one starts them empty.
+  targeting view goes back there with a glide, and stays behind it whatever a
+  blast left where. Either way a sight is left at
+  once, the aim key held or not. The latch's two stale slots hold what ran
+  before left there, the machine's own; this one starts them empty.
+  - **Whoever ends it**: the clock (0x49015A), a blow on the pig being played
+    (0x467C6B), a hurt the training ground lets it live through (0x467C9D), its death
+    in the water (0x467D4F), for want of a shore (0x47320F), crushed in a wall
+    (0x46D7BB) or past the map's edge (0x46D039). One blown apart ends its turn
+    twice (0x467C6B, 0x467CC5): with a weapon in hand the view cuts behind it and
+    the follow camera goes on from there.
+  - **Only from the pig.** With the camera on its own shell or missile, on what that
+    left, on a strike, a charge, a crate or another pig, the follow camera is not asked
+    for (0x494434..0x494459). The put-away still runs (0x494466), but by then the shot has
+    emptied the hand, so a hit there moves nothing. Nor does a death, unless the follow
+    camera is up already: then one of kind 1, 2 or 3 takes the view to the dying pig
+    (0x468AAE..0x468ADE). `[gap]`, below, senyaak/pigs-of-worldwar#1503.
+  - **A shot under way is not put away**: from a shot's press to its own put-away the
+    cut is not asked for (0x493D18, 0x4944F0), so a pig hit in the fuse has the
+    follow camera. A gauge still filling has no shot yet, and cuts. So does the next
+    mine, which the turn's first leaves in the hand; but not when that first one was
+    pressed with four seconds or less left, whose press is up until the next is laid
+    (0x493B57).
+  - `[gap]` A pig with less than a point left whose body touches a buried mine ends its
+    turn too (0x476F32); that death is not built (senyaak/pigs-of-worldwar#951).
+
   `turns/run-out-camera.md`, `turns/crate-turn-camera.md`,
-  `weapons/fire/weapon-in-hand-stamp.md`. Code: `lib/game/battle/runOut.ts`,
-  `lib/game/blastCamera.ts` (`follow`, `setLens`); spec
-  `unit/runOutCamera.spec.ts`.
+  `damage/hit-cancels-attack.md` § The turn,
+  `weapons/fire/weapon-in-hand-stamp.md`. Code: `lib/game/battle/endTurnCamera.ts`,
+  `lib/game/blastCamera.ts` (`follow`, `setLens`); specs
+  `unit/runOutCamera.spec.ts`, `unit/endTurnCamera.spec.ts`. `[gap]` A pig the
+  poison takes at the top of its turn ends that turn the same way (0x467D4F), and the
+  remake leaves the camera behind it (senyaak/pigs-of-worldwar#1942).
 - `[exe]` **A crate switched on in the wait is not watched from it.** The crate
   turn asks for the chase on the crate, and mode 2 refuses a subject that is not
   a pig. Its own being nothing (a SUICIDE, a strike bomb, an ordinary shot),
   mode 0 finds none and writes nothing, so the view stays where it stood, the
   aim-view key turning it no more, until the turn hands the camera on. Its own
-  being a pig (SHOCKWAVE's user, the pig the clock ran out on, the last mad pig,
+  being a pig (SHOCKWAVE's user, the pig whose turn ended, the last mad pig,
   the pig a round hit), the ordinary chase goes behind that pig
   ([objectives.md](objectives.md); `turns/crate-turn-camera.md`, 0x49EC2B..0x49EC3F,
   0x4A0EEB..0x4A0EF0). `lib/game/blastCamera.ts` (`freeze`, `subject`),
@@ -483,16 +518,35 @@
   [gas.md](weapons/gas.md) § 25 MADNESS (`weapons/madness-camera.md`, 0x432D22,
   0x437D82). `lib/game/blastCamera.ts` (`maddened`),
   `unit/madnessCamera.spec.ts`.
-- **Known gaps of the blast view.** The jetpack's landing burst asks for
-  mode 2 too (`weapons/jetpack.md`, 0x434E73..0x434EDE), not built
-  (senyaak/pigs-of-worldwar#990). A pig that dies with no dying clip of its own
+- `[exe]` **A pig is weighed by its last step off the ground**, and keeps it while it
+  stands, walks or rides (0x4169D4; `movement/last-move.md`). So in the frame a blast
+  throws them the view takes, of the pigs it wakes, the one whose own last landing ended
+  with the longest move, if that was 1 or more, and not the one thrown hardest; with no
+  such pig, the one that flies furthest in the first step. A pig already in the air is
+  weighed by the step it has just made. One never off the ground since the battle began
+  has no move (`[gap]`, the same note, § A pig never awake).
+  `lib/game/lastMoves.ts`, `unit/jetpackCamera.spec.ts`.
+- `[exe]` **A jetpack bursting with its pilot on it has the end of the turn's camera**
+  (0x434F81): the follow camera on the pilot, from where the ride's stands, with no cut
+  behind him, 50's press being still under way (0x493D20). No camera goes to the burst:
+  the arm that would put it on a marker never runs (0x434E73..0x434EF2). He is kept for
+  three seconds at the least and until he has slowed under 50 a step, however fast another
+  pig flies, and only his death ends that sooner; then a pig walking home has it, else
+  the one moving fastest, and the pilot again with none (0x4A0320..0x4A0368,
+  0x4A1668..0x4A1682). He is passed over at the burst for a pig walking home, for one
+  in motion whose last move is longer than his old one, and, when his own was under 1, for
+  the thrown pig with the largest old one. **A pack he has let go of** moves no camera as it
+  bursts (0x434EFF). `weapons/jetpack-landing-camera.md`. Code:
+  `lib/game/battle/endTurnCamera.ts`, `lib/game/battle/listeners.ts` (`spotUnseen`);
+  spec `unit/jetpackCamera.spec.ts`.
+- **Known gaps of the blast view.** A pig that dies with no dying clip of its own
   while the view is up — drowned with no shore in reach, crushed, torn apart,
   over the map's edge — and one that ends its clip in the water becomes the
   view's subject and the pig followed (kinds 1, 2 and 3 of the death
   dispatcher, 0x468ABF..0x468ADE; `weapons/fire/shockwave-camera.md` § A pig
   that dies while the view is up), so the view rests on where it died; not
-  built, after any blast: the view freezes after SUICIDE and goes back to the
-  user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A pig that
+  built, after any blast and for the pig being played too: the view freezes after
+  SUICIDE and goes back to the user after SHOCKWAVE (senyaak/pigs-of-worldwar#1503). A pig that
   SUICIDE's or a strike's view follows is looked at in its model's origin, the
   hip, where the exe looks at the middle of its box, 160 over its feet
   (`PRESS_LOOK_RISE`, senyaak/pigs-of-worldwar#1505).
@@ -552,7 +606,53 @@
   0x4a11e0). No camera of the remake rises off a subject that comes close:
   the remake's own 640 lift in modes 1, 0x0D and the crate's chase is gone
   (#720). Code: `watch`, `pursue`, `ride` in `three/chase.ts`; specs
-  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`.
+  `unit/shotCameraStill.spec.ts`, `unit/rideCircle.spec.ts`. Only a blast's shake
+  moves it, the next entry.
+- `[exe]` **A BLAST'S SHAKE THROWS THE CAMERA ITSELF, and the view goes on from
+  there.** Once a battle step, after the view has placed and turned the camera, each
+  axis of its place gets a whole random amount below the strength, either way; the
+  strength, 100 beside the blast, less with the square of the distance and never under 2
+  at any distance (0x43ADF1..0x43AE06), loses two
+  a step (0x49FEAA, 0x49FF28..0x4A0018; `weapons/fire/shake-and-tremor.md`). A new
+  blast's strength is written over what is left of the last one's, so a weaker one
+  farther off cuts a strong shake down (0x4A0529..0x4A0534). Nothing
+  takes a throw off again, so what is left of it is the view's
+  (`weapons/fire/shake-by-view.md`, handler by handler):
+  - **it glides back** in the views that follow: the weapon in hand, the throw view,
+    hand to hand, the jetpack, the crate, the press view, the ride round a shot, the
+    barrel cam, and the backing off from a dying pig. The jetpack's and the crate's do
+    so because they are asked for without a cut: neither ends one, so after it they are
+    back the step after;
+  - **it stays where it was thrown** in the views that stand: a round or an airship
+    looked after, the blast view (which turns to its pig from there), the press view
+    after a pause's cut, and any view left with nothing to look at;
+  - **it is back the step after** where the place is written anew: a living pig
+    looked at, the pig a SPECIAL OPS airship let go, whose view is asked for with a cut
+    (0x49B1C5, 0x4A0C1F..0x4A0C4F), and the scope over the ground, whose height comes a third of the way
+    back a step. The targeting view comes back a third a step over the ground and
+    keeps the height. `[gap]` That is the view once settled (0x4A2D79..0x4A2E1A). On its
+    way up the exe's goes on from the shaken place on every axis and puts the cursor
+    where the camera stands on arrival (0x4A2AF4..0x4A2D74, 0x4A2C04..0x4A2C16), so a
+    blast then moves the point first aimed at; here the way up and the cursor are as
+    without a blast. senyaak/pigs-of-worldwar#1947.
+    `[gap]` As a battle opens, the exe's view glides back to a pig watched under its
+    canopy, in height too (mode 3 asked for without a cut, 0x4A1C99..0x4A1E29), and with
+    no pig to look at it stays where it was thrown (0x4A19EE); here both come back a
+    third a step over the ground and keep the height until the first turn. Only a blast
+    while the pigs are still coming down, such as a mine one lands on, shows it.
+    senyaak/pigs-of-worldwar#1206.
+
+  The camera is turned before it is thrown, so the picture slides with it.
+  Between two steps the picture is drawn partway along the throw, at any screen rate.
+  The blast view's place and an airship's seat are the engine's, and the rig tells it
+  how far it was thrown (`jolt` in `lib/game/battle.ts`); no rule reads either place.
+  **The rolls are the screen's own, off no stream of the battle's.** The exe rolls
+  them off the one it has (0x4AE3E0); here a battle plays the same with no window and
+  at any rate. **In a network battle nothing shakes** (0x4A0520..0x4A0527). Code:
+  `lib/game/cameraShake.ts`, `three/chase.ts`, `three/battle/soundWorld.ts`. It is a blast's
+  sound that asks for it ([battle-sound.md](battle-sound.md) § A bang shakes the
+  camera). Specs
+  `unit/cameraShake.spec.ts`, `unit/shakeByView.spec.ts`, `unit/networkShake.spec.ts`.
 - `[exe]` **A BLADE'S HIT TAKES IT, on the pig struck**, dead or alive, from where
   the camera stands; with mode 2 up already it leaves it be
   (`damage/blade-on-corpse.md`, 0x4760A2..0x4760BB). The five blades and the

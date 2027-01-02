@@ -166,13 +166,21 @@ export function press(entry: NameEntry, alphabet: Alphabet, max: number): Presse
   return { entry: { ...entry, old: null, name } }
 }
 
-/** Type a character directly — the remake's own keyboard, which the original
- * has no way to offer. Anything the alphabet does not carry is ignored. */
-export function type(entry: NameEntry, alphabet: Alphabet, max: number, character: string): NameEntry {
-  const upper = character.toUpperCase()
-  if (upper !== ' ' && !alphabet.letters.includes(upper)) return entry
-  if (entry.name.length >= max) return entry
-  return { ...entry, old: null, name: entry.name + upper }
+/** The keys of the keyboard that type: the window hands on A to Z and SPACE
+ * and no other (0x47EBE3..0x47EBF0). */
+const TYPES = /^[A-Z ]$/
+
+/**
+ * A letter or SPACE off the keyboard (0x42E440..0x42E4F8): the cursor goes to
+ * its cell, the cell is pressed, and the cursor ends on ENTER, so that RETURN
+ * accepts. A full name takes no more, and the press is a press all the same.
+ * Null for a key that types nothing.
+ */
+export function type(entry: NameEntry, alphabet: Alphabet, max: number, character: string): NameEntry | null {
+  if (!TYPES.test(character)) return null
+  const cursor = character === ' ' ? keyCursor('space', alphabet) : alphabet.letters.indexOf(character)
+  const pressed = press({ ...entry, cursor }, alphabet, max).entry
+  return { ...pressed, cursor: keyCursor('enter', alphabet) }
 }
 
 /** What has been typed, then dots out to the maximum (0x4286D4). */

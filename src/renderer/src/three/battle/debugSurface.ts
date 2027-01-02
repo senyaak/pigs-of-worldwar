@@ -59,6 +59,7 @@ export const exposeDebug = (core: SceneCore): void => {
     dropletFlameArt,
     targetMarkerArt,
     chimneySmokeArt,
+    numberArt,
     airDrops,
     dropIn,
     grenadeArt,
@@ -267,6 +268,17 @@ export const exposeDebug = (core: SceneCore): void => {
       chimneySmokeArt.drawn().map(({ at, age, width, colour }) => {
         const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
         return { x, y, z, age, width, colour }
+      }),
+    paintNumbers: (live) => numberArt.draw(live ? state.now.effects : []),
+    numbers: () =>
+      numberArt.drawn().map(({ at, value, style, age }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, value, style, age }
+      }),
+    hearts: () =>
+      numberArt.hearts().map(({ at, age, width, colour: [r, g, b] }) => {
+        const { x, y, z } = root.localToWorld(new THREE.Vector3(at.x, at.y, at.z))
+        return { x, y, z, age, width, colour: [r, g, b] }
       }),
     paintDropletFlame: (live) => dropletFlameArt.draw(live ? state.now.effects : []),
     dropletFlame: () =>

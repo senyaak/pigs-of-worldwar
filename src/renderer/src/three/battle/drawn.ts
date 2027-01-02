@@ -112,7 +112,9 @@ export const drawnStance = (core: SceneCore, soldier: Soldier): Omit<Stance, 'pi
   }
   if (soldier.pig.id === state.now.acting) return stanceAt(core, engine.alpha())
   const at = shot ?? soldier.pig.position
-  return { x: at.x, y: at.y, z: at.z, heading: shot?.heading ?? soldier.pig.heading, swimming, barrel: null }
+  // The ending's acting pig may be another than the last to have played.
+  const barrel = state.now.ending?.watching === soldier.pig.id ? state.now.barrel : null
+  return { x: at.x, y: at.y, z: at.z, heading: shot?.heading ?? soldier.pig.heading, swimming, barrel }
 }
 
 /** The barrel's heading `alpha` of the way from the one to the other. A step that begins

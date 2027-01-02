@@ -137,7 +137,7 @@ const commiseration = (skin: number, lines: NationLines): SargeLine => {
  *
  * `skin` is the acting pig's SKIN, `[pig+0x1E4]` (lib/game/nations.ts,
  * `skinOf`). The gates over the whole routine are the caller's
- * (lib/game/battle/handover.ts, `announceTurn`).
+ * (lib/game/battle/handover.ts, `startTurn`).
  */
 export function sargeNationAtTurnStart(
   value: number,

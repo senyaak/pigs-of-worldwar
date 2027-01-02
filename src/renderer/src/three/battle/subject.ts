@@ -12,6 +12,7 @@ import type { SceneCore } from './core'
 import { watchStrike } from './strikeWatch'
 import { watchBlast } from './blastWatch'
 import { watchCharge } from './chargeWatch'
+import { watchEnding } from './endingWatch'
 import { watchOpening } from './openingView'
 import { watchVisited } from './passWatch'
 import { watchShot } from './shotWatch'
@@ -21,7 +22,6 @@ import { watch } from './watch'
  * none when the acting pig is off the field: with nobody else to watch either,
  * the camera stands where it last stood. */
 export const followSubject = (core: SceneCore, active: Soldier | undefined, delta: number): void => {
-  const { squad, state } = core
   // **THE PREGAME CARD has just closed**: until the first turn begins the camera
   // is on the pig coming down, or on none (0x49695C..0x4969E6).
   if (watchOpening(core, active, delta)) return
@@ -33,24 +33,22 @@ export const followSubject = (core: SceneCore, active: Soldier | undefined, delt
   // exe's END OF GAME hands the camera on every two seconds and asks for the
   // same mode (0x490F70, 0x490F7F; lib/game/battle/ending.ts).
   if (watchVisited(core, active, delta)) return
+  // **THE MISSION IS OVER**, and its tour has not handed the camera on yet: it
+  // is the acting pig's, and nothing the turn put it on has it any more.
+  if (watchEnding(core, active, delta)) return
   // **A STRIKE AIRSHIP has the camera** from the moment it is sent until the
   // turn is handed over: nothing in the turn's wait moves it before then
   // (`objects/airship-camera.md` § When it hands back), so a body its bombs
   // throw does not take it (lib/game/strikeCamera.ts).
-  if (!state.now.ending && watchStrike(core, active, delta)) return
+  if (watchStrike(core, active, delta)) return
   // …and so does the camera a BLAST took, mode 2, after 51 SUICIDE or a blade's hit among others: a body the
   // blast throws is its own to follow (lib/game/blastCamera.ts).
-  if (!state.now.ending && watchBlast(core, active, delta)) return
+  if (watchBlast(core, active, delta)) return
   // …and the TNT the turn's clock ran out over, until it goes off and hands the
   // camera to that same mode 2 (lib/game/chargeCamera.ts).
-  if (!state.now.ending && watchCharge(core, active, delta)) return
+  if (watchCharge(core, active, delta)) return
   // …and a shot that has left, until it goes off, and the empty spot it may
   // leave the camera on (lib/game/shotCamera.ts).
-  if (!state.now.ending && watchShot(core, active, delta)) return
-  // **THE MISSION IS OVER**, and its tour has not handed the camera on yet: the
-  // first pig is in the turn's own view, not mode 3 (0x48FB51). Which pig is
-  // the engine's to say (lib/game/endOfGame.ts); all this does is point the
-  // ordinary chase at it.
-  const watched = (state.now.ending ? squad.of(state.now.ending.watching) : undefined) ?? active
-  if (watched !== undefined) watch(core, watched, delta)
+  if (watchShot(core, active, delta)) return
+  if (active !== undefined) watch(core, active, delta)
 }

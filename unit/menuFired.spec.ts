@@ -25,6 +25,7 @@ import { SARGE_CLOCK } from '../src/lib/game/sargeMultiplayer'
 import { SKILL } from '../src/lib/game/skills'
 import { createCommandTape, playCommands, tapedBattle, tapedSkills } from '../src/renderer/src/input/commandTape'
 import { createSkillMenu } from '../src/renderer/src/ui/skillMenu'
+import { listed, walkTo } from './menuWalk'
 import { asksFor } from './askingBrain'
 import { terrain, terrainBlocks } from './fixture'
 
@@ -163,10 +164,9 @@ const scene = ({ seconds = 60, brain = null, players = 1 }: Partial<Options> = {
       controller.tap('skills')
       input.poll()
       expect(menu.open(), 'the skill menu opened').toBe(true)
-      for (let k = 0; menu.chosen() !== skill; k++) {
-        if (k > 40) throw new Error(`${skill} is not in the menu`)
-        menu.move(1, 0)
-      }
+      const cell = listed(menu).indexOf(skill)
+      if (cell < 0) throw new Error(`${skill} is not in the menu`)
+      walkTo(menu, cell)
       // SELECT, which is FIRE's key in the menu.
       controller.tap('fire')
       input.poll()

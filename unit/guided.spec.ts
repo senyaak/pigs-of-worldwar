@@ -57,6 +57,7 @@ import type { Anim } from '../src/lib/game/anim'
 import { BARREL_SOUND, BATTLE_SOUNDS } from '../src/renderer/src/audio/battle'
 import { Place } from '../src/renderer/src/audio/ears'
 import { terrain } from './fixture'
+import { waterSounds } from './listening'
 import { heldRig } from './launchHoldFixture'
 import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import { press } from './weapons/kit'
@@ -559,6 +560,8 @@ test('flown into the ground it goes off; into water it goes out', { tag: '@nodat
       // exe: weapons/missiles.md, 0x437CC2 — a2 3 douses whatever the speed.
       expect(blasts()).toEqual([])
       expect(events.some((event) => event.kind === 'doused')).toBe(true)
+      // exe: 0x437CF3 — FT_WATER, and no other sound of the contact (#1252).
+      expect(waterSounds(events)).toEqual(['FT_WATER'])
     } else {
       // exe: 0x437F37 — a2 3 sets state 6 on any landscape contact.
       expect(blasts()).toHaveLength(1)

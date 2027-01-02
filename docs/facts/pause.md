@@ -112,6 +112,8 @@ mute 0x43A5F0 at 0x491FB0, the unmute 0x43A6D0 at 0x491F0F and 0x492166) and
   ([exe-fixes.md](exe-fixes.md)).
 - **ABORT** gives nothing back (no unmute, 0x492289..0x4922DE); the loss's
   results page starts Track02 as it always does.
+- **CONTINUE and ABORT's YES click once each**: CONTINUE after the unmute
+  (0x4921B5), YES in its own arm (0x4922A7). `unit/battleLeft.spec.ts`.
 - **The network game's pause button** touches no sound (0x49208E). The network
   game is not built.
 

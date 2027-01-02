@@ -56,6 +56,7 @@ export const bodiesOf = ({
     inTheAir: (pig) => inTheAir.includes(pig),
     pickups,
     descending,
+    drumsDown: () => [],
     projectiles: () => projectiles,
     decoys: () => decoys
   })

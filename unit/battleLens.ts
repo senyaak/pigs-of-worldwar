@@ -29,25 +29,33 @@ export const battleLens = ({ engine, game }: { engine: Engine; game: Game }): Ba
   const lens = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 4 / 3, 1, 100000)
   const chase = createChase(lens, terrain(() => 0))
   const soldiers = new Map<Pig['id'], Soldier>()
+  /** The soldier of a pig that has a body on the field, as the squad keeps them. */
+  const soldierOf = (id: Pig['id']): Soldier | undefined => {
+    const pig = game.players.flatMap((player) => player.pigs).find((one) => one.id === id)
+    if (pig === undefined || pig.gone || game.waiting(pig)) return undefined
+    const soldier = soldiers.get(id) ?? ({ pig, node: new THREE.Object3D() } as unknown as Soldier)
+    soldiers.set(id, soldier)
+    return soldier
+  }
   const stance = stanceNow({ engine })
   const state = { now: engine.snapshot(), before: stance, after: stance, lastView: '', flight: null, opening: null }
   const core = {
     engine,
+    game,
     state,
     chase,
     dropInArt: { riseOver: () => 0 },
     tween: { at: (_key: unknown, now: Point) => now },
-    squad: { of: (id: Pig['id']) => soldiers.get(id) }
+    squad: { of: soldierOf }
   } as unknown as SceneCore
   return {
     picture(delta) {
       state.now = engine.snapshot()
       state.before = stanceNow({ engine })
       state.after = state.before
-      const acting = game.currentPig
-      const soldier = soldiers.get(acting.id) ?? ({ pig: acting, node: new THREE.Object3D() } as unknown as Soldier)
-      soldiers.set(acting.id, soldier)
-      soldier.node.position.y = state.after.y
+      const soldier = soldierOf(game.currentPig.id)
+      for (const { pig, node } of soldiers.values()) node.position.y = pig.position.y
+      if (soldier !== undefined) soldier.node.position.y = state.after.y
       if (delta === null) chase.reset()
       followSubject(core, soldier, delta ?? 0)
     },

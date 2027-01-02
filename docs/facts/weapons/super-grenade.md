@@ -29,12 +29,30 @@
   the pointer to, the press does nothing. `Lob.fan` in `lib/game/grenade.ts`,
   `lib/game/bulletFan.ts`, `Bullets.release` in `lib/game/bullets.ts`;
   `unit/superGrenadeFan.spec.ts`.
+- `[exe]` **A pig over or beside a 27 that bursts on flat ground takes the blast alone.**
+  The blast throws the pig in the step of the burst, and the ten are first tested in the
+  next, after the pig has moved (0x48A587, 0x4167E8, 0x416896;
+  `weapons/fire/blast-push-projectile.md` § What the push does next,
+  `movement/physics.md`): it is up to 161 higher by then, and the rounds, 63 to 70 over
+  the ground, pass under it, anywhere inside the blast's reach. Nothing tests the spot a
+  round is born at, and one that begins a frame inside a box and ends it outside meets
+  nothing (`weapons/fire/muzzle-in-box.md`, 0x41688B; `movement/sweep-point-mover.md`,
+  0x403ED0). So a body that stays put is missed too when the burst is inside its box;
+  beside it, a box of a pig's size is met by three of the ten from 160 off its middle,
+  square on, and by one from 200. `lib/game/frameWay.ts`
+  ([shell-contacts.md](shell-contacts.md)); `unit/superGrenadeFan.spec.ts`.
+- `[gap]` **Here the rounds still hit a pig close beside the burst**
+  ([#1965](https://github.com/senyaak/pigs-of-worldwar/issues/1965)). On the bench a
+  pig 150 off a 27 that bursts on the ground loses 30, 20, 20 and 20, and one 160 off
+  30 and 20, where the exe takes the 30 alone; from 200 to 1000 off it is the blast alone
+  here too. Here the pig climbs during the frame the rounds cross; in the exe it has made
+  the whole frame's climb before they are tested.
 - `[exe]` **Its own blast is effect 0x46, the cluster grenade's id, not the
   family's 0x54.** Kind 32's arm makes it at 0x432ECE
   (`weapons/fire/grenade-centre.md` § The burst;
   `weapons/missiles/press-chain.md`), with the row's own reach, force and
   damage. 0x46 reads parameter row 0, as 0x54 does (slot 46, arm 0x488F80,
   `effects/parameters.md` § Which ids read which row), so the picture is the
-  grenade's: a dark red fireball, a near-black one, grey puffs
+  grenade's: an orange fireball, a near-black one, grey puffs
   (`effects/rows.md` § Row 0). `Lob.effect` on row 27 in
   `lib/game/grenade.ts`; `unit/superGrenadeFan.spec.ts`.

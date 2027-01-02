@@ -81,12 +81,14 @@ test('twenty points walk a GRUNT to HERO down any career', { tag: '@nodata' }, (
   expect(save.tokens).toBe(0)
 })
 
-test('a rename is trimmed to the seven the grid allows', { tag: '@nodata' }, () => {
+test('#1317 a rename is kept as typed, in the seven the entry allows', { tag: '@nodata' }, () => {
   const save = saveOf()
-  const after = renamePig(save, 1, ' NAPOLEON ')
-  expect(after?.squad[1].name).toBe('NAPOLEO')
-  expect(after?.squad[1].name.length).toBeLessThanOrEqual(PIG_NAME_LENGTH)
-  expect(renamePig(save, 1, '   ')).toBeNull()
+  // exe: 0x42B052..0x42B083 — the buffer is copied whole, its spaces with it,
+  // and 0x42B03B..0x42B050 — only an empty one is refused: SPACE is byte 1.
+  for (const name of [' ', '   ', ' HAM', 'HAM  ']) expect(renamePig(save, 1, name)?.squad[1].name).toBe(name)
+  expect(renamePig(save, 1, 'NAPOLEON')?.squad[1].name).toBe('NAPOLEO')
+  expect(PIG_NAME_LENGTH).toBe(7)
+  expect(renamePig(save, 1, '')).toBeNull()
   expect(renamePig(save, 9, 'X')).toBeNull()
 })
 

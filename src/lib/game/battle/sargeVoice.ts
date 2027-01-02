@@ -16,6 +16,15 @@ import type { BattleState } from './state'
 export const sargeUp = (state: Pick<BattleState, 'sargeSpeaking' | 'sargeAsked'>): boolean =>
   state.sargeSpeaking || state.sargeAsked
 
+/** He says nothing now, whatever is asked of him: SPEECH is off, or a line of his
+ * is up. Whoever asks first rolls for no line he will not say: the exe rolls inside
+ * the builder, past its own SPEECH test (0x43B856, 0x43B8EE).
+ *
+ * SPEECH is the acting machine's, from its frames, so every machine of a network
+ * battle rolls alike (lib/game/network/frameRecord.ts). */
+export const sargeMute = (state: Pick<BattleState, 'sargeSpeaking' | 'sargeAsked' | 'speechOn'>): boolean =>
+  !state.speechOn || sargeUp(state)
+
 /** Every line of his the rules ask for, whoever asks. With SPEECH off the
  * builder refuses, and no line is up (0x43B856..0x43B86B). */
 export const listenSarge = ({ bus, state }: BattleCore): void => {

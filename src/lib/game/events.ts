@@ -47,7 +47,7 @@ import type { ProjectileKind } from './waterContact'
 export type PigId = number
 
 /** What stopped a round: a pig, the water that put it out, or anything else
- * hard — three different impact noises (lib/game/bullets.ts). */
+ * hard (lib/game/bullets.ts). */
 export type ShotEnd = 'flesh' | 'water' | 'hard'
 
 /** …and what of it a BODY can be. */
@@ -135,16 +135,21 @@ export type BattleEvent =
       /** A ROUND dealt it, a bullet in the body: the one pain squeal that
        * stays where the pig was hit (audio/battleAudio.ts). */
       round?: true
-      /** The arm that dealt it plays a sound of its OWN in place of the pain
-       * squeal — a turning gun's bat (`batted`, 0x440531). */
+      /** …a BLADE did, or a fire-rain DROPLET: each arm squeals at a volume and a
+       * pitch of its own (0x476097, 0x477EA5). */
+      blade?: true
+      droplet?: true
+      /** No pain squeal is heard: the arm that dealt it plays a sound of its OWN in
+       * its place — a turning gun's bat (`batted`, 0x440531) — or leaves before it — a
+       * droplet's, on a pig in the air (0x477E1A). */
       ownSound?: boolean
     }
   /** A blow a DEAD pig refuses, still heard: the blade's, the round's and the
    * hull's arms play the pain squeal after `TakeDamage`, whatever it answered
    * (0x476079..0x476097, 0x478885, 0x47843F), and it returns before the number
-   * for one in state 6 or 7 (0x467AC9..0x467AE4). `at` and `round` as on
+   * for one in state 6 or 7 (0x467AC9..0x467AE4). `at` and the arm as on
    * `damaged`, which carries every other blow's squeal. */
-  | { kind: 'squealed'; at: Point; pig: PigId; round?: true }
+  | { kind: 'squealed'; at: Point; pig: PigId; round?: true; blade?: true; droplet?: true }
   /** The training ground's floor caught this pig: it fell under one point and
    * was left on one (lib/game/health.ts, `hurtPig`). No cause is named because
    * the exe's arm does not ask for one (0x467c76). */
@@ -312,14 +317,19 @@ export type BattleEvent =
    * What the beat after a blow hangs off for a gun: the exe's wait runs after
    * EVERY weapon use, not only the ones that break something
    * (`turns/aftermath.md`). `ownSound` is set when the arm that ended it
-   * played a sound of its own — a dart on dry ground, `dartGrounded`, a flame,
+   * played a sound of its own — dry ground, `roundGrounded`, a flame,
    * `flameOut` — so the ear adds no impact noise. `body` is what it went into in
-   * the same step as the ground or the water it ended in, when that has a noise of
-   * its own, heard as well (lib/game/bullets.ts, `land`). */
+   * the same step as the ground or the water it ended in (lib/game/bullets.ts, `land`):
+   * something hard is heard as well. What is heard of a PIG is `roundInPig`'s. */
   | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean; body?: Struck }
-  /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
-   * landscape handler's I_BULIT1 at 100/100 on the spot (lib/game/dart.ts). */
-  | { kind: 'dartGrounded'; at: Point }
+  /** A gun's round or a dart ended on dry ground, here: the landscape handler's
+   * I_BULIT1 at 100/100 on the spot, for kinds 12..19, 36, 44 and 54 (0x4380FC;
+   * lib/game/bullets.ts, lib/game/dart.ts). A flame and the 15 ROCKET have none. */
+  | { kind: 'roundGrounded'; at: Point }
+  /** A round went into a PIG here and is heard in it, beside the squeal (0x47890C,
+   * 0x478939). Not told of a medic dart, which heals and leaves before it (0x47880C), nor
+   * of a shotgun's pellet behind the first of its shot (0x4788CF..0x4788EA). */
+  | { kind: 'roundInPig'; at: Point }
   /** A FLAME (14 FLAME THROWER's, the pillbox's 46's) is over here, whatever
    * ended it but water: its destructor's one sound, and no effect (0x434E1E,
    * lib/game/bullets.ts). */
@@ -344,9 +354,15 @@ export type BattleEvent =
    * state machine (0x43699d), before it beds into the ground
    * (lib/game/mines.ts). */
   | { kind: 'mineArmed'; at: Point }
-  /** …or met water: every water contact reports this first, and then which of
-   * the two it was (`Projectile::OnHitLandscape`, 0x4377d0). */
-  | { kind: 'splashed'; at: Point }
+  /** …and BEDDED into it, at the turn's end: `at` is its middle, where a dark puff
+   * goes up (0x437385, lib/game/mines.ts). One the pass refuses is `mineTripped`. */
+  | { kind: 'minePlanted'; at: Point }
+  /** …and a pig has just LAID one, 35 or 36: `at` is the pig, whose place the
+   * laying arm gives the sound (0x47B2F6, lib/game/lobs.ts). */
+  | { kind: 'mineLaid'; at: Point }
+  /** A projectile met water and SKIPPED off it, or was put out by it: each has a sound
+   * of its own, and a rising contact, which is neither, has none
+   * (`Projectile::OnHitLandscape`, 0x4377d0). */
   | { kind: 'skimmed'; at: Point }
   | { kind: 'doused'; at: Point }
   /** A leaping FISH fell back into the water here: FT_WATER at volume 20 and a
@@ -476,9 +492,9 @@ export type BattleEvent =
    * the pig, where the bush stands. */
   | { kind: 'bushSneezed'; pig: PigId; at: Point }
   /** A blade met a DISGUISE: the exe diverts the whole strike to a knock on
-   * wood — FT_WOOD, no damage, no throw, and not a reveal
-   * (lib/game/strikes.ts). */
-  | { kind: 'struckWood'; at: Point }
+   * wood — FT_WOOD and the pig's own low squeal, no damage, no throw, and not a
+   * reveal (lib/game/strikes.ts). */
+  | { kind: 'struckWood'; at: Point; pig: PigId }
 
   // ——— the map ———
   /** Something on it has been knocked down. `bog` when it is the outhouse,
@@ -593,6 +609,9 @@ export type BattleEvent =
    * 6, the small puff, and `I_PICKUP`, at the crate (0x46661E and 0x466649 for a
    * body, 0x4663CD and 0x4663F2 for the ground). */
   | { kind: 'crateThud'; id: number; at: Point }
+  /** A pig or a vehicle has touched a drum under its parachute, and it is tossed: `I_METAL`
+   * at 40/100, at the drum (0x46677D; lib/game/drumToss.ts). */
+  | { kind: 'drumTossed'; id: number; at: Point }
   /** …and it is down. */
   | { kind: 'crateLanded'; id: number }
   /** A pickup that was awake — thrown by a blast, or fallen out of a downed
@@ -661,7 +680,11 @@ export type BattleEvent =
    * lost on something, or an airship's drop touching its first thing. Only `Pig::Land`
    * asks after who it left on nothing (lib/game/battle/dropAndShove.ts). */
   | { kind: 'landed'; pig: PigId; at: Point; surface: number; dropped: boolean }
-  /** …or met WATER fast and flat, and skipped off it: the 0x0E spray and
+  /** A pig has gone into the WATER here, by a step, a fall, a flight, a canopy or a way
+   * out, or stepped out of it, `at` on the water line or the ground it is now on
+   * (0x470223, 0x46BDB6, 0x46BF2A; lib/game/waterCrossings.ts). */
+  | { kind: 'waterCrossed'; pig: PigId; at: Point }
+  /** …or a flying one met WATER fast and flat, and skipped off it: the 0x0E spray and
    * FT_MUD (lib/game/landing.ts `answerWater`; 0x470f1d, 0x470f42). */
   | { kind: 'pigSkipped'; pig: PigId; at: Point }
   /** …or met it slow or plunging, and went in with a squeal (0x470fb9). */
@@ -692,8 +715,10 @@ export type BattleEvent =
   /** The PREGAME CARD's light moved, or FIRE took an item (0x490976..0x490B71,
    * lib/game/battle/pregame.ts): one click each. */
   | { kind: 'pregameClicked' }
-  /** …and PLAY THIS LEVEL closed it: the battle starts. */
-  | { kind: 'pregameClosed' }
+  /** The battle STARTS, once in its life, and off the training ground a sting
+   * plays (0x496C0F..0x496C25): on its first step, or, under the pregame card,
+   * as PLAY THIS LEVEL closes it (lib/game/battle/opening.ts). */
+  | { kind: 'battleOpened' }
   /** …or GENERATE ANOTHER did: this level is thrown away for a new one. */
   | { kind: 'generateAnother' }
   /** SKIP TURN was used — in silence, but for the card put away after it. */
@@ -843,6 +868,10 @@ export type BattleEvent =
    * is inside a vehicle or a building — the two things `Pig::React(7)` tests
    * before it speaks (0x472512, 0x4724FE): a poisoned pig makes the `P_SICK`
    * noise instead, quieter inside (audio/pigNoise.ts).
+   *
+   * `opens` is whether the turn has that opening at all: not one the sergeant
+   * started with a hint or a goad (0x48FBC7; lib/game/battle/handover.ts,
+   * `startTurn`), which is never the computer's.
    */
   | {
       kind: 'turnBegan'
@@ -855,6 +884,7 @@ export type BattleEvent =
       origin: Pig['origin']
       poisoned: boolean
       sheltered: boolean
+      opens: boolean
     }
   /**
    * **A PIG PICKED in PIG SELECTION**, the SELECT PIG option's mode 5: the

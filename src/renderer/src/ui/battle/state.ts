@@ -24,6 +24,9 @@ export interface UiState {
   link: BattleLink | null
   /** The battle's sound, hung off the same bus the scene listens to. */
   sound: BattleSound | null
+  /** …and the last battle's once it is left, with nothing but its music in it
+   * (./open.ts, `freeSound`). */
+  soundLeft: BattleSound | null
   query: TerrainQuery | null
   map: string
   /** The level GENERATE made when the battle is on one, for its code on the
@@ -127,6 +130,7 @@ export const createUiState = (): UiState => ({
   scene: null,
   link: null,
   sound: null,
+  soundLeft: null,
   query: null,
   map: DEFAULT_MAP,
   generated: null,

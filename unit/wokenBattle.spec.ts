@@ -45,7 +45,7 @@ const FLOOR: MapObject = {
   fields: new Int16Array(31).fill(60, 12, 13)
 }
 
-const battle = (objects: MapObject[] = [WALL]) => {
+const battle = (objects: MapObject[] = [WALL], seed?: number) => {
   const game = new Game({
     players: [
       { name: 'OURS', pigNames: ['ABLE'] },
@@ -65,7 +65,8 @@ const battle = (objects: MapObject[] = [WALL]) => {
     world: { game, blocks: terrainBlocks(flat), terrainArt: [], objects, clips: [], skeleton: [], map: 'SPEC', parachutes: false },
     bus,
     onChanged: () => {},
-    query: terrain(flat)
+    query: terrain(flat),
+    seed
   })
   const run = (seconds: number): void => {
     for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i++) engine.update(STEP_SECONDS)
@@ -141,7 +142,9 @@ test.describe('a wall blown away', () => {
   })
 
   test('a pig on that floor drops with it, and lands', { tag: '@nodata' }, () => {
-    const one = battle([WALL, FLOOR])
+    // A stream that throws the floor clear of the pig: which way it goes is a roll
+    // (0x48E714), and one that lands under him is what he then stands on.
+    const one = battle([WALL, FLOOR], 1)
     const { engine, events, pig, run } = one
     pig.position = { x: FLOOR.x + 150, y: -160, z: FLOOR.z }
     run(0.1)

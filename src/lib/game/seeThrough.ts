@@ -159,6 +159,10 @@ export function crossedTowards(
   return out
 }
 
+/** How far from a pig's middle its near side is taken to be: a quarter of the drawn
+ * body, which is 393 nose to tail (`pcgru_hi`, bone offsets resolved and halved). */
+export const NEAR_SIDE = 393 / 4
+
 /**
  * Where the sight line STOPS: the pig's own near side rather than his middle.
  *
@@ -168,8 +172,7 @@ export function crossedTowards(
  * over it. Ending the line where his body starts is the difference between
  * "between the camera and the pig" and "near the pig".
  *
- * `back` is how much of him to leave out: half his own length
- * (lib/game/obstacles.ts, `PIG_HOLD`).
+ * `back` is how much of him to leave out (`NEAR_SIDE`).
  */
 export function nearSideOf(from: Spot, at: Spot, back: number): Spot {
   const dx = from.x - at.x

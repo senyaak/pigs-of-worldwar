@@ -43,10 +43,15 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 
 - `[exe]` **A blast throws every pickup its sphere touches that has no canopy
   over it** and whose centre one of the two sight lines reaches: the gate reads
-  `[obj+0x89]` (0x40A2C8), the wake is 0x40A309. One still under its canopy stays
-  as it is; one whose canopy is gone is thrown out of its fall, with the puff and
+  `[obj+0x89]` (0x40A2C8), the wake is 0x40A309. One still under its canopy is not
+  thrown; one whose canopy is gone is thrown out of its fall, with the puff and
   the thud if that is its first touch. The gate has a
   defect of its own ([exe-fixes.md](exe-fixes.md)).
+- `[exe]` **One under its canopy loses it**, a frame after the blast, with the puff and the
+  thud, and falls the rest of the way under plain gravity: the contact is queued ahead of
+  the gate (0x40A296) and is a touch like any (0x4665B1..0x466649). **A gas and a heal do
+  the same**, round a corner too, their sweep asking no sight line (0x40A12B, 0x489AAA). A
+  drum's goes as a crate's. `unit/touchedUnderCanopy.spec.ts`.
 - `[exe]` **The push is the blast's force at that distance over 60**, the
   pickup's mass (0x46438B): along the bearing across, and twice as much up
   whatever the bearing (0x40A500). It is added to the speed the crate has
@@ -56,7 +61,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   0x489AAA). Any other blast wakes it, one with no force too. What a blast takes off
   it is [pickup-damage.md](pickup-damage.md)'s.
 - `[exe]` **A wreck's crate is passed by until it has touched something**
-  (0x49AFDC, cleared at 0x466530 and 0x4662E5).
+  (0x49AFDC, cleared at 0x466530 and 0x4662E5), a thrown lob among the rest.
 
 ## How it flies and where it ends
 
@@ -89,6 +94,10 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
   (0x4651A9..0x4651BF): a defect of the exe ([exe-fixes.md](exe-fixes.md)). A wreck's
   crate too. Past ±15871 it goes up instead
   ([pickup-damage.md](pickup-damage.md) § Past the outer line).
+- `[exe]` **A thrown lob pushes it**, whatever woke it and for as long as it is in the air,
+  and comes off it itself (0x413160; [shell-contacts.md](weapons/shell-contacts.md)). A crate
+  or a drum still under its canopy loses that first (0x4665B1..0x466649). `pickupsMetByLob` in
+  `lib/game/battle/lobbedThing.ts`, `unit/lobThing.spec.ts`.
 - `[exe]` **The turn waits for it**, flying (0x415428) and sinking (0x4648F2).
 - Wherever it lies is where everything else has it: what a pig walks into, the
   computer's search and its collision copy (`ObstacleField.changes`), the
@@ -164,9 +173,7 @@ script places. `weapons/jetpack-shove-airborne.md` § 3 in the disasm repo;
 ## Not built yet
 
 - `[gap]` Another body that is awake is passed through: a loose piece, a second
-  crate or a vehicle in the air (#1345), a projectile (#929).
+  crate or a vehicle in the air (#1345), a projectile but a thrown lob
+  (#929; [shell-contacts.md](weapons/shell-contacts.md)).
 - `[gap]` A pig under a canopy is passed over (#1586).
-- `[gap]` A blast that touches a crate under its canopy cuts the canopy, as any
-  touch does (0x4665B1..0x4665CE, `objects/vehicle-touch.md`). Here it does not:
-  #1631.
 - `[gap]` What stood on it when it was woken is not told (0x4A9800): #939.
