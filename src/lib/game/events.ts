@@ -47,7 +47,7 @@ import type { ProjectileKind } from './waterContact'
 export type PigId = number
 
 /** What stopped a round: a pig, the water that put it out, or anything else
- * hard — three different impact noises (lib/game/bullets.ts). */
+ * hard (lib/game/bullets.ts). */
 export type ShotEnd = 'flesh' | 'water' | 'hard'
 
 /** …and what of it a BODY can be. */
@@ -139,8 +139,9 @@ export type BattleEvent =
        * pitch of its own (0x476097, 0x477EA5). */
       blade?: true
       droplet?: true
-      /** The arm that dealt it plays a sound of its OWN in place of the pain
-       * squeal — a turning gun's bat (`batted`, 0x440531). */
+      /** No pain squeal is heard: the arm that dealt it plays a sound of its OWN in
+       * its place — a turning gun's bat (`batted`, 0x440531) — or leaves before it — a
+       * droplet's, on a pig in the air (0x477E1A). */
       ownSound?: boolean
     }
   /** A blow a DEAD pig refuses, still heard: the blade's, the round's and the
@@ -316,14 +317,19 @@ export type BattleEvent =
    * What the beat after a blow hangs off for a gun: the exe's wait runs after
    * EVERY weapon use, not only the ones that break something
    * (`turns/aftermath.md`). `ownSound` is set when the arm that ended it
-   * played a sound of its own — a dart on dry ground, `dartGrounded`, a flame,
+   * played a sound of its own — dry ground, `roundGrounded`, a flame,
    * `flameOut` — so the ear adds no impact noise. `body` is what it went into in
-   * the same step as the ground or the water it ended in, when that has a noise of
-   * its own, heard as well (lib/game/bullets.ts, `land`). */
+   * the same step as the ground or the water it ended in (lib/game/bullets.ts, `land`):
+   * something hard is heard as well. What is heard of a PIG is `roundInPig`'s. */
   | { kind: 'shotLanded'; at: Point; hit: ShotEnd | 'air'; ownSound: boolean; body?: Struck }
-  /** A DART (17 MEDIC, 18 TRANQUILLISER) ended on dry ground, here: the
-   * landscape handler's I_BULIT1 at 100/100 on the spot (lib/game/dart.ts). */
-  | { kind: 'dartGrounded'; at: Point }
+  /** A gun's round or a dart ended on dry ground, here: the landscape handler's
+   * I_BULIT1 at 100/100 on the spot, for kinds 12..19, 36, 44 and 54 (0x4380FC;
+   * lib/game/bullets.ts, lib/game/dart.ts). A flame and the 15 ROCKET have none. */
+  | { kind: 'roundGrounded'; at: Point }
+  /** A round went into a PIG here and is heard in it, beside the squeal (0x47890C,
+   * 0x478939). Not told of a medic dart, which heals and leaves before it (0x47880C), nor
+   * of a shotgun's pellet behind the first of its shot (0x4788CF..0x4788EA). */
+  | { kind: 'roundInPig'; at: Point }
   /** A FLAME (14 FLAME THROWER's, the pillbox's 46's) is over here, whatever
    * ended it but water: its destructor's one sound, and no effect (0x434E1E,
    * lib/game/bullets.ts). */
@@ -354,9 +360,9 @@ export type BattleEvent =
   /** …and a pig has just LAID one, 35 or 36: `at` is the pig, whose place the
    * laying arm gives the sound (0x47B2F6, lib/game/lobs.ts). */
   | { kind: 'mineLaid'; at: Point }
-  /** …or met water: every water contact reports this first, and then which of
-   * the two it was (`Projectile::OnHitLandscape`, 0x4377d0). */
-  | { kind: 'splashed'; at: Point }
+  /** A projectile met water and SKIPPED off it, or was put out by it: each has a sound
+   * of its own, and a rising contact, which is neither, has none
+   * (`Projectile::OnHitLandscape`, 0x4377d0). */
   | { kind: 'skimmed'; at: Point }
   | { kind: 'doused'; at: Point }
   /** A leaping FISH fell back into the water here: FT_WATER at volume 20 and a

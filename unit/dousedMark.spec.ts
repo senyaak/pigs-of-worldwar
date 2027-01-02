@@ -202,7 +202,7 @@ test('R4, R5 (#790): a MINE SHELL mine sinks bare when the water has it by its 2
     expect(sinkOf(fallen), `from ${up}, in frame ${frame}`).toEqual(sinking(text))
     // exe: 0x437CCE — the one splash; 0x4328C9 — and it goes with no blast.
     const count = (kind: BattleEvent['kind']): number => one.heard.filter((event) => event.kind === kind).length
-    expect(count('splashed')).toBe(1)
+    expect(count('doused')).toBe(1)
     expect(count('blasted')).toBe(0)
     // exe: 0x43699D..0x4369C6 — the click is state 3's: none for the bare one.
     expect(count('mineArmed')).toBe(text === null ? 0 : 1)

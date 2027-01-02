@@ -185,8 +185,6 @@ test('R2: where the tile\'s middle is wet it sinks, with no blast and no fuse', 
   mines.update(FRAME_SECONDS)
   const doused = heard.flatMap((one) => (one.kind === 'doused' ? [one.at] : []))
   expect(doused).toEqual([{ x: CENTRE, y: -GROUND, z: CENTRE }])
-  // …and it plays nothing of the water contact's own.
-  expect(heard.some((one) => one.kind === 'splashed')).toBe(false)
   // exe: 0x435FCA — 32 down a frame, the douse's own included, 25 of them
   // (0x437D3B), and the turn waits for it all the way (0x435F97).
   const { y } = mines.at()[0]

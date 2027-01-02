@@ -365,7 +365,6 @@ export function createGuided(world: GuidedWorld, emit: Emit): Guided {
     // (`weapons/jetpack-doused.md` § The pack sinks and is gone, 0x435F6E).
     if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
       const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
-      emit({ kind: 'splashed', at: on })
       emit({ kind: 'doused', at: on })
       one.y = on.y
       one.vx = 0

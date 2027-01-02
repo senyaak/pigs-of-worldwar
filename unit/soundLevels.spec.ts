@@ -192,6 +192,19 @@ test.describe('R4 the squeal of the arm that struck', () => {
     expect(got.asked[0]).toMatchObject({ place: Place.Riding, from: ofPig(1) })
   })
 
+  test('#1951 WHEN the droplet hurts a pig off the ground THEN no squeal: the 25 and the smoke alone', { tag: '@nodata' }, () => {
+    const row = lobOf(DROPLET)
+    if (row === null) throw new Error('the droplet has no row')
+    const events: BattleEvent[] = []
+    const pig = pigAt(1, 100)
+    scorch(pig, HERE, row, { training: false, aloft: () => true }, (event) => events.push(event), undefined)
+    // exe: 0x477DD6, 0x477E05 — the damage and the smoke; 0x477E1A — a pig in the air
+    // leaves the arm there, before the squeal of 0x477E7C.
+    expect(pig.health).toBe(75)
+    expect(only(events, 'scorched')).toMatchObject({ pig: 1, frames: 125 })
+    expect(askedOf(events)).toEqual([])
+  })
+
   test('UNCHANGED: any other arm squeals at 70/100, riding the pig', { tag: '@nodata' }, () => {
     const got = squealsOf({ kind: 'damaged', at: HERE, amount: 10, pig: 1, blow: true })
     // exe: 0x4779F5, 0x477B04, 0x477C12, 0x477D87, 0x47843F — volume 0x46, pitch 0x64.
