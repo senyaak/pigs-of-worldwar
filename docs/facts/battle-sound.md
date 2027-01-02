@@ -88,7 +88,7 @@ of it, is [camera.md](camera.md)'s. `audio/ears.ts`, `three/battle/soundWorld.ts
 
 ## The squeal, by what struck
 
-One of `P_SQUEA1` and `P_SQUEA2` on a coin. A bullet, a blade and a hull get it out of a corpse too; a droplet does not (0x477E37..0x477E4B). `[gap]` In the exe a blast gets it out of a corpse still lying (0x477CE2..0x477D87); here that corpse is thrown in silence.
+One of `P_SQUEA1` and `P_SQUEA2` on a coin. A bullet, a blade and a hull get it out of a corpse too; a droplet does not (0x477E37..0x477E4B), nor out of a pig in the air (0x477E1A). `[gap]` In the exe a blast gets it out of a corpse still lying (0x477CE2..0x477D87); here that corpse is thrown in silence.
 
 | what struck | volume | pitch |
 | ----------- | ------ | ----- |
@@ -106,7 +106,34 @@ One of `P_SQUEA1` and `P_SQUEA2` on a coin. A bullet, a blade and a hull get it 
 `[exe]` The acting pig going into the water and coming out of it is `FT_WATER` at
 100/100, at the pig (in, 0x470272; the step ashore 0x46BE16 and the lift off
 0x46BF86; `water/splash.md`). `waded`, `audio/battle.ts`; `unit/soundLevels.spec.ts`,
-R2. `[gap]` A projectile meeting the water still plays `I_SPLASH` (#1252).
+R2. One that lands there under a canopy is heard once: the landing's own sound is that
+one (0x471C19, 0x470272), so the change of the water is not heard after it
+(`BattleSounds.listen`; `unit/pilotSplash.spec.ts`).
+
+`[exe]` A projectile's contact is `FT_MUD` as it skims (0x437E5D), `FT_WATER` as it is put
+out (0x437CF3) and nothing as it rises (0x437E68). `I_SPLASH` is never a projectile's: it is
+a wet death's (0x468AA3) and a driven hull's (0x49DC6D). `skimmed`, `doused`;
+`unit/lobSkim.spec.ts`, `unit/guided.spec.ts`, `unit/homing.spec.ts`, `unit/jetpack.spec.ts`.
+
+## A round arriving
+
+`[exe]` `weapons/fire/hit-by-projectile.md` § The sounds, `anim/moment-sounds.md` § The
+grenade's bounce. Each at the point where the round is, once.
+
+| where | what is heard |
+| ----- | ------------- |
+| dry ground | `I_BULIT1` at 100/100 (0x4380FC), a dart's too; a flame and the 15 ROCKET have none |
+| a building, a vehicle, a thing of the map | `I_BUILD` at 100/100 (0x438371) |
+| a pig | `P_SNORT1` at 100/100 (0x47890C), then `I_BULIT1` at 100 and a pitch of 0 to 7, rolled each time (0x478925..0x478939), beside the squeal |
+
+- In a pig a flame, a tranquilliser dart and every round of a machine gun are heard, one
+  that takes nothing too. A shotgun's pellets are for the first of the shot in that pig alone
+  (0x4788CF..0x4788EA), and a medic dart is not heard (0x47880C).
+- Pitch is a percentage of the recorded speed, held at 100 Hz at the least
+  (0x43CB73..0x43CB86; `audio/voice.ts`), so the second sound in a pig is a low rumble: the
+  exe's defect, kept ([exe-fixes.md](exe-fixes.md)).
+
+`roundGrounded`, `roundInPig`, `shotLanded`; `unit/roundSounds.spec.ts`, `unit/voice.spec.ts`.
 
 ## The turn clock's tick
 

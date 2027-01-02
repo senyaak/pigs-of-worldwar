@@ -19,6 +19,8 @@ import type { FlightShot } from '../../../lib/game/snapshot'
 import type { Point } from '../../../lib/game/pose'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import { projectileModel } from '../../../lib/game/ammo'
+import { SOLID_ALPHA } from '../../../lib/game/sinkFade'
+import { createMeshFade } from './meshFade'
 import { NOSE_AXIS, noseAlong } from './noseAlong'
 
 /** A rocket's mesh as it was last drawn: the model's name, off the node
@@ -44,10 +46,6 @@ export interface RocketArt {
   /** Take every rocket's mesh off the picture, or put it back: a paint check's
    * with and without. Stays until put back. */
   show(visible: boolean): void
-  /** Draw one shot's mesh this solid, 0..1, from now on — the model's alpha
-   * out of the draw (a doused jetpack's pack, lib/game/packLook.ts). After
-   * `draw` has placed it this frame. */
-  fade(id: FlightShot['id'], opacity: number): void
   dispose(): void
 }
 
@@ -67,17 +65,13 @@ export function createRocketArt(
   const meshes = new Map<FlightShot['id'], THREE.Mesh>()
   /** `show`'s switch. */
   let shown = true
-  /** The materials of a mesh drawn faded: its own copies, since the map's are
-   * shared with every other copy of the model (three/props.ts). */
-  const faded = new Map<FlightShot['id'], THREE.Material[]>()
+  /** A sinking one goes out (three/meshFade.ts). */
+  const fade = createMeshFade()
 
   const drop = (id: FlightShot['id'], mesh: THREE.Mesh): void => {
     mesh.removeFromParent()
     meshes.delete(id)
-    const own = faded.get(id)
-    if (own === undefined) return
-    for (const one of own) one.dispose()
-    faded.delete(id)
+    fade.wear(mesh, SOLID_ALPHA)
   }
 
   return {
@@ -98,6 +92,7 @@ export function createRocketArt(
         }
         flying.add(shot.id)
         mesh.visible = shown
+        fade.wear(mesh, shot.alpha)
         noseAlong(mesh, shot.vx, shot.vy, shot.vz)
         const at = where(shot)
         mesh.position.set(at.x, at.y, at.z)
@@ -126,30 +121,6 @@ export function createRocketArt(
     show(visible) {
       shown = visible
       for (const mesh of meshes.values()) mesh.visible = visible
-    },
-    fade(id, opacity) {
-      const mesh = meshes.get(id)
-      if (mesh === undefined) return
-      let own = faded.get(id)
-      if (own === undefined) {
-        const shared = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-        own = shared.map((one) => {
-          const copy = one.clone()
-          copy.transparent = true
-          copy.depthWrite = false
-          return copy
-        })
-        faded.set(id, own)
-        mesh.material = Array.isArray(mesh.material) ? own : own[0]
-      }
-      for (const one of own) {
-        one.opacity = opacity
-        // A model is built with an alpha test to punch its keyed texels out
-        // (three/modelMesh.ts), and the shader discards a fragment whose final
-        // alpha is under it: it comes down with the fade, or the fade is the
-        // model vanishing. A keyed texel, alpha 0, is still cut.
-        if ('alphaTest' in one && one.alphaTest > 0) one.alphaTest = opacity / 2
-      }
     },
     // The geometry and materials are the map's, shared with every other copy
     // (three/props.ts owns them), so only the meshes go.

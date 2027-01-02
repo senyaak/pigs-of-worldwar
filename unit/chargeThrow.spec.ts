@@ -32,6 +32,7 @@ import { SKILL } from '../src/lib/game/skills'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { waterSounds } from './listening'
 import { NO_SHELLS } from './mineWorld'
 
 const TNT = SKILL.TNT
@@ -252,8 +253,9 @@ test('R1: a charge thrown onto water plunges, is doused and never goes off', { t
   // (0x437C92 → 0x437CCE): the splash, 25 frames of sinking, and a destructor
   // that skips the blast (0x4328C1 → 0x4357F9). Past the whole fuse:
   for (let i = 0; i < 250; i++) frame(lobs)
-  expect(count(heard, 'splashed')).toBe(1)
   expect(count(heard, 'doused')).toBe(1)
+  // exe: 0x437CF3 — FT_WATER, and no other sound of the contact (#1252).
+  expect(waterSounds(heard)).toEqual(['FT_WATER'])
   expect(count(heard, 'skimmed')).toBe(0)
   expect(count(heard, 'blasted')).toBe(0)
   expect(lobs.all()).toHaveLength(0)

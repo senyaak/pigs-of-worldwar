@@ -77,11 +77,13 @@ export interface Inertia {
   spinOf(torque: Velocity): Velocity
 }
 
-/** The other body of a contact when it is awake too: it has a speed and a mass, and
- * no spin of its own (a pig or a vehicle, 0x40FCAB). */
+/** The other body of a contact when it is awake too: it has a speed and a mass. */
 export interface Against {
   velocity: Velocity
   mass: number
+  /** Its spin, where the contact is from its centre, and how it answers a torque: a
+   * prop's or a pickup's (0x413160, 0x40F180). A pig and a vehicle have none (0x40FCAB). */
+  turning?: { spin: Velocity; lever: Point; inertia: Inertia }
 }
 
 /** The pair a contact is answered with: the two bodies' multiplied (0x414209..0x41422C). */
@@ -120,7 +122,10 @@ export const PROJECTILE: Inertia = {
  * `movement/prop-meets-pig.md`): `u` is less its velocity, its `1/mB` joins the
  * divisor, and it takes the impulse the other way over its own mass, which is the
  * caller's to give it. The friction's cap SUBTRACTS its share, the exe's own slip
- * (0x4112BF..0x411310; `respondPigToBody`, docs/facts/exe-fixes.md).
+ * (0x4112BF..0x411310; `respondPigToBody`, docs/facts/exe-fixes.md). One that turns has
+ * its spin in `u` at its own lever, its inertia in the divisor, and its turn in the
+ * share the cap subtracts (0x4131F4..0x413983; `movement/projectile-contact.md`
+ * § Slot 10).
  */
 export function surfaceImpulse(
   body: Motion,
@@ -133,18 +138,29 @@ export function surfaceImpulse(
   const other = against === null ? 0 : 1 / against.mass
   const { normal: n, lever: r } = touch
   const own = add(body.velocity, cross(body.spin, r))
-  const u = against === null ? own : add(own, scale(against.velocity, -1))
+  const turning = against?.turning
+  const theirs = turning === undefined ? null : cross(turning.spin, turning.lever)
+  const met = against === null || theirs === null ? against?.velocity : add(against.velocity, theirs)
+  const u = met === undefined ? own : add(own, scale(met, -1))
   const vn = dot(u, n)
   if (vn >= 0) return null
-  const arm = cross(r, n)
-  const impulse = (-(1 + pair.restitution) * vn) / (1 / m + other + dot(arm, inertia.spinOf(arm)))
+  const turns = (lever: Point, by: Inertia): number => {
+    const arm = cross(lever, n)
+    return dot(arm, by.spinOf(arm))
+  }
+  const spins = turns(r, inertia) + (turning === undefined ? 0 : turns(turning.lever, turning.inertia))
+  const impulse = (-(1 + pair.restitution) * vn) / (1 / m + other + spins)
   const slip = add(u, scale(n, -vn))
   const sliding = Math.sqrt(dot(slip, slip))
   let friction: Velocity = { x: 0, y: 0, z: 0 }
   if (sliding > 0) {
     friction = scale(slip, (-pair.friction * impulse) / sliding)
     const turn = inertia.spinOf(cross(r, friction))
-    const change = add(scale(friction, 1 / m - other), cross(turn, r))
+    const own = add(scale(friction, 1 / m - other), cross(turn, r))
+    const change =
+      turning === undefined
+        ? own
+        : add(own, scale(cross(turning.inertia.spinOf(cross(turning.lever, friction)), turning.lever), -1))
     const changed = Math.sqrt(dot(change, change))
     if (changed > sliding) friction = scale(friction, sliding / changed)
   }

@@ -4,11 +4,11 @@
 // A patch, switched off: the exe draws them whole and they hide the pig
 // (`seeThrough` in lib/game/patches.ts, docs/facts/camera.md).
 
-import { PIG_HEIGHT, PIG_HOLD } from '../../../../lib/game/obstacles'
+import { PIG_HEIGHT } from '../../../../lib/game/obstacles'
 import { PIG_HALF } from '../../../../lib/game/pigBox'
 import type { Obstacle } from '../../../../lib/game/obstacles'
 import { MODEL_SCALE } from '../../../../lib/game/scale'
-import { crossedTowards, sightBlockers, silhouetteOf } from '../../../../lib/game/seeThrough'
+import { NEAR_SIDE, crossedTowards, sightBlockers, silhouetteOf } from '../../../../lib/game/seeThrough'
 import type { ArtExtent } from '../../../../lib/game/seeThrough'
 import type { BattleAssets } from '../battle'
 import type { SceneCore } from './core'
@@ -57,7 +57,7 @@ export const fadeBlockers = (core: SceneCore): void => {
         // NEAR SIDE, and a box has to cover half of them to be in the way
         // (lib/game/seeThrough.ts). Nothing is grown before the test: the
         // margin that used to be here faded whatever stood BESIDE him.
-        silhouetteOf(state.eyeInGame, { x, y, z }, PIG_HEIGHT, PIG_HALF[0], PIG_HOLD / 2)
+        silhouetteOf(state.eyeInGame, { x, y, z }, PIG_HEIGHT, PIG_HALF[0], NEAR_SIDE)
       )
     )
   }

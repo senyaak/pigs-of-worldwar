@@ -267,3 +267,8 @@ export const isMetal = (name: string): boolean => METAL.has(name.toUpperCase())
  * audio/battle.ts). Three of them in the shipped maps, all on SUPLINE.
  */
 export const isBog = (name: string): boolean => name.toUpperCase() === 'BOG'
+
+/** What the same arm breaks it in: effect 0x4B (0x48D850), the 15 ROCKET's rings and
+ * bursts, in place of every other breakable's grey smoke (lib/game/effects.ts,
+ * `ROCKET_EFFECT`). */
+export const BOG_EFFECT_ID = 0x4b

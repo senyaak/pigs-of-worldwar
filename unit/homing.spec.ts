@@ -54,6 +54,7 @@ import { die } from '../src/lib/game/health'
 import { HAND_BONE } from '../src/lib/game/pose'
 import type { Point } from '../src/lib/game/pose'
 import { terrain } from './fixture'
+import { waterSounds } from './listening'
 import { heldRig } from './launchHoldFixture'
 import { NO_CRATES, block, cratesOf, crateIn, fieldOf } from './roundWorld'
 import { colliderRadius } from '../src/lib/game/projectileCollider'
@@ -589,6 +590,8 @@ test('R2 seeking, into water it goes out without a burst', { tag: '@nodata' }, (
   expect(flown.seeking).toBe(true)
   expect(blasts()).toHaveLength(0)
   expect(events.some((one) => one.kind === 'doused')).toBe(true)
+  // exe: 0x437CF3 — FT_WATER, and no other sound of the contact (#1252).
+  expect(waterSounds(events)).toEqual(['FT_WATER'])
 })
 
 test('R3 its firer is no body to it for exactly the ten-frame launch hold', { tag: '@nodata' }, () => {
