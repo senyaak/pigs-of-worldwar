@@ -572,7 +572,7 @@ export function initKindTwo(record: KindTwoRecord): KindTwoScreen {
     }
     // The reel clicks when it LANDS, not once per frame it passes: the
     // builder plays it on the step that reaches the frame it was aimed at.
-    if (reel.tick() && !reel.walking()) bank.play(CLICK.name, { gain: CLICK.gain })
+    if (reel.tick()) bank.play(CLICK.name, { gain: CLICK.gain })
     lamp.tick()
     band.tick()
     if (driveOn.phase() === 'gone' && leaving) {
