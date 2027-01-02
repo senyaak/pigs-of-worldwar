@@ -58,7 +58,7 @@ export const isDart = (row: Projectile): boolean => DART_KINDS.includes(row.kind
 const DART_MATERIAL: Bounciness = { friction: 409 / FIXED, restitution: 409 / FIXED }
 
 /** What ended a dart: a round's end, the map's edge (`'air'`), or DRY GROUND,
- * which plays its own sound (`dartGrounded`). */
+ * which plays its own sound (`roundGrounded`). */
 export type DartEnd = ShotEnd | 'air' | 'ground'
 
 /** A dart's flight, beside its `Shot`: what the frame step keeps. */
@@ -138,7 +138,7 @@ function meetGround(shot: Shot, flight: DartFlight, world: DartWorld, emit: Emit
     // does nothing for either dart (0x437F4B); the second plays 0x1C I_BULIT1
     // at 100/100 on the spot (map 0x4381C4, 0x43806C..0x4380FC)…
     if (!query.isWater(shot.x, shot.z)) {
-      emit({ kind: 'dartGrounded', at: { x: shot.x, y: shot.y, z: shot.z } })
+      emit({ kind: 'roundGrounded', at: { x: shot.x, y: shot.y, z: shot.z } })
       return 'ground'
     }
     const level = { x: shot.x, y: query.surface(shot.x, shot.z), z: shot.z }

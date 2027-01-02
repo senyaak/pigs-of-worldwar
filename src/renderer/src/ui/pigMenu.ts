@@ -85,8 +85,9 @@ const BOXES = [
  * — the exe composes `"  /0/S %d"` and its icon gap is the markup writer's. */
 const PRICE_GAP = 6
 
-/** Script 1006 on the medallion — `swap02`/`swap03` five ticks a side. While
- * the medallion is WALKING it wears `swap01`, the dim shade, instead. */
+/** Script 1006 on the medallion — `swap02`/`swap03` five ticks a side. Each
+ * step of its walk but the last asks the shade for `swap01`, the dim one
+ * (0x41F88F), and the last starts the script again (0x41F870). */
 const MEDALLION_BLINK = BLINK_1006
 const SHADES = ['swap01', 'swap02', 'swap03']
 
@@ -152,7 +153,7 @@ export function initPigMenu(record: PigMenuRecord, handlers: {
   const y = still(PARKED)
   /** Widget 16 — the medallion's row, in frames of 8 raw = 16 px. */
   const row = widget(0)
-  /** Widget 17 — its shade: 0 sliding, the blink at rest. */
+  /** Widget 17 — its shade: dimming on the slide, the blink at rest. */
   const shade = widget(1)
 
   /** What the lit pig's promotion costs, or null for a HERO. All the menu
@@ -203,7 +204,6 @@ export function initPigMenu(record: PigMenuRecord, handlers: {
   const step = (by: number): void => {
     selection = (selection + by + record.length) % record.length
     row.goTo(2 * selection)
-    shade.set(0)
   }
 
   /** The plaque's furniture — the medallion and the words — kept a
@@ -215,7 +215,7 @@ export function initPigMenu(record: PigMenuRecord, handlers: {
     plain: Font,
     ride: number
   ): void => {
-    const medallion = sprites.get(SHADES[row.walking() ? 0 : shade.frame()] ?? SHADES[0])
+    const medallion = sprites.get(SHADES[shade.frame()] ?? SHADES[0])
     context.drawImage(
       medallion.image,
       MEDALLION.x,
@@ -293,10 +293,11 @@ export function initPigMenu(record: PigMenuRecord, handlers: {
           if (go) go()
         }
       }
-      if (row.tick() && !row.walking()) {
+      const stood = row.frame()
+      if (row.tick()) {
         shade.play(MEDALLION_BLINK)
         bank.play(ARRIVE.name, { gain: ARRIVE.gain })
-      }
+      } else if (row.frame() !== stood) shade.goTo(0)
       shade.tick()
     },
     draw(context, sprites, plain) {

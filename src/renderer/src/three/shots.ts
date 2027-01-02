@@ -23,6 +23,8 @@ import type { FlightShot } from '../../../lib/game/snapshot'
 import { MODEL_SCALE } from '../../../lib/game/scale'
 import type { Point } from '../../../lib/game/pose'
 import { projectileModel } from '../../../lib/game/ammo'
+import { SOLID_ALPHA } from '../../../lib/game/sinkFade'
+import { createMeshFade } from './meshFade'
 
 export interface BulletArt {
   /**
@@ -47,6 +49,8 @@ const BULLET_GEOMETRY = new THREE.SphereGeometry(1, 8, 6)
 export function createBulletArt(root: THREE.Object3D): BulletArt {
   const meshes: THREE.Mesh[] = []
   const material = new THREE.MeshBasicMaterial({ color: 0xfff0b0, fog: false })
+  /** A sinking one goes out (three/meshFade.ts). */
+  const fade = createMeshFade()
   /** `show`'s switch. */
   let shown = true
 
@@ -71,6 +75,7 @@ export function createBulletArt(root: THREE.Object3D): BulletArt {
         const kind = projectileOf(shot.skill)
         const at = where(shot)
         mesh.visible = shown
+        fade.wear(mesh, shot.alpha)
         mesh.position.set(at.x, at.y, at.z)
         mesh.scale.setScalar((kind ? bulletSize(kind) : 35) * MODEL_SCALE)
       }
@@ -88,7 +93,10 @@ export function createBulletArt(root: THREE.Object3D): BulletArt {
       for (const mesh of meshes) if (!live) mesh.visible = false
     },
     dispose() {
-      for (const mesh of meshes) root.remove(mesh)
+      for (const mesh of meshes) {
+        fade.wear(mesh, SOLID_ALPHA)
+        root.remove(mesh)
+      }
       meshes.length = 0
       material.dispose()
     }

@@ -5,12 +5,19 @@
 import { context, effectLevel, effectsOut, wakeAudio } from './mixer'
 import { panGains } from './placing'
 
+/** The samples a second every effect is recorded at (audio/bank.ts). */
+const RECORDED = 22050
+/** The exe holds a buffer's frequency at 100 Hz at the least (0x43CB73..0x43CB86): a
+ * sound asked for at pitch 0 plays, at 100 samples a second. */
+const SLOWEST = 100 / RECORDED
+
 /** How a sound is heard. */
 export interface Level {
   /** The exe's volume over its own 100 — never louder than 1, and not yet a
    * gain: the mixer makes one of it (`effectLevel`, audio/mixer.ts). */
   gain: number
-  /** Its pitch over the exe's 100: 1 is as recorded. */
+  /** Its pitch over the exe's 100: 1 is as recorded, and `SLOWEST` the least that is
+   * played. */
   rate: number
   /** Between the speakers, −100..100 (`panGains`, audio/placing.ts). */
   pan: number
@@ -56,7 +63,7 @@ export function createVoice(level: Level, how: { loop: boolean; full: boolean })
 
   const apply = (to: Nodes): void => {
     to.volume.gain.value = effectLevel(now.gain, how.full)
-    to.source.playbackRate.value = now.rate
+    to.source.playbackRate.value = Math.max(now.rate, SLOWEST)
     const { left, right } = panGains(now.pan)
     to.left.gain.value = left
     to.right.gain.value = right

@@ -69,7 +69,8 @@
   [weapons/homing-missile.md](weapons/homing-missile.md)), a chimney's smoke (0x487191;
   [chimney-smoke.md](chimney-smoke.md)), the three gases (0x4870E3;
   [weapons/gas.md](weapons/gas.md)), a mad pig's steam and snort and a fart (0x486EAF),
-  a lit drum's flash (0x486ED7; [pickup-damage.md](pickup-damage.md)). `ptp0`, a flame,
+  a lit drum's flash (0x486ED7; [pickup-damage.md](pickup-damage.md)), a skip's droplets
+  (0x486E47; below). `ptp0`, a flame,
   dark red through orange to near white, which a grey particle only dims: the fire-rain
   flame (0x486FFD, below), both particles of the flame throwers' trail (0x486FFD,
   0x486FC9; [weapons/trails.md](weapons/trails.md)), a drum's spark (0x486DD3), the flames at a
@@ -258,6 +259,30 @@
   Six puffs in the burst's own grey on frame 2 and six faintly warm (20,16,16) on frame 3, no
   fireball. `SUB_SHELL_EFFECT` in `lib/game/effects.ts`;
   `unit/mortarBurst.spec.ts`.
+- **A pig's death blast is row 7: two clouds and two bursts, and no ring.**
+  `[exe]` Effect 0x56, which alone reads it (`effects/rows.md`, § Row 7): the death on
+  land (0x468876), the gibbed body's (0x468A28), 51 SUICIDE's (0x47CC0B) and 56
+  SHOCKWAVE's (0x47CCDA), whatever force and reach each has. All on its first frame: two
+  clouds of a hundred in (6,2,0), eight pale blue-grey (10,12,14) particles thrown up and
+  four rust (17,6,0). Each sprite of the clouds is a dim red-brown, and two hundred of
+  them added at one point come to amber and yellow until they part;
+  the white in the middle is the eight pale puffs over them.
+  `DEATH_BLAST` in `lib/game/effects.ts`; `unit/deathBlast.spec.ts`.
+- **A death in the water is row 8.** `[exe]` Effect 0x5B, which alone reads it (0x4688F4;
+  `effects/rows.md`, § Row 8): twenty (12,12,12) particles that rise and eight grey ones on
+  frame 1, a cloud of a hundred grey sprites on frame 5, and two rings 600 up on frames 13
+  and 14, opening 200 and 150 a frame. It goes off 1000 under the bed
+  (0x4688E0..0x4688EF; [remains.md](remains.md)), so its rings open 400 under it.
+  `WET_DEATH_BLAST` in `lib/game/effects.ts`; `unit/deathBlast.spec.ts`. A swamp's 0x42
+  reads row 0.
+- **The outhouse breaks in the 15 ROCKET's rings.** `[exe]` The break handler's arm for it
+  (0x48D842, 0x48D850) makes effect 0x4B, row 13, where every other breakable leaves row 0's
+  0x3E. `BOG_EFFECT_ID` in `lib/game/breakable.ts`; `unit/deathBlast.spec.ts`.
+- `[gap]` **The outhouse's 0x4B hurts nobody here.** In the exe it is a blast: reach 0x800,
+  force 0x2580, damage 0x1900, fifty points (0x48D887). senyaak/pigs-of-worldwar#1958.
+- `[gap]` **Whatever breaks does so at its exact middle here.** In the exe the effect, the
+  outhouse's too, stands off it by −32..31 on x, y and z, a roll each
+  (0x48D7B4..0x48D833). senyaak/pigs-of-worldwar#1449.
 - **A gun's round or a dart ends in row 17: one small pale-green ring and nothing
   else.** `[exe]` Skills 6, 7, 8, 9, 12, 17, 18 and 45 share the destructor arm
   0x434D73 (`weapons/round-arms.md`), which spawns effect 0x3F where the round
@@ -489,6 +514,25 @@
   a byte it thins in its row's own colour, by the age alone and to its last frame. A defect
   too ([exe-fixes.md](exe-fixes.md)). `ringColour` in `lib/game/effects.ts`,
   `unit/effects.spec.ts`.
+- `[exe]` **A pig crossing the water's edge splashes, effect 0x0E, once each way**
+  (`water/splash.md`). In: a step that comes down in it, and a fall, a flight, a canopy or a
+  way out of a vehicle that ends in it, a dead pig's fall too (0x470223). Out: the step onto
+  dry ground (0x46BDB6), or up onto something, the water still under it or not (0x46BF2A).
+  Any pig, whosever turn it is, where the step or the fall left it, at the ground's height
+  there (0x488C19), which the remake makes its own water line. Not as it is thrown out of
+  the water, nor in a mount. `lib/game/waterCrossings.ts`, looked at right after the pigs'
+  updates, so a flight brought down after them splashes in the next step;
+  `unit/waterCrossings.spec.ts`.
+- `[exe]` **A projectile's skip off water leaves 0x0D, not the splash** (0x437EA8;
+  `weapons/fire/water-skip.md` § What the skip leaves): twenty small grey droplets from the
+  contact, 20 to 49 up and −10 to 9 along each level axis, each rolled z, up, x as it is laid
+  (0x488BB2..0x488BF1), falling 10 a frame, gone together on their fifth update. Type 0x0F in
+  `ptp1` (0x486E47). `lib/game/skipSpray.ts`, `unit/skipSpray.spec.ts`. A flying pig's skip
+  keeps 0x0E (0x470F1D).
+- `[exe]` **A laid mine puffs as it beds into the ground**, effect 6 at its middle, at the
+  turn's end and not as it is put down (0x437385; `weapons/mines/plant-pass.md`). One the
+  pass turns down has the click alone. `minePlanted` in `lib/game/mines.ts`;
+  `unit/minePuff.spec.ts`.
 - `[exe]` **A splash's three rings lie 500 under the water** (0x48C71E, onto the y of
   0x488C22), so what is seen from over it is the white cloud and the grey spray.
   `SPLASH_EFFECT` in `lib/game/effects.ts`, `unit/effects.spec.ts`.

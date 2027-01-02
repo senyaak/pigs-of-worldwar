@@ -72,9 +72,9 @@ function breathOf(bench: Bench): Eye[] {
   })
 }
 
-/** Where the breath starts from, its hip unturned and its body lowest. */
+/** At the top of the breath, where its clip starts and the exe's table is taken. */
 const restedEye = (bench: Bench): Eye =>
-  breathOf(bench).reduce((least, eye) => (Math.abs(eye.aside) > Math.abs(least.aside) ? eye : least))
+  breathOf(bench).reduce((top, eye) => (eye.up > top.up ? eye : top))
 
 /** DIFFERS: every pig's body stands this much higher over its feet than the exe's,
  * which puts the model's origin 65 and half the clip's own offset over them
@@ -140,18 +140,15 @@ for (const skill of [SKILL.RIFLE, SKILL.SNIPER_RIFLE]) {
     // Within the breath and the firing clip's own hand: under half of a pig's half width.
     expect(off, 'off the cross at 3000').toBeLessThan(40)
   })
-  
 }
 
-test('R3: a breath lifts the view by no more than 1.5', async () => {
+test('R3: a breath lifts the view by no more than 1.5 and moves it no other way', async () => {
   const seen = breathOf(await sightsAt(0))
   const swing = (of: (eye: Eye) => number): number => Math.max(...seen.map(of)) - Math.min(...seen.map(of))
   // exe: _d3d.dll 0x10011A80 — of the standing clip only where the root is, up and down alone.
   expect(swing((eye) => eye.up)).toBeLessThanOrEqual(1.5)
   expect(swing((eye) => eye.up), 'it does breathe').toBeGreaterThan(0)
-  // KNOWN SHORT: the exe's goes 0 forward and 0 to the side. Ours turns the arms by
-  // the standing clip's hip as well (lib/game/clipPose.ts), which #1918 owns;
-  // the exe takes the aim clip's alone (0x10011ABA).
-  expect(Math.round(swing((eye) => eye.ahead))).toBe(3)
-  expect(Math.round(swing((eye) => eye.aside))).toBe(5)
+  // exe: _d3d.dll 0x10011ABA — the arms' angles are the aim clip's alone.
+  expect(swing((eye) => eye.ahead)).toBeLessThan(0.1)
+  expect(swing((eye) => eye.aside)).toBeLessThan(0.1)
 })

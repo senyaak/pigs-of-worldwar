@@ -72,6 +72,7 @@ import type { Pig } from './game'
 import { birthOffset, muzzleOffset } from './bullets'
 import type { Emit } from './events'
 import { ANGLE_UNITS, HOMING_SKILL, bearingOf, yawOfHeading } from './targeting'
+import { sinkAlpha } from './sinkFade'
 import { sinkFor, startSink } from './waterSink'
 import type { Sink } from './waterSink'
 
@@ -211,6 +212,8 @@ export interface HomingState {
     /** Water has put it out and it is going down: out of the world, so
      * nothing touches it (lib/game/waterSink.ts). */
     sinking: boolean
+    /** Its model's alpha, 0..255 (lib/game/sinkFade.ts). */
+    alpha: number
   } | null
 }
 
@@ -299,16 +302,14 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
    */
   const touch = (one: Missile, from: Point, way: FrameWay): boolean => {
     // WATER first: the water arm douses a2 3 and 4 whatever the speed
-    // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The splash
-    // comes first either way, as every projectile's does (lib/game/lobs.ts).
-    // The douse stops it dead where it touched, on the line (0x4A9EE0), and
+    // (0x437CBC) — out, with no burst (lib/game/waterContact.ts). The
+    // douse stops it dead where it touched, on the line (0x4A9EE0), and
     // sets the sink going (0x437D3B) — every kind the arm takes sinks, the
     // update's one kind test before the sink belonging to the height clamp
     // (`weapons/jetpack-doused.md` § The pack sinks and is gone, 0x435F6E).
     const { query } = world
     if (query.isWater(one.x, one.z) && one.y >= query.surface(one.x, one.z)) {
       const on = { x: one.x, y: query.surface(one.x, one.z), z: one.z }
-      emit({ kind: 'splashed', at: on })
       emit({ kind: 'doused', at: on })
       one.y = on.y
       one.vx = 0
@@ -482,7 +483,8 @@ export function createHoming(world: HomingWorld, emit: Emit): Homing {
             age: missile.age,
             timer: missile.timer,
             fuse: missile.fuse,
-            sinking: missile.sink !== null
+            sinking: missile.sink !== null,
+            alpha: sinkAlpha(missile.sink)
           }
         : null
     }),

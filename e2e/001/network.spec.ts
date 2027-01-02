@@ -30,7 +30,9 @@ import { LevelSource, launchFromStart } from '../../src/lib/game/generated/launc
 /** A port of the spec's own on the loopback, away from the unit specs' 47700s. */
 const PORT = 47811
 const LOOPBACK = '127.0.0.1'
-const PEER = 'PEER'
+const PEER = 'Peer'
+/** exe: 0x429835, 0x431DA1..0x431DA9 — what the rows print: a to z in capitals. */
+const inCapitals = (text: string): string => text.replace(/[a-z]/g, (letter) => letter.toUpperCase())
 /** Where Play's screenshots are kept past the run (test-results/ is emptied). */
 const SHOTS = process.env['POW_NET_SHOTS'] ?? ''
 
@@ -164,14 +166,14 @@ test('a game hosted elsewhere: the address, the games, the join, the army, the l
     // opens on it (R2, R3).
     await typeInto(page, 'netConnect', '\r')
     await expect(page.locator('#netgames')).toBeVisible()
-    // exe: 0x429876..0x4298B5 — each game as `<user>'s Game`, then `- HOST
-    // GAME -` (R3).
-    await expect.poll(() => labels(page, 'netGames')).toEqual([`${PEER}'s Game`, '- HOST GAME -'])
+    // exe: 0x42976A..0x429792, 0x429835 — each game as `<user>'s Game` in
+    // capitals, then `- HOST GAME -` (R3; #1580 R2).
+    await expect.poll(() => labels(page, 'netGames')).toEqual(["PEER'S GAME", '- HOST GAME -'])
     await shoot(page, '#netgames-screen', 'net-games.png')
 
     // exe: 0x42E853..0x42E865 — a game chosen is joined, and the PLAYER screen
     // opens (R4).
-    await choose(page, `${PEER}'s Game`, 'netGames')
+    await choose(page, "PEER'S GAME", 'netGames')
     await expect(page.locator('#sides')).toBeVisible()
     await expect.poll(() => other.network.players().length, { message: 'the app in the peer\'s game' }).toBe(2)
     // exe: 0x428F18..0x428F58 — the PLAYER screen's last action reads START
@@ -181,8 +183,9 @@ test('a game hosted elsewhere: the address, the games, the join, the army, the l
     await expect(page.locator('#netplayers')).toBeVisible()
 
     // exe: 0x460CBF..0x460D29 — the names in id order, the host first, cut at
-    // 16; the app's own lamp lit while it is on this screen (R6).
-    await expect.poll(() => labels(page, 'netPlayers')).toEqual([PEER, userInfo().username.slice(0, 16)])
+    // 16, in capitals (0x429835, #1580 R1); the app's own lamp lit while it is
+    // on this screen (R6).
+    await expect.poll(() => labels(page, 'netPlayers')).toEqual(['PEER', inCapitals(userInfo().username.slice(0, 16))])
     await expect.poll(() => lamps(page)).toEqual([false, true, false, false])
     await expect
       .poll(() => other.heard.some((event) => event.kind === 'heard' && event.said.kind === SaidKind.Ready))
@@ -274,7 +277,7 @@ test('a game hosted here: the level list, a joiner, TAB to the battle, back to t
     await expect(page.locator('#sides')).toBeVisible()
     await choose(page, 'START GAME', 'sideScreen')
     await expect(page.locator('#netplayers')).toBeVisible()
-    await expect.poll(() => labels(page, 'netPlayers')).toEqual([userInfo().username.slice(0, 16), PEER])
+    await expect.poll(() => labels(page, 'netPlayers')).toEqual([inCapitals(userInfo().username.slice(0, 16)), 'PEER'])
     // exe: 0x42EB1E..0x42EB4A — TAB with a player unlit does nothing, silently
     // (R7).
     await typeInto(page, 'netPlayers', '\t')

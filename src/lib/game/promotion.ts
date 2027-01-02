@@ -44,16 +44,16 @@ export function promote(save: SaveGame, slot: number, to: number): SaveGame | nu
 }
 
 /**
- * Rename the pig in `slot`. The name arrives the way the name entry hands one
- * over — judged and trimmed there (`lib/game/nameEntry.ts`) — so an empty or
- * missing one is refused rather than written.
+ * Rename the pig in `slot`. The name is kept as it was typed, spaces and all,
+ * one of a single SPACE included: the accept copies the buffer whole
+ * (0x42B052..0x42B083) and refuses only an empty one (0x42B03B..0x42B050).
  */
 export function renamePig(save: SaveGame, slot: number, name: string): SaveGame | null {
-  const trimmed = name.trim().slice(0, PIG_NAME_LENGTH)
-  if (!save.squad[slot] || trimmed.length === 0) return null
+  const typed = name.slice(0, PIG_NAME_LENGTH)
+  if (!save.squad[slot] || typed.length === 0) return null
   return withSquad(
     save,
-    save.squad.map((one, at) => (at === slot ? { ...one, name: trimmed } : one))
+    save.squad.map((one, at) => (at === slot ? { ...one, name: typed } : one))
   )
 }
 

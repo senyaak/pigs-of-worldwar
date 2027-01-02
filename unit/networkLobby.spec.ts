@@ -59,7 +59,7 @@ test('R3: up to seven games, then - HOST GAME -; IPX every 5 s, TCP/IP hourly', 
   expect(gamesRowCount(12)).toBe(8)
   expect(keptRow(5, 2)).toBe(1)
   expect(keptRow(0, 2)).toBe(0)
-  expect(gamesRows(["A's Game"], '- HOST GAME -')).toEqual(["A's Game", '- HOST GAME -'])
+  expect(gamesRows(["A'S GAME"], '- HOST GAME -')).toEqual(["A'S GAME", '- HOST GAME -'])
   expect(gamesEvery(false)).toBe(5_000)
   expect(gamesEvery(true)).toBe(3_600_000)
 })
@@ -76,10 +76,26 @@ test('R6: the lobby shows names cut at 16, the players in id order, read each se
   // written over its 17th; 0x460E40 sorts the players by DirectPlay id; the
   // record-49 poll is +100 hundredths (0x42EF05).
   expect(shownName('ABCDEFGHIJKLMNOPQRS')).toBe('ABCDEFGHIJKLMNOP')
-  expect(shownName('Pat')).toBe('Pat')
   expect(PLAYERS_EVERY_MS).toBe(1_000)
   const players = [3, 1, 5, 2, 4].map((id) => ({ id, name: `P${id}`, side: null }))
   expect(bySlot(players).map((player) => player.id)).toEqual([1, 2, 3, 4])
+})
+
+test("#1580 R1: a player's name is shown in capitals, a to z alone", { tag: '@nodata' }, () => {
+  // exe: 0x429759..0x429765, 0x429835 — the row goes through 0x431D90 before
+  // it is printed, which changes the bytes 0x61..0x7A alone
+  // (0x431DA1..0x431DA9).
+  expect(shownName('Pat az AZ 09')).toBe('PAT AZ AZ 09')
+  expect(shownName('J\u00f6rg\u00df`{')).toBe('J\u00f6RG\u00df`{')
+  expect(shownName('abcdefghijklmnopqrs')).toBe('ABCDEFGHIJKLMNOP')
+})
+
+test("#1580 R2: a game's name is shown in capitals, 'S GAME with it, and kept as it was", { tag: '@nodata' }, () => {
+  // exe: 0x42976A..0x429781, 0x429835 — the games' rows go the same way;
+  // 0x429786..0x429792 — the last row, fetext 461, does not.
+  const names = [gameName('Pat'), gameName('J\u00f6rg')]
+  expect(gamesRows(names, '- host game -')).toEqual(["PAT'S GAME", "J\u00f6RG'S GAME", '- host game -'])
+  expect(names).toEqual(["Pat's Game", "J\u00f6rg's Game"])
 })
 
 test('R6: lamps are kept by slot, all four dark when cleared', { tag: '@nodata' }, () => {

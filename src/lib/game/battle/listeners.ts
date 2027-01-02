@@ -2,6 +2,7 @@
 
 import { beginAftermath, watchAftermath } from '../aftermath'
 import { JETPACK_EFFECT_ID } from '../blast'
+import { BOG_EFFECT_ID } from '../breakable'
 import { ClockHold, holdAfterShot } from '../clockHold'
 import { dispatchedAtOnce } from '../corpses'
 import { handling } from '../events'
@@ -189,9 +190,11 @@ export const listen = (core: BattleCore): void => {
         if (broke.goes === DecoyGoes.Smoke) effects.broke(broke.at)
         else effects.dark(broke.at)
       },
-      broke: ({ target, at, worn, unwatched }) => {
-        // A different effect from the hit, and the one play remembers as smoke.
-        effects.broke(at)
+      broke: ({ target, at, bog, worn, unwatched }) => {
+        // A different effect from the hit, and the one play remembers as smoke; the
+        // outhouse's alone is another (0x48D850).
+        if (bog) effects.blast(at, BOG_EFFECT_ID)
+        else effects.broke(at)
         scenery.remove(target)
         // The turn stops here and the camera stays on the spot. What comes
         // next — a crate under a canopy, most of the time — is watched from the
