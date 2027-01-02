@@ -1,6 +1,6 @@
 // Which triangles of a mesh three.js draws, seen from a point: its own culling
-// rule, worked on the mesh as the scene holds it. Shared by unit/modelSides.spec.ts
-// and e2e/000/model-sides.spec.ts.
+// rule, worked on the mesh as the scene holds it. Shared by unit/modelSides.spec.ts,
+// unit/groundFromAbove.spec.ts and e2e/000/model-sides.spec.ts.
 //
 // three.js's rule, not this project's: a material's `side` is FrontSide,
 // BackSide or DoubleSide; WebGLRenderer culls the back with the front face

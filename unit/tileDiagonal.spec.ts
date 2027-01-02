@@ -110,13 +110,13 @@ test('UNCHANGED-unless-it-differs (#491) the drawn tile is two triangles sharing
   }
   // …and between them every corner, the one along x in one and along z in the other.
   expect(new Set(TILE_TRIANGLES).size).toBe(4)
-  // Both counter-clockwise seen from up (−Y in the game's Y-down space): the
-  // cross of the two edges in (a, b) has the same sign as before the change.
+  // exe: library/ground-from-below.md, 0x1000A926..0x1000A9E8 — both clockwise as
+  // seen from above, +x to the right of +z: the cross of the two edges in (a, b).
   for (const [i, j, k] of triangles) {
     const [ax, az] = TILE_CORNERS[i]
     const [bx, bz] = TILE_CORNERS[j]
     const [cx, cz] = TILE_CORNERS[k]
     const crossY = (bz - az) * (cx - ax) - (bx - ax) * (cz - az)
-    expect(crossY, `triangle ${i} ${j} ${k} faces the way the models do`).toBeGreaterThan(0)
+    expect(crossY, `triangle ${i} ${j} ${k} goes clockwise`).toBeGreaterThan(0)
   }
 })
