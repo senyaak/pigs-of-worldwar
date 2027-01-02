@@ -6,6 +6,7 @@ import { controller } from './input/controller'
 import { bindings } from './input/bindings'
 import { createMenuPad } from './input/menuPad'
 import { bindReturnKey } from './input/returnKey'
+import { watchKeyboard } from './input/keyboard'
 import { enterFromBattle } from '../../lib/game/controlBindings'
 import { probePad, watchFirstPad } from './input/pad'
 import type { BarScreenView } from './input/pow'
@@ -154,6 +155,7 @@ import {
 } from './ui/particles/list'
 
 watchFailures()
+watchKeyboard(window)
 watchFirstPad()
 
 /** What the launcher was started on (src/main/launcher.ts)… */

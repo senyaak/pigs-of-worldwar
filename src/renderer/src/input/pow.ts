@@ -871,8 +871,7 @@ declare global {
       teamScreen?: BarScreenView & { machinery(): KindTwoMachinery }
       /** PLEASE NAME YOUR TEAM (ui/nameScreen.ts). `selected` is the exe's own
        * cursor — an index into the alphabet, or one of the three keys past its
-       * end — and `type` is the remake's keyboard, which the original has no
-       * way to offer. */
+       * end — and `type` is a letter or SPACE of the keyboard. */
       nameScreen?: BarScreenView & { typed(): string; type(character: string): void }
       /** The PLAYER screen — the eight pigs and START MISSION
        * (ui/playerScreen.ts). `selected` is 0..7 a pig, then START. */

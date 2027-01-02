@@ -755,18 +755,28 @@
   [#1805](https://github.com/senyaak/pigs-of-worldwar/issues/1805). It waits
   on what a screen coming in does with a key,
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
+- `[exe]` **A to Z and SPACE of the keyboard type** on all three NAME ENTRY
+  screens (0x47EBDC..0x47EBFA; `frontend/name-entry-back.md` § A key of the
+  keyboard). The key is pressed as its cell is, with the same click, a full
+  name included, and the cursor then stands on OK, so RETURN accepts
+  (0x42E440..0x42E4F8). The level code looks its letter up in its own alphabet
+  (0x42E475..0x42E48C). Digits and the other marks type nothing and are the
+  grid's alone; BACKSPACE is BACK. A key held down types once, and one pressed
+  while another is down types nothing (0x47EB68..0x47EB7B). The letters are
+  taken while the screen still comes in: their press asks only that the
+  current record is the one shown (0x42AF61..0x42AF69). `type` in
+  `lib/game/nameEntry.ts`, `input/nameKeys.ts`; `unit/nameEntry.spec.ts`,
+  `unit/nameKeys.spec.ts`, `e2e/001/name.spec.ts`.
 - `[gap]` **BACK is refused until NAME ENTRY stands**, where the exe refuses it
   only while its settled flag is down (0x42D791..0x42D7A7):
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
-- `[gap]` **The keyboard's letters type nothing.** In the exe one is pressed as
-  its cell is, and the cursor then stands on OK (0x42E4E8..0x42E4F8):
-  [#1317](https://github.com/senyaak/pigs-of-worldwar/issues/1317).
 - `[exe]` **A name is judged and kept as typed.** After a key ENTER refuses only
   an empty buffer and otherwise copies the buffer whole to its destination (0x42AF50:
   0x42B03B..0x42B050, 0x42B052..0x42B083; `frontend/name-entry.md`
   § The alphabet, `frontend/level-code.md`). SPACE is byte 1, not 0, so a
   name of one SPACE passes, and spaces at either end are kept: `press` in
-  `lib/game/nameEntry.ts`.
+  `lib/game/nameEntry.ts`, and for a pig of the squad `renamePig` in
+  `lib/game/promotion.ts`.
 - `[deliberate]` **The mouse works the menu, and the original's does not.**
   Hovering lights a bar, clicking chooses it. The original is keyboard and pad
   only (it even ships `nomouse.com`); this is the remake's convenience, and so

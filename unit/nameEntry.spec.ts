@@ -132,11 +132,36 @@ test('the field pads the name out with dots', { tag: '@nodata' }, () => {
   expect(padded('TOOLONGANAME', 4)).toBe('TOOLONGANAME')
 })
 
-test('typing takes only what the alphabet carries, in capitals', { tag: '@nodata' }, () => {
-  expect(type(at(0), GRID, TEAM_NAME_MAX, 'a').name).toBe('A')
-  expect(type(at(0), GRID, TEAM_NAME_MAX, ' ').name).toBe(' ')
-  expect(type(at(0), GRID, TEAM_NAME_MAX, '!').name).toBe('')
-  expect(type(typed('ABC'), GRID, 3, 'D').name).toBe('ABC')
+/** The three screens of kind 0, each with its maximum: 0x42CFBD, 0x42CEB7,
+ * 0x42CE6E. */
+const SCREENS = [
+  { screen: 'the team', max: TEAM_NAME_MAX, old: 'PIGS' },
+  { screen: 'the pig', max: PIG_NAME_MAX, old: 'NOBBY' },
+  { screen: 'the level code', max: 11, old: null }
+]
+for (const { screen, max, old } of SCREENS) {
+  test(`#1317 R1, R2 ${screen}: a letter or SPACE typed is its cell pressed, and the cursor ends on OK`, { tag: '@nodata' }, () => {
+    // exe: frontend/name-entry-back.md § A key of the keyboard,
+    // 0x42E440..0x42E4F8; SPACE 0x42E4BF..0x42E4CA.
+    for (const [character, cell] of [['A', 0], ['Z', 25], [' ', SPACE]] as const) {
+      const from = { ...newEntry(GRID, old), cursor: 7 }
+      const cellPressed = press({ ...from, cursor: cell }, GRID, max).entry
+      expect(type(from, GRID, max, character)).toEqual({ ...cellPressed, cursor: ENTER })
+      expect(type(from, GRID, max, character)).toEqual({ name: character, old: null, cursor: ENTER })
+    }
+    // exe: 0x42AFF8..0x42AFFA, 0x42B09E..0x42B0A0 — a full name takes neither,
+    // and the cursor still goes to OK: the key was a press.
+    const full = typed('X'.repeat(max))
+    expect(type(full, GRID, max, 'A')).toEqual({ ...full, cursor: ENTER })
+    expect(type(full, GRID, max, ' ')).toEqual({ ...full, cursor: ENTER })
+  })
+}
+
+test('#1317 digits, marks and every other key type nothing, in the alphabet or not', { tag: '@nodata' }, () => {
+  // exe: 0x47EBE3..0x47EBF0 — A..Z and SPACE alone are handed on.
+  for (const other of ['0', '9', '-', '*', '&', "'", '+', ',', '!', 'a', '', 'AB']) {
+    expect(type(at(0), GRID, TEAM_NAME_MAX, other), other).toBeNull()
+  }
 })
 
 test('R2 a name entry opens on OK, and OK there and then keeps the old name', { tag: '@nodata' }, () => {
