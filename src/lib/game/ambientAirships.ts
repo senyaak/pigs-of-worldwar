@@ -109,6 +109,8 @@ export interface AmbientAirships {
   /** A round stopped in the box with this id: the row's whole damage for the
    * gun kinds (`roundOnHull`, 0x43832D), as a ground hull takes it. */
   shot: Hulls['shot']
+  /** …and a fire-rain droplet that ended on it (`Hulls.hurt`). */
+  hurt: Hulls['hurt']
 }
 
 export function createAmbientAirships(
@@ -166,9 +168,13 @@ export function createAmbientAirships(
 
   /** TakeDamage (lib/game/hullDamage.ts, `takeDamage`), its number over the
    * airship when it floats one (0x49A20E). */
-  const hurt = (at: Readonly<AmbientAirship>, hull: HullHealth, amount: number): void => {
+  const take = (at: Readonly<AmbientAirship>, hull: HullHealth, amount: number): void => {
     if (!takeDamage(hull, amount, false)) return
     emit({ kind: 'damaged', at: { x: at.x, y: at.y, z: at.z }, amount: amount / DAMAGE_UNIT, structure: true })
+  }
+  const hurt = (hit: HullHealth['id'], amount: number): void => {
+    if (ship === null || health === null || hit !== id) return
+    take(ship, health, amount)
   }
 
   return {
@@ -212,14 +218,13 @@ export function createAmbientAirships(
     standing: () => (ship === null || health === null ? [] : [standingAmbient(ship, health)]),
     blasted(one, amount) {
       if (ship === null || health === null || one.hull.id !== id) return
-      hurt(ship, health, amount)
+      take(ship, health, amount)
       emit({ kind: 'clanged', at: { ...one.at } })
     },
     shot(hit, skill) {
-      if (ship === null || health === null || hit !== id) return
       const amount = roundOnHull(skill)
-      if (amount === null) return
-      hurt(ship, health, amount)
-    }
+      if (amount !== null) hurt(hit, amount)
+    },
+    hurt
   }
 }

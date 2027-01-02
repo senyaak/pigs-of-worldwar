@@ -41,7 +41,7 @@ import type { Random } from './random'
 import type { Velocity } from './tumble'
 import { heal, hurtPig, isDead, maxHealthFor } from './health'
 import { blowExertion, exert } from './exertion'
-import { PieceHit, takeDamage } from './pieceDamage'
+import { hitPiece } from './pieceHit'
 import { originY } from './body'
 import { HAND_BONE } from './pose'
 import type { Point, Pose } from './pose'
@@ -419,19 +419,7 @@ export function createBullets(world: BulletWorld, emit: Emit): Bullets {
   /** Take a shot's damage off the target at `at`, and knock it down if that
    * finished it. One place, because two callers reach it now: the box that
    * stopped the bullet, and a dead pig's boots (`nearBoots`). */
-  const breakInto = (at: number, skill: number): void => {
-    const dummy = standing[at]
-    const amount = damageOf(skill)
-    // The breakable's own TakeDamage (lib/game/pieceDamage.ts): a fixed piece
-    // refuses the round before its number is made (0x48D999).
-    const hit = takeDamage(dummy, amount)
-    if (hit === PieceHit.Refused) return
-    emit({ kind: 'damaged', at: dummy, amount, structure: dummy.printsHit, metal: dummy.metal })
-    if (hit === PieceHit.Broke) {
-      standing.splice(at, 1)
-      emit({ kind: 'broke', target: dummy.id, at: { x: dummy.x, y: dummy.y, z: dummy.z }, bog: dummy.bog })
-    }
-  }
+  const breakInto = (at: number, skill: number): void => hitPiece(standing, at, damageOf(skill), true, emit)
 
   /** Whether this bullet is inside the boots' stand-in (`BOOTS_REACH`). */
   const nearBoots = (shot: Shot, boots: Point): boolean =>
