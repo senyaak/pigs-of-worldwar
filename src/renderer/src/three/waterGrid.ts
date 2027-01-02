@@ -33,6 +33,7 @@ import {
 import type { Diffuse, WaterLook, WaterRun } from '../../../lib/game/waterGrid'
 import { BLEND_IN_PLACE } from './drawOrder'
 import { groundMap, uploadedArt } from './terrain'
+import { TOP_SIDE } from './topSide'
 
 /** Between the sky's −1 and everything else's 0: the grid is the world's first draw. */
 export const WATER_ORDER = -0.5
@@ -124,7 +125,7 @@ export function createWaterGrid(
     map,
     color,
     opacity,
-    side: THREE.DoubleSide,
+    side: TOP_SIDE,
     ...BLEND_IN_PLACE,
     depthTest: true,
     depthWrite: true

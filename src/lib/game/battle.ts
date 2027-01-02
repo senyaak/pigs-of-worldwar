@@ -53,12 +53,14 @@ import { doorAfterBlow } from './battle/doorCut'
 import { tiltBarrel } from './battle/gun'
 import { arrivalBeat, focus, handOver, openingDrop } from './battle/handover'
 import { raiseOpeningWait } from './battle/openingWait'
+import { startBattle } from './battle/opening'
 import { pregameBeat, takePregamePass } from './battle/pregame'
 import { worldBeat } from './battle/worldBeat'
 import { raiseStepCount } from './sidestep'
 import { missedTurnBeat, offerMissedTurnKey } from './battle/missedTurn'
 import { offerSelection, selectionBeat } from './battle/selection'
 import { pigMetByLob } from './battle/lobbedPig'
+import { pickupsMetByLob, thingMetByLob } from './battle/lobbedThing'
 import { vehicleMeetsPickup } from './battle/hullCrates'
 import { dropPig, pigsNearPieces } from './battle/loosePigs'
 import { meetCrates } from './battle/crateMeeting'
@@ -68,12 +70,13 @@ import { hurtWatchBeat, offerHurtWatchKey } from './battle/hurtWatch'
 import { advanceHands } from './battle/hands'
 import { rideBeat } from './battle/ride'
 import { steerCanopy, steerMissile } from './battle/steer'
+import { swaySights } from './battle/swaySights'
 import { aimHoming } from './battle/target'
 import { listen } from './battle/listeners'
 import { machineStep } from './battle/machine'
 import { sargeBeat } from './battle/sargeBeat'
 import { clockLine } from './battle/sargeMultiplayer'
-import { sargeUp } from './battle/sargeVoice'
+import { sargeMute, sargeUp } from './battle/sargeVoice'
 import { clockBeat, plantAfterShot, spentBeat, walkAwayBeat } from './battle/turnEnd'
 import { newTurnBeat } from './battle/turnPass'
 import { offerTurnStart } from './battle/turnStart'
@@ -112,7 +115,9 @@ import type { AmbientAirships } from './ambientAirships'
 import type { AnimalFlock } from './animalFlock'
 import type { ChargeCamera } from './chargeCamera'
 import type { ShotCamera } from './shotCamera'
+import { StrikeLook } from './strikeCamera'
 import type { StrikeCamera } from './strikeCamera'
+import type { Throw } from './cameraShake'
 import type { BlastCamera } from './blastCamera'
 import type { HandRow } from './handRow'
 import type { Hulls } from './hullDamage'
@@ -121,6 +126,9 @@ import type { Wrecks } from './wreck'
 import type { TargetPose } from './homingAim'
 import type { Lobs } from './lobs'
 import type { PigBody } from './lobPig'
+import type { PickupMet, ThingBody } from './lobThing'
+import type { ProjectileBody } from './projectileBody'
+import type { Obstacle } from './obstacles'
 import { createLocomotion } from './locomotion'
 import type { LocomotionState } from './locomotion'
 import type { Mines } from './mines'
@@ -241,6 +249,9 @@ export interface BattleParts {
   wokenCrates: WokenCrates
   /** This crate or drum goes up where it is (lib/game/pickupBlow.ts). */
   blowPickup: (id: MapObject['id']) => void
+  /** A vehicle has touched this pickup: a drum under its parachute is tossed, and rings
+   * (lib/game/drumToss.ts). */
+  tossDrum: (id: MapObject['id']) => void
   /** What the crates and the drums have left, and the fuses burning
    * (lib/game/pickupDamage.ts). */
   pickupDamage: Pick<PickupDamage, 'counting'>
@@ -438,6 +449,9 @@ export interface Battle {
   /** Take the battle to a pig: a new turn, or a warp. */
   focus(pig: Pig): void
   view(): BattleView
+  /** The sights' sway, last of everything in the engine's step
+   * (lib/game/battle/swaySights.ts). */
+  sway(delta: number): void
   /** A pig's KILLS this battle, the exe's `[pig+0x1D0]`: the pigs of other
    * sides that died on its turns, whoever's weapon did it
    * (lib/game/scoreboard.ts, 0x467E11) — what the debrief puts on its roster
@@ -485,7 +499,7 @@ export interface Battle {
    * The pause has opened on this machine: what its opening does to the battle
    * before the world stops. The barrel the barrel cam hid is drawn again
    * (0x492018, lib/game/hiddenBarrel.ts), and stays so until the view is up
-   * once more.
+   * once more, and the sights' sway starts again from its smallest.
    */
   pauseOpened(): void
   /**
@@ -510,9 +524,11 @@ export interface Battle {
    */
   setSargeSpeaking(saying: boolean): void
   /** …as last told, or asked for in this very frame: a line of his is up,
-   * `0x43BB10() == 3` — what a made crate's line is skipped on
-   * (lib/game/scenery.ts, `make`; lib/game/battle/sargeVoice.ts). */
+   * `0x43BB10() == 3` (lib/game/battle/sargeVoice.ts). */
   sargeSpeaking(): boolean
+  /** …or SPEECH is off: either way he says nothing now, and a made crate's line is
+   * skipped, roll and all (lib/game/scenery.ts, `make`). */
+  sargeMute(): boolean
   /** A frame's steps are about to run, the sound's flags told: what was asked
    * for in the last one is the sound's to answer for now (lib/game/engine.ts,
    * `update`, `advance`). */
@@ -528,6 +544,10 @@ export interface Battle {
    * the turn ends under it (lib/game/blastCamera.ts, `setLens`). Each machine's
    * own, and only ever a place to draw from. */
   setLens(pose: TargetPose): void
+  /** …and how far a blast's shake has thrown that camera off the place kept HERE: a
+   * strike's seat, or else mode 2's (three/chase.ts, `jolted`). The screen's own too:
+   * it rolls off no stream of the battle's. */
+  jolt(by: Throw): void
   /**
    * …and whether the SKILL MENU is up: the exe's mode 10, which the clock's
    * line tells from normal mode (0x491753, lib/game/sargeMultiplayer.ts).
@@ -689,6 +709,10 @@ export interface Battle {
   vehicleMeetsPickup(vehicle: Building['id'], pickup: Pickup['id']): boolean
   /** A pig's body as a thrown lob meets it (lib/game/battle/lobbedPig.ts). */
   pigMetByLob(pig: Pig, lostCanopy: boolean): PigBody | null
+  /** …and as it meets the box or the crate with this id (lib/game/lobThing.ts). */
+  thingMetByLob(id: Obstacle['id']): ThingBody
+  /** The pickups in the air a lob's body touches (lib/game/battle/lobbedThing.ts). */
+  pickupsMetByLob(body: ProjectileBody): PickupMet[]
   /** How many bodies are awake now (lib/game/battle/awake.ts). */
   awakeBodies(): number
   /** The velocity this pig is moving at — its flight's, either kind, or none on
@@ -735,6 +759,7 @@ export function createBattle(parts: BattleParts): Battle {
    * one that answers true has the frame to itself, and nothing after it runs.
    */
   const frame = (delta: number): void => {
+    if (!state.opened && state.pregame === null) startBattle(core)
     // The battle clock runs, hundredths (`[0x520878]`), the opening drop and the end
     // of the game included: what times the contacts of two pigs is read in both.
     state.clock += delta * 100
@@ -865,6 +890,7 @@ export function createBattle(parts: BattleParts): Battle {
 
   return {
     update,
+    sway: (delta) => swaySights(core, delta),
     focus: (pig) => focus(core, pig),
     view: () => viewOf(core),
     kills: (pig) => core.scoreboard.kills(pig),
@@ -902,7 +928,12 @@ export function createBattle(parts: BattleParts): Battle {
       const { charging, locked, armed, steering, looking } = situationOf(core)
       sights.setHeld(held && (charging || !(locked || armed || steering || looking)))
     },
-    pauseOpened: core.hiddenBarrel.show,
+    pauseOpened() {
+      core.hiddenBarrel.show()
+      // The pause takes the camera and gives it back out of the sights
+      // (0x49205F), so a key still held brings them up afresh.
+      sights.steady()
+    },
     pauseClosed: () => giveCameraBack(core),
     setSpeaking(saying) {
       attack.setSpeaking(saying)
@@ -912,10 +943,16 @@ export function createBattle(parts: BattleParts): Battle {
       state.sargeSpeaking = saying
     },
     sargeSpeaking: () => sargeUp(state),
+    sargeMute: () => sargeMute(state),
     frameBegins() {
       state.sargeAsked = false
     },
     setLens: core.blastCamera.setLens,
+    jolt(by) {
+      const strike = core.strikeCamera.view()
+      if (strike !== null && strike.look !== StrikeLook.Pig) core.strikeCamera.jolt(by)
+      else core.blastCamera.jolt(by)
+    },
     setSpeechOn(on) {
       state.speechOn = on
     },
@@ -961,6 +998,8 @@ export function createBattle(parts: BattleParts): Battle {
     },
     pigsNearPieces: () => pigsNearPieces(core),
     pigMetByLob: (pig, lostCanopy) => pigMetByLob(core, pig, lostCanopy),
+    thingMetByLob: (id) => thingMetByLob(core, id),
+    pickupsMetByLob: (body) => pickupsMetByLob(core, body),
     dropPig: (id) => dropPig(core, id),
     vehicleMeetsPickup: (vehicle, pickup) => vehicleMeetsPickup(core, vehicle, pickup),
     awakeBodies: () => awakeCount(core),

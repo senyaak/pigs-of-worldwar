@@ -18,7 +18,7 @@ would hold, its mines included, and the object list it loads; then, on the
 loaded map, where the pigs drop and the crates stand. GENERATE's screens
 ([menu.md](menu.md)) launch it: the main process's worker makes the ground and
 the objects (`main/generatedLevel.ts`) and the battle opens on them with every
-side dropped (`fielding.ts`).
+side dropped and the crates about (`fielding.ts`).
 
 ## The code
 
@@ -76,6 +76,26 @@ side dropped (`fielding.ts`).
 - `[exe]` **The map is the set's**: id `0x35 + set`, GENSNOW, GENDESRT,
   GENBRACK, GENMUD, GENCHALK, GENLAVA (0x41A4F3..0x41A4FD).
   `GROUND_SET_MAPS`.
+
+## The sky
+
+- `[exe]` **The SKY row picks a mission record, and the mood and the colours are
+  both that record's**: the launch copies the first one whose mood is
+  `{6, 8, 2, 5}[sky]` (0x41A4E0..0x41A54E), whatever the ground set. SUNNY is
+  ROAD's, SUNSET SNIPER's, NIGHT BAY's, GLOOMY TRENCH's. Off its mood come the
+  sky, the fog, the rain under GLOOMY, the cold stand at NIGHT and under GLOOMY
+  (0x496850; `[game+0x328]`, which SNOWY ground sets and the first pass writes
+  over, `frontend/level-code.md` § The parameters) and the unfilled hoof puff at
+  NIGHT ([sky.md](sky.md), [effects.md](effects.md)); off the rest of it the
+  colours of the models, the ground and the pigs
+  ([mission-colours.md](mission-colours.md)). A level from a code never draws
+  GLOOMY. `missionOf` in `lib/game/generated/mission.ts`;
+  `unit/generatedMood.spec.ts`, `unit/generatedLevelJob.spec.ts`,
+  `e2e/002/generated-night.spec.ts`.
+- `[exe]` **The night's sound bank sounds the same**: the exe takes
+  `sfxnight.srl` for the night moods and sunset (0x485577..0x48558B), and that
+  file is byte for byte `sfxday.srl` (`anim/unbanked-sounds.md`), which every
+  battle here plays.
 
 ## The ground
 
@@ -216,11 +236,17 @@ side dropped (`fielding.ts`).
   draws are one budget of 1000 for the whole level, and the weighted pick is
   off by one, so 50 JETPACK comes out 4 times in 30 and 58 AIR STRIKE never
   (both defects, [exe-fixes.md](exe-fixes.md)). 0x4532B0. `crates.ts`.
-- `[gap]` **The crates are not placed yet**: the level load does not call
-  `placeCrates`, so a generated level has no crate. Making each a pickup goes
-  through the constructor as it stands, not through the crate byte table a
-  map's records take (`lib/game/pickups.ts`), and the network game's swap is
-  the constructor's: senyaak/pigs-of-worldwar#1413.
+- `[exe]` **The level load makes each a pickup as it stands**: a skill crate
+  with the row's skill and amount handed to the constructor unchanged, not
+  through the crate byte table a map's records take, unturned, with no canopy
+  and no count (0x45359E..0x4535D2). So it is there from the first picture, its
+  middle 64 over the ground where half of it is 96: 32 of it stand in the
+  ground until something knocks it loose, or in a death match until it comes
+  back by canopy. They come after the last pig, off the same stream
+  (0x453F8A..0x453F9B), so they move no pig. `crateRecords` in `crates.ts`, `fieldGenerated` in
+  `fielding.ts`; `unit/generatedCrates.spec.ts`.
+- `[gap]` **In a network game the constructor gives some of these skills another**,
+  as it does in every crate (0x464309..0x464341): senyaak/pigs-of-worldwar#1574.
 
 ## The pregame card
 
@@ -261,6 +287,14 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
   is drawn after every bucket (dll 0x10004AEE). The words, in a nearer one, lie
   over the band (dll 0x10008F5F). While the pause is up neither band nor words are
   drawn: it is another arm of the same switch (0x45B959, 0x45BEC5).
+- `[exe]` **A name plate is cut off at the band's top edge**
+  (`turns/pregame-card.md` § What lies over what). The plates are up for the
+  whole flight (0x4A0E78..0x4A0E9B). The band is drawn before them at depth 0
+  (0x45BAF8; dll 0x1000F3DA) and a plate's lines and arrow are behind it (dll
+  0x1000DF00, 0x1000F3EF), so nothing of one shows in the band's 95 lines, not
+  even darkened, and the part over the edge shows whole.
+  `behindPregameBand` in `ui/hud/pregameCard.ts`; `unit/pregameCard.spec.ts`,
+  `e2e/002/plates-under-paint.spec.ts`.
 - `[exe]` **The keys** (0x490976..0x490B71): LEFT and RIGHT move the light with
   the pause menu's click, stop at the ends, and do nothing held together; FIRE
   takes the lit item with the same click. They are read
@@ -318,11 +352,6 @@ of its keys, `lib/game/battle/pregame.ts` runs the battle under it,
   `CODE:` and the code (0x45BC40..0x45BC5C, `frontend/level-code.md` § In a
   network game): senyaak/pigs-of-worldwar#1788. Only one player's opening card
   is drawn (`ui/titleCard.ts`).
-- `[gap]` **The sky**: the launch looks the mood `{6, 8, 2, 5}[sky]` up in the
-  mission records (`frontend/custom-generated-level.md` § The launch); here a
-  generated map takes the default mood, 6, whatever its SKY, and with it that
-  mood's colours ([mission-colours.md](mission-colours.md)):
-  senyaak/pigs-of-worldwar#1414.
 - `[gap]` **The mirrored level's ground** (CUSTOM LEVEL OPTIONS' MIRRORED
   row): the boxes' copies and the mines' second field are not built; a code
   never sets it (#1424). `terrain/gen-ground.md` § The mirrored level. The pigs'

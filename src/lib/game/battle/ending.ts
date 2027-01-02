@@ -1,22 +1,23 @@
 // THE MISSION IS OVER: the exe's mode 2, END OF GAME (lib/game/endOfGame.ts) —
 // the tour of the survivors, and who it may look at.
 
-import { TOUR_SECONDS, advanceEndOfGame } from '../endOfGame'
+import { advanceEndOfGame } from '../endOfGame'
+import type { EndOfGame } from '../endOfGame'
 import type { Pig } from '../game'
-import { isDead } from '../health'
+import { HAND_LOOK } from '../handLook'
 import type { BattleCore } from './core'
 import { dressEnding } from './dress'
 import { flyOn } from './flight'
 
 /**
- * Who the ending's camera may look at: alive, and not shut inside a building —
- * the exe skips exactly those two (`[pig+0x2EC]` of 1 or 8, 0x490F46), and a
- * pig in a shelter is not drawn at all (lib/game/indoors.ts).
+ * Whom the tour goes on to: the next on the pig list after the pig the camera is
+ * on, round to the list's head again, or the head's own first when it is on none
+ * (0x490F0C..0x490FA5). Passed over are the removed and those off the field,
+ * states 8 and 1 (0x490F46..0x490F53), and nobody else: a pig inside a building
+ * or a vehicle is shown, and so is one still dying. Null when there is no other.
  */
-export const watchable = ({ indoors, everyone }: BattleCore): number[] =>
-  everyone()
-    .filter((pig) => !isDead(pig) && !indoors.inside(pig))
-    .map((pig) => pig.id)
+const nextOnTour = ({ game }: BattleCore, watching: EndOfGame['watching']): Pig | null =>
+  game.nextOnList(watching, (pig) => !pig.gone && !game.waiting(pig))
 
 /** The END OF GAME beat; true once the mission is over, every frame from then. */
 export const endingBeat = (core: BattleCore, delta: number): boolean => {
@@ -48,9 +49,8 @@ export const endingBeat = (core: BattleCore, delta: number): boolean => {
     // Everything still running runs on: the engine steps it after this call,
     // which is what lets the last crate finish coming down behind the tour.
     const { watching } = state.ending
-    const survivors = watchable(core)
-    const over = advanceEndOfGame(state.ending, delta, survivors, leave)
-    if (state.ending.watching !== watching || loneHandOver(core, survivors)) lookAt(core, state.ending.watching)
+    const over = advanceEndOfGame(state.ending, delta, (on) => nextOnTour(core, on)?.id ?? null, leave)
+    if (state.ending.watching !== null && state.ending.watching !== watching) lookAt(core, state.ending.watching)
     if (over && !state.ended) {
       state.ended = true
       emit({ kind: 'missionEnded' })
@@ -61,24 +61,11 @@ export const endingBeat = (core: BattleCore, delta: number): boolean => {
 }
 
 /**
- * Whether the tour's first move is onto the pig this ending opened on, the
- * only one there is to look at. The exe opens on the acting pig, dead or not
- * (0x48FB43), and passes over nobody but the pig it is on, the dead and those
- * off the field (0x490F46..0x490F6B): so a lone survivor is handed over once,
- * two seconds in, when the acting pig is another, and never when it is itself.
- */
-const loneHandOver = ({ state }: BattleCore, survivors: readonly number[]): boolean =>
-  state.ending !== null &&
-  state.ending.elapsed >= TOUR_SECONDS &&
-  state.visited === null &&
-  survivors.includes(state.ending.watching) &&
-  (state.endingPig === null || state.endingPig.id !== state.ending.watching)
-
-/**
  * The tour hands the camera on: the next survivor is camera mode 3's subject
  * (0x490F70, 0x490F7F; lib/game/passCamera.ts). Until it first does, the
  * ending's camera is not mode 3's: the last handover left it in mode 4
- * (0x48FB51).
+ * (0x48FB51), whose look above its pig goes over to a pig the camera backs off
+ * from (0x49F78C).
  */
 const lookAt = (core: BattleCore, id: Pig['id']): void => {
   const pig = core.everyone().find((one) => one.id === id)
@@ -86,5 +73,6 @@ const lookAt = (core: BattleCore, id: Pig['id']): void => {
     console.warn(`the tour is on pig ${id}, which is in no squad`)
     return
   }
+  if (core.state.visited === null) core.state.leftLook = HAND_LOOK
   core.state.visited = pig
 }

@@ -399,7 +399,7 @@ test('#925 R5: the host\'s custom level is the joiner\'s: the same ground, objec
       cellsOf(buildQuery(made.terrain.blocks, made.terrain.textures)),
       fielded(made.objects.objects, 2),
       { sides: [sides[0], sides[0]], pigs },
-      true,
+      { mirrored: true, pickUps: launched.pickUps },
       new CrtRand(made.generator)
     )
     const spots = await page.evaluate(() =>

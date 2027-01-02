@@ -25,11 +25,7 @@ export function createHoofPuffArt(parts: SquareParts): HoofPuffArt {
   const pool = createCloudPool(parts)
   return {
     draw: (effects) =>
-      pool.draw(effects, ({ hoof }) => {
-        if (hoof === null || hoof.cloud === null) return []
-        const { cloud } = hoof
-        return [{ records: cloud, colourOf: () => cloud.colour }]
-      }),
+      pool.draw(effects, ({ hoof }) => (hoof === null || hoof.cloud === null ? [] : [hoof.cloud])),
     drawn: pool.drawn,
     dispose: pool.dispose
   }

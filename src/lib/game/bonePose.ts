@@ -11,16 +11,15 @@
 // snapshot (three/wear.ts), so where the blade swings and where the blade is
 // drawn cannot drift apart.
 
-import { poseTurns, rootAt } from './clipPose'
-import type { ClipFrames } from './clipPose'
-import { clipSeconds, loopedAt } from './clips'
+import { clipPose, rootAt } from './clipPose'
+import type { ClipFrames, ClipPose } from './clipPose'
+import { CLIP_FPS, clipSeconds, loopedAt } from './clips'
 import { jointToWorld, poseSkeleton } from './skeleton'
 import type { Joint } from './skeleton'
-import type { Quat } from './quaternion'
 import type { Anim } from './anim'
 import type { Bone } from '../formats/hir'
 import type { Pig } from './game'
-import type { Point, Pose } from './pose'
+import type { ClipFrame, Point, Pose } from './pose'
 
 export interface BonePoseParts {
   /** The HIR chain. Empty means nothing can be posed. */
@@ -52,11 +51,11 @@ export function createBonePose(parts: BonePoseParts): BonePose {
     return loopedAt(seconds, runs)
   }
 
-  const turnsOf = (pig: Pig, seconds: number): Quat[] => {
+  const poseOf = (pig: Pig, seconds: number): ClipPose => {
     const worn = anim.wornBy(pig)
     const clip = framesOf(worn.index)
     const over = anim.overlayOf(pig)
-    return poseTurns({
+    return clipPose({
       clip,
       seconds: cursorOf(clip, seconds, worn.once),
       overlay: framesOf(over.index),
@@ -70,17 +69,26 @@ export function createBonePose(parts: BonePoseParts): BonePose {
     // The body's own offset rides on the root, so the blade and the muzzle bob
     // with the pig exactly as the drawn model does (lib/game/clipPose.ts).
     const lift = rootAt(clip, cursorOf(clip, worn.elapsed, worn.once))
-    return poseSkeleton(skeleton, turnsOf(pig, worn.elapsed), lift)
+    return poseSkeleton(skeleton, poseOf(pig, worn.elapsed), lift)
+  }
+
+  const jointsOn = (on: ClipFrame): Joint[] => {
+    const clip = framesOf(on.clip)
+    const seconds = on.frame / CLIP_FPS
+    return poseSkeleton(skeleton, clipPose({ clip, seconds, overlay: null, phase: 0 }), rootAt(clip, seconds))
   }
 
   return {
-    boneToWorld(pig: Pig, bone: number, offset: Point): Point | null {
+    boneToWorld(pig: Pig, bone: number, offset: Point, on?: ClipFrame): Point | null {
       if (skeleton.length === 0) return null
-      const joints = jointsOf(pig)
+      const joints = on === undefined ? jointsOf(pig) : jointsOn(on)
       const joint = joints[bone] ?? joints[0]
       if (!joint) return null
+      const { x, y, z } = pig.position
       return jointToWorld(joint, offset, {
-        at: pig.position,
+        // A pig posed for a frame stands on a whole place, its fraction cut off
+        // (exe 0x44116F, 0x4411B1).
+        at: on === undefined ? pig.position : { x: Math.trunc(x), y, z: Math.trunc(z) },
         heading: pig.heading,
         footOffset: pig.body.footOffset
       })

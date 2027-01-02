@@ -56,24 +56,25 @@ test('a training mission can be won and cannot be lost; a battle knows whose sid
 })
 
 test('the ending holds for three seconds, tours the survivors, and bails at twenty', () => {
-  const survivors = [4, 5, 6]
-  const state = beginEndOfGame(true, survivors)
+  /** The list behind the tour: whom it is on, and the next of three round it. */
+  const after = (on: number | null): number => (on === null || on === 6 ? 4 : on + 1)
+  const state = beginEndOfGame(true, 4)
   expect(state.watching).toBe(4)
 
   // Two seconds a pig, and the stamp is carried forward rather than reset — the
   // exe adds exactly 0xC8 each time (0x490EFF).
-  expect(advanceEndOfGame(state, 2.5, survivors, false)).toBe(false)
+  expect(advanceEndOfGame(state, 2.5, after, false)).toBe(false)
   expect(state.watching).toBe(5)
-  expect(advanceEndOfGame(state, 0.4, survivors, true), 'too early to skip').toBe(false)
+  expect(advanceEndOfGame(state, 0.4, after, true), 'too early to skip').toBe(false)
   expect(state.elapsed).toBeLessThan(HOLD_SECONDS)
 
   // Past the hold, any key at all.
-  expect(advanceEndOfGame(state, HOLD_SECONDS, survivors, true)).toBe(true)
+  expect(advanceEndOfGame(state, HOLD_SECONDS, after, true)).toBe(true)
 
   // …and it lets go on its own at twenty, with nobody touching anything.
-  const alone = beginEndOfGame(true, survivors)
+  const alone = beginEndOfGame(true, 4)
   let frames = 0
-  while (!advanceEndOfGame(alone, 1 / 15, survivors, false) && frames < 15 * 60) frames++
+  while (!advanceEndOfGame(alone, 1 / 15, after, false) && frames < 15 * 60) frames++
   expect(alone.elapsed).toBeGreaterThanOrEqual(LEAVE_SECONDS)
   expect(alone.elapsed).toBeLessThan(LEAVE_SECONDS + 1)
 })

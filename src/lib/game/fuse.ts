@@ -26,16 +26,13 @@
 //
 // Pure, game space (Y-down), exe units a frame.
 
-import { CLOUD_STEP, advanceCloud, aimBlob, cloudSpent } from './cloud'
-import type { Blob, CloudRecords } from './cloud'
+import { CLOUD_STEP, FLAME, advanceCloud, aimBlob, cloudSpent, recordColour } from './cloud'
+import type { Blob, Cloud, CloudColour } from './cloud'
 import { EMBER } from './motes'
 import { layMote, particleArray, particleAt, stepSlots } from './particleSlots'
 import type { ParticleArray } from './particleSlots'
 import type { Point } from './pose'
 import type { Random } from './random'
-
-/** One channel triple, five bits each, as everywhere in the effect system. */
-export type FlameColour = [number, number, number]
 
 export interface FuseRow {
   /** The effect id, so the row it came from is on the record. */
@@ -54,12 +51,8 @@ export interface FuseRow {
   size: number
   /** The age the arm pins the whole array at, every frame, and the particle. */
   heldAt: number
-  /** A record's red: the same for every one. */
-  red: number
-  /** How many greens one can draw: 0 up to one short of this, once, at Init. */
-  greens: number
-  /** A record's blue. */
-  blue: number
+  /** What its records are asked to wear, at Init. */
+  colour: CloudColour
 }
 
 /** Every number is the exe's, `effects/fuse.md`. */
@@ -72,9 +65,7 @@ export const FUSE_TRAIL: FuseRow = {
   gravity: 2,
   size: 4,
   heldAt: 0x5a,
-  red: 15,
-  greens: 15,
-  blue: 0
+  colour: FLAME
 }
 
 /** How far above the charge the exe hangs the effect: the y of the offset
@@ -98,11 +89,9 @@ export const FUSE_LIFT = 0x3c
  */
 export const fuseSeat = (centre: Point): Point => ({ x: centre.x, y: centre.y - FUSE_LIFT, z: centre.z })
 
-/** One fuse alight: the cloud's records, each with a colour of its own, and the effect's
- * one particle, which is never drawn. */
-export interface Fuse extends CloudRecords, ParticleArray {
-  /** Index-aligned with `blobs`. Rolled once, and a renewal leaves it alone. */
-  colours: FlameColour[]
+/** One fuse alight: the cloud's records, whose colours a renewal leaves alone, and the
+ * effect's one particle, which is never drawn. */
+export interface Fuse extends Cloud, ParticleArray {
   /** The effect's tick counter, `[+0x9C]`, wrapped: which record is renewed. */
   frame: number
 }
@@ -121,16 +110,15 @@ export function beginFuse(
   array: ParticleArray = particleArray(1),
   place: (records: number) => boolean = () => true
 ): Fuse {
-  const { records, gravity, size, red, greens, blue } = FUSE_TRAIL
+  const { records, gravity, size, colour } = FUSE_TRAIL
   const blobs: Blob[] = []
-  const colours: FlameColour[] = []
+  const colours: CloudColour[] = []
   layMote(array, () => particleAt(EMBER, seat))
   const count = place(records) ? records : 0
   for (let n = 0; n < count; n++) {
     aimBlob(FUSE_TRAIL, random)
-    random()
     blobs.push({ x: seat.x, y: seat.y, z: seat.z, dx: 0, dy: 0, dz: 0 })
-    colours.push([red, Math.floor(random() * greens), blue])
+    colours.push(recordColour(colour, random))
   }
   // The trail's step is Init's 5 (0x4892aa), the same as a stage's cloud.
   return Object.assign(array, { age: 0, step: CLOUD_STEP, gravity, size, blobs, colours, frame: 0 })

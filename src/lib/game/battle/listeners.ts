@@ -1,6 +1,8 @@
 // What the battle hears on its own bus.
 
 import { beginAftermath, watchAftermath } from '../aftermath'
+import { JETPACK_EFFECT_ID } from '../blast'
+import { BOG_EFFECT_ID } from '../breakable'
 import { ClockHold, holdAfterShot } from '../clockHold'
 import { dispatchedAtOnce } from '../corpses'
 import { handling } from '../events'
@@ -13,6 +15,7 @@ import { climbingIn } from './bodies'
 import type { BattleCore } from './core'
 import { ShovedFrom, dropAndShove } from './dropAndShove'
 import { listenDoorCut } from './doorCut'
+import { listenEndTurnCamera } from './endTurnCamera'
 import { takenFromMenu } from './menuFire'
 import { listenSarge } from './sargeVoice'
 import { beginSettle } from './settleBeat'
@@ -23,6 +26,8 @@ import { beginWade, pilotDown } from './wade'
 // where the exe hangs it too (0x48d750), and every weapon simply announces.
 export const listen = (core: BattleCore): void => {
   const { game, scenery, effects, walkHome, emit, everyone, state } = core
+  // The camera as the turn ends, ahead of all that changes what it reads.
+  listenEndTurnCamera(core)
   // …and a door clip a hurt or a landing cuts short (lib/game/battle/doorCut.ts).
   listenDoorCut(core)
   // …and what is under way of a press (lib/game/battle/attackCut.ts).
@@ -185,9 +190,11 @@ export const listen = (core: BattleCore): void => {
         if (broke.goes === DecoyGoes.Smoke) effects.broke(broke.at)
         else effects.dark(broke.at)
       },
-      broke: ({ target, at, worn, unwatched }) => {
-        // A different effect from the hit, and the one play remembers as smoke.
-        effects.broke(at)
+      broke: ({ target, at, bog, worn, unwatched }) => {
+        // A different effect from the hit, and the one play remembers as smoke; the
+        // outhouse's alone is another (0x48D850).
+        if (bog) effects.blast(at, BOG_EFFECT_ID)
+        else effects.broke(at)
         scenery.remove(target)
         // The turn stops here and the camera stays on the spot. What comes
         // next — a crate under a canopy, most of the time — is watched from the
@@ -215,8 +222,12 @@ export const listen = (core: BattleCore): void => {
       // frame it stops existing.
       // …but a crate that went up under a vehicle, which nobody fired: the exe's wait is
       // after a weapon's use, and the drive goes on.
-      blasted: ({ at, unwatched }) => {
+      // …and not for a jetpack's pack: its burst makes nothing the camera's subject
+      // (0x434E73..0x434EF2, `weapons/jetpack-landing-camera.md`). One with its pilot
+      // on has ended the turn, and that has its camera; one let go leaves it on him.
+      blasted: ({ at, effect, unwatched }) => {
         if (unwatched === true) return
+        if (effect === JETPACK_EFFECT_ID) state.spotUnseen = true
         if (!state.aftermath) state.aftermath = beginAftermath(at)
       },
       // …and a BULLET earns the same beat wherever it ended — a body, the
@@ -237,7 +248,8 @@ export const listen = (core: BattleCore): void => {
       // the aftermath cannot end under one — it was just aimed at where the
       // SHOT landed instead of where the body lies. The dying clip starting
       // (lib/game/corpses.ts, the state 6 → 7 edge) re-points it, or begins
-      // one for a death no blow announced (a drowning). The body may go on
+      // one for a death no blow announced (the acting pig's drowning; any other
+      // pig's is `unwatched`, and the turn goes on). The body may go on
       // moving — the sink — so the per-frame mirror below
       // (`corpses.watching()`, beside the crate's) keeps following it. A pig
       // the turn's end found dead has the camera from the pass instead, the

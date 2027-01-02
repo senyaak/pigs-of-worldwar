@@ -14,11 +14,18 @@ import type { BattleState } from './state'
 export const inTheDoor = (state: BattleState, pig: Pig): boolean =>
   state.climbing === pig || (state.leaving !== null && state.leaving.pig === pig)
 
+/** The pig the camera's handlers take for the acting one: the turn's, and in the
+ * ending the one the last handover came to (0x4A23F1..0x4A23F7;
+ * lib/game/game.ts, `pigAtTheEnd`). */
+const cameraPig = ({ game, state }: Pick<BattleCore, 'game' | 'state'>): Pig => state.endingPig ?? game.currentPig
+
 /** Whether the acting pig has a building or a vehicle for a carrier, `[pig+0x170]`:
  * from the climb's first frame (0x46A2BB, 0x469FB4) to the end of the way out
  * (0x47CB25, 0x47C8C6). */
-export const actingCarried = ({ game, indoors, state }: Pick<BattleCore, 'game' | 'indoors' | 'state'>): boolean =>
-  indoors.inside(game.currentPig) !== null || inTheDoor(state, game.currentPig)
+export const actingCarried = (core: Pick<BattleCore, 'game' | 'indoors' | 'state'>): boolean => {
+  const pig = cameraPig(core)
+  return core.indoors.inside(pig) !== null || inTheDoor(core.state, pig)
+}
 
 /**
  * Which way the barrel of the acting pig's vehicle points, or null while the pig is in
@@ -30,8 +37,9 @@ export const actingCarried = ({ game, indoors, state }: Pick<BattleCore, 'game' 
  * state is written as the climb in ends (0x47CAA7) and goes as the way out ends
  * (0x47C8BC): so not on the climb in, and all the way out.
  */
-export const actingBarrel = ({ game, indoors, state }: Pick<BattleCore, 'game' | 'indoors' | 'state'>): Bearing['heading'] | null => {
-  const pig = game.currentPig
+export const actingBarrel = (core: Pick<BattleCore, 'game' | 'indoors' | 'state'>): Bearing['heading'] | null => {
+  const { indoors, state } = core
+  const pig = cameraPig(core)
   const leaving = state.leaving !== null && state.leaving.pig === pig ? state.leaving.from : null
   const mount = indoors.inside(pig) ?? leaving
   if (mount === null || mount.mount !== 'vehicle' || barrelOf(mount.mount, mount.kind) === null) return null

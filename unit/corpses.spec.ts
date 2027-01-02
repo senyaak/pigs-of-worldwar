@@ -136,6 +136,7 @@ test('a death on land: it lies until the pass marks it, THEN the clip, then the 
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -193,8 +194,8 @@ test('a death on land: it lies until the pass marks it, THEN the clip, then the 
       quiet: true
     }
   ])
-  // The picture carries the DEATH's own effect id — 0x56, whose parameter row
-  // (7) is not transcribed, so the field falls back on the grenade's row 0.
+  // The picture carries the DEATH's own effect id, 0x56, parameter row 7
+  // (unit/deathBlast.spec.ts).
   expect(events[1]).toMatchObject({ effect: DEATH_EFFECT })
   expect(events[2]).toMatchObject({ pig: 1, at: { x: 0, y: 0, z: 0 }, heading: 0.5 })
   expect(pig.gone).toBe(true)
@@ -215,6 +216,7 @@ test('the falls are ROLLED off the battle stream — seventeen, exe range', { ta
       still: () => {},
       roll: () => rolls[handed++ % rolls.length],
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -250,6 +252,7 @@ test('an overkill skips the CLIP — and its bang is wider and weaker, and throw
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -302,6 +305,7 @@ test('R1 a gib throws the pig 1024 from it with force 0xFA0 over range 0x800', {
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -349,6 +353,7 @@ test('a death in the water lies still WHILE the clip plays and goes off under th
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => true,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -413,6 +418,7 @@ test('the dying carries the gas bit, for the noise it dies on', { tag: '@nodata'
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: (pig) => pig === sick,
       sweep: () => {},
@@ -508,6 +514,7 @@ const dieOn = (
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => true,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -649,6 +656,7 @@ const unsettled = (
       },
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -877,6 +885,7 @@ test('the boots are a land death’s alone', { tag: '@nodata' }, () => {
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -907,6 +916,7 @@ const landDeath = (query: TerrainQuery, pig: Pig): { events: BattleEvent[]; crat
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -990,6 +1000,7 @@ test('R1 a crushed pig dies the swamp’s death at once, on any ground, and leav
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},
@@ -1043,6 +1054,7 @@ const onDryGround = (): {
       still: () => {},
       roll: () => 0,
       seatedAt: () => null,
+      acting: () => false,
       sideOf: () => 0,
       poisoned: () => false,
       sweep: () => {},

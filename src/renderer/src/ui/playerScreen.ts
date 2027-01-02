@@ -57,6 +57,7 @@ import type { SpriteSet } from './sprites'
 import { SILENT } from '../audio/bank'
 import type { Bank } from '../audio/bank'
 import { trackRows } from './mouseRows'
+import { Way } from './way'
 import { mapId } from '../../../lib/game/missions'
 import { ACTIONS, PLACES, SAVE, START } from './playerActions'
 import { SQUAD_PIG_MENU, initPigMenu } from './pigMenu'
@@ -90,6 +91,7 @@ import {
   drawBoardLine,
   drawDials,
   drawDim,
+  drawEmptySlot,
   drawPanels,
   drawPig,
   drawTeamName
@@ -194,7 +196,9 @@ export interface OverlayView {
 export interface PlayerScreen {
   load(): Promise<void>
   leave(): void
-  enter(): void
+  /** Come to it: forward on START MISSION, back with the light where it was
+   * (ui/way.ts). */
+  enter(way: Way): void
   /**
    * The squad to show, the team's name and its unspent tokens — the board
    * writes the last of those. Called before the screen is entered, and again
@@ -216,6 +220,8 @@ export interface PlayerScreen {
   award(points: number): void
   /** How many coins are in the air — what a spec waits on. */
   coins(): number
+  /** The row each column's dial stands on, left then right. */
+  dials(): readonly number[]
   /** Which of the ten places is lit: 0..7 a pig, 8 START MISSION, 9 SAVE TEAM. */
   selected(): number
   labels(): string[]
@@ -280,11 +286,9 @@ export function initPlayerScreen(handlers: {
   let tokens = 0
   /** What START MISSION would open, or null — see `show`. */
   let mission: string | null = null
-  let selection = 0
-  /** Which pig the BOARD is about while a PIG is lit. The board never goes
-   * blank, so choosing an action leaves it on the pig that was last lit — and
-   * START MISSION has a subject of its own, the next mission (`writeBoard`). */
-  let boardPig = 0
+  /** The lit place. A launch builds record 12 on its item 0, START MISSION
+   * (0x42F2AB..0x42F2B0), so that is lit with no navigation yet. */
+  let selection = START
   let pulse = 0
   /** **Each column's selector is its own and only travels UP and DOWN**
    * (`[play]`), so a column remembers which of its rows was last lit and keeps
@@ -464,6 +468,8 @@ export function initPlayerScreen(handlers: {
     onSpent: spendCoins,
     onClosed: () => {}
   })
+  /** The eight slots, an empty one undefined. */
+  const slots = (): (Pig | undefined)[] => Array.from({ length: SQUAD_SIZE }, (_, slot) => squad[slot])
   /** The actions' words, in their rows' order. */
   const actionLabels = (): string[] => ACTIONS.map((text) => feText(text))
 
@@ -471,15 +477,19 @@ export function initPlayerScreen(handlers: {
    * squad dims under it. */
   const overlaid = (): boolean => menu.state() !== 'closed' || career.state() === 'open'
 
+  /** The lit pig's column puts its dial on that pig's row (0x427EB6..0x427F6D);
+   * with an action lit neither moves. */
+  const dialToLight = (): void => {
+    if (selection >= SQUAD_SIZE) return
+    const column = selection < COLUMN[0] ? 0 : 1
+    columnRow[column] = column === 0 ? selection : selection - COLUMN[0]
+  }
+
   const step = (by: number): void => {
     const next = (selection + by + PLACES) % PLACES
     if (next === selection) return
     selection = next
-    if (selection < SQUAD_SIZE) {
-      const column = selection < COLUMN[0] ? 0 : 1
-      columnRow[column] = column === 0 ? selection : selection - COLUMN[0]
-      boardPig = selection
-    }
+    dialToLight()
     bank.play(CLICK.name, { gain: CLICK.gain })
   }
 
@@ -490,8 +500,7 @@ export function initPlayerScreen(handlers: {
     if (overlaid() || leaving !== null) return
     if (!handlers.hint(tokens, awardPending)) return
     selection = 0
-    columnRow[0] = 0
-    boardPig = 0
+    dialToLight()
     bank.play(HINT_CLICK.name, { gain: HINT_CLICK.gain })
   }
 
@@ -518,8 +527,9 @@ export function initPlayerScreen(handlers: {
   const choose = (): boolean => {
     if (driveOn.phase() !== 'here') return false
     if (selection < SQUAD_SIZE) {
-      if (!squad[selection]) return false
       bank.play(PIG_CLICK.name, { gain: PIG_CLICK.gain })
+      // An empty slot only clicks (0x42BC97..0x42BCA6).
+      if (!squad[selection]) return true
       if (armed >= 0) {
         // The second pick of a SWAP: the whole pigs change places and the
         // squad disarms — the root writes and shows the moved roster.
@@ -670,6 +680,8 @@ export function initPlayerScreen(handlers: {
       context.drawImage(sprites.get('pcflag').image, x, at.y + layout.flag.drop + offset)
     })
 
+    for (let slot = squad.length; slot < SQUAD_SIZE; slot++) drawEmptySlot(stage, slot)
+
     drawDials(stage, columnRow)
     drawActions(
       stage,
@@ -702,17 +714,15 @@ export function initPlayerScreen(handlers: {
    *
    * **An ACTION lit means the next MISSION**, START MISSION and SAVE TEAM
    * alike: the exe asks only whether the lit item comes before the pigs
-   * (0x428952..0x42895D). A PIG lit means that pig.
+   * (0x428952..0x42895D). A PIG lit means that pig, and an empty slot the
+   * mission again (0x428968..0x42896E).
    */
   type BoardSubject = { kind: 'mission'; name: string } | { kind: 'pig'; pig: Pig }
   const boardSubject = (): BoardSubject | null => {
-    if (selection === START || selection === SAVE) {
-      const id = mission ? mapId(mission) : -1
-      if (id < 0) return null
-      return { kind: 'mission', name: feText(MISSION_NAME_TEXT + id) }
-    }
-    const pig = squad[boardPig]
-    return pig ? { kind: 'pig', pig } : null
+    if (selection < squad.length) return { kind: 'pig', pig: squad[selection] }
+    const id = mission ? mapId(mission) : -1
+    if (id < 0) return null
+    return { kind: 'mission', name: feText(MISSION_NAME_TEXT + id) }
   }
 
   /** …the same board as WORDS, for a spec. The tokens line first, whatever is
@@ -818,7 +828,8 @@ export function initPlayerScreen(handlers: {
     // Each action's lamp: blinking while its row is lit, dark otherwise.
     actionLamps.forEach((lamp, row) => {
       if (selection === SQUAD_SIZE + row) {
-        if (!lamp.walking()) lamp.play(LAMP_BLINK)
+        // Lit in the middle of its dimming, it blinks at once (0x41F837).
+        if (!lamp.scripted()) lamp.play(LAMP_BLINK)
       } else if (lamp.frame() !== 0) lamp.goTo(0)
       lamp.tick()
     })
@@ -900,13 +911,20 @@ export function initPlayerScreen(handlers: {
       visible = false
       run(false)
     },
-    enter() {
+    enter(way) {
       visible = true
       driveOn.restart()
-      selection = START
-      columnRow[0] = 0
-      columnRow[1] = 0
-      boardPig = 0
+      if (way === Way.Forward) selection = START
+      // Coming from a record of another family, not kind 0, 5, 6 or 13, clears
+      // the screen's widgets, the dials with them (0x41B391..0x41B3A3), and the
+      // light then asks for its own (0x42A4F6..0x42A502). Both name entries are
+      // of the squad's family, so the exe leaves the dials be (0x41B28C..0x41B2D2):
+      // here that holds for the rename, while forward from the team's own name
+      // entry, record 18, puts them on their first rows.
+      if (way === Way.Forward || handlers.afterRecord()) {
+        columnRow.fill(0)
+        dialToLight()
+      }
       pulse = 0
       leaving = null
       armed = -1
@@ -932,10 +950,11 @@ export function initPlayerScreen(handlers: {
       if (points > 0) awardPending += points
     },
     coins: () => coins.length,
+    dials: () => columnRow,
     selected: () => selection,
-    labels: () => squad.map((pig) => pig.name).concat(actionLabels()),
+    labels: () => slots().map((pig) => pig?.name ?? '').concat(actionLabels()),
     values: (): (string | null)[] => [
-      ...squad.map((pig) => feText(rankText(pig.rank))),
+      ...slots().map((pig) => (pig ? feText(rankText(pig.rank)) : null)),
       ...actionLabels().map(() => null)
     ],
     flipping: () => driveOn.phase() !== 'here',

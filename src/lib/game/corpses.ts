@@ -77,8 +77,8 @@ export const WET_DEATH_FORCE = 2600
  * the swamp's (`damage/remains.md`, 0x468A5F). */
 export const GIB_FORCE = 0xfa0
 /** The effect ids the arms name: 0x56 on land and for a gib (parameter row
- * 7), 0x5B in the water (row 8). Neither row is transcribed, so the picture
- * falls back on the grenade's (lib/game/effectField.ts). */
+ * 7), 0x5B in the water (row 8), each with a look of its own
+ * (lib/game/effects.ts, `DEATH_BLAST` and `WET_DEATH_BLAST`). */
 export const DEATH_EFFECT = 0x56
 export const WET_DEATH_EFFECT = 0x5b
 
@@ -310,9 +310,13 @@ interface Corpse {
   /** Its fall through the bed while the clip plays, or null when it lies
    * still (`CorpseFall`). Decided with `wet`. */
   fall: CorpseFall | null
-  /** Whether the camera leaves it alone: one drowning in a mount, which nothing
-   * sends the camera to (`damage/dying-inside.md` § How it ends, 0x46F60D). What
-   * a drowning outside one does to the camera is #1270's. */
+  /** Whether the camera leaves it alone and the turn goes on: one drowning in a
+   * mount, or any but the acting pig's. Outside camera mode 2
+   * (0x468AD4, senyaak/pigs-of-worldwar#1503) only the turn-end pass sends the
+   * camera to a corpse (0x497791..0x4977A7), and in the water it marks itself, so
+   * no pass finds it (0x46F60D; `damage/dying-body.md` § The camera on a dying pig,
+   * `damage/dying-inside.md` § How it ends). The acting pig's own drowning ends its
+   * turn, which has its own camera (lib/game/battle/endTurnCamera.ts). */
   unwatched: boolean
 }
 
@@ -323,9 +327,12 @@ export interface Corpses {
    * the kind of a death that skips the dying (`dispatchedAtOnce`: the
    * overkill, lib/game/health.ts GIB_BELOW, and the crush) — no clip, the
    * bang and the body gone on the spot — or null for one that dies by the
-   * ground it lies on.
+   * ground it lies on. `noShore` is the drowning with no way out
+   * (lib/game/noShore.ts), which the camera leaves alone like any other drowning
+   * (`Corpse.unwatched`): the dispatcher's own call is made in camera mode 2 only
+   * (0x468AD4).
    */
-  claim(pig: Pig, atOnce: DeathKind | null): void
+  claim(pig: Pig, atOnce: DeathKind | null, noShore?: boolean): void
   /**
    * A blast's sweep has reached this body: a corpse still LYING (the exe's
    * state 6) is woken like a living pig, and the answer is true. The sweep's
@@ -413,8 +420,8 @@ export interface Corpses {
    * while its clip plays, or goes down with it when it falls (`CorpseFall`),
    * and the watched point is the body's own either way. The pass marks one at a
    * time, as 0x497760 does; of several drowning at once the first claimed is
-   * the one watched. One drowning in a mount is watched by nobody
-   * (`Corpse.unwatched`).
+   * the one watched. One drowning in a mount, or out of its own turn, is watched
+   * by nobody (`Corpse.unwatched`).
    */
   watching(): (Point & Pick<Pig, 'id'>) | null
   /** Drop everything: a new battle. */
@@ -437,6 +444,8 @@ export function createCorpses(
     /** The body of a pig a mount has (lib/game/indoors.ts, `seatedAt`), or null for
      * one outside. */
     seatedAt: (pig: Pig) => Point | null
+    /** Whether this is the pig whose turn it is. */
+    acting: (pig: Pig) => boolean
     /** Which side fields this pig — what the `dying` event carries so the
      * voice bank can speak with the squad's own voice. */
     sideOf: (pig: Pig) => number
@@ -524,13 +533,11 @@ export function createCorpses(
    * returns at once for states 6, 7 and 8 (`0x467ac9`), and `burst` deals
    * them nothing; a corpse still lying is only woken and thrown (`wake`).
    *
-   * Two things are NOT the exe's and both are already this engine's rule.
-   * The exe's corpse blast writes no impulse at all — neither velocity
-   * primitive is called anywhere in `0x4680E0..0x468B70` or in the blast arm
-   * — but in this remake every blast throws, which is `[play]`'s own
-   * override (lib/game/blast.ts says where it came from). And the PICTURE
-   * stays the grenade's row: 0x56 reads parameter row 7 and 0x5B row 8,
-   * neither transcribed, so `effectField` falls back on row 0.
+   * One thing is NOT the exe's and is already this engine's rule. The exe's
+   * corpse blast writes no impulse at all — neither velocity primitive is
+   * called anywhere in `0x4680E0..0x468B70` or in the blast arm — but in this
+   * remake every blast throws, which is `[play]`'s own override
+   * (lib/game/blast.ts says where it came from).
    */
   const finish = (pig: Pig, kind: DeathKind, unwatched = false): void => {
     const charge: Charge = unwatched ? { ...DEATH_CHARGES[kind], unwatched: true } : DEATH_CHARGES[kind]
@@ -601,7 +608,7 @@ export function createCorpses(
   }
 
   return {
-    claim(pig, atOnce) {
+    claim(pig, atOnce, noShore = false) {
       if (pig.gone) return
       const already = dying.findIndex((one) => one.pig === pig)
       if (already >= 0) {
@@ -619,7 +626,7 @@ export function createCorpses(
         // → 0x468a5f: id 0x56 at range 0x800 for 0x500, ten points over twice
         // a grenade's reach); a crush's is the swamp's (0x4680E0(2) →
         // 0x4689A3), with its streamers.
-        finish(pig, atOnce)
+        finish(pig, atOnce, noShore && !world.acting(pig))
         return
       }
       // The aiming ARMS come down with the pig: the weapon overlay owns the
@@ -681,7 +688,7 @@ export function createCorpses(
           // …and whether it goes on down: a woken body in wet water is still
           // on the physics' awake list when its clip starts (`CorpseFall`).
           one.fall = one.wet && one.woken ? { v: 0, carry: 0 } : null
-          one.unwatched = one.wet && world.seatedAt(pig) !== null
+          one.unwatched = one.wet && (world.seatedAt(pig) !== null || !world.acting(pig))
           emit({
             kind: 'dying',
             pig: pig.id,

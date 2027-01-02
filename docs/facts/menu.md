@@ -53,6 +53,29 @@
   the flip at that moment already, from play's word alone, and this replaced
   a 0.3-second timer with the mechanism.
 
+  `[exe]` **The walk, and what waits for it.** A widget asked for a frame shows
+  every one between, one a tick, and stops on it (0x41FF5A, 0x41FF74). It is
+  busy (0x420030) until the tick after it has arrived, since the landing step
+  loads the counter again (0x41FF0C, 0x41FF8C), and a screen's update runs
+  before the walk (0x42791C), so it sees an arrival a tick later. A builder
+  that clicks does it on the frame asked for and on no other (0x41F1A8 the
+  needle, 0x41F36C the reel, 0x41F511 the confirm box's dial, 0x41F55B its
+  box). What waits:
+  - the confirm box's leave: the words hide, then the dial parks on frame 3,
+    three ticks from either answer, and only then do the box turn back and the
+    pieces launch (0x425A9F..0x425B43); its band goes on round to frame -3,
+    `name5`, `name4`, `name3` (0x425A8D);
+  - LOAD ARMY and SAVE ARMY: the screen falls once the panel has rolled shut,
+    four ticks (0x426427);
+  - VOLUME CONTROL: the panel sinks once both knobs are home, a tick a step of
+    the louder (0x426228, 0x426234);
+  - CONTROLLER SETUP: the poster slides in from its third frame on (0x42518E)
+    and the leave is not over before it has rolled up, six ticks (0x426381).
+
+  Each of those asks is refused while the widget walks, so a leave that starts
+  in the middle of an arrival sees the arrival's walk out first.
+  `unit/widgetWalk.spec.ts`.
+
   **The dial's needle points at the lit row**, and that is the exe's: the
   selection handler (0x427C90) aims widget 4 at frames 0, 4, 7 and 11 for the
   four rows, and the widget walks there one frame a tick. Spreading twelve
@@ -305,9 +328,20 @@
   up and goes on (0x42BFE9): [multi-player-setup.md](multi-player-setup.md).
 - `[exe]` **NETWORK opens NETWORK: CONNECT**, record 47 (action 1):
   [network-screens.md](network-screens.md).
-- `[gap]` **Record 16's own furniture** — the block the
-  draw arm runs from 0x41D099, the four team slots' art and a sine wobble on
-  the slot springs (0x4242AD..0x42432F) — is unread: senyaak/pigs-disasm#643.
+- `[exe]` **Four plates at MULTI-PLAYER's left say who plays each slot**
+  (`frontend/multi-player-pieces.md`, proved tick by tick by
+  `frontend/multi-player-pieces.py`): `com_man` at x 8, y 114 + 78 a slot,
+  with a gamepad `pcpad` on it for PLAYER and a chip `pcchip` for CPU; an OFF
+  slot has none (0x41D099..0x41D282, 0x4242AD). The same plate squeezed to 40
+  pixels fills the strip to the screen's edge (0x41D256). The pictures turn
+  slowly, all together, 62 pixels wide to 53 and back twice in 58.5 ticks
+  (0x41D0AE, 0x424331); the plates do not. They come from the left without
+  waiting for the rack, a chip home on tick 6 and a gamepad on 7 (0x41B954). A
+  slot stepped to another picture goes out to −250, changes it there and is
+  home on tick 14; stepped back before it is out, it turns round where it is
+  (0x4242DB..0x42431A). The leave takes all four to −300, off the screen on
+  tick 3, the pictures no longer turning (0x42570A). The lit row plays no part.
+  `ui/slotPlates.ts`, `ui/multiPlayer.ts`.
 - `[exe]` **DONE opens MULTI-PLAYER SELECT LEVEL**, record 28: fetext 105
   over SURVIVAL-NOVICE, SURVIVAL-EXPERT, SURVIVAL-STRATEGY, DEATH MATCH,
   GENERATE and LEVEL SETUP, with a record of its own beside each item before
@@ -396,6 +430,40 @@
   (0x47ED2B → 0x47ED5F). ESC is a navigation, so the screen left runs its
   leave first (0x42DE40): the main menu climbs out on ESC as it does on a
   choice. `ui/confirmBox.ts`, wired in `main.ts`.
+- `[exe]` **Going forward lights the first row, going back keeps the row.**
+  A navigation puts the record it opens on its item 0 (0x42DD97): NEW GAME's
+  bar on ONE PLAYER, the first bar of the MAIN MENU and of OPTIONS, START
+  MISSION on the squad. ESC to the main menu is a navigation. The back routine
+  leaves the row (0x42DC54..0x42DC59), and so does NO, which is the same
+  routine, and the name entry closing over the squad (0x42DC47..0x42DC4C). On
+  the squad come back to from another screen, only the lit pig's column has its
+  dial on that pig, the other's on its first slot (0x41B391..0x41B3A3,
+  0x427EB6..0x427F6D); after a rename both stay (0x41B28C..0x41B2D2)
+  (`frontend/confirm-box.md`, `frontend/squad-without-army.md`). `ui/way.ts`;
+  spec `unit/litRow.spec.ts`.
+- `[exe]` **The squad can be opened with no army made since the launch**: LOAD
+  GAME, ESC, BACKSPACE on the main menu, and NO on REALLY QUIT?
+  ([menu-back-keys.md](menu-back-keys.md)). It comes up with START MISSION lit,
+  the row a launch builds it on (0x42F2AB..0x42F2B0). It has no team name, 0
+  points, a headstone in each of the eight slots (but for the first `[gap]`
+  below) and BOOT CAMP as the next mission, on the board with a slot lit as well (0x428968..0x42896E); SELECT on a slot only
+  clicks (0x42BC97..0x42BCA6), and START MISSION asks PLAY TRAINING MISSION?
+  (`frontend/squad-without-army.md`). `lib/game/noArmy.ts`; specs
+  `unit/litRow.spec.ts`, `e2e/001/squad-without-army.spec.ts`.
+  - `[gap]` Until SELECT TEAM or CREDITS has been opened since the launch, a
+    slot or two of it, by the language (the fourth on the left in English), has
+    neither headstone nor portrait in the exe, only a badge beside an empty
+    place: a start-up error's text is taken for a pig, in German one with a
+    name (0x41D2D7..0x41D2E5, 0x41D3A2..0x41D3DF). After either all eight have
+    their headstones (0x427E0F..0x427E2D, 0x424B46..0x424B56); here they always
+    have.
+  - `[gap]` SAVE ARMY from there writes the slot as it is (0x42C399), and LOAD
+    GAME refuses it unless SELECT TEAM or CREDITS was opened first (0x42D36A);
+    here it writes nothing. What the launch does with no pigs is not
+    read; here both answers open the training ground.
+  - `[gap]` The exe's front end has one army for all its screens, so after
+    SELECT TEAM or MULTI-PLAYER this squad shows theirs (0x42BC42, 0x42CF8D);
+    here those keep their own.
 - `[exe]` **YES and NO on PLAY TRAINING MISSION? both LAUNCH; neither goes
   back to the squad.** START MISSION asks record 39 only while the campaign
   stands at position 0 (0x42C10E). YES is action 1 to record 22, the launch,
@@ -687,18 +755,28 @@
   [#1805](https://github.com/senyaak/pigs-of-worldwar/issues/1805). It waits
   on what a screen coming in does with a key,
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
+- `[exe]` **A to Z and SPACE of the keyboard type** on all three NAME ENTRY
+  screens (0x47EBDC..0x47EBFA; `frontend/name-entry-back.md` § A key of the
+  keyboard). The key is pressed as its cell is, with the same click, a full
+  name included, and the cursor then stands on OK, so RETURN accepts
+  (0x42E440..0x42E4F8). The level code looks its letter up in its own alphabet
+  (0x42E475..0x42E48C). Digits and the other marks type nothing and are the
+  grid's alone; BACKSPACE is BACK. A key held down types once, and one pressed
+  while another is down types nothing (0x47EB68..0x47EB7B). The letters are
+  taken while the screen still comes in: their press asks only that the
+  current record is the one shown (0x42AF61..0x42AF69). `type` in
+  `lib/game/nameEntry.ts`, `input/nameKeys.ts`; `unit/nameEntry.spec.ts`,
+  `unit/nameKeys.spec.ts`, `e2e/001/name.spec.ts`.
 - `[gap]` **BACK is refused until NAME ENTRY stands**, where the exe refuses it
   only while its settled flag is down (0x42D791..0x42D7A7):
   [#1622](https://github.com/senyaak/pigs-of-worldwar/issues/1622).
-- `[gap]` **The keyboard's letters type nothing.** In the exe one is pressed as
-  its cell is, and the cursor then stands on OK (0x42E4E8..0x42E4F8):
-  [#1317](https://github.com/senyaak/pigs-of-worldwar/issues/1317).
 - `[exe]` **A name is judged and kept as typed.** After a key ENTER refuses only
   an empty buffer and otherwise copies the buffer whole to its destination (0x42AF50:
   0x42B03B..0x42B050, 0x42B052..0x42B083; `frontend/name-entry.md`
   § The alphabet, `frontend/level-code.md`). SPACE is byte 1, not 0, so a
   name of one SPACE passes, and spaces at either end are kept: `press` in
-  `lib/game/nameEntry.ts`.
+  `lib/game/nameEntry.ts`, and for a pig of the squad `renamePig` in
+  `lib/game/promotion.ts`.
 - `[deliberate]` **The mouse works the menu, and the original's does not.**
   Hovering lights a bar, clicking chooses it. The original is keyboard and pad
   only (it even ships `nomouse.com`); this is the remake's convenience, and so

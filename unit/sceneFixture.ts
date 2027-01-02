@@ -18,6 +18,7 @@ import type { DropLift } from '../src/lib/game/parachute'
 import type { Bone, TerrainTexture, Texture } from '../src/renderer/src/api'
 import type { SceneSound } from '../src/renderer/src/contracts/sound'
 import type { Made } from '../src/renderer/src/pieces/made'
+import { HEART, NUMBER_DIGITS } from '../src/lib/game/explTims'
 import type { BattleScene, BattleSceneParts } from '../src/renderer/src/three/battle'
 import type { SceneHost } from '../src/renderer/src/three/scene'
 import { classArt } from '../src/renderer/src/three/soldiers'
@@ -171,6 +172,7 @@ export const buildScene = async (
       shadow: skin('shad_org'),
       ptp0: skin('ptp0'),
       ptp1: skin('ptp1'),
+      numbers: { digits: NUMBER_DIGITS.map(skin), heart: skin(HEART) },
       cross: skin('cross'),
       groundMarks: new Map([['print', skin('print')]]),
       soldiers: [
@@ -191,6 +193,7 @@ export const buildScene = async (
     computer: () => false,
     onGameChanged: () => {},
     map: 'BOOM',
+    mission: 'BOOM',
     drop: true,
     onCollected: () => {},
     bus,

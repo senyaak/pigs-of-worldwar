@@ -4,6 +4,8 @@
 //
 // Pure: the lists in, the rows' words out.
 
+import { capitals } from './capitals'
+
 /** fetext 460, ENTER TARGET IP ADDRESS, and 461, `- HOST GAME -`. */
 export const ENTER_ADDRESS_TEXT = 460
 export const HOST_GAME_TEXT = 461
@@ -25,5 +27,6 @@ export const asksAddress = (provider: string): boolean => provider.includes('Int
  * it (`%s<`, 0x4C0E20); the other rows print nothing (0x429857..0x4298F5). */
 export const entryRows = (question: string, typed: string): string[] => [question, `${typed}<`]
 
-/** The games list: each game by name, then `- HOST GAME -` (0x42976A..0x429792). */
-export const gamesRows = (names: readonly string[], hostGame: string): string[] => [...names, hostGame]
+/** The games list: each game by name, in capitals (0x429835), then
+ * `- HOST GAME -` as it is written (0x42976A..0x429792). */
+export const gamesRows = (names: readonly string[], hostGame: string): string[] => [...names.map(capitals), hostGame]

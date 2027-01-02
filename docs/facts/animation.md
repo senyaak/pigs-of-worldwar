@@ -13,6 +13,17 @@
   (`afGetKeyFrameList`, 0x1002c778 + clip*88), which is where footsteps, the
   grenade release, the blade's strikes and the doorway's glide all come from.
   `lib/game/footsteps.ts`, `lib/game/melee.ts`. `[exe]`
+- **A pig that aims wears two clips, and neither turns the other's half.** The
+  torso, the head and both arms (bones 1..8) go by the aim's clip, its hip's turn
+  included; the hip that is drawn and the legs (0, 9..14) by the clip the legs play.
+  Of that one the torso takes only where the body stands, so a breath or a stride
+  lifts the gun and does not swing it, and a round is born at the same place beside
+  the hand all through it. `clipPose` in `lib/game/clipPose.ts`, walked by the rules
+  in `lib/game/skeleton.ts` and drawn by `three/poseBones.ts`; specs
+  `unit/aimTorso.spec.ts`, `e2e/000/birth-spots.spec.ts`,
+  `e2e/000/rifle-eye.spec.ts`, `e2e/002/armed-breath.spec.ts` (the canvas).
+  `[exe]` `anim/bone-point.md`, `_d3d.dll` 0x10011A80..0x10011DDE;
+  `weapons/fire/muzzle-in-box.md`.
 - **The pump fires ONE row a frame**: it compares the clip's cursor with the
   next row, dispatches it once the cursor has reached it, and steps the row
   index, which only putting the clip on again sets back to 0 (0x473467..0x473498,
@@ -78,7 +89,8 @@
 - **A turn opens on its side's clip.** The pig whose turn it is plays clip
   0x37 from its first frame if a human's side plays it, clip 0x1C if the
   computer's does, one pass, then stands about through START OF TURN and on
-  into the turn with the picker's clips. `lib/game/turnReact.ts`,
+  into the turn with the picker's clips. A turn the sergeant opened has none
+  ([sergeant-turn-start.md](sergeant-turn-start.md)). `lib/game/turnReact.ts`,
   `announceTurn` in `lib/game/battle/handover.ts`, `startingBeat` in
   `lib/game/battle/dress.ts`. `[exe]` `anim/idle.md` row 7, 0x4724E2,
   0x472501, 0x4725D0, the tail 0x4727F8.

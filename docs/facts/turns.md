@@ -291,8 +291,16 @@
     turn ends once everything is still, the view kept as it was
     (0x4901A4..0x4901E3, 0x494641).
   - In the tail of a mine's clip the pig still gets its four seconds, counted
-    afresh from the clip's end (0x494598..0x494631); when they end the turn ends
-    with no second sound and the camera sent to no charge.
+    afresh from the clip's end (0x494598..0x494631), and what a late first mine
+    gets with them (below); when they end the turn ends with no second sound and
+    the camera sent to no charge. A jump taken in them ends the turn as the pig
+    lands, whatever is left of them (0x4901E3, 0x494641). So does one asked for on a
+    step that ends in the water or off an edge, where there is no jump: the press is
+    enough (0x492BA2, 0x4951DB; `turns/run-away-modes.md` § The jump's mode 11). A
+    door, in or out, does
+    not: the pig has the time it has left, and a jump after the door gives it back
+    too (0x4935E5, 0x49432E..0x494340, 0x494729; `turns/run-away-modes.md` § The
+    door button). The four seconds running out in the climb end the turn with it.
 
   A turn ended any other way, by a shot, SKIP TURN, a hit, a death or a pig off
   the map, goes past the run-out's arm: no sound, and a lying charge gets no
@@ -300,8 +308,25 @@
   so the clock has one rate. `turns/run-out-camera.md`, `turns/clock-hold.md`,
   `turns/mine-four-seconds.md`. `lib/game/battle/runOut.ts`,
   `lib/game/battle/turnEnd.ts`, `lib/game/chargeCamera.ts`;
-  `unit/runOutCamera.spec.ts`. The computer's or the player's second mine laid
-  by itself is not built (senyaak/pigs-of-worldwar#933). `[exe]`
+  `unit/runOutCamera.spec.ts`, `unit/secondMine.spec.ts`. `[exe]`
+
+- **A mine keeps the turn, and a late one lays another.** What 35 MINE and 36
+  ANTI-P MINE leave the pig, all of it at the end of the laying clip but the
+  second's empty hand:
+  - The first of a turn leaves the next one in the hand (0x47B374). The last one
+    it has takes the hands down (0x46E764). The turn goes on.
+  - The second empties the hand as it goes down (0x47B378..0x47B39B), shuts the
+    skill menu and sets the clock to four seconds.
+  - A first laid with four seconds or less left, or whose clip the clock ran out
+    in, sets them too (0x4942FF..0x494313). With another mine in the hand the pig
+    **lays that by itself**, where it stands, on the step after it is handed back,
+    with the close view and the clock running; the four seconds then start again
+    from that one's end (0x493B57). Putting the mine away on that step is the one
+    way out of it. A defect ([exe-fixes.md](exe-fixes.md)).
+  - A mine's four seconds always end the turn (0x490137).
+
+  `turns/mine-four-seconds.md`. `lib/game/battle/mineLay.ts`, `keepsMine` in
+  `lib/game/attack.ts`; `unit/secondMine.spec.ts`. `[exe]`
 
 - **Nothing counts a pig's uses of a turn.** After a skill that keeps the
   turn the pig is the player's again: it walks, opens the skill menu, chooses

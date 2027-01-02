@@ -34,7 +34,6 @@ import type { LocomotionState } from './locomotion'
 import type { BirthPose } from './projectilePose'
 import type { Effect } from './effects'
 import type { GroundMarkShot } from './groundMarks'
-import type { FloatingDamage } from './damage'
 import type { ProjectileMark } from './projectileMark'
 import type { PieceShot } from './wokenPieces'
 import type { JetpackState } from './jetpack'
@@ -149,6 +148,9 @@ export interface FlightShot {
    * `[proj+0x84]` (`weapons/fire/water-douse.md`, 0x437D34), which the draw
    * asks before it lays the shadow (lib/game/shadow.ts). */
   sinking: boolean
+  /** How solid its model is drawn, 0..255: whole in flight, fading out as it
+   * sinks (lib/game/sinkFade.ts). */
+  alpha: number
 }
 
 /** A LOB in the air: a flight, and the pose the draw turns its model by
@@ -349,7 +351,8 @@ export interface BattleSnapshot {
   decoys: DecoyShot[]
   /** Every building and vehicle, as driven, turned and tilted. */
   mounts: MountShot[]
-  /** Every machine turning where it stands, as it is drawn (lib/game/turningPieces.ts). */
+  /** Every machine turning where it stands, and every promotion point, as it is drawn
+   * (lib/game/turningPieces.ts, lib/game/medalSpins.ts). */
   turning: PieceShot[]
   /** Every breakable knocked loose and every crate thrown, where it is drawn
    * (lib/game/wokenPieces.ts, lib/game/wokenCrates.ts). */
@@ -360,8 +363,6 @@ export interface BattleSnapshot {
   /** The marks lying on the ground, the hoofprints and the scorches
    * (lib/game/groundMarks.ts). */
   groundMarks: GroundMarkShot[]
-  /** The damage floating off whatever was hit. */
-  numbers: FloatingDamage[]
   /** The "!" over a laid mine and the countdown over a burning fuse
    * (lib/game/projectileMark.ts). */
   marks: ProjectileMark[]

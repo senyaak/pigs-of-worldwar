@@ -23,6 +23,11 @@
 // on a pig takes it to NEXT PLAYER (lib/game/sideRows.ts, 0x42ACE0, 0x42DA14).
 // Every move is the kind's selection arm and its click (0x427E95).
 //
+// **After the campaign's stop** it is up with no side in play, on the campaign's
+// own army (lib/game/campaignStop.ts): a slot whose pig was lost is empty, the
+// board prints the pigs' own counts, the arrows never come up (0x427F0E..
+// 0x427F1D) and NEXT PLAYER reads START GAME.
+//
 // **Between sides** the whole screen leaves and comes in again on the next
 // one, its steam pair each way (`frontend/record-standing.md` § The record
 // that leaves to come back).
@@ -56,6 +61,7 @@ import {
   drawBoardLine,
   drawDials,
   drawDim,
+  drawEmptySlot,
   drawPanels,
   drawPig,
   drawTeamName
@@ -67,6 +73,7 @@ import { TitledKind } from './titleBox'
 import { titleFont } from './titlePrinter'
 import type { OverlayView } from './playerScreen'
 import { FRAME_SECONDS } from '../../../lib/game/ballistics'
+import type { Game } from '../../../lib/game/game'
 import type { PigSlot, SetUpSide, SideNumber } from '../../../lib/game/multiPlayerSetup'
 import { FIELDED } from '../../../lib/game/roster'
 import {
@@ -117,9 +124,10 @@ export interface SideScreen {
   load(): Promise<void>
   leave(): void
   enter(): void
-  /** The sides as they stand and the one this screen is for. Called before
-   * the screen is entered, and again after every change. */
-  show(sides: readonly SetUpSide[], at: SideNumber): void
+  /** The sides as they stand, the one this screen is for and how many are in
+   * play, none after the campaign's stop. Called before the screen is entered,
+   * and again after every change. */
+  show(sides: readonly SetUpSide[], at: SideNumber, inPlay: Game['playerCount']): void
   /** The next `enter` is an overlay closing: the light stays where it was, as
    * the exe's closing never runs the record's enter arm (0x42DC47..0x42DC4C). */
   returning(): void
@@ -176,6 +184,7 @@ export function initSideScreen(handlers: {
 
   let sides: readonly SetUpSide[] = []
   let at: SideNumber = 0
+  let inPlay: Game['playerCount'] = 0
   let selection: SideRow = SideAction.NextPlayer
   /** The left column's dial stays on the pig last lit. */
   let dialRow: PigSlot = 0
@@ -191,7 +200,8 @@ export function initSideScreen(handlers: {
   const arrows = widget(0)
 
   const side = (): SetUpSide | null => (at < sides.length ? sides[at] : null)
-  const lastSide = (): boolean => at === sides.length - 1
+  /** Its number not below the count (0x428F18..0x428F58). */
+  const lastSide = (): boolean => at + 1 >= inPlay
   const labelsOf = (): string[] => actionTexts(lastSide()).map((id) => feText(id))
   const pigs = (): SetUpSide['pigs'] => {
     const one = side()
@@ -213,7 +223,8 @@ export function initSideScreen(handlers: {
       return
     }
     dialRow = pig
-    arrows.play(BLINK_1006)
+    // Over one side, or a network game's own (0x427F0E..0x427F1D).
+    if (inPlay > 0) arrows.play(BLINK_1006)
   }
 
   const menu = initPigMenu(SIDE_PIG_MENU, {
@@ -238,6 +249,9 @@ export function initSideScreen(handlers: {
     const pig = pigOf(selection)
     if (pig !== null) {
       bank.play(PIG_CLICK.name, { gain: PIG_CLICK.gain })
+      // An empty slot takes the click and nothing else (0x42BCA0..0x42BCA6,
+      // 0x42BCF5..0x42BCFF).
+      if (!pigs()[pig].here) return true
       if (armed !== null) {
         handlers.swap(armed, pig)
         armed = null
@@ -297,7 +311,9 @@ export function initSideScreen(handlers: {
     const pig = pigOf(selection)
     if (pig === null) return []
     const one = pigs()[pig]
-    return [one.name, feText(sideClassText(one.rank)), '0 0']
+    // Nothing for an empty slot (0x428968..0x42896E).
+    if (!one.here) return []
+    return [one.name, feText(sideClassText(one.rank)), `${one.missions} ${one.score}`]
   }
 
   const draw = (): void => {
@@ -307,17 +323,19 @@ export function initSideScreen(handlers: {
     const stage: PlayerStage = { context, sprites: art, light: lit, dark: plain, titled, layout, offset: driveOn.offset() }
     drawBoard(stage)
     const pig = pigOf(selection)
-    if (pig !== null) {
-      // Both counts are 0: a game of more teams than one always rolls back
-      // (0x482BC2..0x482BF0).
+    if (pig !== null && pigs()[pig].here) {
       const shown = pigs()[pig]
       const rows = sidePigRows()
       drawBoardLine(stage, rows.name, [{ text: shown.name }])
       drawBoardLine(stage, rows.rank, [{ text: feText(sideClassText(shown.rank)) }])
-      drawBoardLine(stage, rows.counts, countPieces(layout, 0, 0))
+      drawBoardLine(stage, rows.counts, countPieces(layout, shown.missions, shown.score))
     }
     drawPanels(stage, 1)
     pigs().forEach((shown, slot) => {
+      if (!shown.here) {
+        drawEmptySlot(stage, slot)
+        return
+      }
       drawPig(stage, slot, {
         name: shown.name,
         face: shown.face,
@@ -348,7 +366,8 @@ export function initSideScreen(handlers: {
     pulse += PULSE_STEP
     lamps.forEach((lamp, row) => {
       if (row === selection) {
-        if (!lamp.walking()) lamp.play(LAMP_BLINK)
+        // Lit in the middle of its dimming, it blinks at once (0x41F837).
+        if (!lamp.scripted()) lamp.play(LAMP_BLINK)
       } else if (lamp.frame() !== 0) lamp.goTo(0)
       lamp.tick()
     })
@@ -358,7 +377,7 @@ export function initSideScreen(handlers: {
     walkRecord(driveOn.phase() === 'leaving' || driveOn.phase() === 'gone' || menu.state() === 'leaving')
     tickParticles({
       kind: menu.state() !== 'closed' ? FrontendKind.PigMenu : FrontendKind.Player,
-      teams: sides.length
+      teams: inPlay
     })
     dim = Math.max(0, Math.min(DIM_TICKS, dim + (menu.state() !== 'closed' ? 1 : -1)))
     if (driveOn.phase() === 'gone' && leaving !== null) {
@@ -434,15 +453,16 @@ export function initSideScreen(handlers: {
       draw()
       run(true)
     },
-    show(now, side_) {
+    show(now, side_, count) {
       sides = now
       at = side_
+      inPlay = count
     },
     returning() {
       keep = true
     },
     selected: () => selection,
-    labels: () => [...labelsOf(), ...pigs().map((pig) => pig.name)],
+    labels: () => [...labelsOf(), ...pigs().map((pig) => (pig.here ? pig.name : ''))],
     values: () => [...labelsOf().map(() => null), ...pigs().map((pig) => feText(sideClassText(pig.rank)))],
     flipping: () => driveOn.phase() !== 'here',
     board: boardText,

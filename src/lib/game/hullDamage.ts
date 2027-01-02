@@ -141,6 +141,9 @@ export interface Hulls {
   /** A round stopped in the hull with this record id: its row's whole damage
    * (`roundOnHull`), not quiet (0x43832D). No clang. */
   shot(id: Building['id'], skill: number): void
+  /** …and a fire-rain droplet that ended on it, by the same call (0x43832D):
+   * `amount` in 128ths (lib/game/droplet.ts). An id that is no hull's is passed by. */
+  hurt(id: Building['id'], amount: number): void
   /** The hulls wrecked since the last call, taken off this list: their update
    * makes the wreck (lib/game/hullWreck.ts). */
   due(): StandingHull[]
@@ -162,23 +165,25 @@ export function createHulls(parts: HullParts, emit: Emit): Hulls {
     }
     return out
   }
-  const hurt = (one: StandingHull, amount: number): void => {
+  const take = (one: StandingHull, amount: number): void => {
     if (!takeDamage(one.hull, amount, false)) return
     emit({ kind: 'damaged', at: { ...one.at }, amount: amount / DAMAGE_UNIT, structure: true })
+  }
+  const hurt = (id: Building['id'], amount: number): void => {
+    const one = standing().find((each) => each.hull.id === id)
+    if (one !== undefined) take(one, amount)
   }
   return {
     standing,
     blasted(one, amount) {
-      hurt(one, amount)
+      take(one, amount)
       emit({ kind: 'clanged', at: { ...one.at } })
     },
     shot(id, skill) {
       const amount = roundOnHull(skill)
-      if (amount === null) return
-      const one = standing().find((each) => each.hull.id === id)
-      if (one === undefined) return
-      hurt(one, amount)
+      if (amount !== null) hurt(id, amount)
     },
+    hurt,
     due() {
       const out = standing().filter((one) => one.hull.wrecked)
       for (const one of out) all.splice(all.indexOf(one.hull), 1)
