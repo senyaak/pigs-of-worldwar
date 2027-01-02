@@ -53,6 +53,29 @@
   the flip at that moment already, from play's word alone, and this replaced
   a 0.3-second timer with the mechanism.
 
+  `[exe]` **The walk, and what waits for it.** A widget asked for a frame shows
+  every one between, one a tick, and stops on it (0x41FF5A, 0x41FF74). It is
+  busy (0x420030) until the tick after it has arrived, since the landing step
+  loads the counter again (0x41FF0C, 0x41FF8C), and a screen's update runs
+  before the walk (0x42791C), so it sees an arrival a tick later. A builder
+  that clicks does it on the frame asked for and on no other (0x41F1A8 the
+  needle, 0x41F36C the reel, 0x41F511 the confirm box's dial, 0x41F55B its
+  box). What waits:
+  - the confirm box's leave: the words hide, then the dial parks on frame 3,
+    three ticks from either answer, and only then do the box turn back and the
+    pieces launch (0x425A9F..0x425B43); its band goes on round to frame -3,
+    `name5`, `name4`, `name3` (0x425A8D);
+  - LOAD ARMY and SAVE ARMY: the screen falls once the panel has rolled shut,
+    four ticks (0x426427);
+  - VOLUME CONTROL: the panel sinks once both knobs are home, a tick a step of
+    the louder (0x426228, 0x426234);
+  - CONTROLLER SETUP: the poster slides in from its third frame on (0x42518E)
+    and the leave is not over before it has rolled up, six ticks (0x426381).
+
+  Each of those asks is refused while the widget walks, so a leave that starts
+  in the middle of an arrival sees the arrival's walk out first.
+  `unit/widgetWalk.spec.ts`.
+
   **The dial's needle points at the lit row**, and that is the exe's: the
   selection handler (0x427C90) aims widget 4 at frames 0, 4, 7 and 11 for the
   four rows, and the widget walks there one frame a tick. Spreading twelve

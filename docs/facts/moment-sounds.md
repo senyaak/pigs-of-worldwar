@@ -2,12 +2,18 @@
 
 What the battle plays at these moments: the skill menu worked and a skill
 picked out of it, the weapon coming out and going away, a promotion point picked
-up, a thing on the map knocked down, a grenade bouncing, and a pig coming
-down under a canopy; and three it plays nothing at. The read is `anim/moment-sounds.md`
+up, a thing on the map knocked down, a grenade bouncing, a mine laid, and a pig
+coming down under a canopy; and three it plays nothing at. The read is `anim/moment-sounds.md`
 in the disasm repo; the numbers are index, volume and pitch, the volume and
 the pitch percentages of nominal. The corpse's own noises are
 [remains.md](remains.md).
 
+- `[exe]` **The menu driving in is one `S_OPEN` at 90/130**, pan 100 (0x492A5F).
+  `menuOpened`; `menuOpen`, `audio/battle.ts`. Spec `unit/momentSounds.spec.ts`.
+- `[exe]` **A mine laid, 35 or 36, clicks as it goes down**: 40 `L_MINETR` at
+  100/100, at the pig that lays it (0x47B2F6), besides the click when it arms
+  (0x43699D). TNT lays in silence. `mineLaid`, `lib/game/lobs.ts`. Spec
+  `unit/soundLevels.spec.ts`, R8.
 - `[exe]` **A skill chosen clicks twice, on the right.** A fresh SELECT over a
   cell that holds a skill and passes its state test plays 96 `S_OPEN` and then
   97 `S_SELECT`, each at 90/100 (0x493355, 0x49336E), through the exe's PANNED

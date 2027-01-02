@@ -187,7 +187,7 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       if (target.hidden) {
         if (caught(gap) && !already.has(target)) {
           already.add(target)
-          emit({ kind: 'struckWood', at: body })
+          emit({ kind: 'struckWood', at: body, pig: target.id })
         }
         report.candidates.push({
           name: target.name,
@@ -211,8 +211,8 @@ export function createStrikes(world: StrikeWorld, emit: Emit): Strikes {
       // (0x467AC9..0x467AE4); the squeal is the blade's own arm's (0x476097).
       const corpse = isDead(target)
       const outcome = corpse ? null : hurtPig(target, weapon.damage, world.training, emit)
-      if (corpse) emit({ kind: 'squealed', at: body, pig: target.id })
-      else emit({ kind: 'damaged', at: body, amount: weapon.damage, pig: target.id, blow: true })
+      if (corpse) emit({ kind: 'squealed', at: body, pig: target.id, blade: true })
+      else emit({ kind: 'damaged', at: body, amount: weapon.damage, pig: target.id, blow: true, blade: true })
       // …and it WINDS the body by the weapon's knockback, 75 to 200, added
       // right after `HitByHandToHand`'s `TakeDamage` (0x478621..0x478631;
       // lib/game/exertion.ts).

@@ -119,11 +119,14 @@ test('WHEN it is sent off a pig pressed into it and gets up THEN the arms come u
   const one = climbed()
   const { bus, engine, game, pig } = one
   const [enemy] = game.players[1].pigs
-  enemy.position = { x: pig.position.x - 60, y: pig.position.y, z: pig.position.z }
+  // Beside it along the deck: the hop takes each about 150 away from the other, and
+  // neither may come off the slab, or the enemy wades ashore through this pig.
+  enemy.position = { x: pig.position.x, y: pig.position.y, z: pig.position.z - 60 }
   answerPlain(enemy, { flying: false, speed: 10, onObject: false, surface: 0 }, bus.emit)
   one.step()
   expect(engine.battle.situation().locked, 'the settle beat').toBe(true)
   one.until(() => !engine.battle.situation().locked, 'the turn is handed back')
+  expect(game.currentPig, 'the same pig has the turn').toBe(pig)
   one.step(2)
   expect(swimming(one), 'never in the water').toBe(false)
   // exe: 0x46ECA2 — the pig's update runs in every mode (0x4A8982).
