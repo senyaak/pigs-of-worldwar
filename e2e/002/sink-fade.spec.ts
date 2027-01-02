@@ -10,7 +10,9 @@
 // Each picture is a paint check (docs/testing.md): the held frame drawn with the
 // lobs and without, from straight over the grenade at one distance every time.
 // What the grenade changes of its pixels is its alpha times what a solid one
-// would, over the same water.
+// would over the water of that same frame: the water behind it is another as it
+// goes down, so the solid one's own pixels, taken in the air, are held to each
+// frame's water and not to the air's.
 
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
@@ -71,12 +73,21 @@ interface Spot {
   z: number
 }
 
-/** A lob's mesh as it stands and what it is worth on the canvas: the mean
- * change it makes to the pixels round its centre, three channels together. */
+/** A lob's mesh as it stands, and the pixels round its centre, all of them on
+ * the grenade: with it drawn, and the same ones without. */
 interface Seen {
   at: Spot
-  worth: number
+  lit: number[][]
+  bare: number[][]
 }
+
+/** The mean change from `bare` to `drawn` a pixel, three channels together. */
+const worth = (drawn: number[][], bare: number[][]): number =>
+  drawn.reduce((sum, pixel, i) => sum + pixel.reduce((gaps, channel, c) => gaps + Math.abs(channel - bare[i][c]), 0), 0) /
+  drawn.length
+
+/** How solid a lob is drawn, 0..1, by what the same one solid would change. */
+const solidity = (now: Seen, solid: Seen): number => worth(now.lit, now.bare) / worth(solid.lit, now.bare)
 
 /** Nearly straight over a grenade, world space. */
 const over = (at: Spot): Spot => ({ x: at.x + 40, y: at.y + 300, z: at.z + 40 })
@@ -119,8 +130,7 @@ const look = (page: Page): Promise<Seen[]> =>
         debug.paintLobs(false)
         const bare = debug.pixelsFrom(eye, at, spots)
         debug.paintLobs(true)
-        const gaps = lit.map((pixel, i) => pixel.reduce((sum, channel, c) => sum + Math.abs(channel - bare[i][c]), 0))
-        return { at, worth: gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length }
+        return { at, lit, bare }
       })
       .sort((a, b) => a.at.y - b.at.y)
     debug.paintMarks(true)
@@ -160,8 +170,8 @@ test('R1 (#1119): a grenade sinking in CAMP’s pond fades out as it goes down, 
   const surface = new TerrainQuery(BLOCKS).surface(at.x, at.z)
   await advanceUntil(page, 'the first near the water', async () => (await depth(page)) > surface - 500)
   const [solid, above] = await look(page)
-  expect(solid.worth, 'the grenade is on the canvas').toBeGreaterThan(30)
-  expect(above.worth, 'and so is the other').toBeGreaterThan(30)
+  expect(worth(solid.lit, solid.bare), 'the grenade is on the canvas').toBeGreaterThan(30)
+  expect(worth(above.lit, above.bare), 'and so is the other').toBeGreaterThan(30)
   await picture(page, over(solid.at), solid.at, '1-in-the-air.png')
 
   await advanceUntil(page, 'the splash', () => sinking(page))
@@ -174,23 +184,22 @@ test('R1 (#1119): a grenade sinking in CAMP’s pond fades out as it goes down, 
     const [low] = drawn
     if (low.at.y < GRID + CLEAR_OF_GRID) break
     if (shares.length === 0) {
-      other = drawn[1].worth / above.worth
+      other = solidity(drawn[1], above)
       await picture(page, over(low.at), low.at, '2-at-the-splash.png')
     }
     const step = ((await depth(page)) - surface) / SINK_STEP
-    if (shares.every((one) => one.step !== step)) shares.push({ step, share: low.worth / solid.worth })
+    if (shares.every((one) => one.step !== step)) shares.push({ step, share: solidity(low, solid) })
     if (shares.length === 7) await picture(page, over(low.at), low.at, '3-going-down.png')
     await advance(page, FRAME_MS)
   }
-  console.log(`shares ${shares.map(({ step, share }) => `${step}:${share.toFixed(3)}`).join(' ')}; the other ${other.toFixed(3)}; solid ${solid.worth.toFixed(1)}`)
+  console.log(`shares ${shares.map(({ step, share }) => `${step}:${share.toFixed(3)}`).join(' ')}; the other ${other.toFixed(3)}`)
   expect(shares.length, 'frames seen before the grid').toBeGreaterThan(5)
   for (const { step, share } of shares) {
     const alpha = SINK_ROW[step - 1]
     // exe: 0x45E1DD..0x45E1F7, dll 0x1000D571..0x1000D597 — 232 of 255 at the
-    // splash, and on down the row. The water behind it is not one colour, which is
-    // what the slack is for.
-    expect(share, `frame ${step} of the sink`).toBeGreaterThan(alpha / 255 - 0.12)
-    expect(share, `frame ${step} of the sink`).toBeLessThan(alpha / 255 + 0.12)
+    // splash, and on down the row.
+    expect(share, `frame ${step} of the sink`).toBeGreaterThan(alpha / 255 - 0.06)
+    expect(share, `frame ${step} of the sink`).toBeLessThan(alpha / 255 + 0.06)
   }
   expect(shares[shares.length - 1].share, 'fainter at the end than at the splash').toBeLessThan(shares[0].share - 0.2)
   // exe: 0x45E1D2 — one the water has not touched is whole, though the two wear
