@@ -5,10 +5,11 @@
 // e2e/002/sink-fade.spec.ts's.
 //
 // exe: `weapons/fire/water-douse.md` § Step by step (disasm repo) — the generic
-// draw gives a model an alpha of 0xFF (0x45E1D2), and a doused projectile's the
-// sink count `[+0x86]` times five (0x45E1DD..0x45E1F7). The douse sets the count
-// to 25 (0x437D3B) and its own step already takes one off (0x435FA1), so the
-// pictures of steps 1..25 have 120, 115, … 5, 0, and on the 26th it is gone.
+// draw asks for an alpha of 0xFF for a model (0x45E1D2), and for a doused
+// projectile's the sink count `[+0x86]` times five (0x45E1DD..0x45E1F7); what is
+// drawn goes a sixth of the way there a step (`frontend/overlay-draw.md` § The
+// alpha is eased, dll 0x1000D571..0x1000D597). The pictures of steps 1..25 are in
+// unit/sinkRow.ts, 232 down to 24, and on the 26th it is gone.
 
 import { test, expect } from '@playwright/test'
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three'
@@ -22,11 +23,9 @@ import { createRocketArt } from '../src/renderer/src/three/rocketArt'
 import { createBulletArt } from '../src/renderer/src/three/shots'
 import { shotBattle } from './shotBattle'
 import type { ShotBattle } from './shotBattle'
+import { SINK_ROW } from './sinkRow'
 
 const ROCKET = 15
-
-/** exe: 0x45E1DD..0x45E1F7 — steps 1..25 of the sink. */
-const ALPHAS = Array.from({ length: 25 }, (_, k) => 120 - 5 * k)
 
 /** A little down, in the aim's 4096ths: from the muzzle into the water past the shore. */
 const DOWN = -128
@@ -54,7 +53,7 @@ const FLIGHTS: { what: string; send: (one: ShotBattle) => void; shot: (one: Shot
 ]
 
 for (const { what, send, shot } of FLIGHTS) {
-  test(`R1 (#1119): ${what} goes to the scene solid in flight, then at 120 down to 0 over its 25 steps of sinking`, { tag: '@nodata' }, () => {
+  test(`R1 (#1119): ${what} goes to the scene solid in flight, then at 232 down to 24 over its 25 steps of sinking`, { tag: '@nodata' }, () => {
     const one = shotBattle({ shore: 100 })
     send(one)
     one.until('it is in the air', () => shot(one) !== null, 5)
@@ -78,7 +77,7 @@ for (const { what, send, shot } of FLIGHTS) {
       seen.set(at.y, at.alpha)
       one.step()
     }
-    expect([...seen.values()]).toEqual(ALPHAS)
+    expect([...seen.values()]).toEqual(SINK_ROW)
   })
 }
 
@@ -154,15 +153,15 @@ for (const { what, skill, make } of ARTS) {
     draw(shotAt(1, skill, 0xff), shotAt(2, skill, 0xff))
     const solid = wornBy(root, 2)
     expect(wornBy(root, 1)).toEqual(solid)
-    for (const alpha of ALPHAS) {
+    for (const alpha of SINK_ROW) {
       draw(shotAt(1, skill, alpha), shotAt(2, skill, 0xff))
       for (const one of wornBy(root, 1)) {
-        // exe: 0x45E1DD..0x45E1F7 — the count times five, of 255.
+        // exe: dll 0x1000D5B0, 0x1000D5E9 — the faces take the eased alpha, of 255.
         expect(one.opacity).toBeCloseTo(alpha / 255, 9)
         expect(one.transparent).toBe(true)
         // Three cuts a fragment whose alpha is under the test: a fading model
         // has to stay over it to be seen at all.
-        if (alpha > 0) expect(one.alphaTest).toBeLessThan(one.opacity)
+        expect(one.alphaTest).toBeLessThan(one.opacity)
       }
       for (const [at, one] of wornBy(root, 2).entries()) {
         expect(one).toBe(solid[at])

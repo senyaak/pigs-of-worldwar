@@ -58,10 +58,8 @@ export function createMeshFade(): MeshFade {
         // A model is built with an alpha test to punch its keyed texels out
         // (three/modelMesh.ts), and the shader discards a fragment whose final
         // alpha is under it: it comes down with the fade, or the fade is the
-        // model vanishing. A keyed texel, alpha 0, is still cut. At nought the
-        // test stays where it was and cuts the whole model, which is as unseen:
-        // a test of 0 is another shader, compiled in the middle of the battle.
-        if (opacity > 0 && one.alphaTest > 0) one.alphaTest = opacity / 2
+        // model vanishing. A keyed texel, alpha 0, is still cut.
+        if (one.alphaTest > 0) one.alphaTest = opacity / 2
       }
     }
   }

@@ -82,14 +82,21 @@
   `lib/game/waterSink.ts`. `[exe]` weapons/fire/water-douse.md § Step by
   step, 0x4A8955, 0x4A895A, 0x435FC5.
 
-- **A doused projectile fades out as it sinks.** Its model is drawn with an
-  alpha of five times the sink's count: 120 of 255 on the douse's own frame,
-  five less a frame, 0 on the 25th, and gone on the 26th. In flight it is 255.
-  The draw asks no kind, so a round, a lob, a missile and the jetpack's pack
-  all fade; the figure over a lob does not. `sinkAlpha` in
-  `lib/game/sinkFade.ts`, drawn by `three/meshFade.ts` on the sinking mesh's
-  own copies of its materials. `[exe]` weapons/fire/water-douse.md § Step by
-  step, 0x45E1D2, 0x45E1DD..0x45E1F7.
+- **A doused projectile fades out as it sinks**, from nearly solid. In flight
+  its alpha is 255. Once doused, its draw asks for five times the sink's count,
+  120 on the douse's own frame down to 0 on the 25th, and what is drawn goes a
+  sixth of the way there each frame, the fraction dropped: 232 of 255 on the
+  douse's own frame, 165 on the 5th, 114 on the 10th, 49 on the 20th, 24 on the
+  25th, and gone on the 26th. The draw asks no kind, so a round, a lob, a
+  missile and the jetpack's pack all fade; the figure over a lob does not.
+  `sinkAlpha` in `lib/game/sinkFade.ts`, a step of the sink at a time and not a
+  screen refresh, drawn by `three/meshFade.ts` on the sinking mesh's own copies
+  of its materials. `[exe]` weapons/fire/water-douse.md § Step by step,
+  0x45E1D2, 0x45E1DD..0x45E1F7; frontend/overlay-draw.md § The alpha is eased,
+  dll 0x1000D571..0x1000D597.
+- `[gap]` **A fading model shows its own far parts through its near ones**, a
+  missile's body through its fin: `three/meshFade.ts` writes no depth, where the
+  exe's library keeps its depth write on for everything (dll 0x1000638C).
 
 - **What was over it goes down with it**, a figure or a "!" as it stood at the
   splash, for 24 frames or until the water grid covers it

@@ -35,6 +35,7 @@ import { STILL_STICK } from '../src/lib/game/stick'
 import type { BattleEvent } from '../src/lib/game/events'
 import { TILE_WATER } from '../src/lib/formats/pmg'
 import { terrain } from './fixture'
+import { SINK_ROW } from './sinkRow'
 
 /** 45° up in the aim's own units — the floor skill 16 is aimed from
  * (0x46A86D, lib/game/aim.ts). */
@@ -193,9 +194,10 @@ for (const { name, make } of RIGS) {
     // exe: 0x435FA8..0x435FE0 — 0x20 a frame, the douse's own frame first
     // (water-douse.md § Step by step, 0x4A8955 then 0x4A895A)…
     expect(sink.depths).toEqual(DEPTHS)
-    // exe: water-douse.md § Step by step, 0x45E1DD..0x45E1F7 — the count times
-    // five: 120 in the douse's own frame, five less a frame, 0 in the 25th (#1119).
-    expect(sink.alphas).toEqual(Array.from({ length: FRAMES }, (_, k) => 120 - 5 * k))
+    // exe: water-douse.md § Step by step, 0x45E1DD..0x45E1F7, and
+    // frontend/overlay-draw.md § The alpha is eased, dll 0x1000D571..0x1000D597 —
+    // 232 in the douse's own frame down to 24 in the 25th (#1119).
+    expect(sink.alphas).toEqual(SINK_ROW)
     // exe: 0x437D3B, 0x435FF0 — …for the 25 frames of the count, and the next
     // frame ends it.
     expect(sink.frames).toBe(FRAMES)

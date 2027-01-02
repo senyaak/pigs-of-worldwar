@@ -20,7 +20,6 @@ import { MOTE_DEAD } from '../src/lib/game/motes'
 import type { Mote } from '../src/lib/game/motes'
 import { NO_OBSTACLES } from '../src/lib/game/obstacles'
 import { packLook } from '../src/lib/game/packLook'
-import { SINK_FADE, SOLID_ALPHA } from '../src/lib/game/sinkFade'
 import {
   EXHAUST_BEHIND,
   EXHAUST_BELOW,
@@ -38,6 +37,7 @@ import { TILE_WATER } from '../src/lib/formats/pmg'
 import type { TerrainQuery } from '../src/lib/game/terrain'
 import type { BattleEvent } from '../src/lib/game/events'
 import { canopyOver } from './canopyFixture'
+import { SINK_ROW } from './sinkRow'
 import { terrain } from './fixture'
 
 /** Whether every puff of it has died (0x48A796). */
@@ -217,7 +217,7 @@ test('R1 the ridden pack doused: its grey jet stops, its dark smoke follows it d
   expect(smoke(ExhaustId.Smoke)).toBeNull()
 })
 
-test('R2 a pack let go, then doused: drawn, sliding straight down unturned, fading from half to nothing, no shadow', { tag: '@nodata' }, () => {
+test('R2 a pack let go, then doused: drawn, sliding straight down unturned, fading from nearly solid to nearly nothing, no shadow', { tag: '@nodata' }, () => {
   const { jetpack, frame, before } = letGoIntoWater()
   const doused = jetpack.state().pack
   if (doused === null || doused.sinking !== SINK_FRAMES - 1 || before === null) throw new Error('the pack let go was not doused')
@@ -232,12 +232,14 @@ test('R2 a pack let go, then doused: drawn, sliding straight down unturned, fadi
     if (pack === null) throw new Error(`gone with ${k} frames to go`)
     const look = packLook(pack)
     expect(look.drawn).toBe(true)
-    // exe: 0x45E1DD..0x45E1F7 — while `[+0x84]` is set the alpha is
+    // exe: 0x45E1DD..0x45E1F7 — while `[+0x84]` is set the alpha asked for is
     // `[+0x86]` · 5 in place of 0xFF (0x45E1D2): the douse sets 25
     // (0x437D3B) and its own step's update already counts one off
-    // (0x435FA1), so the first picture has 120, five less a step, and the
-    // last, S24's with the counter at nought, 0.
-    expect(look.alpha).toBe(k * SINK_FADE)
+    // (0x435FA1). What is drawn goes a sixth of the way there a step
+    // (frontend/overlay-draw.md § The alpha is eased, dll
+    // 0x1000D571..0x1000D597): 232 in the first picture, 24 in the last,
+    // S24's with the counter at nought.
+    expect(look.alpha).toBe(SINK_ROW[SINK_FRAMES - 1 - k])
     // exe: 0x45E343..0x45E34B — no shadow.
     expect(look.shadow).toBe(false)
     // exe: 0x4A9EE0 stills it at the douse and the sinking frames return
@@ -251,7 +253,6 @@ test('R2 a pack let go, then doused: drawn, sliding straight down unturned, fadi
     frame()
   }
   expect(jetpack.state().pack).toBeNull()
-  expect([SOLID_ALPHA, (SINK_FRAMES - 1) * SINK_FADE]).toEqual([0xff, 120])
 })
 
 test('R3 the 0x14 trail lays two grey type-0x14 puffs a frame, halfway and where it is now', { tag: '@nodata' }, () => {

@@ -1,9 +1,10 @@
 // PHASE 002 — A GRENADE GOING DOWN IN WATER FADES, on the canvas (#1119), while
 // another one still in the air over it stays as solid as it was.
 //
-// exe: `weapons/fire/water-douse.md` § Step by step — a doused projectile's
-// model is drawn with five times the sink's count for its alpha
-// (0x45E1DD..0x45E1F7): 120 of 255 on the douse's own frame, five less a frame.
+// exe: `weapons/fire/water-douse.md` § Step by step and `frontend/overlay-draw.md`
+// § The alpha is eased — a doused projectile's model goes from solid toward five
+// times the sink's count, a sixth of the way a frame (0x45E1DD..0x45E1F7, dll
+// 0x1000D571..0x1000D597): 232 of 255 on the douse's own frame, 114 on the tenth.
 // The steps themselves are unit/sinkFade.spec.ts's; what is seen is here.
 //
 // Each picture is a paint check (docs/testing.md): the held frame drawn with the
@@ -27,6 +28,7 @@ import { TerrainQuery } from '../../src/lib/game/terrain'
 import { GRID_DIP, lowestElevation } from '../../src/lib/game/waterGrid'
 import { SINK_STEP } from '../../src/lib/game/waterSink'
 import { WATER_KIND, textureKind } from '../../src/lib/game/watermask'
+import { SINK_ROW } from '../../unit/sinkRow'
 
 const GRENADE = 19
 
@@ -183,13 +185,14 @@ test('R1 (#1119): a grenade sinking in CAMP’s pond fades out as it goes down, 
   console.log(`shares ${shares.map(({ step, share }) => `${step}:${share.toFixed(3)}`).join(' ')}; the other ${other.toFixed(3)}; solid ${solid.worth.toFixed(1)}`)
   expect(shares.length, 'frames seen before the grid').toBeGreaterThan(5)
   for (const { step, share } of shares) {
-    const alpha = 125 - 5 * step
-    // exe: 0x45E1DD..0x45E1F7 — 120 of 255 at the splash, five less a frame. The
-    // water behind it is not one colour, which is what the slack is for.
+    const alpha = SINK_ROW[step - 1]
+    // exe: 0x45E1DD..0x45E1F7, dll 0x1000D571..0x1000D597 — 232 of 255 at the
+    // splash, and on down the row. The water behind it is not one colour, which is
+    // what the slack is for.
     expect(share, `frame ${step} of the sink`).toBeGreaterThan(alpha / 255 - 0.12)
     expect(share, `frame ${step} of the sink`).toBeLessThan(alpha / 255 + 0.12)
   }
-  expect(shares[shares.length - 1].share, 'fainter at the end than at the splash').toBeLessThan(shares[0].share - 0.05)
+  expect(shares[shares.length - 1].share, 'fainter at the end than at the splash').toBeLessThan(shares[0].share - 0.2)
   // exe: 0x45E1D2 — one the water has not touched is whole, though the two wear
   // one model.
   expect(other, 'the one in the air').toBeGreaterThan(0.8)
